@@ -39,9 +39,9 @@ asset_field() {
 # Versioned installer name, then its fixed name. Keep these in step with
 # apps/marketing/seo/download-redirects.json.
 installers=(
-  "Macro-$version-aarch64-darwin.dmg Macro-macos-arm64.dmg"
-  "Macro-$version-x86_64-darwin.dmg Macro-macos-x86_64.dmg"
-  "Macro-$version-x86_64-linux.AppImage Macro-linux-x86_64.AppImage"
+  "Rox-$version-aarch64-darwin.dmg Rox-macos-arm64.dmg"
+  "Rox-$version-x86_64-darwin.dmg Rox-macos-x86_64.dmg"
+  "Rox-$version-x86_64-linux.AppImage Rox-linux-x86_64.AppImage"
 )
 # Each platform publishes on its own. A release whose build of one failed,
 # was skipped or (the Mac apps) failed QA has no installer for it here, and

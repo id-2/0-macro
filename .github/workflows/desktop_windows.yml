@@ -158,7 +158,7 @@ jobs:
           # Trusted Signing) and decides whether this build may be published.
           #
           # Signing happens inside `cargo tauri build`: the bundler runs
-          # `bundle.windows.signCommand` on Macro.exe, the macrod sidecar, the
+          # `bundle.windows.signCommand` on Rox.exe, the macrod sidecar, the
           # uninstaller and the installer. The command is sign_windows_file.ps1, which
           # runs SignTool with Microsoft's signing dlib. The dlib signs in as the
           # workload identity this job's GitHub OIDC token stands for, so CI holds no
@@ -369,10 +369,10 @@ jobs:
           fi
           rm -rf artifacts
           mkdir -p artifacts
-          cp "${installers[0]}" "artifacts/Macro-$version-x86_64-windows-setup.exe"
+          cp "${installers[0]}" "artifacts/Rox-$version-x86_64-windows-setup.exe"
           cp windows-input/desktop-release.json artifacts/windows-x86_64.release.json
           (cd artifacts && sha256sum -- *.exe > macro-windows-SHA256SUMS)
-          echo "INSTALLER=$(cygpath -w "$PWD/artifacts/Macro-$version-x86_64-windows-setup.exe")" >> "$GITHUB_ENV"
+          echo "INSTALLER=$(cygpath -w "$PWD/artifacts/Rox-$version-x86_64-windows-setup.exe")" >> "$GITHUB_ENV"
         shell: bash
       - name: Install and check
         run: |

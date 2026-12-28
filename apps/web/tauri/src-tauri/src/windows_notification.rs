@@ -4,7 +4,7 @@
 //! reaches nothing. These toasts use protocol activation instead: a click,
 //! from the banner or from Action Center after Macro has quit, makes Windows
 //! open the toast's `macro://` launch URI through the scheme handler the
-//! installer registers (`"Macro.exe" "%1"`). A Macro that is not running starts
+//! installer registers (`"Rox.exe" "%1"`). A Macro that is not running starts
 //! with the URI and the deep-link plugin keeps it for the frontend; a second
 //! Macro hands it to the running one through the single-instance plugin, which
 //! brings the window forward. Both reach the frontend as a `navigate`

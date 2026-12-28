@@ -20,10 +20,10 @@ export const isDesktopArtifact = (name: string) =>
   );
 
 const aliases = {
-  '-aarch64-darwin.dmg': 'Macro-macos-arm64.dmg',
-  '-x86_64-darwin.dmg': 'Macro-macos-x86_64.dmg',
-  '-x86_64-linux.AppImage': 'Macro-linux-x86_64.AppImage',
-  '-x86_64-windows-setup.exe': 'Macro-windows-x86_64-setup.exe',
+  '-aarch64-darwin.dmg': 'Rox-macos-arm64.dmg',
+  '-x86_64-darwin.dmg': 'Rox-macos-x86_64.dmg',
+  '-x86_64-linux.AppImage': 'Rox-linux-x86_64.AppImage',
+  '-x86_64-windows-setup.exe': 'Rox-windows-x86_64-setup.exe',
 };
 
 export function desktopReferenceKeys(
@@ -76,7 +76,7 @@ export function promoteDesktop(
   }
 
   const copies = Object.entries(aliases).flatMap(([suffix, alias]) => {
-    const filename = `Macro-${manifest.version}${suffix}`;
+    const filename = `Rox-${manifest.version}${suffix}`;
     if (!files.has(filename)) return [];
     return [
       {

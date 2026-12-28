@@ -45,8 +45,8 @@ const desktop: DesktopRelease = {
 };
 const version = '2026.102.3';
 const desktopPrefix = `desktop/releases/${tag}/`;
-const linux = `Macro-${version}-x86_64-linux.AppImage`;
-const mac = `Macro-${version}-aarch64-darwin.app.tar.gz`;
+const linux = `Rox-${version}-x86_64-linux.AppImage`;
+const mac = `Rox-${version}-aarch64-darwin.app.tar.gz`;
 
 function signed(
   target: string,
@@ -64,7 +64,7 @@ function signed(
 }
 
 test('desktop plans signed updater URLs and copies with versioned filenames', () => {
-  const dmg = `Macro-${version}-aarch64-darwin.dmg`;
+  const dmg = `Rox-${version}-aarch64-darwin.dmg`;
   const artifacts = files(
     ...signed('linux-x86_64', linux),
     ...signed('darwin-aarch64', mac),
@@ -75,7 +75,7 @@ test('desktop plans signed updater URLs and copies with versioned filenames', ()
 
   expect(manifest(plan)).toEqual({
     version,
-    notes: `Macro ${tag}`,
+    notes: `Rox ${tag}`,
     platforms: {
       'linux-x86_64': {
         url: `${baseUrl}/${desktopPrefix}${linux}`,
@@ -110,7 +110,7 @@ test('desktop plans signed updater URLs and copies with versioned filenames', ()
   ).toBe(true);
   expect(plan.copies).toContainEqual({
     source: desktopPrefix + dmg,
-    key: 'desktop/stable/Macro-macos-arm64.dmg',
+    key: 'desktop/stable/Rox-macos-arm64.dmg',
     contentType: 'application/x-apple-diskimage',
     filename: dmg,
   });

@@ -74,17 +74,17 @@ spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg
 
 # The updater ships the app rather than the DMG. Notarize and staple that exact
 # final app too; stapling only the disk image does not staple the updater app.
-ditto -c -k --keepParent updater-app/Macro.app "$credentials_dir/updater-app.zip"
+ditto -c -k --keepParent updater-app/Rox.app "$credentials_dir/updater-app.zip"
 xcrun notarytool submit "$credentials_dir/updater-app.zip" \
   --key "$credentials_dir/AuthKey.p8" --key-id "$key_id" --issuer "$issuer" \
   --wait --timeout 30m --output-format json > "$credentials_dir/app-submission.json"
 jq -e '.status == "Accepted"' "$credentials_dir/app-submission.json" > /dev/null
 cloudkit_diagnostics
-run_stapler_pair updater-app/Macro.app
-codesign --verify --deep --strict --verbose=2 updater-app/Macro.app
-spctl --assess --type execute --verbose=2 updater-app/Macro.app
+run_stapler_pair updater-app/Rox.app
+codesign --verify --deep --strict --verbose=2 updater-app/Rox.app
+spctl --assess --type execute --verbose=2 updater-app/Rox.app
 version=$(jq -er '.version' apps/web/tauri/desktop-release.json)
-COPYFILE_DISABLE=1 tar -czf "artifacts/Macro-${version}-${DESKTOP_ARCH:?}-darwin.app.tar.gz" -C updater-app Macro.app
+COPYFILE_DISABLE=1 tar -czf "artifacts/Rox-${version}-${DESKTOP_ARCH:?}-darwin.app.tar.gz" -C updater-app Rox.app
 
 # Stapling changes the DMG bytes, so checksum the final distributable.
 # Each architecture's file keeps its own name in the release.

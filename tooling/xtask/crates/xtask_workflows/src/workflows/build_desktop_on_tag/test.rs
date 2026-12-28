@@ -732,9 +732,9 @@ fn a_same_version_feed_may_not_change_a_listed_platform() {
     );
 }
 
-const MAC_LINK: &str = "Macro-macos-arm64.dmg";
-const LINUX_LINK: &str = "Macro-linux-x86_64.AppImage";
-const INTEL_LINK: &str = "Macro-macos-x86_64.dmg";
+const MAC_LINK: &str = "Rox-macos-arm64.dmg";
+const LINUX_LINK: &str = "Rox-linux-x86_64.AppImage";
+const INTEL_LINK: &str = "Rox-macos-x86_64.dmg";
 
 /// A release with assets kept as JSON, edited by a stub `gh`, so the link
 /// script runs against the asset operations it would make on GitHub.
@@ -756,12 +756,12 @@ impl LinksFixture {
         )
         .expect("candidate feed");
         fs::write(
-            artifacts.join(format!("Macro-{RELEASE_VERSION}-aarch64-darwin.dmg")),
+            artifacts.join(format!("Rox-{RELEASE_VERSION}-aarch64-darwin.dmg")),
             "new dmg",
         )
         .expect("dmg");
         fs::write(
-            artifacts.join(format!("Macro-{RELEASE_VERSION}-x86_64-linux.AppImage")),
+            artifacts.join(format!("Rox-{RELEASE_VERSION}-x86_64-linux.AppImage")),
             "new appimage",
         )
         .expect("appimage");
@@ -1001,7 +1001,7 @@ fn download_links_leave_a_failed_platform_on_its_previous_installer() {
         .with_asset(1, MAC_LINK, "old dmg")
         .with_asset(2, LINUX_LINK, "old appimage");
     fs::remove_file(fixture.temp.path().join(format!(
-        "release-artifacts/Macro-{RELEASE_VERSION}-aarch64-darwin.dmg"
+        "release-artifacts/Rox-{RELEASE_VERSION}-aarch64-darwin.dmg"
     )))
     .expect("remove DMG");
     assert_publish_success(&fixture.run());
@@ -1071,7 +1071,7 @@ fn download_links_publish_the_intel_installer_when_the_release_built_it() {
     let fixture = LinksFixture::new(RELEASE_VERSION);
     fs::write(
         fixture.temp.path().join(format!(
-            "release-artifacts/Macro-{RELEASE_VERSION}-x86_64-darwin.dmg"
+            "release-artifacts/Rox-{RELEASE_VERSION}-x86_64-darwin.dmg"
         )),
         "new intel dmg",
     )

@@ -5,7 +5,7 @@ Set-StrictMode -Version Latest
 # Trusted Signing) and decides whether this build may be published.
 #
 # Signing happens inside `cargo tauri build`: the bundler runs
-# `bundle.windows.signCommand` on Macro.exe, the macrod sidecar, the
+# `bundle.windows.signCommand` on Rox.exe, the macrod sidecar, the
 # uninstaller and the installer. The command is sign_windows_file.ps1, which
 # runs SignTool with Microsoft's signing dlib. The dlib signs in as the
 # workload identity this job's GitHub OIDC token stands for, so CI holds no

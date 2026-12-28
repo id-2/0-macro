@@ -19,7 +19,7 @@ class PackagingTest(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.lib = self.root / "build/lib"
         self.lib.mkdir(parents=True)
-        self.appdir = self.root / "Macro.AppDir"
+        self.appdir = self.root / "Rox.AppDir"
         self.bundle_lib = self.appdir / "usr/lib"
         self.bundle_lib.mkdir(parents=True)
         (self.appdir / "usr/bin").mkdir()
