@@ -188,6 +188,18 @@ describe('request library', () => {
     expect(requestPack('W007', 'Проверь тесты и открой PR')?.prompt[0].id).toBe(
       'P038'
     );
+    for (const query of [
+      'Review PR #42 for merge conflicts',
+      'Проверь PR на конфликты слияния',
+      'Review the release notes in this PR',
+    ]) {
+      const pack = requestPack('W007', query);
+      expect(pack?.prompt[0].id).toBe('P029');
+      expect(pack?.workflow[0].text).toEqual(review?.workflow[0].text);
+    }
+    expect(requestPack('W007', 'Исправь конфликт слияния')?.prompt[0].id).toBe(
+      'P036'
+    );
     const ci = requestPack('W007', 'Check CI');
     expect(ci?.prompt[0].id).toBe('P133');
     expect(ci?.workflow[0].text).not.toEqual(create?.workflow[0].text);

@@ -18,6 +18,7 @@ import {
   Show,
   Suspense,
 } from 'solid-js';
+import { beforeLibrary } from './core/library-text';
 import type { RequestMatch } from './core/request-routing';
 import { untouchedRequestTemplate } from './core/templates';
 import {
@@ -224,6 +225,8 @@ export function RequestOptionsPanel(props: {
   onAddContext?: () => void;
   onOpenAgentSettings?: () => void;
 }) {
+  const beforeAddition = () =>
+    beforeLibrary(props.options.instructions, props.options.libraryStart);
   let instructions: HTMLTextAreaElement | undefined;
   // Opening moves focus into the panel, which sits before its trigger.
   onMount(() => instructions?.focus({ preventScroll: true }));
@@ -282,6 +285,19 @@ export function RequestOptionsPanel(props: {
             />
           </Suspense>
         </ErrorBoundary>
+      </Show>
+      {/* The picker holds its own undo; without a match there is no picker. */}
+      <Show when={props.matches.length === 0 && beforeAddition() !== undefined}>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          class="self-start"
+          disabled={props.disabled}
+          onClick={() => props.onChange({ instructions: beforeAddition() })}
+        >
+          {t('agentControls.libraryUndo')}
+        </Button>
       </Show>
       <RequestTemplatePicker
         options={props.options}

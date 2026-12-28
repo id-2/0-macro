@@ -130,6 +130,15 @@ describe('createRequestOptionsDraft', () => {
     second.dispose();
   });
 
+  it('can undo a second addition after the first one was edited by hand', () => {
+    const pack = requestPack('W013', 'Classify tickets');
+    if (!pack) throw new Error('No workflow');
+    const edited =
+      appendRequestCards('My text', { prompt: pack.prompt[0] }, {}) + ' edited';
+    const again = appendRequestCards(edited, { metric: pack.metric[0] }, {});
+    expect(beforeLibrary(again, edited.length)).toBe(edited);
+  });
+
   it('keeps each chat’s options under its own key', () => {
     const { draft, setKey, dispose } = draftFor(requestOptionsKey('chat-a'));
     draft.update({ format: 'table', keep: true });

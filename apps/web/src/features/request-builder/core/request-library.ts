@@ -1,6 +1,9 @@
 import { substituteVariables } from '@core/util/prompt-variables';
+import { HEADINGS, SCOPE } from './library-text';
 import library from './request-library.json';
 import { requestWords } from './request-routing';
+
+export { beforeLibrary } from './library-text';
 
 export const LIBRARY_VERSION = library.version;
 export const ROLES = [
@@ -44,6 +47,11 @@ const INTENTS: Record<string, RegExp> = {
   M020: /полный цикл|end to end/,
 };
 
+const REVIEW =
+  /(?:^| )(?:review|ревью|кодревью|проверь|проверить|посмотри)(?: |$)/;
+const CHANGE =
+  /(?:^| )(?:create|open|prepare|make|write|draft|fix|resolve|implement|merge the|исправ|разреш|устран|реши|созда|подготов|откро|сдела|напиш|добав|реализ|влей|слей)/;
+
 export function requestPack(
   id: string,
   draft: string
@@ -72,32 +80,29 @@ export function requestPack(
   // A review must never turn into an implementation task because its parent
   // workflow also covers preparing changes.
   const reviewPrompts = ['P029', 'P028', 'P060', 'P133'];
-  const reviewOnly = id === 'W007' && reviewPrompts.includes(prompt[0].id);
-  const reviewingCI = prompt[0].id === 'P133';
+  // Naming a conflict or release notes in a review must not outrank the review.
+  const reviewOnly =
+    id === 'W007' &&
+    (reviewPrompts.includes(prompt[0].id) ||
+      (REVIEW.test(text) && !CHANGE.test(text)));
+  const prompts = reviewOnly
+    ? prompt.filter((card) => reviewPrompts.includes(card.id))
+    : prompt;
+  const reviewingCI = prompts[0].id === 'P133';
   const reviewText = reviewingCI
     ? 'Проверить актуальность статуса → сопоставить проверки и ошибки → описать блокирующий сбой и способ проверки. Не запускать задания и не менять код.'
     : 'Сопоставить требования с изменениями → проверить риски и тесты → указать замечания со ссылками на строки → перечислить непроверенные сценарии. Не менять код и не публиковать комментарии.';
   const steps = reviewOnly
-    ? { ...process, title: prompt[0].title, text: reviewText }
+    ? { ...process, title: prompts[0].title, text: reviewText }
     : process;
   return {
-    prompt: reviewOnly
-      ? prompt.filter((card) => reviewPrompts.includes(card.id))
-      : prompt,
+    prompt: prompts,
     rule: rank(workflow.rule),
     checklist: rank(workflow.checklist),
     workflow: [steps],
     metric: rank(workflow.metric),
   };
 }
-
-const HEADINGS = {
-  prompt: 'Задача',
-  rule: 'Правило',
-  checklist: 'Самопроверка',
-  workflow: 'Порядок работы',
-  metric: 'Критерий оценки',
-};
 
 export function cardText(card: LibraryCard, inputs: Record<string, string>) {
   const values: Record<string, string> = {};
@@ -109,19 +114,6 @@ export function cardText(card: LibraryCard, inputs: Record<string, string>) {
     card.text.replace(/«(\{\{\w+\}\})»/g, '$1'),
     values
   ).rendered;
-}
-
-const SCOPE =
-  'Приоритет у исходной задачи и требуемого формата ответа. Применяй только уместные шаги, не расширяй полномочия. При нехватке данных укажи пробелы. Не добавляй оценку в ответ с фиксированной схемой.';
-
-// A stored offset is valid only for the unchanged appended suffix. Manual
-// edits clear it in the shared draft, including edits from another composer.
-export function beforeLibrary(instructions: string, offset?: number) {
-  if (offset === undefined || offset < 0 || offset >= instructions.length)
-    return;
-  const tail = instructions.slice(offset);
-  if (!tail.startsWith((offset ? '\n\n' : '') + SCOPE + '\n\n')) return;
-  return instructions.slice(0, offset);
 }
 
 // Add only new sections. Do not interpolate the draft or mutate stored

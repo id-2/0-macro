@@ -2828,7 +2828,8 @@ If loading fails, templates and manual instructions remain available.
 To refresh the reviewed v2 catalog, run
 `node apps/web/scripts/import-request-library.mjs /path/to/catalog.json`
 from the repository root. Review the generated changes in
-`request-builder/core/request-library.json` before committing. The import
+`apps/web/src/features/request-builder/core/request-library.json` before
+committing. The import
 includes only text and field labels for the five supported roles, card IDs,
 source references and workflow links. Keep the preferred cards and matching
 phrases in `request-profiles.json`, and regression cases in `routing-cases.json`.
