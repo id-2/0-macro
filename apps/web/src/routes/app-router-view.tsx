@@ -82,6 +82,7 @@ import {
   EmailDetailRouteView,
   ExtensionRouteView,
   ExtensionsRouteView,
+  ExternalBotRouteView,
   ExternalChatRouteView,
   ExternalRouteView,
   FeedRouteView,
@@ -188,6 +189,7 @@ import {
   emailThreadRoute,
   extensionsRoute,
   extensionViewRoute,
+  externalBotRoute,
   externalChatRoute,
   externalRoute,
   feedRoute,
@@ -613,6 +615,11 @@ export function appRouteElements(): JSX.Element {
           <Route
             definition={externalChatRoute}
             component={ExternalChatRouteView}
+            loading={RouteDetailSkeleton}
+          />
+          <Route
+            definition={externalBotRoute}
+            component={ExternalBotRouteView}
             loading={RouteDetailSkeleton}
           />
         </Route>

@@ -192,6 +192,7 @@ export default {
   factAccess: 'Access and permissions',
   factSync: 'Sync',
   factHistory: 'History',
+  factLimits: 'Limits',
   factDisconnect: 'If you disconnect',
   factCategories: 'Categories',
   ownerInbox:

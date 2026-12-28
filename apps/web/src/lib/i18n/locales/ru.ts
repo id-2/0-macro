@@ -80,6 +80,7 @@ import mailView from './ru/mail-view';
 import markdownEditor from './ru/markdown-editor';
 import meetings from './ru/meetings';
 import messageActions from './ru/message-actions';
+import messengerBots from './ru/messenger-bots';
 import mobile from './ru/mobile';
 import modelPicker from './ru/model-picker';
 import myBots from './ru/my-bots';
@@ -171,6 +172,7 @@ export default {
   channelsUi,
   externalChat,
   externalConversation,
+  messengerBots,
   feed,
   feedCategories,
   changesView,

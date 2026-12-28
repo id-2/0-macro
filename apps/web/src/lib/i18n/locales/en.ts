@@ -181,6 +181,7 @@ import mailView from './en/mail-view';
 import markdownEditor from './en/markdown-editor';
 import meetings from './en/meetings';
 import messageActions from './en/message-actions';
+import messengerBots from './en/messenger-bots';
 import mobile from './en/mobile';
 import modelPicker from './en/model-picker';
 import myBots from './en/my-bots';
@@ -272,6 +273,7 @@ export default {
   channelsUi,
   externalChat,
   externalConversation,
+  messengerBots,
   feed,
   feedCategories,
   changesView,
