@@ -2453,6 +2453,7 @@ export * from './kbSearchQueryInboxState';
 export * from './kbSearchQueryLimit';
 export * from './kbSearchQueryQuery';
 export * from './kbSearchQueryQueryEmbedding';
+export * from './kbSearchQueryQuotes';
 export * from './kbSearchQuerySort';
 export * from './kbSearchQuerySortDirection';
 export * from './kbSearchResult';

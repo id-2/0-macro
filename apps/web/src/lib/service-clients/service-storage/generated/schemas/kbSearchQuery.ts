@@ -11,6 +11,7 @@ import type { KbSearchQueryInboxState } from './kbSearchQueryInboxState';
 import type { KbSearchQueryLimit } from './kbSearchQueryLimit';
 import type { KbSearchQueryQuery } from './kbSearchQueryQuery';
 import type { KbSearchQueryQueryEmbedding } from './kbSearchQueryQueryEmbedding';
+import type { KbSearchQueryQuotes } from './kbSearchQueryQuotes';
 import type { KbSearchQuerySort } from './kbSearchQuerySort';
 import type { KbSearchQuerySortDirection } from './kbSearchQuerySortDirection';
 
@@ -33,6 +34,9 @@ export interface KbSearchQuery {
   query?: KbSearchQueryQuery;
   /** Optional 1536-dim query embedding for hybrid cosine rerank. */
   queryEmbedding?: KbSearchQueryQueryEmbedding;
+  /** `true` finds only quote cards, the records saved from a document's block;
+`false` leaves them out. */
+  quotes?: KbSearchQueryQuotes;
   sort?: KbSearchQuerySort;
   sortDirection?: KbSearchQuerySortDirection;
   /** Optional case-insensitive tag name filters. */
