@@ -51,4 +51,27 @@ impl LastOnlineRepo for RedisLastOnlineRepo {
             None => Ok(None),
         }
     }
+
+    #[tracing::instrument(err, skip_all, fields(users = users.len()))]
+    async fn get_last_online_many(
+        &self,
+        users: &[RoxUserIdStr<'static>],
+    ) -> Result<Vec<Option<DateTime<Utc>>>, Report> {
+        if users.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut conn = self.conn.clone();
+        let keys: Vec<String> = users.iter().map(Self::key).collect();
+        let values: Vec<Option<String>> =
+            redis::cmd("MGET").arg(keys).query_async(&mut conn).await?;
+        values
+            .into_iter()
+            .map(|value| {
+                Ok(value
+                    .map(|at| DateTime::parse_from_rfc3339(&at))
+                    .transpose()?
+                    .map(|at| at.with_timezone(&Utc)))
+            })
+            .collect()
+    }
 }

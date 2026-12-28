@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { queryClient } from '@queries/client';
 import type { AccountManagerGrant } from '@service-storage/generated/schemas/accountManagerGrant';
 import {
@@ -9,9 +10,19 @@ import {
 } from '@solidjs/testing-library';
 import { QueryClientProvider } from '@tanstack/solid-query';
 import { err, ok } from 'neverthrow';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { AccountManagerCard } from './account-manager-card';
 import { EditScopesDialog } from './edit-scopes-dialog';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const MANAGED = 'macro|person@example.com';
 const MANAGER = 'macro|agent@example.com';
