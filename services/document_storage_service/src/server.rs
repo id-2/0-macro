@@ -252,6 +252,21 @@ maybe_env_vars! {
     struct RoxExtensionsIncludeControl;
 }
 
+/// Webhook endpoints are hosts users choose, so they follow the same address
+/// policy as users' MCP servers.
+fn webhook_endpoint_scheme_policy(
+    policy: public_address::AddressPolicy,
+) -> webhook_core::models::WebhookEndpointSchemePolicy {
+    match policy {
+        public_address::AddressPolicy::AnyAddress => {
+            webhook_core::models::WebhookEndpointSchemePolicy::HttpAndHttps
+        }
+        public_address::AddressPolicy::PublicOnly => {
+            webhook_core::models::WebhookEndpointSchemePolicy::HttpsOnly
+        }
+    }
+}
+
 fn find_default_extensions_catalog_dir() -> Option<std::path::PathBuf> {
     if let Ok(cwd) = std::env::current_dir() {
         for ancestor in cwd.ancestors() {
@@ -1601,11 +1616,8 @@ async fn run_server() -> anyhow::Result<()> {
     let call_webhook_state = WebhookRouterState::new(call_service.clone());
 
     let webhook_repository = webhook_outbound::PgRepository::new(db.clone());
-    let webhook_endpoint_scheme_policy = if matches!(env, Environment::Local) {
-        webhook_core::models::WebhookEndpointSchemePolicy::HttpAndHttps
-    } else {
-        webhook_core::models::WebhookEndpointSchemePolicy::HttpsOnly
-    };
+    let webhook_endpoint_scheme_policy =
+        webhook_endpoint_scheme_policy(public_address::AddressPolicy::for_user_hosts(env)?);
     let webhook_http_client =
         webhook_outbound::ReqwestWebhookDeliveryClient::new_with_endpoint_scheme_policy(
             webhook_endpoint_scheme_policy,
@@ -4284,3 +4296,6 @@ mod extensions_wiring_test {
         );
     }
 }
+
+#[cfg(test)]
+mod test;

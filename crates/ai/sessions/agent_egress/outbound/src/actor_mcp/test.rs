@@ -48,7 +48,27 @@ async fn state_is_preserved_within_one_actor_and_isolated_across_actors() {
     let server = tokio::spawn(async move {
         axum::serve(listener, app).await.unwrap();
     });
-    let transport = HttpActorMcpTransport::new(AddressPolicy::AnyAddress).unwrap();
+    // The stack's own server is reached under either policy; a user's server
+    // at the same address is not.
+    let transport = HttpActorMcpTransport::new(AddressPolicy::PublicOnly).unwrap();
+    let theirs = UpstreamCall::bearer(
+        url::Url::parse(&format!("https://{address}/mcp")).unwrap(),
+        agent_egress_core::model::BearerToken::new("same-test-credential"),
+    )
+    .unwrap();
+    let refused = transport
+        .exchange(
+            McpCaller::Account,
+            RoxUserIdStr::try_from_email("owner@example.com").unwrap(),
+            theirs,
+            json!({"method": "tools/list"}),
+        )
+        .await
+        .unwrap_err();
+    assert!(
+        refused.to_string().contains("not a public address"),
+        "{refused}"
+    );
     let session = McpCaller::Account;
     let owner = RoxUserIdStr::try_from_email("owner@example.com").unwrap();
     let requester = RoxUserIdStr::try_from_email("requester@example.com").unwrap();

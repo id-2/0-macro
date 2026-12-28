@@ -11,12 +11,13 @@ use crate::approval::{
 };
 use crate::error::EgressError;
 use crate::model::{
-    ConnectorCall, EgressTarget, MAX_MCP_REQUEST_BYTES, McpCaller, McpDestination, McpResolution,
-    ProxyRequest, ProxyResponse, SessionToken, TOOLS_CALL_METHOD, UpstreamCall,
-    answered_initialize, calls_connect_tool, connect_prompt_listing, connected_since_listing_text,
-    content_type, disconnected_text, ensure_method_allowed, is_event_stream,
-    json_rpc_method_not_found, json_rpc_result, not_available_text, not_connected_text,
-    peek_json_rpc, sanitize_request_headers, sanitize_response_headers, tool_result_response,
+    ConnectorCall, EgressTarget, LocalServiceCall, MAX_MCP_REQUEST_BYTES, McpCaller,
+    McpDestination, McpResolution, ProxyRequest, ProxyResponse, SessionToken, TOOLS_CALL_METHOD,
+    UpstreamCall, answered_initialize, calls_connect_tool, connect_prompt_listing,
+    connected_since_listing_text, content_type, disconnected_text, ensure_method_allowed,
+    is_event_stream, json_rpc_method_not_found, json_rpc_result, not_available_text,
+    not_connected_text, peek_json_rpc, sanitize_request_headers, sanitize_response_headers,
+    tool_result_response,
 };
 use crate::observed_body::{ObservedBody, StreamIdentity};
 use crate::ports::{Forwarder, GithubTokens, McpCredentials, SessionAuthority};
@@ -462,6 +463,9 @@ where
         // taken from the request.
         for (name, value) in call.scope_headers() {
             request.headers_mut().insert(name.clone(), value.clone());
+        }
+        if call.is_local_service() {
+            request.extensions_mut().insert(LocalServiceCall);
         }
 
         // A turn somebody other than the owner prompted spends the owner's
