@@ -1,4 +1,5 @@
 import { useTranslation } from '@app/features/message-translation/message-translation';
+import { t } from '@app/lib/i18n';
 import { Telemetry } from '@rox-one/observability';
 import { cn } from '@ui';
 import { createMemo, For, type ParentProps, Show } from 'solid-js';
@@ -222,7 +223,7 @@ export function Replies(props: RepliesProps) {
                       Telemetry.error(error, { surface: 'channel-thread' })
                     );
                   }}
-                  aria-label="Reply"
+                  aria-label={t('messageActions.reply')}
                 />
               </Show>
             </Thread.ActionsFooter>

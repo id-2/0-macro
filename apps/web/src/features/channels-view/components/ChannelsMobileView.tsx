@@ -479,7 +479,7 @@ export function ChannelsMobileView(props: {
                     viewContext={CHANNEL_ACTION_VIEW_CONTEXT}
                     class={
                       props.horizontalPins
-                        ? 'block w-28 shrink-0'
+                        ? 'block w-16 shrink-0'
                         : 'block w-1/3 min-w-0'
                     }
                     onOpenChange={(open) => {
@@ -492,6 +492,7 @@ export function ChannelsMobileView(props: {
                   >
                     <ChannelPin
                       channel={channel}
+                      compact={props.horizontalPins}
                       unread={isUnread(channel)}
                       mentions={channelActivity.mentionCount(channel.id)}
                       onActivate={(event) =>

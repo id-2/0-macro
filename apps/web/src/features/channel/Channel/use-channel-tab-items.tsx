@@ -9,8 +9,9 @@ import type { Accessor } from 'solid-js';
 import { CallWaveform } from '../Call/components/CallWaveform';
 import { useChannelTab } from './ChannelTabContext';
 import {
-  CHANNEL_TABS,
+  CHANNEL_TAB_IDS,
   type ChannelTabId,
+  channelTabLabel,
   DEFAULT_CHANNEL_TAB,
 } from './channel-tabs';
 
@@ -58,7 +59,10 @@ export function useChannelTabItems(
       activeTab() === 'call' ||
       !!activeCallQuery.data);
   const availableTabs = () => {
-    let filtered = [...CHANNEL_TABS];
+    let filtered = CHANNEL_TAB_IDS.map((value) => ({
+      value,
+      label: channelTabLabel(value),
+    }));
     if (channelType() === ChannelType.direct_message)
       filtered = filtered.filter((tab) => tab.value !== 'participants');
     if (!ENABLE_CALLS || channel()?.agentDm)

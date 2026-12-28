@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { BotAvatar } from '@channel/Bots/BotAvatar';
 import { useSplitNavigationHandler } from '@core/util/useSplitNavigationHandler';
 import CopyIcon from '@icon/system/regular/copy.svg';
@@ -31,7 +32,7 @@ export function ChannelBotRow(props: {
         {...navigationHandlers}
         role="link"
         tabIndex={0}
-        aria-label={`Open ${props.bot.name}`}
+        aria-label={t('channelView.openNamed', { name: props.bot.name })}
         class="block rounded-xl hover:bg-hover focus-visible:outline-2 focus-visible:outline-edge"
         onKeyDown={(event) => {
           if (event.key !== 'Enter') return;
@@ -49,7 +50,7 @@ export function ChannelBotRow(props: {
           </Item.Content>
           <Item.Actions>
             <Badge variant="outline" size="sm">
-              Bot
+              {t('channelView.bot')}
             </Badge>
           </Item.Actions>
         </Item>
@@ -58,8 +59,8 @@ export function ChannelBotRow(props: {
         <Item.Actions>
           <CopyButton
             variant="ghost"
-            aria-label="Copy webhook URL"
-            tooltip="Copy webhook URL"
+            aria-label={t('channelView.copyWebhook')}
+            tooltip={t('channelView.copyWebhook')}
             size="icon-sm"
             onClick={() => props.onCopyWebhook()}
             icon={
@@ -69,8 +70,10 @@ export function ChannelBotRow(props: {
           <Show when={props.editable}>
             <Button
               variant="danger"
-              aria-label={`Remove ${props.bot.name}`}
-              tooltip={`Remove ${props.bot.name}`}
+              aria-label={t('channelView.removeNamed', {
+                name: props.bot.name,
+              })}
+              tooltip={t('channelView.removeNamed', { name: props.bot.name })}
               size="icon-sm"
               disabled={props.removing}
               onClick={props.onRemove}

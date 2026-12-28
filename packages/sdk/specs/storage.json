@@ -79790,9 +79790,14 @@
         "required": [
           "jobs",
           "limits",
-          "sourceBinding"
+          "sourceBinding",
+          "importEnabled"
         ],
         "properties": {
+          "importEnabled": {
+            "type": "boolean",
+            "description": "Whether this team may start an import; existing receipts stay readable."
+          },
           "jobs": {
             "type": "array",
             "items": {

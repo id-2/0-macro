@@ -1,8 +1,9 @@
+import { formatLocale, t } from '@app/lib/i18n';
 import { differenceInCalendarDays } from 'date-fns';
 import type { DateValue } from './date';
 
 /**
- * Formats a date string according to relative time rules, eg:
+ * Formats a date string by relative time rules, in the interface language, eg:
  * - Same day: "Today"
  * - Within the last six days: "Monday"
  * - Same year: "Mar 5"
@@ -19,26 +20,33 @@ export function formatRelativeDate(
   const date = value instanceof Date ? value : new Date(value);
   const daysAgo = differenceInCalendarDays(today, date);
 
-  if (daysAgo <= 0) return 'Today';
+  if (daysAgo <= 0) return t('channelView.today');
 
   // Seven days back is the weekday today has, so it is named by its date.
   if (daysAgo < 7) {
-    return `${date.toLocaleDateString('en-US', { weekday: 'long' })}`;
+    return date.toLocaleDateString(formatLocale(), { weekday: 'long' });
   }
 
   // Same year
   if (date.getFullYear() === today.getFullYear()) {
-    return `${date.toLocaleDateString('en-US', { month: 'short' })} ${date.getDate()}`;
+    return date.toLocaleDateString(formatLocale(), {
+      month: 'short',
+      day: 'numeric',
+    });
   }
 
   // Different year
-  return `${date.toLocaleDateString('en-US', { month: 'short' })} ${date.getDate()}, ${date.getFullYear().toString()}`;
+  return date.toLocaleDateString(formatLocale(), {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
 }
 
 /** Names the day of a conversation, on labels that follow the current day. */
 export function formatConversationDay(value: DateValue, today: Date): string {
   return differenceInCalendarDays(today, new Date(value)) === 1
-    ? 'Yesterday'
+    ? t('channelView.yesterday')
     : formatRelativeDate(value, today);
 }
 

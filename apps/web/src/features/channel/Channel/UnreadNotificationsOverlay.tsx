@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import ArrowDown from '@icon/system/regular/arrow-down.svg?component-solid';
 import ArrowUp from '@icon/system/regular/arrow-up.svg?component-solid';
 import { cn, Layer } from '@ui';
@@ -45,7 +46,7 @@ export function UnreadNotificationsOverlay(props: {
           >
             <ArrowUp class="size-3.5" aria-hidden="true" />
           </Show>
-          Unread notification
+          {t('channelView.unreadNotification')}
           <span class="rounded-full bg-ink/10 px-1.5 tabular-nums">
             {props.count}
           </span>

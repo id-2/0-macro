@@ -10,24 +10,6 @@ import { match } from 'ts-pattern';
 import type { ImportConversation, ImportJobStatus } from '../context/contracts';
 import type { ConversationKind } from '../core/export';
 
-/** `completed_with_errors` → `Completed with errors`. */
-export function humanize(value: string): string {
-  const text = value.replaceAll('_', ' ');
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ['KB', 'MB', 'GB'];
-  let value = bytes / 1024;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`;
-}
-
 export type StatusTone =
   | 'neutral'
   | 'active'
@@ -139,13 +121,6 @@ export function Notice(props: {
     </div>
   );
 }
-
-export const CONVERSATION_KIND_LABEL: Record<ConversationKind, string> = {
-  public_channel: 'Public channel',
-  private_channel: 'Private channel',
-  direct_message: 'Direct message',
-  group_direct_message: 'Group DM',
-};
 
 export function ConversationKindIcon(props: {
   kind: ConversationKind;
