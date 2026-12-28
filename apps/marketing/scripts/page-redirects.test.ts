@@ -69,7 +69,7 @@ describe('consolidated website redirects', () => {
     ]);
     for (const [from, to] of Object.entries(downloadRedirects)) {
       expect(to).toMatch(
-        /^https:\/\/github\.com\/rox-one\/rox\/releases\/download\/desktop-stable\/Macro-[\w.-]+$/
+        /^https:\/\/github\.com\/rox-one\/rox\/releases\/download\/desktop-stable\/Rox-[\w.-]+$/
       );
       for (const host of ['rox.one', 'www.rox.one']) {
         for (const uri of [from, `${from}/`]) {
