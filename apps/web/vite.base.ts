@@ -785,7 +785,9 @@ export const createAppViteConfig = (): UserConfigFn => {
         },
       },
       plugins: [
-        sameOriginLocalBundle && stripSameOriginPreconnect(),
+        (sameOriginLocalBundle ||
+          process.env.VITE_ROX_SELF_HOSTED_ORIGIN === 'same-origin') &&
+          stripSameOriginPreconnect(),
         devHttps(),
         devCompression(),
         devExternalSourcemaps(),
@@ -973,7 +975,7 @@ function defineEnv(mode: string, command: string) {
     'import.meta.env.GATEWAY_ORIGIN': JSON.stringify(
       mode === 'development'
         ? 'https://dev-gateway.rox.one'
-        : 'https://gateway.rox.one'
+        : process.env.VITE_ROX_SELF_HOSTED_ORIGIN || 'https://gateway.rox.one'
     ),
     'import.meta.env.__LOCAL_DOCKER__': process.env.LOCAL_DOCKER === 'true',
     'import.meta.env.__LOCAL_JWT__': JSON.stringify(process.env.LOCAL_JWT),

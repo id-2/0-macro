@@ -179,8 +179,14 @@ static ALLOWED_DOMAINS: &[&str] = &[
 /// hosts whose `/app` urls are Macro app links. Main-frame navigations to
 /// these are routed through the SPA router instead of loading the remote
 /// site in the webview. Keep in parity with the deep-link hosts in
-/// tauri.conf.json.
-static APP_LINK_HOSTS: &[&str] = &["rox.one", "dev.rox.one", "staging.rox.one"];
+/// tauri.conf.json. `app.rox.one` is the single-origin deployment the desktop
+/// app targets; it has no mobile universal links.
+static APP_LINK_HOSTS: &[&str] = &[
+    "rox.one",
+    "app.rox.one",
+    "dev.rox.one",
+    "staging.rox.one",
+];
 
 /// The navigation policy of every webview the app opens.
 fn navigation_plugin() -> RoxNavigationPlugin {

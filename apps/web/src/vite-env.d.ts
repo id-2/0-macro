@@ -18,6 +18,7 @@ interface ImportMetaEnv {
    * Unset for `run_dev`, whose proxy shares cookies with the dev gateway.
    */
   readonly VITE_LOCAL_STACK?: string;
+  readonly VITE_ROX_SELF_HOSTED_ORIGIN?: string;
   readonly VITE_OTEL_EXPORTER_URL?: string;
   readonly VITE_OTEL_ENV?: string;
   /**
