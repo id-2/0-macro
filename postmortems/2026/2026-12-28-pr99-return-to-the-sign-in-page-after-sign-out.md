@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 99
 title: "fix(web): return to the sign-in page after sign-out"
 date: 2026-12-28
 area: "web"
@@ -14,7 +14,7 @@ source: written
 
 # fix(web): return to the sign-in page after sign-out
 
-[#0](https://github.com/macro-inc/macro/pull/0).
+[#99](https://github.com/rox-one/rox/pull/99).
 
 ## Symptom
 

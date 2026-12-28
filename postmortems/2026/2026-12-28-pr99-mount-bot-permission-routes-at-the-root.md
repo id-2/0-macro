@@ -1,13 +1,13 @@
 ---
-pr: 0
+pr: 99
 title: "fix(bots): serve bot permission routes at their own address"
 date: 2026-12-28
 area: agents
 crates:
   - agent_harness_service
 paths:
-  - services/agent_harness_service/src/api.rs
-  - services/agent_harness_service/src/lib.rs
+  - "services/agent_harness_service/src/api.rs"
+  - "services/agent_harness_service/src/lib.rs"
 severity: user-facing
 source: written
 ---
