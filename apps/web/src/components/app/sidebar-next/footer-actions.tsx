@@ -4,6 +4,7 @@ import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { t } from '@app/lib/i18n';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import { SidebarOpenInSplitMenu } from '@components/app/app-sidebar/sidebar';
+import { OPEN } from '@core/constant/availability';
 import { useSettingsState } from '@core/constant/SettingsState';
 import { useSettingsTabAvailable } from '@core/constant/settingsTabsConfig';
 import { TOKENS } from '@core/hotkey/tokens';
@@ -33,8 +34,8 @@ const isSettingsActive = () => {
 /**
  * Opens the Downloads settings page (desktop installers and the phone app's
  * QR codes). Drawn like Help and Settings beside it, and hidden wherever the
- * page is unavailable. The desktop app is already installed, so it keeps the
- * page in Settings but not on the rail.
+ * page is unavailable or has nothing to download yet. The desktop app is
+ * already installed, so it keeps the page in Settings but not on the rail.
  */
 export const DownloadsButton = (props: { placement?: 'left' | 'top' }) => {
   const analytics = useAnalytics();
@@ -51,7 +52,13 @@ export const DownloadsButton = (props: { placement?: 'left' | 'top' }) => {
   };
 
   return (
-    <Show when={!isDesktopPlatform() && isTabAvailable('Downloads')}>
+    <Show
+      when={
+        !isDesktopPlatform() &&
+        (OPEN.installers.length > 0 || OPEN.phoneApps.length > 0) &&
+        isTabAvailable('Downloads')
+      }
+    >
       <Button
         aria-label={t('nav.downloads')}
         variant="ghost"

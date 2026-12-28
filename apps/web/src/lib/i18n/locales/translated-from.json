@@ -23380,7 +23380,17 @@
     "localRuntime.createAgent": "14de4863d7",
     "localRuntime.agentReady": "23653c4b2c",
     "localRuntime.setUpNotRunning": "e22adafe88",
-    "localRuntime.promptDismiss": "88903773a7"
+    "localRuntime.promptDismiss": "88903773a7",
+    "common.comingSoon": "4f7d640176",
+    "settingsDownloads.descriptionSoon": "1081f5ab25",
+    "settingsDownloads.desktopApp": "e1dacd72c6",
+    "settingsDownloads.desktopSoon": "7763a05b16",
+    "settingsDownloads.mobileApp": "0d26884834",
+    "settingsDownloads.mobileSoon": "74bf469d9b",
+    "settingsAgents.mcpSoonLabel": "653d45c453",
+    "settingsAgents.mcpSoon": "ca52069d0f",
+    "settingsMachines.installSoon": "ba5b8b5e84",
+    "settingsMachines.alreadyRunsRoxd": "59123ead5f"
   },
   "exceptions": {
     "da": {

@@ -108,6 +108,9 @@ export default {
   lookUp: 'Look up',
   setupSteps: 'Machine setup steps',
   installRoxd: 'Install roxd',
+  installSoon:
+    'roxd has no public release yet. The install command will appear here.',
+  alreadyRunsRoxd: 'Already running roxd?',
   installUnix: 'On macOS or Linux, run in a terminal:',
   installWindows: 'On Windows, run in PowerShell:',
   updateRoxd: 'Run it again later to update roxd.',

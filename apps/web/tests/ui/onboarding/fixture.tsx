@@ -159,7 +159,7 @@ function Fixture() {
               storeUrl={
                 handoffPlatform === 'android'
                   ? 'https://play.google.com/store/apps/details?id=com.rox.one.mobile'
-                  : 'https://apps.apple.com/us/app/macro-app/id6743133649'
+                  : 'https://apps.apple.com/app/id0000000000'
               }
               platform={handoffPlatform === 'android' ? 'android' : 'ios'}
               onContinue={() => land({ t: 'app', target: target() })}

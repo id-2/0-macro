@@ -2,7 +2,7 @@ import { fireAndForget } from '@core/util/fireAndForget';
 import { getNativeMobilePlatform } from '@core/util/platform';
 import { Button, Dialog, Surface } from '@ui';
 import { createSignal, Show } from 'solid-js';
-import { openNativeUpdateLink } from './native-update-link';
+import { openNativeUpdateLink, storeListingUrl } from './native-update-link';
 
 export function NativeAppUpdateRequiredDialog(props: {
   open: boolean;
@@ -11,6 +11,7 @@ export function NativeAppUpdateRequiredDialog(props: {
   onRestart?: () => void;
 }) {
   const platform = getNativeMobilePlatform();
+  const inStore = platform !== undefined && !!storeListingUrl(platform);
   const [linkFailed, setLinkFailed] = createSignal(false);
   const [opening, setOpening] = createSignal(false);
   async function openStore() {
@@ -42,16 +43,19 @@ export function NativeAppUpdateRequiredDialog(props: {
               {props.description ?? description}
             </Dialog.Description>
           </div>
-          <p class="text-sm text-ink-extra-muted">
-            If the store is unavailable, close this dialog and try again later.
-          </p>
+          <Show when={inStore}>
+            <p class="text-sm text-ink-extra-muted">
+              If the store is unavailable, close this dialog and try again
+              later.
+            </p>
+          </Show>
           <Show when={linkFailed()}>
             <p role="alert" class="text-sm text-ink">
               Unable to open the store. Please try again later.
             </p>
           </Show>
           <div class="flex justify-end gap-2">
-            <Show when={platform}>
+            <Show when={inStore}>
               <Button
                 variant="secondary"
                 size="sm"

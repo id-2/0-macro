@@ -1,10 +1,12 @@
+import { OPEN } from '@core/constant/availability';
 import downloadRedirects from '@download-redirects';
 import { describe, expect, it } from 'vitest';
 import {
   DESKTOP_DOWNLOAD_URLS,
+  type DesktopPlatform,
   desktopInstallers,
   detectDesktopPlatform,
-  intelMacPublished,
+  publishedInstallers,
   readMacArchitecture,
 } from './desktop-downloads';
 
@@ -30,12 +32,18 @@ describe('DESKTOP_DOWNLOAD_URLS', () => {
   });
 });
 
-describe('intelMacPublished', () => {
-  it('offers Intel only once the website links to its installer', () => {
-    expect(intelMacPublished({ '/download/mac': 'a' })).toBe(false);
-    expect(
-      intelMacPublished({ '/download/mac': 'a', '/download/mac-intel': 'b' })
-    ).toBe(true);
+describe('publishedInstallers', () => {
+  it('offers only the installers the switch opens', () => {
+    expect(publishedInstallers([])).toEqual([]);
+    expect(publishedInstallers(['/download/linux', '/download/mac'])).toEqual([
+      'macos',
+      'linux',
+    ]);
+  });
+
+  it('reads only paths that name an installer', () => {
+    // A typo in the switch would silently keep an installer closed.
+    expect(publishedInstallers()).toHaveLength(OPEN.installers.length);
   });
 });
 
@@ -63,25 +71,46 @@ describe('readMacArchitecture', () => {
   });
 });
 
+const ALL: DesktopPlatform[] = ['macos', 'macos-intel', 'linux'];
+
 describe('desktopInstallers', () => {
-  it('offers one Mac installer until Intel is published', () => {
+  it('offers nothing that is not published', () => {
     expect(
-      desktopInstallers({ system: 'macos', architecture: 'x86', intel: false })
+      desktopInstallers({
+        system: 'macos',
+        architecture: 'x86',
+        published: ['macos', 'linux'],
+      })
     ).toEqual(['macos', 'linux']);
+    expect(
+      desktopInstallers({
+        system: 'linux',
+        architecture: undefined,
+        published: ['macos'],
+      })
+    ).toEqual(['macos']);
   });
 
   it('leads with the Mac architecture the browser reports, else Apple silicon', () => {
     expect(
-      desktopInstallers({ system: 'macos', architecture: 'x86', intel: true })
+      desktopInstallers({
+        system: 'macos',
+        architecture: 'x86',
+        published: ALL,
+      })
     ).toEqual(['macos-intel', 'macos', 'linux']);
     expect(
-      desktopInstallers({ system: 'macos', architecture: 'arm', intel: true })
+      desktopInstallers({
+        system: 'macos',
+        architecture: 'arm',
+        published: ALL,
+      })
     ).toEqual(['macos', 'macos-intel', 'linux']);
     expect(
       desktopInstallers({
         system: undefined,
         architecture: undefined,
-        intel: true,
+        published: ALL,
       })
     ).toEqual(['macos', 'macos-intel', 'linux']);
   });
@@ -91,7 +120,7 @@ describe('desktopInstallers', () => {
       desktopInstallers({
         system: 'linux',
         architecture: undefined,
-        intel: true,
+        published: ALL,
       })
     ).toEqual(['linux', 'macos', 'macos-intel']);
   });

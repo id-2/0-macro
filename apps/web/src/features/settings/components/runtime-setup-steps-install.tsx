@@ -1,14 +1,31 @@
 import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
+import { OPEN } from '@core/constant/availability';
 import ArrowUpRightIcon from '@icon/system/regular/arrow-up-right.svg';
 import CaretDownIcon from '@icon/system/regular/caret-down.svg';
 import CopyIcon from '@icon/system/regular/copy.svg';
 import SparkleIcon from '@icon/system/regular/sparkle.svg';
-import { Button, CopyButton, cn, type TabOption, Tabs, TextField } from '@ui';
-import { createMemo, createSignal, createUniqueId, type JSX } from 'solid-js';
+import {
+  Badge,
+  Button,
+  CopyButton,
+  cn,
+  type TabOption,
+  Tabs,
+  TextField,
+} from '@ui';
+import {
+  createMemo,
+  createSignal,
+  createUniqueId,
+  type JSX,
+  Show,
+} from 'solid-js';
 import {
   buildRuntimeSetupPrompt,
   detectSetupTargetOs,
+  MACROD_INSTALL_PS1_URL,
+  MACROD_INSTALL_SH_URL,
   resolveInstallMethod,
   type SetupInstallMethod,
   type SetupTargetOs,
@@ -65,9 +82,6 @@ export function SetupField(props: { class?: string; children: JSX.Element }) {
     </div>
   );
 }
-
-const INSTALL_SCRIPT_BASE =
-  'https://github.com/rox-one/rox/releases/latest/download';
 
 const OS_OPTIONS: readonly TabOption<SetupTargetOs>[] = [
   { value: 'macos', label: 'macOS' },
@@ -273,10 +287,60 @@ function AgentSetupPromptCard() {
 }
 
 /**
- * Agent-driven "Copy prompt" card paired with the manual installation steps
- * surrounding the live pairing-code form.
+ * Before roxd has a public release: no command to run, and the pairing form
+ * for a machine that already runs it.
  */
-export function InstallSteps(props: { children: JSX.Element }) {
+function InstallComingSoon(props: { children: JSX.Element }) {
+  return (
+    <div class="flex min-w-0 flex-col gap-6">
+      <section class="flex flex-col gap-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="text-sm font-medium text-ink">
+            {t('settingsMachines.installRoxd')}
+          </h2>
+          <Badge variant="secondary" size="sm">
+            {t('common.comingSoon')}
+          </Badge>
+        </div>
+        <p class="text-sm leading-relaxed text-ink-muted">
+          {t('settingsMachines.installSoon')}
+        </p>
+      </section>
+      <section class="flex flex-col gap-3">
+        <div class="flex flex-col gap-1">
+          <h2 class="text-sm font-medium text-ink">
+            {t('settingsMachines.alreadyRunsRoxd')}
+          </h2>
+          <p class="text-sm leading-relaxed text-ink-muted">
+            {t('settingsMachines.enterCodeHelp')}
+          </p>
+        </div>
+        {props.children}
+      </section>
+    </div>
+  );
+}
+
+/**
+ * Agent-driven "Copy prompt" card paired with the manual installation steps
+ * surrounding the live pairing-code form, once roxd can be installed.
+ */
+export function InstallSteps(props: {
+  /** Whether roxd has a release; the shared switch by default. */
+  released?: boolean;
+  children: JSX.Element;
+}) {
+  return (
+    <Show
+      when={props.released ?? OPEN.roxd}
+      fallback={<InstallComingSoon>{props.children}</InstallComingSoon>}
+    >
+      <InstallGuide>{props.children}</InstallGuide>
+    </Show>
+  );
+}
+
+function InstallGuide(props: { children: JSX.Element }) {
   return (
     <div class="flex min-w-0 flex-col gap-6">
       <AgentSetupPromptCard />
@@ -292,12 +356,12 @@ export function InstallSteps(props: { children: JSX.Element }) {
           <p>{t('settingsMachines.installUnix')}</p>
           <SetupCommand
             prompt="$"
-            command={`curl -fsSL ${INSTALL_SCRIPT_BASE}/macrod-install.sh | sh`}
+            command={`curl -fsSL ${MACROD_INSTALL_SH_URL} | sh`}
           />
           <p>{t('settingsMachines.installWindows')}</p>
           <SetupCommand
             prompt=">"
-            command={`irm ${INSTALL_SCRIPT_BASE}/macrod-install.ps1 | iex`}
+            command={`irm ${MACROD_INSTALL_PS1_URL} | iex`}
           />
           <p>{t('settingsMachines.updateRoxd')}</p>
         </SetupStep>

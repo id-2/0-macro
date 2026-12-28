@@ -80,6 +80,7 @@ export default {
   loading: 'Loading…',
   // Spoken to screen readers when a copy control's check appears.
   copied: 'Copied',
+  comingSoon: 'Coming soon',
   loadingConversation: 'Loading conversation',
   loadingPeople: 'Loading people',
   peopleUnavailable: "Couldn't load people",

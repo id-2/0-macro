@@ -7,7 +7,8 @@
     "./tests/kb/**/*",
     "../../crates/ai/sessions/agent_harness/core/sandbox_sizes.json",
     "../../packages/extension-sdk/src/generated/surfaces.json",
-    "../marketing/seo/download-redirects.json"
+    "../marketing/seo/download-redirects.json",
+    "../marketing/seo/availability.json"
   ],
   "exclude": [
     "./src/lib/core/**/*.spec.ts"
@@ -49,6 +50,9 @@
     "paths": {
       "@sandbox-sizes": [
         "../../crates/ai/sessions/agent_harness/core/sandbox_sizes.json"
+      ],
+      "@availability": [
+        "../marketing/seo/availability.json"
       ],
       "@download-redirects": [
         "../marketing/seo/download-redirects.json"

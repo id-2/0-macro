@@ -9,10 +9,15 @@ import { Agent } from './Agent';
 import { SettingsPage } from './primitives';
 
 vi.mock('@core/component/AI/component/McpSetupCards', () => ({
-  McpSetupCards: () => null,
+  McpSetupCards: () => <div>setup cards</div>,
 }));
+const open = vi.hoisted(() => ({ mcp: false }));
+vi.mock('@core/constant/availability', () => ({ OPEN: open }));
 
-afterEach(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
+afterEach(() => {
+  open.mcp = false;
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 describe('Agent settings', () => {
   it('shows the MCP server page in Russian when Russian is selected', () => {
@@ -30,6 +35,19 @@ describe('Agent settings', () => {
     expect(
       screen.getByRole('heading', { name: 'Подключение клиента' })
     ).not.toBeNull();
+  });
+
+  it('gives an address to connect to only once the server is open', () => {
+    setInterfaceLanguage('ru');
+    const closed = render(() => <Agent />);
+    expect(screen.getByText('Скоро')).not.toBeNull();
+    expect(screen.queryByText('setup cards')).toBeNull();
+    closed.unmount();
+
+    open.mcp = true;
+    render(() => <Agent />);
+    expect(screen.queryByText('Скоро')).toBeNull();
+    expect(screen.getByText('setup cards')).not.toBeNull();
   });
 
   it('localizes the default back action in Russian', () => {
