@@ -173,7 +173,7 @@ check *ARGS:
       echo "── PII scanner tests"
       ( \cd tooling/pii && python3 -m unittest test_scan.py ) || fail=1
     fi
-    if grep -q '^tooling/rox-automation/' <<<"$changed"; then
+    if grep -q '^tooling/rox-automation/' <<<"$touched"; then
       echo "── release automation tests"
       just tooling/rox-automation/test || fail=1
     fi
