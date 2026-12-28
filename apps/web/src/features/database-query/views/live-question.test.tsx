@@ -1,3 +1,4 @@
+import '@app/lib/i18n/vitest.setup';
 import { showDatabaseSql } from '@core/constant/featureFlags';
 import { Dialog } from '@kobalte/core/dialog';
 import { fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
