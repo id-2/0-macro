@@ -282,6 +282,8 @@ filesystem sandbox; the build user must not have access to production secrets.
 The build runs a frozen filtered Bun install, all ten Wasm recipes sequentially,
 then the canonical `just bundle development` with the configured local backend
 origin and `VITE_LOCAL_STACK`, `VITE_LOCAL_SERVERS`, and `VITE_LOCAL_ONLY` flags.
+`VITE_AI_EDITING_WORKER_URL=/ai-editing` keeps AI document edits on the same
+origin; without it the web client calls a worker outside the deployment.
 This self-hosted mode deliberately differs from the upstream SaaS build.
 The package recipe produces the hashed cache JavaScript, Wasm, and compressed
 sidecar together; do not copy a separate legacy Wasm directory over it. The

@@ -2491,6 +2491,16 @@ class FrontendBuildTests(unittest.TestCase):
         self.logs = self.root / "logs"
         self.logs.mkdir()
 
+    def test_site_sends_text_edits_to_its_own_origin(self):
+        directory = "/nix/store/" + "a" * 32 + "-tools/bin"
+        with patch.object(Path, "is_dir", return_value=True), patch.object(
+                frontend_build.shutil, "which", side_effect=lambda name, path: f"{directory}/{name}"):
+            env, _ = frontend_build._build_environment(
+                {"variables": {"PATH": {"value": directory}}}, {}, self.root, "a" * 40, "https://app.example.com")
+        # Unset, the web client falls back to a worker outside this deployment.
+        self.assertEqual(env["VITE_AI_EDITING_WORKER_URL"], "/ai-editing")
+        self.assertEqual(env["VITE_LOCAL_BACKEND_ORIGIN"], "https://app.example.com")
+
     def test_real_child_exit_and_environment_isolation(self):
         phases = []
         base = frontend_build._base_environment(self.root)
