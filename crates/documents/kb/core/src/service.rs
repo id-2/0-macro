@@ -3,6 +3,8 @@
 #[cfg(test)]
 mod test;
 
+use std::sync::Arc;
+
 use uuid::Uuid;
 
 use super::{
@@ -20,7 +22,10 @@ use super::{
         UpdateKbSmartGroupCommand, UpdateKbSmartRuleCommand, kb_blob_key, parse_kb_record_id,
         resolve_smart_rule_interval,
     },
-    ports::{KbBlobStore, KbEmbedder, KbRepository, KbRoutineRunner, KbService},
+    ports::{
+        KbBlobStore, KbEmbedder, KbFolderCreated, KbFolderEvents, KbRepository, KbRoutineRunner,
+        KbService,
+    },
 };
 
 /// Domain service orchestrating Knowledge Base validation, extraction, blob deduplication,
@@ -31,6 +36,7 @@ pub struct KbServiceImpl<R, B, E, X> {
     blob_store: B,
     embedder: E,
     routine_runner: X,
+    folder_events: Option<Arc<dyn KbFolderEvents>>,
 }
 
 #[cfg(any(test, feature = "testing"))]
@@ -50,6 +56,7 @@ impl<R>
             blob_store: crate::ports::InMemoryKbBlobStore::new(),
             embedder: crate::ports::NoopKbEmbedder,
             routine_runner: crate::ports::InMemoryKbRoutineRunner::default(),
+            folder_events: None,
         }
     }
 }
@@ -63,7 +70,36 @@ impl<R, B, E, X> KbServiceImpl<R, B, E, X> {
             blob_store,
             embedder,
             routine_runner,
+            folder_events: None,
         }
+    }
+
+    /// Announce created folders through the host's shared broker.
+    pub fn with_folder_events(mut self, events: Arc<dyn KbFolderEvents>) -> Self {
+        self.folder_events = Some(events);
+        self
+    }
+
+    fn announce_database_folder(&self, database: &KbDatabase) {
+        if let Some(events) = &self.folder_events {
+            events.folder_created(KbFolderCreated {
+                project_id: database.root_project_id.clone(),
+                owner_user_id: database.user_id.clone(),
+                name: database.name.clone(),
+                parent_project_id: None,
+                created_at: database.created_at,
+            });
+        }
+    }
+}
+
+impl<R: KbRepository, B, E, X> KbServiceImpl<R, B, E, X> {
+    /// Create the caller's Inbox if it is missing, and announce its folder.
+    async fn ensure_default_inbox(&self, user_id: &str) -> Result<(), KbError> {
+        if let Some(inbox) = self.repo.ensure_default_inbox(user_id).await? {
+            self.announce_database_folder(&inbox);
+        }
+        Ok(())
     }
 }
 
@@ -430,6 +466,7 @@ where
     X: KbRoutineRunner,
 {
     async fn bootstrap(&self, user_id: &str) -> Result<KbBootstrapResponse, KbError> {
+        self.ensure_default_inbox(user_id).await?;
         self.repo.bootstrap(user_id).await
     }
 
@@ -445,6 +482,7 @@ where
             database_id = %db.id,
             "created kb database"
         );
+        self.announce_database_folder(&db);
         Ok(db)
     }
 
@@ -461,6 +499,15 @@ where
             group_id = %group.project_id,
             "created kb group"
         );
+        if let Some(events) = &self.folder_events {
+            events.folder_created(KbFolderCreated {
+                project_id: group.project_id.clone(),
+                owner_user_id: user_id.to_owned(),
+                name: group.name.clone(),
+                parent_project_id: group.parent_project_id.clone(),
+                created_at: group.created_at,
+            });
+        }
         Ok(group)
     }
 
@@ -494,6 +541,9 @@ where
             cmd.embedding = try_embed(&self.embedder, &embed_input).await;
         }
 
+        if cmd.database_id.is_none() && cmd.group_id.is_none() {
+            self.ensure_default_inbox(user_id).await?;
+        }
         let mut summary = self.repo.create_record(user_id, &cmd, &extracted).await?;
 
         if self

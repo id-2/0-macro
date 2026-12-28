@@ -33,7 +33,7 @@ mod bots;
 mod test;
 
 use bots::BotVerdict;
-pub use bots::ProgramApprovals;
+pub use bots::{HeldBotCalls, ProgramApprovals};
 
 /// What the model hears when the gate itself could not decide.
 const UNDECIDED: &str = "This tool did not run: whether it may run in this turn could not be \

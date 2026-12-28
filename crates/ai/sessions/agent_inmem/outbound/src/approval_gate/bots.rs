@@ -3,16 +3,18 @@
 use std::pin::Pin;
 use std::sync::Arc;
 
-use agent_egress_core::approval::{InProcessCall, OwnerApprovals, ROX_SERVER_SLUG};
+use agent_egress_core::approval::{InProcessCall, ROX_SERVER_SLUG, ToolApprovalService};
 use agent_egress_core::ports::{ToolApprovalAnnouncer, ToolApprovalSignals, ToolApprovalStore};
 use agent_runtime_protocol_core::tool_approval::ToolApprovalStatus;
 use agent_session_core::model::{AgentSessionId, PrompterKind, TurnPrompter};
 use agent_session_core::ports::AgentSessionRepo;
 use ai_toolset::action_policy::Action;
+use async_trait::async_trait;
 use bots_core::action_modes::{
-    BotActions, HeldAnswer, Origin, Permit, Review, models::ActionRequest,
+    BotActions, HeldAnswer, Origin, Permit, Review, models::ActionRequest, ports::HeldCalls,
 };
 use chrono::{DateTime, Utc};
+use rootcause::Report;
 use rox_user_id::user_id::RoxUserIdStr;
 
 use super::{BotGate, NO_TURN, OwnerApprovalGate, TURN_ENDED};
@@ -71,15 +73,61 @@ fn heard(status: ToolApprovalStatus) -> HeldAnswer {
     }
 }
 
+fn told(answer: HeldAnswer) -> ToolApprovalStatus {
+    match answer {
+        HeldAnswer::Approved => ToolApprovalStatus::Approved,
+        HeldAnswer::Denied => ToolApprovalStatus::Denied,
+        HeldAnswer::Withdrawn => ToolApprovalStatus::Cancelled,
+        HeldAnswer::Unanswered => ToolApprovalStatus::Expired,
+    }
+}
+
+/// [`HeldCalls`] over the approvals that personal bots' calls wait in, so an
+/// answer given where the owner reads the request lets the turn go on.
+pub struct HeldBotCalls<Store, Signals, Announcer>(
+    pub Arc<ToolApprovalService<Store, Signals, Announcer>>,
+);
+
+#[async_trait]
+impl<Store, Signals, Announcer> HeldCalls for HeldBotCalls<Store, Signals, Announcer>
+where
+    Store: ToolApprovalStore,
+    Signals: ToolApprovalSignals,
+    Announcer: ToolApprovalAnnouncer,
+{
+    async fn answer(
+        &self,
+        request: &ActionRequest,
+        approved: bool,
+        by: &RoxUserIdStr<'static>,
+    ) -> Result<(), Report> {
+        let status = if approved {
+            ToolApprovalStatus::Approved
+        } else {
+            ToolApprovalStatus::Denied
+        };
+        self.0
+            .answer_question(
+                AgentSessionId::new_from_uuid(request.session_id),
+                request.id,
+                status,
+                by,
+            )
+            .await
+            .map_err(|error| rootcause::report!(error).into_dynamic())
+    }
+}
+
 impl<Store, Signals, Announcer> BotGate<Store, Signals, Announcer>
 where
     Store: ToolApprovalStore,
     Signals: ToolApprovalSignals,
     Announcer: ToolApprovalAnnouncer,
 {
-    /// Show the owner `request` as a held call and wait for their answer. The
-    /// bot asks, not whoever started the turn, so it can't be approved for
-    /// good: that is what modes and grants are for.
+    /// Show the owner `request` as a held call and wait for their answer, to
+    /// the card or to the request itself ([`HeldBotCalls`]). The bot asks, not
+    /// whoever started the turn, so it can't be approved for good: that is
+    /// what modes and grants are for.
     async fn hold(
         &self,
         request: &ActionRequest,
@@ -92,22 +140,27 @@ where
         let mut guard = WithdrawOnDrop {
             waiting: Some((Arc::clone(&self.actions), request.clone())),
         };
+        let call = InProcessCall {
+            session: AgentSessionId::new_from_uuid(session),
+            owner,
+            prompter: TurnPrompter {
+                kind: PrompterKind::System,
+                action_id: turn.action_id,
+                user: None,
+                client: None,
+            },
+            server_slug: ROX_SERVER_SLUG.to_owned(),
+            server_name: "Rox".to_owned(),
+            tool_name,
+            arguments: request.content.clone(),
+        };
+        let answered = || async {
+            let answer = self.actions.answer_to(request).await?;
+            anyhow::Ok(answer.map(told))
+        };
         let status = self
             .approvals
-            .hold_in_process(InProcessCall {
-                session: AgentSessionId::new_from_uuid(session),
-                owner,
-                prompter: TurnPrompter {
-                    kind: PrompterKind::System,
-                    action_id: turn.action_id,
-                    user: None,
-                    client: None,
-                },
-                server_slug: ROX_SERVER_SLUG.to_owned(),
-                server_name: "Rox".to_owned(),
-                tool_name,
-                arguments: request.content.clone(),
-            })
+            .hold_question(call, request.id, answered)
             .await?;
         guard.waiting = None;
         self.actions.set_waiting(session, false).await?;
