@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import {
   ModelRow,
   type ModelRowProps,
@@ -96,7 +97,7 @@ function EffortModelSubmenu(
         <CaretRight class="size-3 shrink-0 text-ink-muted" />
       </Dropdown.SubTrigger>
       <Dropdown.SubContent
-        aria-label={`Effort for ${props.option.label}`}
+        aria-label={t('agentSession.effortFor', { model: props.option.label })}
         class="w-48 max-w-[calc(100vw-1rem)] max-h-[var(--kb-popper-content-available-height)] overflow-y-auto overscroll-contain"
         onPointerDown={(event: PointerEvent) => event.stopPropagation()}
         onMouseDown={(event: MouseEvent) => event.stopPropagation()}
@@ -108,9 +109,11 @@ function EffortModelSubmenu(
               class="whitespace-normal wrap-anywhere"
               onSelect={props.onSelect}
             >
-              Use {props.option.label}
+              {t('agentSession.useModel', { model: props.option.label })}
             </Dropdown.Item>
-            <Dropdown.GroupLabel>Reasoning effort</Dropdown.GroupLabel>
+            <Dropdown.GroupLabel>
+              {t('agentSession.reasoningEffort')}
+            </Dropdown.GroupLabel>
             <Show
               when={effort()}
               fallback={
@@ -118,7 +121,7 @@ function EffortModelSubmenu(
                   when={!query.isFetching}
                   fallback={
                     <Skeleton.Root
-                      label="Loading effort options"
+                      label={t('agentSession.loadingEfforts')}
                       class="flex flex-col"
                     >
                       <For each={[72, 96, 64]}>
@@ -134,8 +137,8 @@ function EffortModelSubmenu(
                   <div role="status" class="px-2 py-2 text-xs text-ink-muted">
                     {query.isError
                       ? (providerCredentialRejectedMessage(query.error) ??
-                        'Effort options unavailable.')
-                      : 'No effort options for this model.'}
+                        t('agentSession.effortsUnavailable'))
+                      : t('agentSession.noEfforts')}
                   </div>
                 </Show>
               }

@@ -8,6 +8,7 @@ import {
   type DatabaseQueryDisplayMode,
   parseDatabaseQueryChart,
 } from '@rox-one/lexical-core/nodes/databaseQueryData';
+import { match } from 'ts-pattern';
 import {
   type ReferenceNames,
   resultCell,
@@ -50,7 +51,13 @@ export type QueryChartData = {
 };
 
 export function chartModeLabel(mode: DatabaseQueryChartMode): string {
-  return `${mode[0].toUpperCase()}${mode.slice(1)} chart`;
+  return match(mode)
+    .with('bar', () => t('databaseAnswers.barChart'))
+    .with('line', () => t('databaseAnswers.lineChart'))
+    .with('pie', () => t('databaseAnswers.pieChart'))
+    .with('area', () => t('databaseAnswers.areaChart'))
+    .with('scatter', () => t('databaseAnswers.scatterChart'))
+    .exhaustive();
 }
 
 const columnLabel = (name: string) => name.replaceAll('_', ' ');

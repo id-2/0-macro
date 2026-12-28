@@ -200,7 +200,13 @@ async function bootFixtureInner() {
   const root = document.getElementById('root');
   if (!root) throw new Error('Missing fixture root');
 
-  Object.assign(storageServiceClient.kb, createFakeKbApi());
+  const boards = new URLSearchParams(window.location.search).has('boards')
+    ? await import('./boards')
+    : undefined;
+  Object.assign(
+    storageServiceClient.kb,
+    createFakeKbApi({ quoteCard: !!boards })
+  );
 
   // Record clipboard writes reliably in headless Chromium without failing on non-configurable globals.
   try {
@@ -283,10 +289,25 @@ async function bootFixtureInner() {
   const Fixture = () => (
     <QueryClientProvider client={queryClient}>
       <UserContextProvider>
-        <div class="relative h-dvh w-screen overflow-hidden bg-surface text-ink">
-          <Show when={viewMount()} keyed>
-            {(state) => <KbView initial={state.initial} />}
-          </Show>
+        <div class="relative flex h-dvh w-screen overflow-hidden bg-surface text-ink">
+          <div class="h-full min-w-0 flex-1">
+            <Show when={viewMount()} keyed>
+              {(state) => (
+                <KbView
+                  initial={state.initial}
+                  documentActions={
+                    boards && {
+                      open: ({ id }) => {
+                        document.body.dataset.opened = id;
+                      },
+                      addToBoard: boards.addToTargetBoard,
+                    }
+                  }
+                />
+              )}
+            </Show>
+          </div>
+          <Show when={boards}>{(fixture) => fixture().BoardsFixture()}</Show>
           <KbCmdKHarness onNavigatePath={navigatePath} />
           <FloatRegionHost />
           <ToastRegion />

@@ -1,5 +1,6 @@
 import { setImmediate } from 'node:timers/promises';
-import { describe, expect, it } from 'vitest';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { parseDatabaseCsv } from '../../database/core/csv';
 import type { DatabaseViewColumn } from '../../database/core/database-view';
 import { isValidE164PhoneNumber } from './phone';
@@ -9,6 +10,8 @@ import {
   pipelineImportSummary,
   planPipelineImport,
 } from './pipeline-csv';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const columns: DatabaseViewColumn[] = [
   {

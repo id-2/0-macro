@@ -574,6 +574,15 @@ pub struct KbSmartRuleRunResult {
     pub failed_routine_ids: Vec<Uuid>,
 }
 
+/// What a Smart Rule run did to the records of its database.
+#[derive(Debug)]
+pub struct KbSmartRuleRun {
+    /// Records it matched and changed. They keep their changes when it failed.
+    pub result: KbSmartRuleRunResult,
+    /// Why some records were not handled.
+    pub error: Option<KbError>,
+}
+
 /// Rules an `on_import` or `on_tag` trigger evaluated against one record.
 #[derive(Debug, Clone, Default)]
 pub struct KbTriggeredSmartRules {
@@ -1030,6 +1039,10 @@ pub struct KbSearchQuery {
     /// Optional normalized file extension filters.
     #[serde(default)]
     pub file_types: Vec<String>,
+    /// `true` finds only quote cards, the records saved from a document's block;
+    /// `false` leaves them out.
+    #[serde(default)]
+    pub quotes: Option<bool>,
     /// Optional case-insensitive tag name filters.
     #[serde(default)]
     pub tag_names: Vec<String>,

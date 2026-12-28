@@ -534,7 +534,10 @@ impl PgMessageRepository {
         let mut result = sqlx::query_scalar!(
             r#"UPDATE comms_message_threads t SET resolved = COALESCE($2, resolved), updated_at = now(),
                    deleted_at = CASE WHEN $3 THEN now() ELSE deleted_at END,
-                   anchor = CASE WHEN $4 OR ($3 AND anchor->>'type' <> 'markdown') THEN NULL ELSE anchor END
+                   anchor = CASE WHEN $4 OR ($3 AND anchor->>'type' <> 'markdown') THEN NULL ELSE anchor END,
+                   detached_text = CASE WHEN $3 THEN NULL
+                       WHEN $4 AND anchor->>'type' = 'markdown' THEN COALESCE(anchor->>'marked_text', '')
+                       ELSE detached_text END
                WHERE root_id = $1 RETURNING to_jsonb(t) AS "state!: Json<ThreadState>""#,
             root_id, patch.resolved, delete, patch.detach_anchor,
         ).fetch_one(&mut **tx).await.map_err(database_error)?;
@@ -998,7 +1001,7 @@ impl MessageRepository for PgMessageRepository {
                    UPDATE migrated_comment_thread_id SET document_id = $2 WHERE root_id = $1
                )
                UPDATE comms_message_threads t
-               SET parent_entity_id = $2, anchor = $3, updated_at = now()
+               SET parent_entity_id = $2, anchor = $3, detached_text = NULL, updated_at = now()
                WHERE root_id = $1 RETURNING to_jsonb(t) AS "state!: Json<ThreadState>""#,
             root,
             to.entity_id(),

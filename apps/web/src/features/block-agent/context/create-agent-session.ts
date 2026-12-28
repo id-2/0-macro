@@ -1,4 +1,5 @@
 import { isPersonalBotSession } from '@app/features/agents-view/core/agent-kind';
+import { t } from '@app/lib/i18n';
 import { trackDesktopPlan } from '@app/lib/tauri/desktop-activity-plans';
 import { useFlow, usePending } from '@app/observability/flow';
 import { createCompanyLogoCompletions } from '../state/company-logo-completions';
@@ -475,7 +476,7 @@ export function createAgentSession(
     },
     selectModel: async (model, effort) => {
       const current = live();
-      if (!current) throw new Error('The agent session is not ready.');
+      if (!current) throw new Error(t('agentSession.notReady'));
       await configureSessionModel(
         {
           id: current.id,

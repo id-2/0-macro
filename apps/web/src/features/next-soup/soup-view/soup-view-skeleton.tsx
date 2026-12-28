@@ -1,4 +1,5 @@
 import { ViewSkeleton } from '@app/components/view-shell/ViewSkeleton';
+import { t } from '@app/lib/i18n';
 import { SoupListSkeleton } from './soup-list-skeleton';
 
 /** A soup view while its code loads: its header and soup rows, no aside. */
@@ -13,16 +14,21 @@ export function SoupViewSkeleton(props: {
         controls={[1, 1]}
         searchPlaceholder={props.searchPlaceholder}
       >
-        <SoupListSkeleton label={`Loading ${props.title}`} />
+        <SoupListSkeleton label={t('common.loading')} />
       </ViewSkeleton.Main>
     </ViewSkeleton.Root>
   );
 }
 
 export function RecentViewSkeleton() {
-  return <SoupViewSkeleton title="Recent" />;
+  return <SoupViewSkeleton title={t('viewMenus.recent')} />;
 }
 
 export function SearchViewSkeleton() {
-  return <SoupViewSkeleton title="Search" searchPlaceholder="Search" />;
+  return (
+    <SoupViewSkeleton
+      title={t('common.search')}
+      searchPlaceholder={t('common.search')}
+    />
+  );
 }

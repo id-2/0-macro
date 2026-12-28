@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import {
   instantAtWallClock,
   localWallClock,
@@ -65,10 +66,12 @@ export function readReminderPhrase(
     // after it is the alternative.
     const notes = [
       reading.assumed.meridiem && !options.length
-        ? `${date.getHours() < 12 ? 'AM' : 'PM'} assumed`
+        ? t('emailReminder.meridiemAssumed', {
+            meridiem: date.getHours() < 12 ? 'AM' : 'PM',
+          })
         : undefined,
-      reading.assumed.year ? 'year assumed' : undefined,
-      reading.assumed.time ? 'default time' : undefined,
+      reading.assumed.year ? t('emailReminder.yearAssumed') : undefined,
+      reading.assumed.time ? t('emailReminder.defaultTime') : undefined,
     ].filter((note) => note !== undefined);
     options.push({
       id: `phrase-${date.getTime()}`,
@@ -82,9 +85,7 @@ export function readReminderPhrase(
   const skipped = guess.start.kind === 'at' && !instantOf(guess.start, now);
   return {
     kind: 'unread',
-    reason: skipped
-      ? 'Daylight saving time skips that time.'
-      : 'That time has passed.',
+    reason: skipped ? t('emailReminder.dstSkipped') : t('emailReminder.passed'),
   };
 }
 
@@ -103,17 +104,14 @@ function instantOf(moment: NaturalTimeMoment, now: Date): Date | undefined {
 
 function unreadReason(error: NaturalTimeError): string {
   return match(error)
-    .with(
-      'unrecognized',
-      () => 'Couldn’t read that as a time. Try in 2 hours or next friday at 3.'
-    )
-    .with('repeating', () => 'Repeating reminders aren’t supported.')
-    .with('conflict', () => 'That names two dates or times. Use one.')
-    .with('invalidDate', () => 'There’s no such date.')
-    .with('invalidTime', () => 'There’s no such time.')
-    .with('weekdayMismatch', () => 'That weekday doesn’t fall on that date.')
-    .with('durationWithoutTime', () => 'Add a start time to that length.')
-    .with('endBeforeStart', () => 'That range ends before it starts.')
-    .with('outOfRange', () => 'That date is too far away.')
+    .with('unrecognized', () => t('emailReminder.unread'))
+    .with('repeating', () => t('emailReminder.noRepeat'))
+    .with('conflict', () => t('emailReminder.twoDates'))
+    .with('invalidDate', () => t('emailReminder.noDate'))
+    .with('invalidTime', () => t('emailReminder.noTime'))
+    .with('weekdayMismatch', () => t('emailReminder.weekdayMismatch'))
+    .with('durationWithoutTime', () => t('emailReminder.needStart'))
+    .with('endBeforeStart', () => t('emailReminder.endBeforeStart'))
+    .with('outOfRange', () => t('emailReminder.tooFar'))
     .exhaustive();
 }

@@ -60,6 +60,7 @@ import type {
   GetNamesWithEmailRequestBody,
   GetProfilePicturesRequestBody,
   GetTeamAgentCostsParams,
+  GetTeamConsumptionParams,
   GetTeamInvitesParams,
   GetUserInfo,
   GetUserLinkExistsParams,
@@ -155,11 +156,13 @@ import type {
   TeamAgents,
   TeamBotLimitRefused,
   TeamBotLimits,
+  TeamConsumption,
   TeamInviteLinkResponse,
   TeamInviteLinkTeam,
   TeamInviteLinkTokenRequest,
   TeamInvitesResponse,
   TeamMember,
+  TeamUsage,
   TeamWithMembers,
   ToggleAutoJoinDomainResponse,
   ToggleNonAdminInvitesResponse,
@@ -6391,6 +6394,94 @@ export const completeTeamComputerSetup = async (
   } as completeTeamComputerSetupResponse;
 };
 
+export type getTeamConsumptionResponse200 = {
+  data: TeamConsumption;
+  status: 200;
+};
+
+export type getTeamConsumptionResponse400 = {
+  data: ErrorResponse;
+  status: 400;
+};
+
+export type getTeamConsumptionResponse401 = {
+  data: ErrorResponse;
+  status: 401;
+};
+
+export type getTeamConsumptionResponse403 = {
+  data: ErrorResponse;
+  status: 403;
+};
+
+export type getTeamConsumptionResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type getTeamConsumptionResponse503 = {
+  data: ErrorResponse;
+  status: 503;
+};
+
+export type getTeamConsumptionResponseSuccess =
+  getTeamConsumptionResponse200 & {
+    headers: Headers;
+  };
+export type getTeamConsumptionResponseError = (
+  | getTeamConsumptionResponse400
+  | getTeamConsumptionResponse401
+  | getTeamConsumptionResponse403
+  | getTeamConsumptionResponse500
+  | getTeamConsumptionResponse503
+) & {
+  headers: Headers;
+};
+
+export type getTeamConsumptionResponse =
+  | getTeamConsumptionResponseSuccess
+  | getTeamConsumptionResponseError;
+
+export const getGetTeamConsumptionUrl = (params: GetTeamConsumptionParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/team/consumption?${stringifiedParams}`
+    : `/team/consumption`;
+};
+
+/**
+ * @summary What each person on the caller's own team consumed, by day and by
+resource, with cost at model prices. Only the team's owner, signed in
+themselves, gets it: it names people and what was spent on each.
+ */
+export const getTeamConsumption = async (
+  params: GetTeamConsumptionParams,
+  options?: RequestInit
+): Promise<getTeamConsumptionResponse> => {
+  const res = await fetch(getGetTeamConsumptionUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getTeamConsumptionResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getTeamConsumptionResponse;
+};
+
 export type patchTeamCrmSettingsResponse200 = {
   data: PatchTeamCrmSettingsResponse;
   status: 200;
@@ -6541,10 +6632,6 @@ export const sendTeamDomainNotice = async (
   } as sendTeamDomainNoticeResponse;
 };
 
-/**
- * @summary Set the Home layout that members of the caller's team start with. Members
-who saved their own keep it. Requires a team Admin or Owner.
- */
 export type putTeamHomeLayoutResponse200 = {
   data: HomeLayout;
   status: 200;
@@ -6584,15 +6671,17 @@ export const getPutTeamHomeLayoutUrl = () => {
   return `/team/home-layout`;
 };
 
+/**
+ * @summary Set the Home layout that members of the caller's team start with. Members
+who saved their own keep it. Requires a team Admin or Owner.
+ */
 export const putTeamHomeLayout = async (
   homeLayout: HomeLayout,
   options?: RequestInit
 ): Promise<putTeamHomeLayoutResponse> => {
   const res = await fetch(getPutTeamHomeLayoutUrl(), {
     ...options,
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(homeLayout),
+    ...jsonRequestOptions('PUT', homeLayout, options?.headers),
   });
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
@@ -6605,9 +6694,6 @@ export const putTeamHomeLayout = async (
   } as putTeamHomeLayoutResponse;
 };
 
-/**
- * @summary Drop the team's default Home layout. Requires a team Admin or Owner.
- */
 export type deleteTeamHomeLayoutResponse204 = {
   data: void;
   status: 204;
@@ -6642,6 +6728,9 @@ export const getDeleteTeamHomeLayoutUrl = () => {
   return `/team/home-layout`;
 };
 
+/**
+ * @summary Drop the team's default Home layout. Requires a team Admin or Owner.
+ */
 export const deleteTeamHomeLayout = async (
   options?: RequestInit
 ): Promise<deleteTeamHomeLayoutResponse> => {
@@ -6654,7 +6743,7 @@ export const deleteTeamHomeLayout = async (
 
   const data: deleteTeamHomeLayoutResponse['data'] = body
     ? JSON.parse(body)
-    : {};
+    : undefined;
   return {
     data,
     status: res.status,
@@ -6662,9 +6751,6 @@ export const deleteTeamHomeLayout = async (
   } as deleteTeamHomeLayoutResponse;
 };
 
-/**
- * @summary Invites a user to a team.
- */
 export type inviteToTeamResponse201 = {
   data: void;
   status: 201;
@@ -7842,6 +7928,67 @@ export const clearTeamRuntimePresets = async (
     status: res.status,
     headers: res.headers,
   } as clearTeamRuntimePresetsResponse;
+};
+
+export type getTeamUsageResponse200 = {
+  data: TeamUsage;
+  status: 200;
+};
+
+export type getTeamUsageResponse401 = {
+  data: ErrorResponse;
+  status: 401;
+};
+
+export type getTeamUsageResponse403 = {
+  data: ErrorResponse;
+  status: 403;
+};
+
+export type getTeamUsageResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type getTeamUsageResponseSuccess = getTeamUsageResponse200 & {
+  headers: Headers;
+};
+export type getTeamUsageResponseError = (
+  | getTeamUsageResponse401
+  | getTeamUsageResponse403
+  | getTeamUsageResponse500
+) & {
+  headers: Headers;
+};
+
+export type getTeamUsageResponse =
+  | getTeamUsageResponseSuccess
+  | getTeamUsageResponseError;
+
+export const getGetTeamUsageUrl = () => {
+  return `/team/usage`;
+};
+
+/**
+ * @summary What people on the caller's team used in the last 30 days. Admins and the
+owner get the whole team, other members only themselves.
+ */
+export const getTeamUsage = async (
+  options?: RequestInit
+): Promise<getTeamUsageResponse> => {
+  const res = await fetch(getGetTeamUsageUrl(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getTeamUsageResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getTeamUsageResponse;
 };
 
 export type getUserTeamsResponse200 = {
@@ -9789,10 +9936,6 @@ export const claimHandle = async (
   } as claimHandleResponse;
 };
 
-/**
- * @summary Every Home layout that can apply to the caller: their own, their team's
-default and the installation's.
- */
 export type getHomeLayoutsResponse200 = {
   data: ApplicableHomeLayouts;
   status: 200;
@@ -9826,6 +9969,10 @@ export const getGetHomeLayoutsUrl = () => {
   return `/user/home-layout`;
 };
 
+/**
+ * @summary Every Home layout that can apply to the caller: their own, their team's
+default and the installation's.
+ */
 export const getHomeLayouts = async (
   options?: RequestInit
 ): Promise<getHomeLayoutsResponse> => {
@@ -9844,9 +9991,6 @@ export const getHomeLayouts = async (
   } as getHomeLayoutsResponse;
 };
 
-/**
- * @summary Save the caller's own Home layout.
- */
 export type putPersonalHomeLayoutResponse200 = {
   data: HomeLayout;
   status: 200;
@@ -9887,15 +10031,16 @@ export const getPutPersonalHomeLayoutUrl = () => {
   return `/user/home-layout`;
 };
 
+/**
+ * @summary Save the caller's own Home layout.
+ */
 export const putPersonalHomeLayout = async (
   homeLayout: HomeLayout,
   options?: RequestInit
 ): Promise<putPersonalHomeLayoutResponse> => {
   const res = await fetch(getPutPersonalHomeLayoutUrl(), {
     ...options,
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(homeLayout),
+    ...jsonRequestOptions('PUT', homeLayout, options?.headers),
   });
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
@@ -9910,9 +10055,6 @@ export const putPersonalHomeLayout = async (
   } as putPersonalHomeLayoutResponse;
 };
 
-/**
- * @summary Drop the caller's own Home layout. One that is already gone succeeds.
- */
 export type deletePersonalHomeLayoutResponse204 = {
   data: void;
   status: 204;
@@ -9947,6 +10089,9 @@ export const getDeletePersonalHomeLayoutUrl = () => {
   return `/user/home-layout`;
 };
 
+/**
+ * @summary Drop the caller's own Home layout. One that is already gone succeeds.
+ */
 export const deletePersonalHomeLayout = async (
   options?: RequestInit
 ): Promise<deletePersonalHomeLayoutResponse> => {
@@ -9959,7 +10104,7 @@ export const deletePersonalHomeLayout = async (
 
   const data: deletePersonalHomeLayoutResponse['data'] = body
     ? JSON.parse(body)
-    : {};
+    : undefined;
   return {
     data,
     status: res.status,
@@ -9967,9 +10112,6 @@ export const deletePersonalHomeLayout = async (
   } as deletePersonalHomeLayoutResponse;
 };
 
-/**
- * @summary Get the caller's interface language.
- */
 export type getUserLanguageResponse200 = {
   data: UserLanguage;
   status: 200;

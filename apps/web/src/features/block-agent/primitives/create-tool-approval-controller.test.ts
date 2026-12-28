@@ -1,14 +1,17 @@
 /** @vitest-environment jsdom */
-
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { PendingInteraction } from '@service-agent-fold/generated/types';
 import type { SubagentRunSnapshot } from '@service-agent-harness/client';
 import { err, ok } from 'neverthrow';
 import { createRoot, createSignal } from 'solid-js';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   createToolApprovalController,
   type ToolApprovalSource,
 } from './create-tool-approval-controller';
+
+// These assert the English copy.
+beforeAll(() => setInterfaceLanguage('en'));
 
 const held = {
   kind: 'tool_approval',

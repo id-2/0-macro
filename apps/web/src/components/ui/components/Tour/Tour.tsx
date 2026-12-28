@@ -31,7 +31,12 @@ import {
 import { Portal } from 'solid-js/web';
 import { cn } from '../../utils/classname';
 import { Button, type ButtonProps } from '../Button';
-import { matchTourTarget, resolveTourTarget, type TourTarget } from './targets';
+import {
+  matchTourTarget,
+  resolveTourTarget,
+  type TourTarget,
+  trackTourTargets,
+} from './targets';
 
 type Targets = TourTarget | readonly TourTarget[];
 
@@ -136,6 +141,9 @@ function TourRoot<Step extends TourStep>(props: TourRootProps<Step>) {
   const current = () => props.steps[index()];
   const boundary = createMemo(() => {
     const element = root();
+    // Under Suspense the root is made before it is in the page, where it has
+    // no ancestors to find. Targets gain a size once the page shows.
+    trackTourTargets();
     return element ? (props.boundary?.(element) ?? undefined) : undefined;
   });
 
@@ -505,10 +513,23 @@ export type TourHintProps = ParentProps<{
   placement?: Placement;
 }>;
 
+/** The bottom-right corner of the tour's view, for a hint kept off its entry. */
+function cornerPoint(boundary: HTMLElement): VirtualElement {
+  return {
+    contextElement: boundary,
+    getBoundingClientRect() {
+      const rect = boundary.getBoundingClientRect();
+      return new DOMRect(rect.right - EDGE, rect.bottom - EDGE, 0, 0);
+    },
+  };
+}
+
 /**
  * A small floating note beside the entry while the step waits, saying what
  * to press. Unlike the card it doesn't cover the entry, so it can carry
- * controls such as skip or dismiss.
+ * controls such as skip or dismiss. An entry outside the tour's view has the
+ * view's own controls beside it, so the note rests in the view's corner and
+ * the beacon alone marks the entry.
  */
 function TourHint(props: TourHintProps) {
   const tour = useTour();
@@ -518,13 +539,16 @@ function TourHint(props: TourHintProps) {
     const element = hint();
     const entry = tour.entry();
     if (!element || !entry) return;
-    follow(entry, element, () => {
+    const boundary = tour.boundary();
+    const outside = boundary && !boundary.contains(entry);
+    const reference = outside ? cornerPoint(boundary) : entry;
+    follow(reference, element, () => {
       fireAndForget(
-        computePosition(entry, element, {
+        computePosition(reference, element, {
           strategy: 'fixed',
-          placement: props.placement ?? 'right',
+          placement: outside ? 'top-end' : (props.placement ?? 'right'),
           middleware: [
-            offset(12),
+            offset(outside ? 0 : 12),
             flip({ padding: EDGE, fallbackPlacements: ['bottom', 'top'] }),
             shift({ padding: EDGE }),
           ],

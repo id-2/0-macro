@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { Show } from 'solid-js';
 import { FoldedAnsiText } from './FoldedAnsiText';
 
@@ -10,7 +11,7 @@ export function FoldedTerminal(props: {
     <div class="flex flex-col gap-1">
       <Show when={props.exitCode != null && props.exitCode !== 0}>
         <span class="text-xs text-ink-disabled">
-          Exit code {props.exitCode}
+          {t('agentSession.exitCode', { code: props.exitCode ?? '' })}
         </span>
       </Show>
       <pre class="overflow-x-auto rounded bg-surface p-2 font-mono text-xs whitespace-pre-wrap text-ink-muted wrap-break-word">

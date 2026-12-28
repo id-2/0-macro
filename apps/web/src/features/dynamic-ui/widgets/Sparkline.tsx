@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { Card, cn } from '@ui';
 import { createMemo, Show } from 'solid-js';
 import type { WidgetOf } from '../view';
@@ -54,7 +55,7 @@ export function Sparkline(props: SparklineProps) {
         <svg
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
           role="img"
-          aria-label={props.label ?? 'Sparkline'}
+          aria-label={props.label ?? t('agentInteractions.sparkline')}
           class="h-10 w-36 shrink-0"
         >
           <polyline

@@ -4,6 +4,7 @@
  * before use; Always allow shows its wording as a tooltip.
  */
 
+import { t } from '@app/lib/i18n';
 import CaretDown from '@icon/system/regular/caret-down.svg';
 import { Button, Dropdown } from '@ui';
 import { For, Show } from 'solid-js';
@@ -59,14 +60,14 @@ export function PermissionOptions(props: PermissionOptionsProps) {
             disabled={props.disabled}
             onClick={() => props.onSelect(option().id)}
           >
-            Deny
+            {t('agentInteractions.deny')}
           </Button>
         )}
       </Show>
       <Show when={more().length > 0}>
         <Dropdown placement="top-end">
           <Dropdown.Trigger size="md" variant="ghost" disabled={props.disabled}>
-            More options
+            {t('agentInteractions.moreOptions')}
             <CaretDown class="size-3.5 touch:size-6 shrink-0 pointer-events-none" />
           </Dropdown.Trigger>
           <Dropdown.Content class="w-80 max-w-[calc(100vw-2rem)]">
@@ -102,7 +103,7 @@ export function PermissionOptions(props: PermissionOptionsProps) {
             disabled={props.disabled}
             onClick={() => props.onSelect(option().id)}
           >
-            Always allow
+            {t('agentInteractions.allowAlways')}
           </Button>
         )}
       </Show>
@@ -116,7 +117,7 @@ export function PermissionOptions(props: PermissionOptionsProps) {
             disabled={props.disabled}
             onClick={() => props.onSelect(option().id)}
           >
-            Allow once
+            {t('agentInteractions.allowOnce')}
           </Button>
         )}
       </Show>
@@ -126,9 +127,9 @@ export function PermissionOptions(props: PermissionOptionsProps) {
 
 function permissionOptionLabel(kind: PermissionOptionKind): string {
   return match(kind)
-    .with('allow_once', () => 'Allow once')
-    .with('allow_always', () => 'Always allow')
-    .with('reject_once', () => 'Deny')
-    .with('reject_always', () => 'Remember denial')
+    .with('allow_once', () => t('agentInteractions.allowOnce'))
+    .with('allow_always', () => t('agentInteractions.allowAlways'))
+    .with('reject_once', () => t('agentInteractions.deny'))
+    .with('reject_always', () => t('agentInteractions.denyAlways'))
     .exhaustive();
 }
