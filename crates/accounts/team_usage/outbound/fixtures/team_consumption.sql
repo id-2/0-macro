@@ -1,5 +1,5 @@
 INSERT INTO rox_user (id, username, email, stripe_customer_id)
-SELECT ('dddddddd-dddd-dddd-dddd-dddddddddd' || n)::uuid, name, name || '@test.com', 'cus_' || name
+SELECT ('dddddddd-dddd-dddd-dddd-dddddddddd' || n)::uuid, name, name || '@example.com', 'cus_' || name
 FROM unnest(ARRAY['owner', 'late', 'gone', 'before', 'unlinked', 'other']) WITH ORDINALITY
     AS person(name, ordinal)
 CROSS JOIN LATERAL (SELECT lpad(ordinal::text, 2, '0')) AS number(n);
@@ -14,13 +14,13 @@ SELECT ('0a' || substr(id::text, 3))::uuid, 'macro|' || email, id, TRUE
 FROM rox_user WHERE username <> 'unlinked';
 
 INSERT INTO team (id, name, owner_id) VALUES
-    ('00000000-0000-0000-0000-000000000007'::uuid, 'Team', 'macro|owner@test.com'),
-    ('00000000-0000-0000-0000-000000000008'::uuid, 'Other team', 'macro|other@test.com');
+    ('00000000-0000-0000-0000-000000000007'::uuid, 'Team', 'macro|owner@example.com'),
+    ('00000000-0000-0000-0000-000000000008'::uuid, 'Other team', 'macro|other@example.com');
 INSERT INTO team_user (user_id, team_id, team_role) VALUES
-    ('macro|owner@test.com', '00000000-0000-0000-0000-000000000007'::uuid, 'owner'),
-    ('macro|late@test.com', '00000000-0000-0000-0000-000000000007'::uuid, 'member'),
-    ('macro|unlinked@test.com', '00000000-0000-0000-0000-000000000007'::uuid, 'member'),
-    ('macro|other@test.com', '00000000-0000-0000-0000-000000000008'::uuid, 'owner')
+    ('macro|owner@example.com', '00000000-0000-0000-0000-000000000007'::uuid, 'owner'),
+    ('macro|late@example.com', '00000000-0000-0000-0000-000000000007'::uuid, 'member'),
+    ('macro|unlinked@example.com', '00000000-0000-0000-0000-000000000007'::uuid, 'member'),
+    ('macro|other@example.com', '00000000-0000-0000-0000-000000000008'::uuid, 'owner')
 ON CONFLICT DO NOTHING;
 
 -- Who was on the team when. The triggers wrote the moment this ran.
@@ -48,7 +48,7 @@ UPDATE storage_accounts SET used_bytes = 25, usage_complete = TRUE
 WHERE owner_id = '0adddddd-dddd-dddd-dddd-dddddddddd01'::uuid;
 
 INSERT INTO bots (id, kind, name, handle, created_by, owner_user_id) VALUES
-    ('0e000000-0000-0000-0000-000000000001'::uuid, 'owned', 'bot', 'bot', 'macro|owner@test.com', 'macro|owner@test.com');
+    ('0e000000-0000-0000-0000-000000000001'::uuid, 'owned', 'bot', 'bot', 'macro|owner@example.com', 'macro|owner@example.com');
 INSERT INTO agent_api_keys (bot_id, provider, key_prefix, key_ciphertext, encryption_version, kms_key_id) VALUES
     ('0e000000-0000-0000-0000-000000000001'::uuid, 'openai', 'sk-', '\x01'::bytea, 1, 'key');
 
@@ -56,7 +56,7 @@ INSERT INTO ai_usage (
     id, feature, user_id, model, input_tokens, output_tokens, cache_read_input_tokens,
     cache_write_input_tokens, audio_seconds, provider_credits, total, agent_api_key_id, created_at
 )
-SELECT gen_random_uuid(), feature, 'macro|' || name || '@test.com', model, input, output, cached,
+SELECT gen_random_uuid(), feature, 'macro|' || name || '@example.com', model, input, output, cached,
        written, audio, credits, total, own_key::uuid, at::timestamptz
 FROM (VALUES
     -- Both ends of December in UTC, and an instant outside each.

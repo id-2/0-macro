@@ -30,9 +30,9 @@ async fn lists_the_teams_people_without_agents_or_closed_accounts(
     assert_eq!(
         found,
         [
-            ("macro|never@test.com".to_string(), None),
+            ("macro|never@example.com".to_string(), None),
             (
-                "macro|seen@test.com".to_string(),
+                "macro|seen@example.com".to_string(),
                 Some("2026-12-01T10:00:00+00:00".to_string())
             ),
         ]

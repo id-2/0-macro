@@ -2,8 +2,8 @@ import type { TeamUsage } from '@service-auth/generated/schemas/teamUsage';
 import { describe, expect, it } from 'vitest';
 import { memberStats, presenceState } from './team-member-activity';
 
-const SAM = 'macro|sam@test.com';
-const ALEX = 'macro|alex@test.com';
+const SAM = 'macro|sam@example.com';
+const ALEX = 'macro|alex@example.com';
 
 const usage: TeamUsage = {
   since: '2026-12-01T12:00:00Z',

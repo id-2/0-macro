@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { teamUsageTotals, usageCountedSince } from './team-usage';
 
 const member = (usage: Partial<MemberUsage>): MemberUsage => ({
-  userId: 'macro|someone@test.com',
+  userId: 'macro|someone@example.com',
   inputTokens: 1,
   outputTokens: 2,
   cachedTokens: 3,

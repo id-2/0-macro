@@ -60,27 +60,33 @@ async fn counts_each_call_once_while_its_caller_was_on_the_team(
         members,
         [
             (
-                "macro|gone@test.com",
+                "macro|gone@example.com",
                 MemberSeat::Former,
                 november(20),
                 1,
                 NANO
             ),
             (
-                "macro|owner@test.com",
+                "macro|owner@example.com",
                 MemberSeat::Current,
                 november(1),
                 6,
                 938_500_000
             ),
             (
-                "macro|late@test.com",
+                "macro|late@example.com",
                 MemberSeat::Current,
                 Some(at(10, 8)),
                 1,
                 125_000_000
             ),
-            ("macro|unlinked@test.com", MemberSeat::Current, None, 0, 0),
+            (
+                "macro|unlinked@example.com",
+                MemberSeat::Current,
+                None,
+                0,
+                0
+            ),
         ]
     );
 
@@ -206,9 +212,9 @@ async fn a_period_lists_only_who_was_on_the_team_in_it(pool: Pool<Postgres>) -> 
     assert_eq!(
         ids(&first),
         [
-            "macro|gone@test.com",
-            "macro|owner@test.com",
-            "macro|unlinked@test.com"
+            "macro|gone@example.com",
+            "macro|owner@example.com",
+            "macro|unlinked@example.com"
         ]
     );
     assert_eq!(first.team, Default::default());
@@ -218,9 +224,9 @@ async fn a_period_lists_only_who_was_on_the_team_in_it(pool: Pool<Postgres>) -> 
     assert_eq!(
         ids(&last),
         [
-            "macro|late@test.com",
-            "macro|owner@test.com",
-            "macro|unlinked@test.com"
+            "macro|late@example.com",
+            "macro|owner@example.com",
+            "macro|unlinked@example.com"
         ]
     );
     Ok(())
@@ -244,7 +250,7 @@ async fn agrees_with_the_public_statistics(pool: Pool<Postgres>) -> anyhow::Resu
                    as "cost_usd!"
         FROM ai_usage a
         JOIN "User" u ON u.id = a.user_id
-        WHERE a.user_id = 'macro|owner@test.com' AND a.created_at >= $1 AND a.created_at < $2
+        WHERE a.user_id = 'macro|owner@example.com' AND a.created_at >= $1 AND a.created_at < $2
         "#,
         period.start(),
         period.end(),
@@ -256,7 +262,7 @@ async fn agrees_with_the_public_statistics(pool: Pool<Postgres>) -> anyhow::Resu
     let used = report
         .members
         .iter()
-        .find(|it| it.user_id.as_ref() == "macro|owner@test.com")
+        .find(|it| it.user_id.as_ref() == "macro|owner@example.com")
         .map(|it| it.used.total)
         .expect("the owner");
 

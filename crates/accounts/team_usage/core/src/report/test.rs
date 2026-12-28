@@ -52,9 +52,9 @@ fn days_resources_and_members_all_add_up_to_the_team() {
     let now = Utc.with_ymd_and_hms(2026, 12, 28, 9, 0, 0).unwrap();
     let period = ReportPeriod::new(day(12, 1), day(12, 31), now).expect("a period");
     let (a, b, stranger) = (
-        person("macro|a@test.com"),
-        person("macro|b@test.com"),
-        person("macro|c@test.com"),
+        person("macro|a@example.com"),
+        person("macro|b@example.com"),
+        person("macro|c@example.com"),
     );
     let on = |who: &RoxUserIdStr<'static>, date, used| ReportAmount {
         user_id: who.clone(),
