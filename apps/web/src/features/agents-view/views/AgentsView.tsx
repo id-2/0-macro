@@ -47,6 +47,7 @@ import {
   Switch,
 } from 'solid-js';
 import {
+  ROUTINE_RUNS_SEARCH,
   routineContent,
   routineIdFromContent,
 } from '../../routines/routine-navigation';
@@ -832,7 +833,13 @@ function AgentsWorkspace(props: AgentsViewProps) {
                                       { type: 'component', id: 'skills' },
                                       { referredFrom: 'agents' }
                                     ),
-                                  'open-logs': () => openPage('routines'),
+                                  'open-logs': () =>
+                                    layout.openWithSplit(routineContent(), {
+                                      handle: panel.handle,
+                                      activate: true,
+                                      referredFrom: 'agents',
+                                      search: ROUTINE_RUNS_SEARCH,
+                                    }),
                                 }}
                               />
                               <div class="body">

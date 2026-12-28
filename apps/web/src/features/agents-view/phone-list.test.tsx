@@ -374,7 +374,9 @@ describe('phone Agents list', () => {
     setRows([]);
     expect(screen.getByRole('searchbox')).toBe(search);
     fireEvent.keyDown(search, { key: 'Escape' });
-    expect(screen.getByRole('button', { name: 'Search conversations' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Search conversations' })
+    ).toBeTruthy();
   });
 
   it('keeps archive search available without local archived rows', () => {
@@ -423,7 +425,9 @@ describe('phone Agents list', () => {
   it('does not claim empty history or a total before pagination finishes', () => {
     render(() => <Harness archived hasNextPage />);
     expect(
-      screen.queryByText(/No Rox conversations match|Среди диалогов Rox совпадений нет/)
+      screen.queryByText(
+        /No Rox conversations match|Среди диалогов Rox совпадений нет/
+      )
     ).toBeNull();
     expect(screen.getByRole('button', { name: 'Load more' })).toBeTruthy();
     expect(

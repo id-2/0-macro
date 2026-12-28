@@ -1,11 +1,5 @@
 import { formatLocale, t } from '@app/lib/i18n';
 import CaretLeftIcon from '@icon/system/regular/caret-left.svg';
-import CheckIcon from '@icon/system/regular/check.svg';
-import CircleDashedIcon from '@icon/system/regular/circle-dashed.svg';
-import ClockIcon from '@icon/system/regular/clock.svg';
-import MinusIcon from '@icon/system/regular/minus.svg';
-import StopIcon from '@icon/system/regular/stop.svg';
-import XIcon from '@icon/system/regular/x.svg';
 import { Button, cn } from '@ui';
 import {
   type Accessor,
@@ -13,12 +7,11 @@ import {
   createSignal,
   For,
   type JSX,
-  Match,
   Show,
   Suspense,
-  Switch,
 } from 'solid-js';
-import { outcomeLabel, RunDetail } from '../components/routine-run-detail';
+import { RunDetail } from '../components/routine-run-detail';
+import { RunOutcomeIcon } from '../components/run-outcome-icon';
 import type { ResultLinks } from '../context/routine-slots';
 import type {
   HistoryRecord,
@@ -29,7 +22,6 @@ import type {
 import {
   describeSkip,
   failedStep,
-  type RunOutcome,
   runDays,
   runOutcome,
 } from '../core/step-history';
@@ -59,34 +51,6 @@ type RoutineHistoryProps = {
   /** Opens the item an event run was about. */
   onOpenItem?: (item: RunItem, newSplit: boolean) => void;
 };
-
-function OutcomeIcon(props: { outcome: RunOutcome }) {
-  return (
-    <span class="mt-0.5 flex size-4 items-center justify-center">
-      <Switch>
-        <Match when={props.outcome === 'succeeded'}>
-          <CheckIcon class="size-4 text-success" />
-        </Match>
-        <Match when={props.outcome === 'failed'}>
-          <XIcon class="size-4 text-failure" />
-        </Match>
-        <Match when={props.outcome === 'skipped'}>
-          <CircleDashedIcon class="size-3.5 text-ink-muted" />
-        </Match>
-        <Match when={props.outcome === 'nothing'}>
-          <MinusIcon class="size-3.5 text-ink-muted" />
-        </Match>
-        <Match when={props.outcome === 'stopped'}>
-          <StopIcon class="size-3.5 text-ink-muted" />
-        </Match>
-        <Match when={props.outcome === 'running'}>
-          <ClockIcon class="size-3.5 text-ink-muted" />
-        </Match>
-      </Switch>
-      <span class="sr-only">{outcomeLabel(props.outcome)}</span>
-    </span>
-  );
-}
 
 function runTime(record: HistoryRecord): string | undefined {
   if (!record.startedAt) return undefined;
@@ -129,7 +93,7 @@ function LoadingRunTitle() {
 function RunRow(props: RunRowProps) {
   const content = () => (
     <>
-      <OutcomeIcon outcome={runOutcome(props.record)} />
+      <RunOutcomeIcon outcome={runOutcome(props.record)} />
       <span
         class={cn(
           'min-w-0 truncate text-sm',
