@@ -92,6 +92,10 @@ use {
 };
 
 use {
+    daily_briefs_core::service::DailyBriefsServiceImpl,
+    daily_briefs_outbound::pg_daily_briefs_repo::PgDailyBriefsRepo,
+};
+use {
     gtm_invite_core::service::GtmInviteServiceImpl,
     gtm_invite_outbound::pg_gtm_invite_repo::PgGtmInviteRepo,
 };
@@ -1112,6 +1116,10 @@ async fn run_server() -> anyhow::Result<()> {
             bots.clone(),
         ));
 
+    let daily_briefs_service = Arc::new(DailyBriefsServiceImpl::new(PgDailyBriefsRepo::new(
+        db.clone(),
+    )));
+
     let home_layouts_service = Arc::new(HomeLayoutsServiceImpl::new(PgHomeLayoutsRepo::new(
         db.clone(),
     )));
@@ -1133,6 +1141,7 @@ async fn run_server() -> anyhow::Result<()> {
         db.clone(),
         document_storage_rpc_client.clone(),
         channel_service.clone(),
+        rox_event_broker.clone(),
     );
     let provisioning_worker = crate::service::provisioning::spawn_provisioning_worker_with_deps(
         db.clone(),
@@ -1264,6 +1273,7 @@ async fn run_server() -> anyhow::Result<()> {
         entity_access_service: entity_access_service_impl,
         referral_service: Arc::new(referral_service),
         user_language_service,
+        daily_briefs_service,
         home_layouts_service,
         home_widgets_service,
         workspace_layouts_service,

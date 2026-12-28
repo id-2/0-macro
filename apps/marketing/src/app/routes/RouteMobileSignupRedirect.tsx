@@ -33,8 +33,8 @@ function rememberForward(now: number) {
  */
 export const RouteMobileSignupRedirect: Component = () => {
   setPageSeo({
-    title: 'Start for free — Macro',
-    description: 'Create your Macro workspace.',
+    title: 'Start for free — Rox',
+    description: 'Create your Rox workspace.',
     path: '/mobile-signup',
     noindex: true,
   });
@@ -65,7 +65,7 @@ export const RouteMobileSignupRedirect: Component = () => {
           'text-align': 'center',
         }}
       >
-        <p style={{ margin: 0 }}>Macro is updating. Try again in a minute.</p>
+        <p style={{ margin: 0 }}>Rox is updating. Try again in a minute.</p>
         <a
           href={signupHref()}
           target="_self"

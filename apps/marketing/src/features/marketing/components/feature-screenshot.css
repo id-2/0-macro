@@ -130,7 +130,7 @@
 }
 .feature-phone-screens h3 {
   margin: 26px 0 6px;
-  font: calc(320 + var(--cream-slab-weight-increase, 0)) 19px/1.25 'Roboto Slab Variable', display, serif;
+  font: var(--site-heading-weight) 19px/1.25 var(--site-heading-font);
   letter-spacing: -.01em;
 }
 .feature-phone-screens p {

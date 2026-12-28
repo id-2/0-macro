@@ -145,16 +145,16 @@ it('shows channel access in Share and retains the chosen permission after reopen
   vi.advanceTimersByTime(600);
   expect(
     view.queryByRole('combobox', {
-      name: 'Access for Eric Hayes, Rahul Batra, Wolf Mermelstein +1 other',
+      name: 'Access for Eric Holm, Rahul Bose, Wolf Meyer +1 other',
     })
   ).toBeNull();
   advanceTo(() =>
     view.queryByRole('combobox', {
-      name: 'Access for Eric Hayes, Rahul Batra, Wolf Mermelstein +1 other',
+      name: 'Access for Eric Holm, Rahul Bose, Wolf Meyer +1 other',
     })
   );
   const access = view.getByRole('combobox', {
-    name: 'Access for Eric Hayes, Rahul Batra, Wolf Mermelstein +1 other',
+    name: 'Access for Eric Holm, Rahul Bose, Wolf Meyer +1 other',
   });
   fireEvent.pointerDown(access);
   expect((access as HTMLSelectElement).value).toBe('view');
@@ -164,7 +164,7 @@ it('shows channel access in Share and retains the chosen permission after reopen
   expect(
     (
       view.getByRole('combobox', {
-        name: 'Access for Eric Hayes, Rahul Batra, Wolf Mermelstein +1 other',
+        name: 'Access for Eric Holm, Rahul Bose, Wolf Meyer +1 other',
       }) as HTMLSelectElement
     ).value
   ).toBe('comment');
@@ -430,7 +430,7 @@ it('types and selects the channel, grants access, then opens the delivered docum
   expect(
     (
       view.getByRole('combobox', {
-        name: 'Access for Eric Hayes, Rahul Batra, Wolf Mermelstein +1 other',
+        name: 'Access for Eric Holm, Rahul Bose, Wolf Meyer +1 other',
       }) as HTMLSelectElement
     ).value
   ).toBe('view');
@@ -468,7 +468,7 @@ it('uses the same channel grant and delivery when a visitor shares manually', as
   fireEvent.click(dialog.getByRole('button', { name: /^Share/ }));
   expect(
     view.getByRole('combobox', {
-      name: 'Access for Eric Hayes, Rahul Batra, Wolf Mermelstein +1 other',
+      name: 'Access for Eric Holm, Rahul Bose, Wolf Meyer +1 other',
     })
   ).toBeTruthy();
   fireEvent.click(view.getByRole('button', { name: 'Open #launch' }));

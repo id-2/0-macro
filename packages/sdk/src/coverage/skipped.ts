@@ -102,6 +102,10 @@ export const authExcluded = [
   'getAiBillingSummary',
   'getCodexConnection',
   'getCursorApiKey',
+  // When a person's own brief opens in the app and what it leaves out.
+  'getDailyBrief',
+  'postDailyBriefShown',
+  'putDailyBrief',
   'getGithubPullRequestMergeability',
   // PR page lifecycle controls follow the existing web-only GitHub actions.
   'getGithubPullRequestMergeOptions',

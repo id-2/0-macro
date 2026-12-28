@@ -5,12 +5,12 @@ It shares the repository with the authenticated application, but has its own
 package manifest, Vite entry points, TypeScript aliases, styles, assets, and UI
 components. Application UI changes must not alter the website.
 
-The website has two palettes: dark, the default, and a light cream palette
-(`cream`: page `#f3efe8`, ink `#1d1c1a`). The theme toggle beside the sidebar
-search (`ThemeToggle`, also in the phone menu) switches between them and keeps
+The website has two palettes: light, the default (stored under its first name,
+`cream`: white page, ink `#0b0f14`), and dark. The theme toggle in the footer
+(`ThemeToggle`) switches between them and keeps
 the choice in `localStorage` under `macro-site-palette`. `?theme=cream` or
-`?theme=dark` pins a palette for one URL. `/changelog` ignores both and is
-always light. The site does not follow the
+`?theme=dark` pins a palette for one URL. `/changelog`, `/directory` and
+`/plugins` ignore both and are always light. The site does not follow the
 operating system's color scheme; `preferredPalette` in
 `src/features/setup/sitePalette.ts` says where to add that fallback. The
 inline first-paint scripts in `index.html` and `start.html` apply the same
@@ -18,90 +18,61 @@ policy before any stylesheet loads, so keep the three in sync; `/start`, the
 homepage and embedded previews all follow it. The authenticated app is
 unaffected.
 
+`src/styles/site-tokens.css` holds the shared look: the `--rx-*` colors for both
+palettes, the font, the header height and the 1200px page width. The header,
+footer, homepage, search and documentation are written against these tokens and
+sit under the `.rx` class. Older pages keep their own styles, which
+`cream-preview.css` recolors for the light palette. Headings are Inter at weight
+400 through `--site-heading-font` and `--site-heading-weight`. Notes below that
+name a slab face or a weight of 315 to 320 predate this and give sizes only.
+
 Light styles key off `html[data-palette='cream']` (and `data-theme-light`),
 never off a component flag. Components draw from tokens, the shared
 `--color-*` set or a few local ones declared beside the component, and
 `cream-preview.css` overrides those tokens for the cream palette. Add a token
 and its cream value rather than a hardcoded hex or a per-component override,
 and keep text at 4.5:1 on both palettes. The page's color wash
-(`--page-aura-strength`) and the homepage's section ovals (`--section-oval-*`)
-are tuned for black; cream keeps only a trace of them so the page stays a
-neutral `#f3efe8` instead of drifting toward each module's hue.
-Controls that sit on wallpaper, video or the hero (the homepage tour's tab
-strip and next button, the Email hero's provider buttons, the
-pricing video's play pill and the tutorial video dialog) take the shared light
+(`--page-aura-strength`) is tuned for black; the light palette keeps only a trace
+of it so the page stays white.
+Controls that sit on wallpaper, video or the hero (the Email hero's provider
+buttons and the pricing video's play pill) take the shared light
 glass from the `--light-control-*` tokens on the light palette.
 
 An app capture that has a light counterpart renders both images, classed
 `palette-dark-only` and `palette-light-only`; CSS shows the one for the
 palette and the hidden lazy image is never fetched. Prerendered pages are
-dark, so anything that must look right before hydration switches in CSS like
+light, so anything that must look right before hydration switches in CSS like
 this. Hydration also skips the first write of a reactive attribute, so on the
 hydrated homepage an attribute bound to `sitePalette()` keeps its prerendered
-dark value until the signal next changes; `ThemeToggle` waits for mount for
+light value until the signal next changes; `ThemeToggle` waits for mount for
 that reason. Product pages render fresh after load and can read it freely.
 
 Use a pale blue selection highlight (#b8d5ff) with dark text (#101820) in both website entry styles. Keep public website text selectable with native browser behavior; restrict `user-select: none` to interactive controls that need it, never the page globally.
 
-The homepage uses the feature-page hero.
-Let the H1 wrap naturally. Below 700px, left-align the hero, include “SaaS”
-before “apps” in the supporting H2, and cap its width at 360px. Keep Get
-Macro (signup) beside Request demo. Demo links across the website open the
-published Macro Form. The dialog starts narrow and widens on desktop for the
-calendar.
-`HomepageTour` follows in an 800px
-maximum desktop frame at 16:9. Each module
-(Home, Mail, Chat, Tasks, Calendar, Docs, CRM, Calls) has a tab showing its
-captured app window on a `TutorialWallpaper`. The tour advances every five
-seconds until the visitor picks a tab, uses the arrow keys or the Next button,
-and never advances under reduced motion. A phone aligns the frame with the hero's
-left inset and bleeds it flush to the right viewport edge, showing the window's
-left part at a readable size with wallpaper visible below it while the wider tab
-strip fades at the edge where more tabs continue. Below the tour, two faded vertical rules separate the backing, security,
-and GitHub badges. The GitHub badge links to the repository and refreshes its
-star count on mount above the August trending caption. `HomepageFounderLetter`
-then introduces Macro in the 640px reading column with a short founder note and signature above the first section divider. `HomepageSections`
-then gives each product one
-`FeaturePageSection` in the feature pages' 640px reading column with a centered
-graphic up to 720px wide and 16:9 on desktop. Label each homepage product graphic with its Macro name and app icon in the upper-left wallpaper margin. Keep the established slab headlines and explain each product’s main benefit in about three desktop lines above its capture. Use ProductCopy links where a related Block helps explain the workflow. Place the underlined “Watch · [length]” video dialog trigger and “Learn about [feature] →” page link in a row below each graphic.
-Scale mobile section headings with `clamp(22px, 6.2vw, 27px)` so short headings fit on one line while longer ones wrap naturally. Below 768px, pricing lists the included modules with an icon and a link to each page. Follow the feature sections with `HomepageTestimonials`, `HomepageBlog` (a horizontal strip on desktop and a vertical post list on phones), and `HomepageClosing`. The captures
-in `src/assets/homepage/`
-come from the in-app tutorial videos and show demo data. Each has a
-`-light.webp` counterpart for the light palette, a capture of the website's own
-sample workspace in the same module; recreate them with
-`scripts/capture-light-screens.mjs` (see Tutorial videos) and keep each one's
-own alt text beside its dark capture's. Mount shared UI styles
-scoped to `.macro-homepage` for direct loads and client-side navigation. Keep the
-homepage aura at 25% of the shared gradient and the grain at 1.2% opacity.
-Give each homepage section a faint horizontal oval in its tutorial accent,
-with the onboarding dot pattern fading toward the edges. Pricing uses the Home
-palette.
-The first-paint scripts and `sitePalette.ts` must apply the same palette policy
-before and after hydration.
+The homepage (`src/features/marketing/views/HomePage.tsx`) is in Russian and has,
+in order: one headline with two actions, a grid of product cards, a row of the
+other products, how the records link to each other, the code sample, the two
+ways to start, and news. Product cards are drawn in HTML by
+`components/home/HomeFragments.tsx` with invented data, so they stay sharp and
+readable on a phone; do not replace them with screenshots. The news block reads
+`changelog.json` and is absent while it has no releases. Prices come from the
+plan catalog. Never add customer logos, quotes or numbers without a source.
+Something planned but not available is shown with a «Скоро» label and no link.
 
-The light homepage uses the cream palette like every other page, with a black Get Macro button and a white Request demo button in the hero. The header Sign Up and Request demo buttons use the same finishes. Both pairs use shadows and rims 30% softer than the standard light button. Use a sidebar matching the page background, and explicit navigation ink for search text; do not inherit the legacy dark input colors.
+`SiteHeader` and `SiteFooter` are the same on every page. Their links, titles and
+icons live in `core/site-links.ts`; change a menu there and nowhere else. Below
+1080px the menu opens over the page. The header never intercepts scrolling. Keep
+every menu link in the prerendered HTML, hidden until opened. Page actions use
+`.rx-button`; `site-cta.css` gives the older `site-nav-start` and `site-nav-demo`
+links the same look.
 
-Public actions share the raised white pill, one-pixel glass rim, and subtle
-pointer highlight from #9993. In light mode, keep the lift and rim at 75% of that original treatment, including the header button. The homepage and feature hero buttons use
-`site-nav-start`; keep these pills 140px wide and 40px tall to match the desktop Sign Up button, with matching type and icon sizing. Scale both homepage hero buttons up by 10% from their desktop and mobile base sizes. Do not add a separate homepage button skin. Keep the current full-height documentation sidebar. Keep the homepage header transparent so the shared `PageVignette` fades scrolling content at the viewport edges without a solid header band.
-
-Use `HomepageClosing` for a static bottom Sign Up button on the homepage, product, benefits, pricing, blog, and Wall of Love pages. Article layouts use `SitePageClosing` for the same treatment. Keep the header signup fixed in place; never animate it into the footer. Do not add bottom signup sections to security, legal, reference docs, account deletion, jobs, partners, or download pages. On phones, make the bottom signup button fill the content width up to 420px, with a 60px minimum height and 20px label. Keep signup and interactive demo flows separate. Keep miscellaneous links under “More stuff,” including separate Jobs and Partners links and a single Legal link to `/legal`. Keep billing guidance in Pricing, redirect the retired Billing & Plans page there, and leave the keyboard shortcut reference in the app rather than the website. The Legal page lists the existing policy and account-deletion URLs; preserve those URLs and their text. Omit Workspace basics from the sidebar; retain Home, Unified Memory, and Properties guides in search and contextual links from setup and product guides. Keep Agents under Top features. In Agent setup, show BYO agent and Add Macro MCP. Link to client-specific setup from the BYO guide.
-
-Lazy-load the lower `HomepageSections` chunk inside its own Suspense boundary so the hero stays visible while the section code loads and prerendering retains the full page. Link its static CSS dependencies in the prerendered homepage head so the product graphics are sized correctly before JavaScript loads; verify this with scripts held back in `scripts/verifyHomepage.ts`.
+Use `HomepageClosing` for the Sign Up button at the end of product and pricing pages. On a product page it also links to the product's guide in the documentation, and forwards the retired `#guide` anchors there. Do not add bottom signup sections to security, legal, reference docs, account deletion, partners, or download pages. Keep signup and interactive demo flows separate. Keep billing guidance in Pricing, redirect the retired Billing & Plans page there, and leave the keyboard shortcut reference in the app rather than the website.
 
 Keep legal pages (`/terms`, `/privacy`, `/dpa`, `/partners/terms`, and `/delete-account`) on the shared `RouteLegal.css` layout: centered slab titles and dates, a 640px reading column, Inter body copy, and spaced section rules. Preserve legal wording, clause numbering, and DPA table navigation when changing presentation.
-
-Keep “Learn about pricing →” under the mobile-only pricing introduction.
-The hero never intercepts scrolling. The shared website sidebar handles
-navigation; do not add a separate homepage index.
-Hide the homepage Downloads and Links resources rail below 1440px instead of
-moving it below the closing security section; retain the desktop rail and compact bottom spacing.
 
 Model-picker search fields use a borderless input with a subtle rounded focus ring around the complete search row, including the icon. Keep this styling local to the frozen marketing picker.
 
 Use Inter Variable at no more than 500 weight in website graphics and interactive demos: 500 for titles, tabs, and emphasis; 400 for table rows and body text. Preserve lighter existing text weights. Keep these graphic styles scoped away from page headings and the authenticated app.
-
-Keep the homepage email, document, and CRM cards’ outer rim and shadow effects 35% softer than their previous treatment, without fading their contents.
 
 Use `demo-glass.css` for live graphic panels over gradients: 64% charcoal, a 16px backdrop blur, and a faint edge highlight. Let nested workspace canvases stay transparent and sidebars use a faint tint so they cannot cover the glass. Keep text fully opaque, nested popovers and overlaid mobile navigation solid, and the treatment quieter than Wall of Love cards. Reduced-transparency preferences use a solid panel. Apply this to feature-page and homepage graphics, not the authenticated app or video pixels.
 
@@ -162,7 +133,7 @@ rather than changing font size. Phone copy remains free to wrap.
 
 The Email hero uses side-by-side Google and Microsoft signup links, matching the onboarding provider buttons and retaining the shared signup journey and CTA tracking. On phones, shorten the visible labels to provider names while keeping full accessible labels. Omit the separate provider compatibility caption and duplicated provider illustration section.
 
-`/sdk` introduces the TypeScript SDK (`@rox-one/sdk` on npm): what it is, what people build with it, and three setup steps, linking to npm for the rest. It is not an API reference. It is listed under Agent setup in the sidebar. Its code windows stay dark on both palettes through the `--sdk-code-*` tokens in `sdk-page.css`.
+`/sdk` introduces the TypeScript SDK (`@rox-one/sdk` on npm): what it is, what people build with it, and three setup steps, linking to npm for the rest. It is not an API reference. It is listed in the header and the footer. Its code windows stay dark on both palettes through the `--sdk-code-*` tokens in `sdk-page.css`.
 
 Email is the visual reference for product pages. Tasks, Channels, Documents,
 Agents, Calls, and Reviews use `ProductPage` on top of `FeaturePage`: centered
@@ -191,7 +162,7 @@ the one or two concrete benefits of Macro. Keep comparisons specific, distinguis
 product goals from shipped integrations, and preserve the founder's emphasis on
 agents in Chat, prioritization in Mail, writing and collaboration in Docs, and the
 unified event system in Routines.
-Include all five benefit overviews and Save money; place the Save money note below its hero, before the calculator, since that page has no video.
+On `/replace-apps`, place the note below the hero, before the calculator, since that page has no video.
 Use a subtle increase in text brightness for emphasis in these introductions;
 keep the surrounding 370 font weight rather than rendering bold text.
 Use 33px type and -0.5px letter spacing for body slab headings on every non-homepage
@@ -335,9 +306,7 @@ installers, a Mobile app section shows the phone apps' QR codes behind an
 iPhone / Android toggle that starts on Android for Android visitors and on
 iPhone otherwise; the artwork in `src/assets/mobile-qr/` is copied from the
 app's Settings → Downloads page (`apps/web/src/lib/design/`), so update both.
-Phones are not offered the desktop download page: the main navigation hides
-its link below 768px, and the homepage rail that holds “Download for Desktop”
-only shows at 1440px and wider. A phone that opens `/download` (below 768px)
+A phone that opens `/download` (below 768px)
 sees “Download Macro” with App Store and Google Play buttons, its own platform
 first, and no desktop installers, release link, or QR codes.
 Check the installer link, keyboard navigation, and desktop/mobile layouts.
@@ -349,12 +318,12 @@ writes the public artifact to `apps/marketing/dist/`, verifies the standalone
 boundary, prerenders public pages, and finishes with the SEO migration gate.
 Describe task automation through agent assignments and linked pull-request status updates, without claiming that users never create tasks manually.
 
-The homepage uses Solid SSR and hydration through the same App router as feature pages. Prerender it with the website entry template so its styles load before hydration; reserve the signup template for `/start`. Keep SiteHeader mounted in RootLayout when navigating to or from `/`; sidebar Home links must use client-side routing. Desktop sidebar space and visibility must be present before hydration, without waiting for the mobile menu state. `/start` retains its separate signup entry. Both Vite builds compile Tailwind so
+The homepage uses Solid SSR and hydration through the same App router as feature pages. Prerender it with the website entry template so its styles load before hydration; reserve the signup template for `/start`. Keep SiteHeader mounted in RootLayout when navigating to or from `/`. `/start` retains its separate signup entry. Both Vite builds compile Tailwind so
 prerendered demos include their UI utilities before the client bundle loads.
 Build verification checks sample workspace controls, icons, avatars, and layout
 with the client bundle blocked on desktop and mobile, in both palettes.
 It also checks that the homepage's first-painted heading retains its DOM node and
-geometry, then exercises navigation, product links, the product tour, section graphics, and phone
+geometry, then exercises the menus, search, the documentation, a stored dark palette, and phone
 signup routing. The standalone sample workspace and product demos are checked
 separately.
 
@@ -525,9 +494,6 @@ Keep cards at the three-column width with equal gaps, centering rows with one
 or two cards. Wrap at narrow widths without stretching the final row; stack
 full-width cards on phones. Allow height to grow when text needs more room.
 
-`SiteHeader` keeps the integrated documentation sidebar open on desktop, with a search icon aligned with the navigation icons. Phones use a click-operated menu button. Home remains available inside the sidebar. See
-Integrated documentation below for content ownership and navigation behavior.
-
 The product entry preloads the requested lazy route and its CSS before replacing
 prerendered HTML, avoiding a header-only flash on first load. Run this preload
 inside the asynchronous startup function, never with a module-level await:
@@ -673,13 +639,10 @@ Retain FAQ class markers so prerendering emits matching FAQPage structured data.
 
 ## Tutorial videos
 
-Product heroes put **Watch demo** beside Get started (`ProductHero`'s
-`tutorial`, and the Email hero). It opens `TutorialVideoDialog`: the app's
-Block tutorial, paused behind the app's play pill (play disc, presenter, "Watch
-demo · m:ss") until the visitor presses it. Escape and the backdrop close it,
-and focus returns to the button. On the light palette the dialog, its backdrop and the play
-pill are light (the `--light-control-*` tokens in `cream-preview.css`); the
-video itself stays as filmed. Titles and lengths in
+`TutorialVideoEmbed` plays a feature's tutorial inside its page, behind a play
+pill with the presenter and "Watch demo · m:ss". On the light palette the pill is
+light (the `--light-control-*` tokens in `cream-preview.css`); the video itself
+stays as filmed. Titles and lengths in
 `core/tutorial-videos.ts` copy the app's `tutorials` messages; change both
 together.
 
@@ -724,7 +687,6 @@ when necessary. Comparison FAQs use `PostFaqItem` with native
 `details` disclosures; retain its FAQ class markers for prerendered FAQPage data.
 Check the index and article layouts at desktop and mobile widths, verify the
 full title remains accessible for truncated rows, and exercise FAQ toggles.
-
 
 ## Interactive sample workspace
 
@@ -891,7 +853,6 @@ inside the keyboard-focusable table region. Use neutral check marks and text;
 white on dark pages and dark ink on cream pages. Comparison accent tokens
 are scoped to product tables so legacy migration tables retain their styling.
 
-
 ## Agents page and shared agent sample
 
 `/agents` chapters are real app screens. `AgentWorkflowStories` keeps three
@@ -954,7 +915,6 @@ completed/read sessions. The transcript's turns must not flex-shrink; overflow
 scrolls above the composer. At less than 720px of available app-view width, the
 sidebar collapses. Measure the embedded container, not the browser viewport.
 Check section source panes after resizing, including around 895px browser width.
-
 
 Below the agents roster screen, BYOA presents macrod and external MCP as two
 connection paths, stacked in one reading column on desktop and phones. Both setup links
@@ -1171,7 +1131,6 @@ merge cancel/confirm, task source links, reduced motion, manual takeover, and
 390px/768px/desktop layouts. Keep captions and repeated explanatory paragraphs
 off this page. Source fixtures are isolated from the Tasks and Agents pages.
 
-
 `WorkspaceDesktopDemo` retains its `heroFrame` option for archived examples:
 a 1200px maximum outer width, graphite Monterey background, and responsive
 canvas scaling. Current feature-page heroes mount tutorial videos instead.
@@ -1248,37 +1207,36 @@ plan details from the guides in the FAQ. Keep claims consistent with current
 behavior; the notes are not authority to promise competitor superiority or
 unsupported features. Preserve the typography and live demos when editing copy.
 
-
 ## Integrated documentation
 
-Desktop navigation stays persistently open with a search icon aligned with the navigation icons; phones retain the menu button. The documentation sidebar is shared across the
-website. Keep it flush with the left edge and full height, with a vertical
-separator and an independently scrolling guide list, rather than a floating card.
-Lead the navigation with a Home row using the app’s house icon, then the graphic-led feature pages.
-Use `target="_self"` on Home to load the standalone homepage, bypassing the app router’s signup redirect. Group Email, Tasks, Chat, Docs, Calls, CRM, Agents, Databases, Calendar, and Coding under Top features, in that order. Use the app’s regular Macro SVGs for product navigation and mentions, copied into the standalone website. Coding uses the app’s pull-request icon and links to `/github`; keep the route and guide unchanged. Follow with Main benefits (Save money, Graph DB, Autotagging, Permissions, Event system, and Omnisearch), with an icon on each link, then More features for Drive, Sheets, Forms, Canvas, Snippets, Booking links, Routines, and Skills. Use the Macro @ icon for Graph DB, the graph icon for Permissions, and the Macro tag, lightning, and magnifying-glass icons for Autotagging, Event system, and Omnisearch. Match Omnisearch to the sidebar search field. Keep these short labels local to navigation; retain the existing guide titles and URLs. Keep all groups expanded. Show each product once:
-remove its matching guide from the default navigation, including Folders under
-Drive and Reviews under GitHub. Keep the written guides in each feature page’s expandable reference section; direct legacy URLs redirect to that feature, and search opens its reference section. Keep the remaining reference under muted section
-labels, with all links visible rather than chevron dropdowns. Use matching 20px outer gutters on both sides of the website sidebar; keep search and row backgrounds inset from the separator. Match the app’s inner ViewSidebar with 8px row insets on both sides (including headings), 32px desktop rows,
-square rows with no filled selection background, regular 14px labels, and 20px icon slots with 16px glyphs. Use the app navigation’s `chats-circle` icon for Chat in both the sidebar and product hero, not the single-channel hash icon.
-Match the sidebar background to the page in every theme, with a subtle 1px separator at 7% navigation ink. Use weight 380 for sidebar links, headings, and search text. Dim inactive sidebar labels and icons to 60% navigation ink in dark mode and 80% in light mode against the sidebar background, and group headings to 70% in dark mode and 88% in light mode; keep selected and hovered links at full navigation ink. Keep the desktop sidebar permanently open with no collapse or resize controls: 200px at 768–1439px viewport widths and 241px on wider screens. In the compact sidebar, use 16px left/12px right scroll padding, “Vs Superhuman,” and “Search” plus the keyboard shortcut so navigation labels retain about 20px of trailing clearance. Drive the sidebar and content offsets from `--documentation-nav-width`. Keep mobile navigation full-width. Hide the sidebar scrollbar while preserving scrolling; keep the search field pinned at the top. Use the app’s 16px search icon in the same 20px slot and 8px inset as navigation icons; align the search text with row labels. Use “Search pages ⌘F” on Mac and “Search pages Ctrl+F” elsewhere in a faded 14px placeholder matching the navigation label size. Keep the desktop search field and header actions 40px tall, starting 20px from the viewport top; wide pages with an outline stack Book a demo beneath Sign Up. Keep the pinned search field 40px tall with a faint flat border;
-use 44px rows and a 48px search field on phones. Keep consistent link alignment and use the default arrow cursor on sidebar links. Search feature pages, setup guides, comparisons, customer stories, and useful website pages by title and content, using the app Settings search pattern: icon, title, and muted location. Rank title matches first and tolerate minor title typos. Merge each feature guide into its feature result. Exclude changelogs, the retired Tool Reference, engineering posts, legal pages, and company pages; show at most eight results. Command/Control+K and Command/Control+F open and focus search; arrow keys navigate results and Enter opens one. Escape clears a query first, then closes the mobile drawer; the clear button returns focus to the input. Load the search index only when search is focused or typed into. Build the index in `scripts/site-search.ts` and `scripts/documentation.ts`; register new informational routes there.
-Keep /docs/switch-to-macro focused on bulk importers and MCP migration paths, titled “Switching guide”. Its Switch to Macro sidebar group links to that guide with a setup icon and the Linear, Notion, Superhuman, Slack, and ClickUp comparison posts labelled “Versus [product]” with their monochrome brand icons. Use /download for Get the app and permanently redirect retired guides to their consolidated destination.
-Keep Changelog as one sidebar link; monthly archives remain accessible from its page, outside search.
-Keep the outdated Tool Reference unpublished and redirect its former URLs to Add Macro MCP.
-Keep concise FAQs on feature pages and put the full written setup, shortcut, and limitation reference in the expandable Setup and reference section below. Product page chapters show real app
-screens (see Feature-page pattern), not drawn demos or documentation screenshots. Desktop navigation remains open and pushes the content aside. Phones keep the article visible and use a full-screen drawer on demand; Escape closes it and restores focus. The mobile toggle folds its three bars into a close mark while the drawer is open and never shows the Macro logo; it keeps a 54px touch target, shows its highlight only on hover-capable pointers and keyboard focus, and sits in a 68px bar matching the drawer background, with the search field 8px below. Use the foreground color for the mark (white in dark mode). Reduced-motion mode skips drawer transitions.
+The documentation has its own start page (`/docs`, `components/DocsHome.tsx`) and
+one page per guide (`views/DocumentationPage.tsx`): the section menu on the
+left, the article in the middle, its outline on the right. The menu is the
+navigation of `apps/docs/docs.json`, nine sections with an icon each, read
+through `core/sections.ts`. The section of the open page is unfolded; the others
+stay one click away. Below 900px the same list opens from a button above the
+article. Add a guide by adding its page to `docs.json` with a `sidebarTitle`;
+the menu, the order of the previous and next links, and search follow.
 
-`src/features/documentation` owns the reading page, MDX components, and sidebar. Start guide headers with the title and description, without a Documentation eyebrow.
-Use the matching app block icons beside feature links, block guides, and their
-search results; keep them 16px, monochrome, and decorative for screen readers.
-Its typography matches the blog and feature pages: 40px/320 slab titles,
-33px section headings with -0.5px tracking, 17.5px/370 Inter body copy, and `#a8a8a8` dark-mode body color.
-Keep the 640px reading column and scale titles to 28px on phones; preserve smaller
-reference tables, code, and navigation labels.
+Every guide has exactly one address, `/docs/<slug>`. Product pages do not repeat
+it: they link to it. Menu titles and the page heading are in Russian
+(`sidebarTitle`), the text of the guides is in English and marked `lang="en"`.
+
+Search (`components/SiteSearch.tsx`) is one component in the header dialog
+(Command/Control+K) and on `/docs`. It covers the website and the guides, loads
+its index on first use, ranks title matches first, tolerates small typos and
+Russian word endings, and also matches the `keywords` in a guide's frontmatter.
+Arrow keys walk the results, Enter opens one, Escape clears the text and then
+closes the dialog. It leaves out changelogs, tool references, legal and company
+pages. Build the index in `scripts/site-search.ts` and
+`scripts/documentation.ts`; register new informational routes there.
+
+Keep `/docs/switch-to-macro` focused on bulk importers and MCP migration paths. Use `/download` for the desktop app and permanently redirect retired guides to their consolidated destination. Keep the outdated Tool Reference unpublished and redirect its former URLs to the MCP guide.
+
 `scripts/documentation.ts` compiles the canonical content in `apps/docs` through
-MDX and Solid, rewriting links to their canonical page or feature reference section and media into `/docs-assets`.
+MDX and Solid, rewriting links to their canonical page and media into `/docs-assets`.
 It loads each guide separately, emits media once, and uses the existing
-`docs.json` navigation. The prerender build includes reference content in the owning feature page HTML. Only standalone guides enter the sitemap; embedded guide sources do not get duplicate pages. Keep comparison and reference tables within the reading width.
+`docs.json` navigation. Every guide enters the sitemap once. Keep comparison and reference tables within the reading width.
 
 Run `bun run test` for navigation/link tests, `bun run type-check`, and the full
 website build before shipping docs changes. See `apps/docs/README.md` for content
@@ -1293,7 +1251,7 @@ live docs; these do not change the visual feature pages.
 
 ### Product comparison links
 
-Keep feature videos free of below-video competitor strips and comparison links. Comparison articles remain accessible through the sidebar.
+Keep feature videos free of below-video competitor strips and comparison links. Comparison articles remain accessible through search.
 
 ### Product tutorial videos
 
@@ -1325,14 +1283,13 @@ Keep the interactive graphics within the feature sections below these videos.
 
 Show tutorial previews at full brightness without a dimming overlay.
 Keep tutorial previews and presenter controls theme-aware on feature pages and
-in the merged guides. Dark previews use the original video frames; light previews
+in the guides. Dark previews use the original video frames; light previews
 use the existing local UI fixtures. Recreate the light assets with
 `bun scripts/capture-light-screens.mjs <dev server origin>` while Vite is
 running (the origin defaults to `https://localhost:5191`); add capture names,
 such as `mail home`, to redo only those. It mounts the sample workspace in the cream palette in the state
-each capture lists and writes two sets: the `*-preview-light.jpg` tutorial
-previews, already cropped to the app window, and the homepage's
-`src/assets/homepage/*-light.webp` windows. A tutorial listed in
+each capture lists and writes the `*-preview-light.jpg` tutorial previews, already
+cropped to the app window. A tutorial listed in
 `LIGHT_PREVIEWS` (`core/tutorial-videos.ts`) shows its light preview; the
 others, whose module the sample workspace does not have, keep their dark
 frame. Both themes show the full window width, with wallpaper margins as
@@ -1349,7 +1306,6 @@ panes stay flat; Paper annotation pills use their lighter floating-shadow token.
 `color-scheme` to match the page. Verify new graphics on desktop and phone in both
 palettes, including the guides and articles that reuse them.
 
-
 Keep the Tasks hero and section copy grounded in the existing Macro vs. Linear
 article and task documentation: explain source links, assignments, views, and
 GitHub status updates rather than adding generic task-management claims. Let the
@@ -1358,18 +1314,8 @@ centered like the other feature heroes, including its label and actions.
 Use the shared feature-video width for Tasks, with a soft shared gradient
 and grain behind the player.
 
-Main benefits use `BenefitPage` on their existing `/docs/...` URLs. Keep these
-as centered marketing overviews with action-oriented sections and annotated,
-translucent HTML illustrations. `benefit-pages.ts` owns the overview copy;
-`BenefitGraphic` owns the static illustrations. The final Unified search section uses `AgentParallelSearchStory` in the shared agent session: start all five search tool calls together, reveal results before the answer, and let visitors expand results and inspect their sources. Keep its existing `search-history` anchor and the short outline label “Parallel search.” Reduced motion shows the completed answer immediately. Keep the original MDX in the expandable
-Setup and reference guide, including its existing deep links. Explain concrete
-workflows using the founder's supplied language. Describe channel access as a
-channel grant, and label event-driven agent actions as configured routines.
-Vary Company graph visuals by what they explain: use the shared channel/PR demo, Rahul's annotated email Source-property art, the native document References panel, and a task notebook with navigable task mentions and incoming references. Avoid repeating generic paired cards and arrow diagrams across the page. Keep product controls recognizable and mobile labels legible.
-Use the depicted block's existing `TutorialWallpaper` palette for benefit-example icons, card gradients, and the surrounding glow. Mixed examples retain each block's own color; agent actions use the Agents palette, not the benefit page's accent. Keep tag colors independent of block colors.
-
 Allow feature headings to wrap within the available content width on phones and
-beside the tablet sidebar. Check 320px, 390px, and 768px viewports, including
+on tablets. Check 320px, 390px, and 768px viewports, including
 comparison tables, mobile navigation, and touch playback, before release.
 
 `PaperFeatureGraphic` and the exports in `components/paper` remain for the
@@ -1393,26 +1339,23 @@ real app screens each below their tutorial videos. Base their copy on
 `apps/docs/product/calendar.mdx` and `apps/docs/product/booking-links.mdx`.
 
 Do not add illustrated shortcut rows below feature-page heroes. Keep the tutorial
-video and the section screens; the sidebar provides feature navigation.
+video and the section screens; the header provides feature navigation.
 
 Hide native scrollbars in the multi-account email demo while retaining scrolling in their sidebar, inbox, thread, and composer panes.
-
-
-Keep supplemental feature guide links inside the FAQ reading column, before the privacy footer, using the shared reading-link style.
 
 Give workspace feature pages two or three concise, source-backed sections beyond the tutorial video. Cover distinct everyday uses and material limits in plain language; keep procedural detail in the linked guide, and do not add decorative mockups just to fill the page.
 
 Blog product illustrations use `routes/posts/PostProductGraphic.tsx`, which lazy-loads local UI scenes; feature pages show real app screens instead. Keep article typography scoped outside `.post-product-ui`, preserve the reading and art widths, and update captions to match the scene. Keep historical evidence as attributed text rather than depicting it as current product behavior.
 
-Projects are part of Tasks: `/projects` and the former Projects guide redirect to `/tasks`. Project setup, sharing, and agent assignment are in the Tasks reference.
+Projects are part of Tasks: `/projects` and the former Projects guide redirect to `/tasks`. Project setup, sharing, and agent assignment are in the Tasks guide.
 
-Page backgrounds use `page-aura.css` for static, diffuse gradients and fine grain throughout the full content height. Render the shared gradient layer at 65% opacity to keep it subdued. Feature pages reuse their tutorial wallpaper palette; benefit pages use neutral gray auras; the homepage and other editorial pages use the home video's blue palette. Keep the video wallpaper vivid, with its wave shapes confined to the video. Fade every backdrop edge, keep it non-interactive and behind the content, and avoid layering a second backdrop over the Wall of love or a nested feature page.
+Page backgrounds use `page-aura.css` for static, diffuse gradients and fine grain throughout the full content height. Render the shared gradient layer at 65% opacity to keep it subdued. Feature pages reuse their tutorial wallpaper palette; other editorial pages use the home video's blue palette. Keep the video wallpaper vivid, with its wave shapes confined to the video. Fade every backdrop edge, keep it non-interactive and behind the content, and avoid layering a second backdrop over the Wall of love or a nested feature page.
 
 Feature hero videos render with `TutorialVideoEmbed`, using the shared player dimensions and spacing.
 
-`/replace-apps` is the first Main benefits link. It shares feature hero typography, combines app selection with the existing pricing `SavingsCalculator`. Keep its route registered for preload, prerender, and site search.
+`/replace-apps` shares feature hero typography, combines app selection with the existing pricing `SavingsCalculator`. Keep its route registered for preload, prerender, and site search.
 
-Use `ProductCopy` in feature section headings and descriptions to render explicit product names as linked icon-and-name mentions. Every mention's `href` must be a prerendered route (benefit pages live under `/docs/product/`): the build's link check in `scripts/verify-seo.ts` fails the deploy on a broken internal link, and pull request CI does not run it, so run `bun run build` after adding one. Display only the icon and short product name (Mail, Tasks, etc.), omitting the Macro prefix. Keep them contextual: only the products a section links to, with no pills in hero copy or decorative examples. Agents appears on nearly every page, so mention it in one section per page, the one about agents. Keep each section heading to one line on desktop; a pill's icon adds about a character's width. A product must be listed in `ProductMention.tsx` to render as a mention. Link to the product page, preserve readable mobile wrapping, and use the actual product icon. Render mentions as underlined inline links with a 1px underline at 40% of the text color and no border, padding, or resting background; show a subtly rounded background only on hover, fading over 160ms and respecting reduced motion.
+Use `ProductCopy` in feature section headings and descriptions to render explicit product names as linked icon-and-name mentions. Every mention's `href` must be a prerendered route : the build's link check in `scripts/verify-seo.ts` fails the deploy on a broken internal link, and pull request CI does not run it, so run `bun run build` after adding one. Display only the icon and short product name (Mail, Tasks, etc.), omitting the Macro prefix. Keep them contextual: only the products a section links to, with no pills in hero copy or decorative examples. Agents appears on nearly every page, so mention it in one section per page, the one about agents. Keep each section heading to one line on desktop; a pill's icon adds about a character's width. A product must be listed in `ProductMention.tsx` to render as a mention. Link to the product page, preserve readable mobile wrapping, and use the actual product icon. Render mentions as underlined inline links with a 1px underline at 40% of the text color and no border, padding, or resting background; show a subtly rounded background only on hover, fading over 160ms and respecting reduced motion.
 
 Rox's own plans, prices, limits and availability live only in `src/features/marketing/core/plan-catalog.ts`. The pricing cards, comparison matrix, signup comparison, calculators and quoted prices read it; do not type a current Rox price in a page. Dated blog posts keep the price of their day. A plan whose price is `unconfirmed` shows “Price not confirmed”, and an unavailable or unconfirmed plan has no signup action. Sentences and calculators need an amount, so the build stops when a plan they quote is `unconfirmed`: remove the quotes first. Test new states with synthetic catalogs, not unpublished offers.
 
@@ -1420,17 +1363,14 @@ Pricing uses `ProductPage` and `ProductHero`, an annual/monthly billing toggle (
 
 On `/replace-apps`, combine the replacement logos and savings calculator into one selectable app grid, separated from the hero by a thin rule. Use an 80px rounded icon surface, a plus badge, a 1px green selected border, a 22px selected check badge, and 11px app labels at weight 350. Use the higher listed comparison plan without a dropdown, and group Google apps into one Google Workspace entry. Show only the app name under each icon; keep plan prices and inputs out of the grid. Keep the apps in one horizontally scrolling row with a styled range control and arrow buttons; retain touch and keyboard scrolling. Calculate estimated annual savings automatically in a right-aligned ledger below, with per-seat cost, seats and annual total, Macro cost, and a double-underlined savings total. Keep all four ledger rows equal in height and the seat picker borderless. Count bundled Microsoft apps as one subscription; automatic supplementary rates live in `replacement-app-costs.ts`. Keep the standard calculator on `/pricing`.
 
-
 ### Forms feature page
 
-`/forms` appears under More features and uses `ProductFormsPage` with the shared hero, presenter video player, linked product names, real app screens, and footer. Its 49-second tutorial comes from `macro-inc/meta-ads` PR #62, through the web-optimized assets in `macro-inc/macro` PR #10113. Keep form responses mapped to database rows, booking after accepted submission, and sharing limited to invited people, channels, or anyone with the link. The canonical setup guide is `apps/docs/product/forms.mdx`, embedded on the feature page.
+`/forms` uses `ProductFormsPage` with the shared hero, presenter video player, linked product names, real app screens, and footer. Its 49-second tutorial comes from `macro-inc/meta-ads` PR #62, through the web-optimized assets in `macro-inc/macro` PR #10113. Keep form responses mapped to database rows, booking after accepted submission, and sharing limited to invited people, channels, or anyone with the link. The canonical setup guide is `apps/docs/product/forms.mdx`.
 
-Feature, benefits, and documentation pages share `PageOutline`: the reading column is balanced between site navigation and a quiet section outline on wide screens. Aim for one line per outline link and allow at most two. Use short topic labels from `page-outline-labels.ts` for feature and benefit sections, keyed to their heading IDs, and label question sections “FAQ”. Keep full headings in the page content. At narrower widths the outline is hidden so the content keeps its space. Sidebar groups use continuous subtle vertical guide lines, with a bright straight active marker and no rounded selection background, matching docs.rox.one. In the right outline, use inactive links at 60% ink, its heading at 70%, and active or hovered links at full ink. Style “On this page” with 12px type, 1.6 line-height, weight 370, and an 8px gap below. The right outline uses 14px labels, 16px link indentation, and 32px horizontal padding inside a 241px column matching the left sidebar. On wide feature, benefit, and documentation pages, stack Sign Up above Book a demo in a 177px column aligned with the outline; show compact horizontal actions on tablets and only Sign Up in the mobile top bar below 768px.
-
-The homepage uses the same wide-screen right rail and stacked signup/demo actions as feature pages. `HomepageResources` has two matching groups: Downloads (“Download for Desktop” to `/download`, then iOS and Android), followed by Links for GitHub, X / Twitter, LinkedIn, YouTube, and Instagram. Separate the groups by 24px. Display Links as a horizontal row of social icons with accessible names and hover titles, without a star count. Keep Blog and Documentation out of this resource rail. Keep mobile downloads aligned with the native app's store URLs in `desktopDownloads.ts`. Below 1440px the rail is hidden.
+Feature and documentation pages share `PageOutline`: a quiet section outline to the right of the content on wide screens, hidden when there is no room. Aim for one line per outline link and allow at most two. Use short topic labels from `page-outline-labels.ts` for feature sections, keyed to their heading IDs, and label question sections “FAQ”. Keep full headings in the page content.
 
 Use full first and last names for people in channel mockups. Rotate stories across Peter Chinman, Wolf Mermelstein, Eric Hayes, Rahul Batra, and Austin Barron as well as the existing cast. Use the shared `homepagePeople` profile photos; Rahul has an initials avatar because his Macro profile has no photo. Keep Valentina out of demo fixtures and app captures.
 
 The Agents teamwork walkthrough uses a compact 600px frame and finishes on the completed Cursor session card. Keep that card visible at the bottom of the conversation, including with reduced motion; do not loop back to the initial design request.
 
-Keep the server-rendered homepage headline visible on phones before JavaScript loads. Desktop and mobile retain the shared heading and its layout through hydration, with a working signup link. Verify both paths in `scripts/verifyHomepage.ts`. Retain the Chromium and WebKit checks, including the pre-hydration tour sizing and typography. Before releasing homepage changes, also run `bunx playwright install webkit` and `bun -e 'import { webkit } from "@playwright/test"; import { verifyHomepage } from "./scripts/verifyHomepage"; await verifyHomepage(`${process.cwd()}/dist`, webkit)'` from this directory.
+Keep the server-rendered homepage headline visible on phones before JavaScript loads. Desktop and mobile retain the shared heading and its layout through hydration, with a working signup link. Verify both paths in `scripts/verifyHomepage.ts`. Retain the Chromium and WebKit checks. Before releasing homepage changes, also run `bunx playwright install webkit` and `bun -e 'import { webkit } from "@playwright/test"; import { verifyHomepage } from "./scripts/verifyHomepage"; await verifyHomepage(`${process.cwd()}/dist`, webkit)'` from this directory.

@@ -278,6 +278,11 @@ export class LocalStack implements EmailStack {
       method: 'PATCH',
       body: { tutorialComplete: true },
     });
+    // The daily brief would open over whichever test is running at its time.
+    await this.as(user, '/auth/user/daily-brief', {
+      method: 'PUT',
+      body: { enabled: false, showAt: 540, hiddenSources: [] },
+    });
     this.users.set(email, user);
     return user;
   }

@@ -3,6 +3,7 @@ import {
   createPersistedComposerDraft,
   HOME_CONVERSATION_DRAFT_KEY,
 } from '@app/features/agents-view/primitives/composer-draft';
+import { HomeBrief } from '@app/features/daily-brief/home-brief';
 import {
   driveFolderContent,
   drivePinsContent,
@@ -10,6 +11,7 @@ import {
 import { useOpenFeedPage } from '@app/features/feed/context/feed-context';
 import { FeedWidget } from '@app/features/feed/FeedWidget';
 import { formatLocale, t } from '@app/lib/i18n';
+import { createSearchParams } from '@app/lib/split-router';
 import {
   favoriteSplitContent,
   useFavoriteDisplayName,
@@ -35,6 +37,7 @@ import {
 import { useTeamPresenceQuery } from '@queries/team/activity';
 import { useCurrentTeamQuery } from '@queries/team/teams';
 import type { SoupInitialInput } from '@service-storage/graphql/generated/graphql';
+import { Tabs } from '@ui';
 import { createMemo, mapArray } from 'solid-js';
 import { match, P } from 'ts-pattern';
 import { conversationState } from '../agents-view/core/conversation-state';
@@ -62,6 +65,7 @@ import {
 } from './context/home-surface-context';
 import { byPresence } from './core/team-online';
 import { useHomeChat, useHomeNavigation } from './home-navigation';
+import { type HomePageId, homePageSearch } from './home-page-search';
 import { useHomeSurfaceTracker } from './home-surface';
 import { ConnectedMailAssistantWidget } from './mail-assistant';
 import { HOME_BENTO_INPUT } from './queries/home-bento-query';
@@ -636,12 +640,28 @@ function HomeWidget(props: { id: HomeWidgetId }) {
     .exhaustive();
 }
 
-/** Home as a grid of widgets, each reading its own data while it is shown. */
+/** Home's pages: a grid of widgets and the daily brief. A page reads its data
+ * while it is shown. */
 export function HomeDashboard() {
   const tracker = useHomeSurfaceTracker();
+  const [search, setSearch] = createSearchParams(homePageSearch);
   return (
     <HomeSurfaceProvider tracker={tracker}>
       <HomeBentoView
+        pages={
+          <Tabs<HomePageId>
+            size="sm"
+            touch="segmented"
+            aria-label={t('dailyBrief.pages')}
+            value={search.view}
+            onChange={(view) => setSearch({ view })}
+            options={[
+              { value: 'widgets', label: t('dailyBrief.widgets') },
+              { value: 'brief', label: t('dailyBrief.tab') },
+            ]}
+          />
+        }
+        page={search.view === 'brief' ? () => <HomeBrief /> : undefined}
         renderWidget={(id) => <HomeWidget id={id} />}
         renderActivityDock={() => <ActivityDock />}
         onShown={tracker.setShown}

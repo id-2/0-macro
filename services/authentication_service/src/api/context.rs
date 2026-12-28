@@ -49,6 +49,10 @@ use shared_types::user::UserContext;
 use sqlx::PgPool;
 use tokio_util::task::TaskTracker;
 use {
+    daily_briefs_core::service::DailyBriefsServiceImpl,
+    daily_briefs_outbound::pg_daily_briefs_repo::PgDailyBriefsRepo,
+};
+use {
     github_pull_requests_core::service::GithubPullRequestServiceImpl,
     github_pull_requests_outbound::pg_github_pull_request_repo::PgGithubPullRequestRepo,
 };
@@ -216,6 +220,7 @@ pub(crate) type GtmInviteServiceType = GtmInviteServiceImpl<PgGtmInviteRepo>;
 
 pub(crate) type TeamUsageServiceType = TeamUsageServiceImpl<PgTeamUsageRepo>;
 pub(crate) type TeamConsumptionServiceType = TeamConsumptionServiceImpl<PgTeamUsageRepo>;
+pub(crate) type DailyBriefsServiceType = DailyBriefsServiceImpl<PgDailyBriefsRepo>;
 pub(crate) type HomeLayoutsServiceType = HomeLayoutsServiceImpl<PgHomeLayoutsRepo>;
 pub(crate) type HomeWidgetsServiceType = HomeWidgetsServiceImpl<PgHomeWidgetsRepo>;
 pub(crate) type WorkspaceLayoutsServiceType = WorkspaceLayoutsServiceImpl<PgWorkspaceLayoutsRepo>;
@@ -554,6 +559,7 @@ pub(crate) struct ApiContext {
     pub user_language_service: Arc<UserLanguageServiceType>,
     pub team_usage_service: Arc<TeamUsageServiceType>,
     pub team_consumption_service: Arc<TeamConsumptionServiceType>,
+    pub daily_briefs_service: Arc<DailyBriefsServiceType>,
     pub home_layouts_service: Arc<HomeLayoutsServiceType>,
     pub home_widgets_service: Arc<HomeWidgetsServiceType>,
     pub workspace_layouts_service: Arc<WorkspaceLayoutsServiceType>,
@@ -641,6 +647,7 @@ impl ApiContext {
             self.db.clone(),
             self.document_storage_rpc_client.clone(),
             self.channel_service.clone(),
+            self.event_broker.clone(),
         )
     }
 

@@ -344,7 +344,7 @@ export const featureScreens: Record<string, FeatureScreen> = {
     lightSrc: mailInboxLight,
     width: 1040,
     height: 622,
-    alt: 'The Macro Mail inbox: Signal and Noise tabs over a list of emails with their tags.',
+    alt: 'The Rox Mail inbox: Signal and Noise tabs over a list of emails with their tags.',
   },
   'email-accounts': {
     src: mailAccounts,
@@ -480,7 +480,7 @@ export const featureScreens: Record<string, FeatureScreen> = {
     lightSrc: tasksTaskAssigneesLight,
     width: 960,
     height: 460,
-    alt: "The task page 'Fix calendar sync for shared inboxes' with the assignee menu open: Cursor and Chaitanya checked, then Jacob, Macro, Teo, Julia.",
+    alt: "The task page 'Fix calendar sync for shared inboxes' with the assignee menu open: Cursor and Chaitanya checked, then Jacob, Rox, Teo, Julia.",
     focus: { x: 662, y: 153, width: 280, height: 269 },
   },
   github: {
@@ -542,7 +542,7 @@ export const featureScreens: Record<string, FeatureScreen> = {
     lightSrc: agentsChannelLight,
     width: 960,
     height: 600,
-    alt: "#launch-team: a teammate asks @Macro what's still open before launch, and Macro replies in the channel as an agent session card listing the open items.",
+    alt: "#launch-team: a teammate asks @Rox what's still open before launch, and Rox replies in the channel as an agent session card listing the open items.",
     focus: { x: 68, y: 413, width: 864, height: 88 },
     narrow: {
       src: agentsChannelNarrow,
@@ -619,7 +619,7 @@ export const featureScreens: Record<string, FeatureScreen> = {
     lightSrc: callsSummaryLight,
     width: 960,
     height: 660,
-    alt: "The 'Northpeak weekly sync' call page: participants, the Summary and the start of the Transcript with each line under its speaker's name and time; Ask Macro in the header.",
+    alt: "The 'Northpeak weekly sync' call page: participants, the Summary and the start of the Transcript with each line under its speaker's name and time; Ask Rox in the header.",
     focus: { x: 281, y: 306, width: 655, height: 160 },
     narrow: {
       src: callsSummaryNarrow,
@@ -770,7 +770,7 @@ export const featureScreens: Record<string, FeatureScreen> = {
     lightSrc: agentsAgpRosterLight,
     width: 1000,
     height: 660,
-    alt: 'The Agents page in the Agents workspace: Cursor, Bring your own agent, and Your agents: Macro, Claude and Grok, each with Message.',
+    alt: 'The Agents page in the Agents workspace: Cursor, Bring your own agent, and Your agents: Rox, Claude and Grok, each with Message.',
     focus: { x: 305, y: 239, width: 647, height: 62 },
     narrow: {
       src: agentsAgpRosterNarrow,
@@ -825,7 +825,7 @@ export const featureScreens: Record<string, FeatureScreen> = {
     lightSrc: calendarPgFindTimeOpenLight,
     width: 1000,
     height: 600,
-    alt: "#launch-team in Chat: Jacob asks @Macro to find a time for the team to meet this week, and the Macro agent's thread reply shows its Get team availability step.",
+    alt: "#launch-team in Chat: Jacob asks @Rox to find a time for the team to meet this week, and the Rox agent's thread reply shows its Get team availability step.",
     focus: { x: 313, y: 257, width: 671, height: 200 },
     narrow: {
       src: calendarPgFindTimeOpenNarrow,
@@ -886,7 +886,7 @@ export const featureScreens: Record<string, FeatureScreen> = {
     lightSrc: tasksPrtaskPanel3Light,
     width: 1000,
     height: 660,
-    alt: "The task page 'Fix calendar sync for shared inboxes' with its In review status pill and the linked pull request pill 'fix: sync shared inboxes macro-inc/macro#8419 +23 / -4'.",
+    alt: "The task page 'Fix calendar sync for shared inboxes' with its In review status pill and the linked pull request pill 'fix: sync shared inboxes the repository#8419 +23 / -4'.",
     focus: { x: 668, y: 372, width: 318, height: 222 },
   },
   'review-inbox': {
@@ -1025,7 +1025,7 @@ export const featureScreens: Record<string, FeatureScreen> = {
     lightSrc: spreadsheetsUploadLight,
     width: 1040,
     height: 640,
-    alt: "An uploaded Excel file open as a read-only preview with the 'Uploaded workbook · Convert to edit and collaborate' bar and its Edit in Macro button.",
+    alt: "An uploaded Excel file open as a read-only preview with the 'Uploaded workbook · Convert to edit and collaborate' bar and its Edit in Rox button.",
     focus: { x: 922, y: 57, width: 105, height: 28 },
   },
   'forms-databases': {
@@ -1163,7 +1163,7 @@ export const featureScreens: Record<string, FeatureScreen> = {
     lightSrc: schedulingBlTeamEditLight,
     width: 1000,
     height: 626,
-    alt: 'The Macro team\'s "Product demo" link in the booking link editor, step 2: the Working hours schedule and Team scheduling set to Round robin with 3 hosts.',
+    alt: 'The Rox team\'s "Product demo" link in the booking link editor, step 2: the Working hours schedule and Team scheduling set to Round robin with 3 hosts.',
     focus: { x: 188, y: 377, width: 624, height: 116 },
     narrow: {
       src: schedulingBlTeamEditNarrow,
@@ -1328,7 +1328,7 @@ export const phoneScreens: Record<string, readonly PhoneScreen[]> = {
       lightSrc: tasksPDetailLight,
       width: 390,
       height: 770,
-      alt: "The mobile task page 'Fix calendar sync for shared inboxes': 2 Tags, In review, Urgent, Nov 5, 2026, Platform, 2 assignees, the pull request pill macro-inc/macro#8419 +23 / -4 and the description.",
+      alt: "The mobile task page 'Fix calendar sync for shared inboxes': 2 Tags, In review, Urgent, Nov 5, 2026, Platform, 2 assignees, the pull request pill the repository#8419 +23 / -4 and the description.",
       title: 'Tasks linked to PRs',
       text: 'See status, assignees, and the linked PR in one view.',
     },
@@ -1504,8 +1504,8 @@ export const phoneScreens: Record<string, readonly PhoneScreen[]> = {
       lightSrc: githubPgPPrCommentLight,
       width: 390,
       height: 770,
-      alt: "The pull request view at 390 px: 'chore: shorten the team invite step', Open, jacob-macro, macro-inc/macro#8398, +41 -77, the onboarding label, the Why text and julia-macro's comment under Discussion.",
-      title: 'PR comments in Macro',
+      alt: "The pull request view at 390 px: 'chore: shorten the team invite step', Open, jacob, the repository#8398, +41 -77, the onboarding label, the Why text and julia's comment under Discussion.",
+      title: 'PR comments in Rox',
       text: 'Read pull requests and their comments inline.',
     },
     {
@@ -1513,7 +1513,7 @@ export const phoneScreens: Record<string, readonly PhoneScreen[]> = {
       lightSrc: githubPgPPrLight,
       width: 390,
       height: 770,
-      alt: "The pull request view at 390 px: 'fix: keep all-day events on the right day', Open, teo-macro, macro-inc/macro#8412, +214 -38, the calendar label, Why / What, and the start of the Discussion.",
+      alt: "The pull request view at 390 px: 'fix: keep all-day events on the right day', Open, teo, the repository#8412, +214 -38, the calendar label, Why / What, and the start of the Discussion.",
       title: 'Review and merge',
       text: 'Read the discussion and merge the pull request.',
     },
@@ -1562,9 +1562,9 @@ export const phoneScreens: Record<string, readonly PhoneScreen[]> = {
       lightSrc: spreadsheetsPhoneUploadLight,
       width: 390,
       height: 770,
-      alt: 'The uploaded Vendor quotes.xlsx preview with the Uploaded workbook notice and the Edit in Macro button; only columns A and B fit, so no numbers show.',
+      alt: 'The uploaded Vendor quotes.xlsx preview with the Uploaded workbook notice and the Edit in Rox button; only columns A and B fit, so no numbers show.',
       title: 'Open an Excel file',
-      text: 'Preview a workbook and tap Edit in Macro.',
+      text: 'Preview a workbook and tap Edit in Rox.',
     },
   ],
   forms: [

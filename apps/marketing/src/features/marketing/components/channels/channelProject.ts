@@ -162,15 +162,15 @@ export function createChannelProject() {
   const w = createDummyWorkspace('messages');
   w.setData('emails', (item) => item.id === 'dana', {
     subject: CHANNEL_EMAIL,
-    sender: 'Austin Barron',
+    sender: 'Austin Baker',
     snippet: 'The signup button is still hard to tap on a phone.',
-    body: 'Hi Peter,\n\nThe new homepage looks good on desktop. I checked it on my phone too, and the signup button is still hard to tap.\n\nCan we make it the same height as the other buttons before we publish?\n\nThanks,\nAustin Barron',
+    body: 'Hi Peter,\n\nThe new homepage looks good on desktop. I checked it on my phone too, and the signup button is still hard to tap.\n\nCan we make it the same height as the other buttons before we publish?\n\nThanks,\nAustin Baker',
     shared: 'launch',
     replies: [
       {
         id: 'website-reply',
         person: 'peter',
-        to: 'Austin Barron',
+        to: 'Austin Baker',
         body: 'Agreed. We’ll fix the button before launch. Eric is checking the signup flow too.',
         time: '9:52 AM',
       },

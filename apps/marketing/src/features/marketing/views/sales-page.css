@@ -5,13 +5,13 @@
    site's system font stack; .homepage-sections and .feature-page would
    otherwise give them slab and Inter. */
 .tour-hero, .tour-constellation .feature-flow, .tour-page .unification-subtext, .tour-footer { font-family: -apple-system, BlinkMacSystemFont, "Inter Variable", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"; }
-.feature-page .tour-cta { color: #000; }
+.feature-page .tour-cta { color: var(--rx-button-ink); }
 /* Pull the CTA up to the subtitle: 16px instead of the homepage's 36px
    (24px row gap + 12px margin from homepage-scroll-cue.css). */
 .tour-hero .ob-welcome:has(.homepage-hero-cta) > [data-welcome-copy] > .homepage-hero-action { margin-top: -8px; }
-/* The shared header's "Talk to us" and "Sign Up" buttons lead off the page;
-   the booker is inline here, so hide them while this page is mounted. */
-body:has(.tour-page) .site-header-actions { display: none; }
+/* The shared header's start button leads off the page; the booker is inline
+   here, so hide it while this page is mounted. */
+body:has(.tour-page) .rx-header-start { display: none; }
 /* The desktop line break orphans a word on phones; balance the lines instead. */
 @media (max-width: 767px) { .tour-hero h1 { text-wrap: balance; } .tour-hero h1 br { display: none; } }
 /* `.feature-page p` also cancels the hero subtitle's `mx-auto` centering. */
@@ -69,6 +69,3 @@ body:has(.tour-page) .site-header-actions { display: none; }
   .tour-constellation-mobile [data-tool-tile=GitHub], .tour-constellation-mobile .feature-flow-halo:nth-child(7) { left: 50.0% !important; top: 86.0% !important; }
   .tour-constellation-mobile [data-tool-tile=Zoom], .tour-constellation-mobile .feature-flow-halo:nth-child(8) { left: 24.54% !important; top: 75.46% !important; }
 }
-/* The homepage's a16z and security badges close the page. */
-.tour-footer { padding: 72px 0 96px; }
-.tour-footer .homepage-open-source-badges { margin: 0; }

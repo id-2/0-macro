@@ -1,5 +1,5 @@
 main.feature-page:has(.pricing-page)::before { display: none; }
-.pricing-page { --pricing-page: light-dark(#f3efe8, #000); --pricing-line: color-mix(in srgb, var(--color-ink) 8.6%, transparent); }
+.pricing-page { --pricing-page: light-dark(#ffffff, #000); --pricing-line: color-mix(in srgb, var(--color-ink) 8.6%, transparent); }
 .pricing-page .email-page-hero { padding-bottom: 58px; }
 .pricing-plan-list, .pricing-calculator-section, .pricing-customer { width: min(100% - 64px, 1000px); margin-inline: auto; }
 .pricing-plan { display: grid; grid-template-columns: 120px 150px minmax(0, 1fr) 145px; align-items: center; gap: 24px; padding: 36px 0; border-top: 1px solid var(--pricing-line); }
@@ -14,6 +14,7 @@ main.feature-page:has(.pricing-page)::before { display: none; }
 .pricing-plan li + li { margin-top: 4px; }
 .pricing-plan-cta { display: inline-flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 18px; border: 1px solid color-mix(in srgb, var(--color-ink) 16.1%, transparent); border-radius: 999px; font-size: 14px; color: var(--color-ink); text-decoration: none; }
 .pricing-plan-cta svg { width: 18px; height: 18px; flex: none; }
+.pricing-plan-cta.site-nav-start { border-color: var(--rx-button); color: var(--rx-button-ink); }
 .pricing-plan-cta:hover { border-color: color-mix(in srgb, var(--color-ink) 39.6%, transparent); }
 .pricing-included { padding: 26px 0; color: var(--color-content-3); font-size: 13px; text-align: center; }
 .pricing-comparison { border-block: 1px solid var(--pricing-line); }
@@ -87,8 +88,6 @@ main.feature-page:has(.pricing-page)::before { display: none; }
   .pricing-customer blockquote { font-size: 23px; }
   .pricing-customer-video button { left: 14px; bottom: 14px; }
 }
-.pricing-plan-cta.site-nav-start { color: #080808; border-color: transparent; }
-
 .pricing-plan-cta { white-space: nowrap; }
 
 .pricing-plan-name .pricing-plan-service { margin-top: 6px; color: var(--color-ink-muted); font-size: 12px; }

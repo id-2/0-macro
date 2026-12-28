@@ -118,6 +118,10 @@ const WhatsAppHistoryImportPrompt = lazyNamed(
     import('@app/features/whatsapp-linked/components/history-import-prompt'),
   'WhatsAppHistoryImportPrompt'
 );
+const DailyBriefSchedule = lazyNamed(
+  () => import('@app/features/daily-brief/daily-brief-schedule'),
+  'DailyBriefSchedule'
+);
 const LocalRuntimeHost = lazyNamed(
   () => import('@app/features/local-runtime/local-runtime-host'),
   'LocalRuntimeHost'
@@ -345,6 +349,9 @@ export function AppChrome(props: ParentProps) {
               <WhatsAppHistoryImportPrompt />
             </Suspense>
           </ShowFeatureFlag>
+          <Suspense fallback={null}>
+            <DailyBriefSchedule />
+          </Suspense>
           <GlobalShortcuts />
           <Show when={!isTouchDevice()}>
             <GoToHotkeys />

@@ -351,16 +351,8 @@ pub async fn test_api_context(pool: sqlx::Pool<sqlx::Postgres>) -> std::sync::Ar
         .behavior_version(aws_sdk_s3::config::BehaviorVersion::latest())
         .build();
     let s3_client = aws_sdk_s3::Client::from_conf(s3_config);
-    let kb_tool_context = agent_tools::build_kb_tool_context(
-        pool.clone(),
-        s3_client.clone(),
-        "test-bucket".to_string(),
-        "test-openai-key".to_string(),
-        "test-internal-key",
-    )
-    .expect("kb tool context");
     let s3_upload_adapter = documents_outbound::s3_upload_url::S3UploadUrlAdapter::new(
-        s3_client,
+        s3_client.clone(),
         "test-bucket",
         "test-docx-bucket",
     );
@@ -394,6 +386,15 @@ pub async fn test_api_context(pool: sqlx::Pool<sqlx::Postgres>) -> std::sync::Ar
         .expect("kafka producer config is valid"),
         rox_event_broker_outbound::spawner::TrackedSpawner::new(TaskTracker::new()),
     );
+    let kb_tool_context = agent_tools::build_kb_tool_context(
+        pool.clone(),
+        s3_client.clone(),
+        "test-bucket".to_string(),
+        "test-openai-key".to_string(),
+        "test-internal-key",
+        rox_event_broker.clone(),
+    )
+    .expect("kb tool context");
     let properties_service = agent_tools::build_properties_service_with_broker(
         pool.clone(),
         entity_access_service.clone(),

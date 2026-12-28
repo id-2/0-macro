@@ -1936,14 +1936,15 @@ pub type ToolKbToolContext = kb_inbound::toolset::KbToolContext<ToolKbService>;
 
 /// Build the Knowledge Base tool context: records go to `pool`, raw file
 /// blobs to `document_storage_bucket`, embeddings to OpenAI with
-/// `openai_api_key`, and Smart Rule routines to the scheduler with
-/// `internal_api_key`, the same adapters the `/kb/v1` routes use.
+/// `openai_api_key`, Smart Rule routines to the scheduler with
+/// `internal_api_key`, and created folders to `event_broker`, the same adapters the `/kb/v1` routes use.
 pub fn build_kb_tool_context(
     pool: sqlx::PgPool,
     s3_client: aws_sdk_s3::Client,
     document_storage_bucket: String,
     openai_api_key: String,
     internal_api_key: &str,
+    event_broker: impl rox_event_broker_core::RoxEventBroker,
 ) -> anyhow::Result<ToolKbToolContext> {
     let routines = routines_outbound::RoutineClient::new(
         service_urls::ScheduledActionServiceUrl::new()?.as_ref(),
@@ -1957,7 +1958,10 @@ pub fn build_kb_tool_context(
                 embedding::embedding_provider::openai::TextEmbedding3Small::new(openai_api_key),
             ),
             kb_outbound::routine_runner::RoutineServiceKbRunner::new(routines),
-        ),
+        )
+        .with_folder_events(Arc::new(
+            kb_outbound::folder_events::BrokerKbFolderEvents::new(event_broker),
+        )),
     )))
 }
 

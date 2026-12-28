@@ -64,7 +64,7 @@ describe('phone platforms', () => {
 });
 
 describe('installerPlatform', () => {
-  it('names the installer for a computer Macro publishes one for', () => {
+  it('names the installer for a computer Rox publishes one for', () => {
     expect(installerPlatform('macos')).toBe('macos');
     expect(installerPlatform('linux')).toBe('linux');
   });

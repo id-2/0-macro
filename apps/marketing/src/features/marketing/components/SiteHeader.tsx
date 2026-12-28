@@ -1,11 +1,39 @@
-import { createSignal, type JSX, onCleanup, onMount, Show } from 'solid-js';
-import { DocumentationNavigation } from '../../documentation/components/DocumentationNavigation';
-import '../../documentation/components/documentation-navigation.css';
+import CaretDown from '@icon/system/regular/caret-down.svg';
+import List from '@icon/system/regular/list.svg';
+import SearchIcon from '@icon/system/regular/magnifying-glass.svg';
+import Close from '@icon/system/regular/x.svg';
+import {
+  createEffect,
+  createSignal,
+  createUniqueId,
+  For,
+  lazy,
+  on,
+  onCleanup,
+  onMount,
+  type ParentProps,
+  Show,
+  Suspense,
+} from 'solid-js';
 import { handleSignupLinkClick } from '../../../app/utils/utilCta';
-import { DEMO_REQUEST_PATH } from '../core/navigation';
+import {
+  LOGIN_PATH,
+  MAIN_LINKS,
+  PRODUCT_GROUPS,
+  RESOURCE_LINKS,
+  SIGNUP_PATH,
+} from '../core/site-links';
 import { preloadTutorialPreview } from '../primitives/preloadTutorialPreview';
 import { DemoBookingDialog } from './DemoBookingDialog';
-import './site-navigation.css';
+import { SiteIcon } from './SiteIcon';
+import { SiteLogo } from './SiteLogo';
+import './site-header.css';
+
+const SiteSearchDialog = lazy(
+  () => import('../../documentation/components/SiteSearchDialog')
+);
+
+type Menu = 'products' | 'resources';
 
 /** Pointing at or focusing a page link fetches that page's hero frame early. */
 function preloadLinkedPage(event: Event) {
@@ -14,219 +42,255 @@ function preloadLinkedPage(event: Event) {
   if (link) preloadTutorialPreview(new URL(link.href).pathname);
 }
 
-/** A single navigation for the public website and its documentation. */
+/** The website's one header. Below 1080px its menu opens over the whole page. */
 export function SiteHeader(props: {
-  hideOpenApp?: boolean;
   currentPath?: string;
+  /** Draws the line under the header once the page is scrolled beneath it. */
+  scrolled?: boolean;
 }) {
-  let menu!: HTMLDivElement;
-  let trigger!: HTMLButtonElement;
-  const [open, setOpen] = createSignal(false);
-  const [desktop, setDesktop] = createSignal(false);
-  const toggleNavigation = (next: boolean) => {
-    setOpen(desktop() || next);
+  let header!: HTMLElement;
+  let burger!: HTMLButtonElement;
+  const navigationId = createUniqueId();
+  const [menu, setMenu] = createSignal<Menu>();
+  const [phoneOpen, setPhoneOpen] = createSignal(false);
+  const [searching, setSearching] = createSignal(false);
+  const closeAll = () => {
+    setMenu(undefined);
+    setPhoneOpen(false);
   };
-  const close = () => {
-    toggleNavigation(false);
-    trigger.focus();
+  const isCurrent = (href: string) => {
+    const path = props.currentPath?.replace(/\/$/, '');
+    return path === href || path?.startsWith(`${href}/`) ? 'page' : undefined;
   };
+  createEffect(on(() => props.currentPath, closeAll, { defer: true }));
+
   onMount(() => {
-    const resize = () => {
-      const isDesktop = window.matchMedia('(min-width: 768px)').matches;
-      if (isDesktop !== desktop()) setOpen(isDesktop);
-      setDesktop(isDesktop);
-    };
-    window.addEventListener('resize', resize);
-    onCleanup(() => {
-      window.removeEventListener('resize', resize);
-    });
-    setDesktop(window.matchMedia('(min-width: 768px)').matches);
-    setOpen(desktop());
-    const searchShortcut = (event: KeyboardEvent) => {
-      if (
-        event.defaultPrevented ||
-        event.altKey ||
-        !(event.metaKey || event.ctrlKey) ||
-        !['k', 'f'].includes(event.key.toLowerCase())
-      )
-        return;
+    const shortcut = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.shiftKey) return;
+      if (!(event.metaKey || event.ctrlKey)) return;
+      if (event.code !== 'KeyK') return;
       event.preventDefault();
-      setOpen(true);
-      const input = menu.querySelector<HTMLInputElement>(
-        'input[type="search"]'
-      );
-      input?.focus();
-      input?.select();
+      // A page can have opened the same search from a button of its own.
+      if (document.querySelector('.rx-search-dialog')) return;
+      closeAll();
+      setSearching(true);
     };
-    window.addEventListener('keydown', searchShortcut);
-    onCleanup(() => window.removeEventListener('keydown', searchShortcut));
     const outside = (event: PointerEvent) => {
-      if (
-        window.matchMedia('(max-width: 767px)').matches &&
-        event.target instanceof Node &&
-        !menu.contains(event.target)
-      )
-        setOpen(false);
+      if (event.target instanceof Node && !header.contains(event.target))
+        closeAll();
     };
+    // The open phone menu would stay on top of the page at a desktop width.
+    const wide = window.matchMedia('(min-width: 1080px)');
+    wide.addEventListener('change', closeAll);
+    window.addEventListener('keydown', shortcut);
     document.addEventListener('pointerdown', outside);
-    onCleanup(() => document.removeEventListener('pointerdown', outside));
-  });
-  let glowFrame = 0;
-  let glowTarget: HTMLAnchorElement | undefined;
-  let pointerX = 0;
-  let pointerY = 0;
-  const moveGlow: JSX.EventHandler<HTMLAnchorElement, PointerEvent> = (
-    event
-  ) => {
-    if (event.pointerType === 'touch') return;
-    glowTarget = event.currentTarget;
-    pointerX = event.clientX;
-    pointerY = event.clientY;
-    if (glowFrame) return;
-    glowFrame = requestAnimationFrame(() => {
-      glowFrame = 0;
-      if (!glowTarget) return;
-      const bounds = glowTarget.getBoundingClientRect();
-      glowTarget.style.setProperty(
-        '--glow-x',
-        `${((pointerX - bounds.left) / bounds.width) * 100}%`
-      );
-      glowTarget.style.setProperty(
-        '--glow-y',
-        `${((pointerY - bounds.top) / bounds.height) * 100}%`
-      );
+    onCleanup(() => {
+      wide.removeEventListener('change', closeAll);
+      window.removeEventListener('keydown', shortcut);
+      document.removeEventListener('pointerdown', outside);
     });
+  });
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && (menu() || phoneOpen())) {
+      event.preventDefault();
+      const open = menu();
+      if (open) {
+        setMenu(undefined);
+        header
+          .querySelector<HTMLElement>(`[data-menu-trigger='${open}']`)
+          ?.focus();
+      } else {
+        setPhoneOpen(false);
+        burger.focus();
+      }
+      return;
+    }
+    if (event.key !== 'Tab' || !phoneOpen()) return;
+    const focusable = Array.from(
+      header.querySelectorAll<HTMLElement>('a, button')
+    ).filter((node) => node.getClientRects().length > 0);
+    const edge = event.shiftKey ? focusable[0] : focusable.at(-1);
+    if (document.activeElement !== edge) return;
+    event.preventDefault();
+    (event.shiftKey ? focusable.at(-1) : focusable[0])?.focus();
   };
-  const stopGlow = () => {
-    if (glowFrame) cancelAnimationFrame(glowFrame);
-    glowFrame = 0;
-    glowTarget = undefined;
-  };
-  const centerGlow: JSX.EventHandler<HTMLAnchorElement, FocusEvent> = (
-    event
-  ) => {
-    event.currentTarget.style.setProperty('--glow-x', '50%');
-    event.currentTarget.style.setProperty('--glow-y', '50%');
-  };
-  onCleanup(stopGlow);
+
+  function MenuSection(section: ParentProps<{ id: Menu; title: string }>) {
+    const panelId = createUniqueId();
+    const open = () => menu() === section.id;
+    return (
+      <div class="rx-menu">
+        <button
+          type="button"
+          class="rx-nav-item"
+          data-menu-trigger={section.id}
+          aria-expanded={open()}
+          aria-controls={panelId}
+          onClick={() => setMenu(open() ? undefined : section.id)}
+        >
+          {section.title}
+          <CaretDown width="14" height="14" aria-hidden="true" />
+        </button>
+        {/* Hidden, not absent, so a crawler still finds every page link. */}
+        <div
+          id={panelId}
+          class={`rx-menu-panel rx-menu-${section.id}`}
+          hidden={!open()}
+        >
+          {section.children}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <header
-      class="site-header site-documentation-header"
-      data-menu-open={open()}
+      ref={header}
+      class="rx rx-header"
+      lang="ru"
+      data-open={phoneOpen()}
+      data-scrolled={props.scrolled || undefined}
+      onKeyDown={onKeyDown}
+      onFocusOut={(event) => {
+        const next = event.relatedTarget;
+        if (next instanceof Node && !header.contains(next)) closeAll();
+      }}
     >
-      <div
-        ref={menu}
-        class="site-menu"
-        onKeyDown={(event) => {
-          if (event.key === 'Escape' && open() && !desktop()) {
-            event.preventDefault();
-            close();
-          }
-          if (
-            event.key !== 'Tab' ||
-            !open() ||
-            !window.matchMedia('(max-width: 767px)').matches
-          )
-            return;
-          const focusable = Array.from(
-            menu.querySelectorAll<HTMLElement>('button,input,a')
-          ).filter((node) => node.getClientRects().length > 0);
-          const last = focusable[focusable.length - 1];
-          if (event.shiftKey && document.activeElement === trigger) {
-            event.preventDefault();
-            last?.focus();
-          } else if (!event.shiftKey && document.activeElement === last) {
-            event.preventDefault();
-            trigger.focus();
-          }
-        }}
-      >
-        <Show when={!desktop()}>
-          <button
-            ref={trigger}
-            type="button"
-            class="site-menu-trigger site-menu-toggle"
-            aria-label={open() ? 'Close navigation' : 'Open navigation'}
-            aria-expanded={open()}
-            aria-controls="site-main-navigation"
-            onClick={() => toggleNavigation(!open())}
-          >
-            <span class="site-menu-mark" aria-hidden="true">
-              <span />
-              <span />
-              <span />
-            </span>
-          </button>
-        </Show>
+      <div class="rx-header-bar">
+        <SiteLogo />
         <nav
-          id="site-main-navigation"
-          class="documentation-navigation"
-          aria-hidden={!open()}
-          inert={!open()}
-          aria-label="Main navigation"
+          id={navigationId}
+          class="rx-nav"
+          aria-label="Основная навигация"
           onPointerOver={preloadLinkedPage}
           onFocusIn={preloadLinkedPage}
-          onTouchStart={preloadLinkedPage}
           onClick={(event) => {
-            if (
-              event.target instanceof Element &&
-              event.target.closest('a') &&
-              window.matchMedia('(max-width: 767px)').matches
-            )
-              setOpen(false);
+            if (event.target instanceof Element && event.target.closest('a'))
+              closeAll();
           }}
         >
-          <div class="doc-nav-scroll">
-            <DocumentationNavigation currentPath={props.currentPath ?? '/'} />
-          </div>
-        </nav>
-      </div>
-      <div class="site-header-actions">
-        <a
-          class="site-nav-demo"
-          onPointerEnter={moveGlow}
-          onPointerMove={moveGlow}
-          onPointerLeave={stopGlow}
-          onPointerCancel={stopGlow}
-          onFocus={centerGlow}
-          href={DEMO_REQUEST_PATH}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Request demo
-        </a>
-        <Show when={!props.hideOpenApp}>
-          <a
-            class="site-nav-start"
-            onPointerEnter={moveGlow}
-            onPointerMove={moveGlow}
-            onPointerLeave={stopGlow}
-            onPointerCancel={stopGlow}
-            onFocus={centerGlow}
-            target="_self"
-            href="/app/signup"
-            onClick={(event) => handleSignupLinkClick(event, '/app/signup')}
-          >
-            <span>Sign Up</span>
-            <svg
-              width="28"
-              height="28"
-              viewBox="0 0 32 32"
-              fill="none"
-              aria-hidden="true"
-            >
-              <path
-                d="M5 16h22M17 6l10 10-10 10"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
+          <MenuSection id="products" title="Продукт">
+            <For each={PRODUCT_GROUPS}>
+              {(group) => (
+                <div>
+                  <p class="rx-menu-heading">{group.title}</p>
+                  <For each={group.items}>
+                    {(item) => (
+                      <a
+                        class="rx-menu-link"
+                        href={item.href}
+                        aria-current={isCurrent(item.href)}
+                      >
+                        <SiteIcon name={item.icon} />
+                        <span>
+                          {item.title}
+                          <small>{item.description}</small>
+                        </span>
+                      </a>
+                    )}
+                  </For>
+                </div>
+              )}
+            </For>
+          </MenuSection>
+          <For each={MAIN_LINKS}>
+            {(link) => (
+              <a
+                class="rx-nav-item"
+                href={link.href}
+                aria-current={isCurrent(link.href)}
+              >
+                {link.title}
+              </a>
+            )}
+          </For>
+          <MenuSection id="resources" title="Ресурсы">
+            <For each={RESOURCE_LINKS}>
+              {(link) => (
+                <Show
+                  when={link.href}
+                  fallback={
+                    <div class="rx-menu-link">
+                      <span>
+                        <span class="rx-menu-soon">
+                          {link.title}
+                          <span class="rx-soon">Скоро</span>
+                        </span>
+                        <small>{link.description}</small>
+                      </span>
+                    </div>
+                  }
+                >
+                  {(href) => (
+                    <a
+                      class="rx-menu-link"
+                      href={href()}
+                      aria-current={isCurrent(href())}
+                    >
+                      <span>
+                        {link.title}
+                        <small>{link.description}</small>
+                      </span>
+                    </a>
+                  )}
+                </Show>
+              )}
+            </For>
+          </MenuSection>
+          <a class="rx-nav-item rx-nav-login" href={LOGIN_PATH} target="_self">
+            Войти
           </a>
-        </Show>
+        </nav>
+        <div class="rx-header-actions">
+          <button
+            type="button"
+            class="rx-icon-button"
+            aria-label="Поиск по сайту"
+            title="Поиск, Ctrl K"
+            onClick={() => {
+              closeAll();
+              setSearching(true);
+            }}
+          >
+            <SearchIcon width="20" height="20" aria-hidden="true" />
+          </button>
+          <a
+            class="rx-button rx-header-start"
+            href={SIGNUP_PATH}
+            target="_self"
+            onClick={(event) => handleSignupLinkClick(event, SIGNUP_PATH)}
+          >
+            Начать
+          </a>
+          <button
+            ref={burger}
+            type="button"
+            class="rx-icon-button rx-burger"
+            aria-label={phoneOpen() ? 'Закрыть меню' : 'Открыть меню'}
+            aria-expanded={phoneOpen()}
+            aria-controls={navigationId}
+            onClick={() => {
+              const next = !phoneOpen();
+              closeAll();
+              setPhoneOpen(next);
+            }}
+          >
+            <Show
+              when={phoneOpen()}
+              fallback={<List width="22" height="22" aria-hidden="true" />}
+            >
+              <Close width="22" height="22" aria-hidden="true" />
+            </Show>
+          </button>
+        </div>
       </div>
       <DemoBookingDialog />
+      <Show when={searching()}>
+        <Suspense>
+          <SiteSearchDialog onClose={() => setSearching(false)} />
+        </Suspense>
+      </Show>
     </header>
   );
 }

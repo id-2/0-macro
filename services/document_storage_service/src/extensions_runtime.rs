@@ -63,12 +63,15 @@ use sqlx::{PgPool, Row};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
+use crate::extensions_dispatcher::ToolAccess;
 use crate::extensions_journal::{JournalPage, load_projected_journal, load_trace_journal};
 
 const CSRF_HEADER: &str = "x-rox-extensions";
 const BODY_LIMIT: usize = 512 * 1024;
 const STORAGE_KEY_MAX: usize = 256;
 pub(crate) const STORAGE_VALUE_MAX_BYTES: usize = 256 * 1024;
+/// Shared keys of `memory.write`, as `memory/<project id>/<key>`.
+pub(crate) const PROJECT_MEMORY_PREFIX: &str = "memory/";
 const TOPIC_METADATA_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[derive(Clone)]
@@ -372,26 +375,39 @@ async fn storage_list<A: RoxAuthorizationService>(
         return Ok(Json(StorageListResponse { keys: Vec::new() }));
     }
 
-    let keys = sqlx::query_scalar::<_, String>(
+    let keys = list_storage_keys(&state.pool, profile, &package, &user_id, &prefix, limit).await?;
+    Ok(Json(StorageListResponse { keys }))
+}
+
+/// The person's own keys of a package and the ones it shares with the profile.
+/// Project memory is left out: only `memory.read` checks access to the project.
+async fn list_storage_keys(
+    pool: &PgPool,
+    profile_id: Uuid,
+    package_id: &str,
+    user_id: &str,
+    prefix: &str,
+    limit: i64,
+) -> Result<Vec<String>, RuntimeError> {
+    sqlx::query_scalar::<_, String>(
         "SELECT key FROM (
             SELECT key FROM extension_user_data WHERE profile_id = $1 AND package_id = $2 AND user_id = $3
             UNION
-            SELECT key FROM extension_shared_data WHERE profile_id = $1 AND package_id = $2
+            SELECT key FROM extension_shared_data WHERE profile_id = $1 AND package_id = $2 AND NOT starts_with(key, $6)
         ) AS combined
         WHERE ($4 = '' OR starts_with(key, $4))
         ORDER BY key ASC
         LIMIT $5",
     )
-    .bind(profile)
-    .bind(&package)
-    .bind(&user_id)
-    .bind(&prefix)
+    .bind(profile_id)
+    .bind(package_id)
+    .bind(user_id)
+    .bind(prefix)
     .bind(limit)
-    .fetch_all(&state.pool)
+    .bind(PROJECT_MEMORY_PREFIX)
+    .fetch_all(pool)
     .await
-    .map_err(RuntimeError::db)?;
-
-    Ok(Json(StorageListResponse { keys }))
+    .map_err(RuntimeError::db)
 }
 
 #[derive(Debug, Deserialize)]
@@ -426,6 +442,11 @@ async fn fetch_stored_value(
         let value: Value = row.try_get("value").map_err(RuntimeError::db)?;
         let revision: i64 = row.try_get("revision").map_err(RuntimeError::db)?;
         return Ok(Some((value, revision)));
+    }
+
+    // Project memory is read through `memory.read`, which checks access to the project.
+    if key.starts_with(PROJECT_MEMORY_PREFIX) {
+        return Ok(None);
     }
 
     if let Some(row) = sqlx::query(
@@ -526,8 +547,21 @@ async fn storage_get<A: RoxAuthorizationService>(
     if package == extension_packages::work_cost::PACKAGE_ID
         && let Some(sid_str) = key.strip_prefix("report/")
         && let Ok(sid) = Uuid::parse_str(sid_str)
-        && has_session_access(&state.pool, sid, &user_id).await?
     {
+        ToolAccess {
+            pool: state.pool.clone(),
+            platform: state.host_calls.platform.clone(),
+        }
+        .require_session(profile, &user_id, &package, sid)
+        .await
+        // The session header reads this key and shows nothing for a missing report.
+        .map_err(|err| {
+            if leaves_row_out(&err) {
+                RuntimeError::new(StatusCode::NOT_FOUND, "not_found")
+            } else {
+                err
+            }
+        })?;
         if let Ok((report_val, rev)) =
             compute_and_store_work_cost_report(&state.pool, profile, query.install, &user_id, sid)
                 .await
@@ -913,6 +947,71 @@ async fn authorize_empty_collection_probe(
     }
 }
 
+/// A refusal of one row, which leaves it out of a collection. `permission_revoked` is one too:
+/// a revoked grant that covered this row says nothing about the live grants of the others.
+fn leaves_row_out(err: &RuntimeError) -> bool {
+    matches!(
+        err.code,
+        "permission_denied" | "permission_revoked" | "forbidden"
+    )
+}
+
+/// The sessions of `candidates` the package may read. A grant can cover one project or one
+/// session, so every row is its own broker decision.
+pub(crate) async fn authorized_sessions(
+    platform: &Platform,
+    pool: &PgPool,
+    profile_id: Uuid,
+    user_id: &str,
+    package_id: &str,
+    candidates: Vec<Value>,
+) -> Result<Vec<Value>, RuntimeError> {
+    if candidates.is_empty() {
+        authorize_empty_collection_probe(
+            platform,
+            pool,
+            profile_id,
+            user_id,
+            package_id,
+            Capability::SessionsRead,
+            ObjectKind::AgentSession,
+        )
+        .await?;
+        return Ok(Vec::new());
+    }
+    let mut rows = Vec::with_capacity(candidates.len());
+    let mut last_err: Option<RuntimeError> = None;
+    for row in candidates {
+        let Some(sid) = row
+            .pointer("/ref/id")
+            .and_then(Value::as_str)
+            .and_then(|raw| Uuid::parse_str(raw).ok())
+        else {
+            continue;
+        };
+        let target = resolve_session_target(pool, profile_id, sid).await?;
+        match authorize_call(
+            platform,
+            user_id,
+            package_id,
+            Capability::SessionsRead,
+            &target,
+        )
+        .await
+        {
+            Ok(_) => rows.push(row),
+            Err(err) if leaves_row_out(&err) => {
+                last_err = Some(err);
+            }
+            Err(err) => return Err(err),
+        }
+    }
+    match last_err {
+        Some(err) if rows.is_empty() => Err(err),
+        _ => Ok(rows),
+    }
+}
+
 async fn authorize_dispatcher_method(
     pool: &PgPool,
     platform: &Platform,
@@ -1080,34 +1179,6 @@ async fn authorize_dispatcher_method(
             )
             .await?;
         }
-        "sessions.search" => {
-            let candidates = load_visible_sessions_json(pool, user_id, 1, None).await?;
-            if let Some(first) = candidates.first()
-                && let Some(sid_str) = first.pointer("/ref/id").and_then(Value::as_str)
-                && let Ok(sid) = Uuid::parse_str(sid_str)
-            {
-                let target = resolve_session_target(pool, profile_id, sid).await?;
-                authorize_call(
-                    platform,
-                    user_id,
-                    package_id,
-                    Capability::SessionsRead,
-                    &target,
-                )
-                .await?;
-            } else {
-                authorize_empty_collection_probe(
-                    platform,
-                    pool,
-                    profile_id,
-                    user_id,
-                    package_id,
-                    Capability::SessionsRead,
-                    ObjectKind::AgentSession,
-                )
-                .await?;
-            }
-        }
         "sessions.rename" => {
             let sid_str = args
                 .first()
@@ -1144,6 +1215,7 @@ async fn authorize_dispatcher_method(
             )
             .await?;
         }
+        // `sessions.search` asks the broker about every session it searches (`authorized_sessions`).
         // `model.complete` already goes through `Platform::model_mediator` -> `Broker::decide`.
         _ => {}
     }
@@ -1211,52 +1283,17 @@ async fn handle_broker_call<A: RoxAuthorizationService>(
                 task_id_filter.as_deref(),
             )
             .await?;
-            if candidates.is_empty() {
-                authorize_empty_collection_probe(
+            Value::Array(
+                authorized_sessions(
                     platform,
                     &state.pool,
                     profile,
                     &user_id,
                     &package,
-                    Capability::SessionsRead,
-                    ObjectKind::AgentSession,
+                    candidates,
                 )
-                .await?;
-                Value::Array(Vec::new())
-            } else {
-                let mut rows = Vec::with_capacity(candidates.len());
-                let mut last_err: Option<RuntimeError> = None;
-                for row in candidates {
-                    let Some(sid_str) = row.pointer("/ref/id").and_then(Value::as_str) else {
-                        continue;
-                    };
-                    let Ok(sid) = Uuid::parse_str(sid_str) else {
-                        continue;
-                    };
-                    let target = resolve_session_target(&state.pool, profile, sid).await?;
-                    match authorize_call(
-                        platform,
-                        &user_id,
-                        &package,
-                        Capability::SessionsRead,
-                        &target,
-                    )
-                    .await
-                    {
-                        Ok(_) => rows.push(row),
-                        Err(err) if err.code == "permission_denied" || err.code == "forbidden" => {
-                            last_err = Some(err);
-                        }
-                        Err(err) => return Err(err),
-                    }
-                }
-                if rows.is_empty()
-                    && let Some(err) = last_err
-                {
-                    return Err(err);
-                }
-                Value::Array(rows)
-            }
+                .await?,
+            )
         }
         "sessions.journal" => {
             let sid_str = body
@@ -1381,7 +1418,7 @@ async fn handle_broker_call<A: RoxAuthorizationService>(
                     .await
                     {
                         Ok(_) => rows.push(row),
-                        Err(err) if err.code == "permission_denied" || err.code == "forbidden" => {
+                        Err(err) if leaves_row_out(&err) => {
                             last_err = Some(err);
                         }
                         Err(err) => return Err(err),

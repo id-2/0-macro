@@ -144,6 +144,7 @@ export default defineConfig(async (environment) => {
           messengerBots: resolve(directory, 'messenger-bots/index.html'),
           moveToFolder: resolve(directory, 'move-to-folder/index.html'),
           appNavigation: resolve(directory, 'app-navigation/index.html'),
+          dailyBrief: resolve(directory, 'daily-brief/index.html'),
           homeDashboard: resolve(directory, 'home-dashboard/index.html'),
           homeWidgets: resolve(directory, 'home-widgets/index.html'),
           shellChrome: resolve(directory, 'shell-chrome/index.html'),
