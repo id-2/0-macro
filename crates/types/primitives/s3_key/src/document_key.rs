@@ -348,6 +348,14 @@ impl DocumentKey {
         matches!(self, Self::OriginalDocx { .. })
     }
 
+    /// Whether an object stored under this key is a document's content, the one
+    /// search indexes. An upgraded legacy Office file is an intermediate: its
+    /// copy into a versioned key is the content. A kept Word original has no
+    /// content to index.
+    pub fn is_content(&self) -> bool {
+        matches!(self, Self::Versioned { .. } | Self::ConvertedPdf { .. })
+    }
+
     /// Returns the version ID as a string suitable for `SearchExtractorMessage`.
     ///
     /// - `Versioned` → the integer version ID as a string

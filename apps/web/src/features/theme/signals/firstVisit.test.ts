@@ -14,8 +14,12 @@ async function load() {
 
 beforeEach(() => localStorage.clear());
 
-it('starts a new browser in the light-blue theme and keeps it on the next visit', async () => {
-  const start = { theme: 'Rox Sky', mode: 'light', light: 'Rox Sky' };
+it('starts a new browser in the neutral light theme, following the device', async () => {
+  const start = {
+    theme: 'Macro Light',
+    mode: 'system',
+    light: 'Macro Light',
+  };
   expect(await load()).toEqual(start);
   expect(await load()).toEqual(start);
 });
