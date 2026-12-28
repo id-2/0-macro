@@ -72,6 +72,18 @@ To undo a specific successful backfill use its original release and private
 receipt. Keep the API admission rules active until the intended namespace
 policy has been verified.
 
+Every nonempty receipt carries a batch checksum covering the complete ordered
+change set, the effective claim list, the database name and OID, and the
+handles table OID. Use the same overlay on undo. A missing or mixed checksum
+stops SQL generation. A checksum mismatch returns `receipt_mismatch` for each
+row and writes nothing. Always inspect the results even if psql exits zero.
+Recover the original receipt and verify the target before retrying. Older
+receipts without the checksum require their original release and manual review.
+
+The checksum detects accidental changes. It cannot authenticate the operator
+or distinguish identical physical copies of a cluster. Protect the file and
+verify the server independently before running any generated SQL.
+
 ```bash
 python3 -B tooling/rox_namespace/migrate.py --rollback "$logdir/receipt.json" |
   psql -X -qAt --set ON_ERROR_STOP=on > "$logdir/undo.txt"

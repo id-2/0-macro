@@ -75,7 +75,20 @@ PLAN = """
 SELECT normalized, status FROM decision ORDER BY normalized;
 """
 
-BACKFILL = """
+# Detect accidental edits, mixed receipts and policy or database drift. Hash
+# the actual jsonb payload before the typed recordset can discard extra fields.
+# This is an integrity check on a trusted file, not an authorization mechanism.
+BATCH_CHECKSUM = """
+encode(sha256(convert_to(jsonb_build_array(
+    'rox-namespace-v1', current_database(),
+    (SELECT oid FROM pg_database WHERE datname = current_database()),
+    'public.handles'::regclass::oid,
+    (SELECT jsonb_agg(normalized ORDER BY normalized COLLATE "C") FROM requested),
+    payload
+)::text, 'UTF8')), 'hex')
+"""
+
+BACKFILL = f"""
 , changed AS (
     INSERT INTO public.handles AS h (normalized, owner_kind, state)
     SELECT normalized, 'reserved', 'system_reserved'
@@ -89,13 +102,19 @@ BACKFILL = """
       AND h.account_id IS NULL AND h.team_id IS NULL
       AND h.expires_at <= CURRENT_TIMESTAMP
     RETURNING normalized, xmin::text AS revision, version, created_at, updated_at
+), batch AS (
+    SELECT jsonb_agg(jsonb_build_object(
+        'normalized', c.normalized, 'revision', c.revision, 'version', c.version,
+        'created_at', c.created_at, 'updated_at', c.updated_at, 'prior', d.status,
+        'prior_id', d.reservation_id, 'prior_expiry', d.expires_at, 'prior_updated', d.updated_at
+    ) ORDER BY c.normalized COLLATE "C") AS payload
+    FROM changed c JOIN decision d USING (normalized)
+), checked AS MATERIALIZED (
+    SELECT payload, {BATCH_CHECKSUM} AS checksum FROM batch
 )
-SELECT COALESCE(jsonb_agg(jsonb_build_object(
-    'normalized', c.normalized, 'revision', c.revision, 'version', c.version,
-    'created_at', c.created_at, 'updated_at', c.updated_at, 'prior', d.status,
-    'prior_id', d.reservation_id, 'prior_expiry', d.expires_at, 'prior_updated', d.updated_at
-) ORDER BY c.normalized), '[]'::jsonb) AS receipt
-FROM changed c JOIN decision d USING (normalized);
+SELECT COALESCE(jsonb_agg(item || jsonb_build_object('batch', checksum)
+                         ORDER BY position), '[]'::jsonb) AS receipt
+FROM checked CROSS JOIN LATERAL jsonb_array_elements(payload) WITH ORDINALITY AS items(item, position);
 """
 
 
@@ -103,15 +122,30 @@ def undo(receipt, names):
     if not isinstance(receipt, list):
         raise ValueError("expected the JSON array from a successful backfill")
     allowed = set(names)
+    payload = []
+    checksum = None
     for entry in receipt:
-        if entry["normalized"] not in allowed or entry["prior"] not in ("available", "expired"):
+        if not isinstance(entry, dict) or not isinstance(entry.get("normalized"), str):
+            raise ValueError("invalid receipt entry")
+        if entry["normalized"] not in allowed or entry.get("prior") not in ("available", "expired"):
             raise ValueError("receipt differs from this release")
         allowed.remove(entry["normalized"])
+        row = entry.copy()
+        batch = row.pop("batch", None)
+        if not isinstance(batch, str) or len(batch) != 64 or checksum not in (None, batch):
+            raise ValueError("expected a single intact backfill receipt")
+        checksum = batch
+        payload.append(row)
     # A legacy identity or mailbox may have appeared without a handles update.
     # Reuse the same inventory under the writer lock before releasing anything.
     return inventory(names) + f"""
-, receipt AS (
-    SELECT * FROM jsonb_to_recordset({literal(receipt)}) AS row_data(
+, batch AS (
+    SELECT {literal(payload)} AS payload
+), checked AS MATERIALIZED (
+    SELECT payload, to_jsonb({BATCH_CHECKSUM}) = {literal(checksum)} AS verified FROM batch
+), receipt AS (
+    SELECT row_data.*, verified
+    FROM checked CROSS JOIN LATERAL jsonb_to_recordset(payload) AS row_data(
         normalized text, revision text, version bigint, created_at timestamptz,
         updated_at timestamptz, prior text, prior_id uuid, prior_expiry timestamptz,
         prior_updated timestamptz
@@ -120,7 +154,7 @@ def undo(receipt, names):
     SELECT r.*
     FROM receipt r JOIN public.handles h USING (normalized)
     JOIN decision d USING (normalized)
-    WHERE h.xmin::text = r.revision AND h.version = r.version
+    WHERE r.verified AND h.xmin::text = r.revision AND h.version = r.version
       AND d.status = 'already_protected'
       AND h.created_at = r.created_at AND h.updated_at = r.updated_at
       AND h.state = 'system_reserved' AND h.owner_kind = 'reserved'
@@ -140,7 +174,8 @@ def undo(receipt, names):
     RETURNING h.normalized
 )
 SELECT r.normalized,
-       CASE WHEN d.normalized IS NOT NULL THEN 'removed'
+       CASE WHEN r.verified IS NOT TRUE THEN 'receipt_mismatch'
+            WHEN d.normalized IS NOT NULL THEN 'removed'
             WHEN u.normalized IS NOT NULL THEN 'restored_expired'
             ELSE 'skipped_changed_or_absent' END AS status
 FROM receipt r LEFT JOIN removed d USING (normalized) LEFT JOIN restored u USING (normalized)

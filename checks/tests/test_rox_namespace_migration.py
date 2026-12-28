@@ -41,11 +41,21 @@ class NamespaceMigration(unittest.TestCase):
             self.overlay.write_text(json.dumps(invalid))
             with self.assertRaises(ValueError):
                 migration.render(apply=True, overlay=self.overlay)
-        row = {"normalized": "fixture-private", "prior": "available"}
+        row = {"normalized": "fixture-private", "prior": "available", "batch": "a" * 64}
         with self.assertRaises(ValueError):
             migration.render(receipt=[row])
         with self.assertRaises(ValueError):
             migration.render(receipt=[dict(row, normalized="stats")] * 2)
+
+    def test_rejects_unmarked_and_mixed_receipts(self):
+        row = {"normalized": "stats", "prior": "available"}
+        with self.assertRaises(ValueError):
+            migration.render(receipt=[row])
+        with self.assertRaises(ValueError):
+            migration.render(receipt=[
+                dict(row, batch="a" * 64),
+                dict(row, normalized="drive", batch="b" * 64),
+            ])
 
     @unittest.skipUnless(os.getenv("ROX_NAMESPACE_PG_BIN"), "optional isolated PostgreSQL")
     def test_backfill_and_undo_recheck_legacy_owners(self):
@@ -66,9 +76,9 @@ class NamespaceMigration(unittest.TestCase):
             "-o", "-c listen_addresses='' -c unix_socket_directories=. -c shared_buffers=8MB")
         self.addCleanup(run, "pg_ctl", "-D", data, "-w", "-m", "fast", "stop")
 
-        def execute(sql):
+        def execute(sql, database="postgres"):
             return run("psql", "-XqAt", "-v", "ON_ERROR_STOP=1", "-h", data,
-                       "-U", "tester", "-d", "postgres", sql=sql)
+                       "-U", "tester", "-d", database, sql=sql)
 
         self.assertEqual(execute("SHOW data_directory;"), str(data))
         ddl = (MIGRATIONS / "20261211000200_rox_webauthn_and_handles.sql").read_text()
@@ -79,32 +89,65 @@ class NamespaceMigration(unittest.TestCase):
             INSERT INTO accounts VALUES (gen_random_uuid());
             INSERT INTO handles(normalized, owner_kind, state, account_id)
                 SELECT 'stats', 'account', 'active', id FROM accounts;
-            INSERT INTO handles(normalized, owner_kind, state, expires_at)
-                VALUES ('chat', 'reserved', 'reserved', now() + interval '1 hour'),
-                       ('drive', 'reserved', 'reserved', now() - interval '1 hour');
+            INSERT INTO handles(normalized, owner_kind, state, expires_at, reservation_id)
+                VALUES ('chat', 'reserved', 'reserved', now() + interval '1 hour', gen_random_uuid()),
+                       ('drive', 'reserved', 'reserved', now() - interval '1 hour', gen_random_uuid());
         """)
         existing = (
             "SELECT row_to_json(h) FROM handles h "
             "WHERE normalized IN ('stats','chat') ORDER BY normalized;"
         )
         before = execute(existing)
+        prior = "SELECT state, reservation_id, expires_at FROM handles WHERE normalized = 'drive';"
+        expired = execute(prior)
         apply = migration.render(apply=True, overlay=self.overlay)
         receipt = json.loads(execute(apply))
         changed = {entry["normalized"] for entry in receipt}
         self.assertIn("fixture-private", changed)
         self.assertFalse({"stats", "chat"} & changed)
         self.assertEqual(json.loads(execute(apply)), [])
+        snapshot = "SELECT row_to_json(h) FROM handles h ORDER BY normalized;"
+        current = execute(snapshot)
+        undo = migration.render(receipt=receipt, overlay=self.overlay)
+        # An identical copy can also share xmin, timestamps and row versions.
+        execute("CREATE DATABASE other_target TEMPLATE postgres;", "template1")
+        with self.subTest(reason="different database"):
+            rejected = execute(undo, "other_target")
+            self.assertEqual({s.split("|")[1] for s in rejected.splitlines()}, {"receipt_mismatch"})
+            self.assertTrue(execute(snapshot, "other_target") == current)
+        altered = [
+            dict(row, prior="available") if row["normalized"] == "drive" else row
+            for row in receipt
+        ]
+        extra = self.folder / "extended.json"
+        extra.write_text(json.dumps(["fixture-private", "fixture-additional"]))
+        for payload, policy, reason in (
+            (altered, self.overlay, "wrong prior"),
+            (receipt[:-1], self.overlay, "incomplete batch"),
+            (receipt, extra, "different policy"),
+        ):
+            with self.subTest(reason=reason):
+                rejected = execute(migration.render(receipt=payload, overlay=policy))
+                statuses = {line.split("|")[1] for line in rejected.splitlines()}
+                self.assertEqual(statuses, {"receipt_mismatch"})
+                self.assertTrue(execute(snapshot) == current)
         execute("""
             INSERT INTO rox_user VALUES ('\u2009MAIL\t');
             INSERT INTO rox_mailboxes VALUES ('\u3000Pricing ');
             INSERT INTO handles(normalized, owner_kind, state) VALUES ('LOGIN ', 'reserved', 'retired');
             UPDATE handles SET version = version + 1 WHERE normalized = 'app';
+            UPDATE handles SET state = 'active', owner_kind = 'team', team_id = gen_random_uuid()
+                WHERE normalized = 'status';
         """)
-        undo = migration.render(receipt=receipt, overlay=self.overlay)
+        owner = "SELECT row_to_json(h) FROM handles h WHERE normalized = 'status';"
+        new_owner = execute(owner)
+        self.assertTrue(new_owner)
         result = dict(line.split("|") for line in execute(undo).splitlines())
-        for label in ("mail", "pricing", "login", "app"):
+        for label in ("mail", "pricing", "login", "app", "status"):
             self.assertEqual(result[label], "skipped_changed_or_absent")
+        self.assertEqual(execute(owner), new_owner)
         self.assertEqual(result["drive"], "restored_expired")
+        self.assertEqual(execute(prior), expired)
         self.assertEqual(result["fixture-private"], "removed")
         self.assertEqual(execute(existing), before)
         second = dict(line.split("|") for line in execute(undo).splitlines())
