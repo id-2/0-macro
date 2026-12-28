@@ -17,7 +17,9 @@ import {
 
 const web = new URL("../../apps/web/", import.meta.url);
 const out = new URL("tauri/src-tauri/src/desktop/activity/art/", web);
-const master = readFileSync(new URL("public/rox-mark.svg", web), "utf8");
+// The native shader uses the plate and ink's disjoint red ranges as
+// coverage data. Keep the encoding separate from the translucent launcher.
+const master = readFileSync(new URL("desktop-mask.svg", import.meta.url), "utf8");
 const check = process.argv.includes("--check");
 const dockSize = 256;
 const traySize = 36;
@@ -80,10 +82,10 @@ track("error", 360, 8, (ms) => {
 });
 
 function tile({ d, error }: Sample) {
-	// Keep the resting pose pixel-identical to the macOS launcher.
+	// The resting pose shares the launch contour. Its palette is applied in Rust.
 	const svg =
 		d === initial ? master : master.replace(/ d="[^"]+"/, ` d="${d}"`);
-	return Buffer.from(error ? svg.replace("url(#titanium)", errorInk) : svg);
+	return Buffer.from(error ? svg.replace("url(#coverage)", errorInk) : svg);
 }
 
 // A sparse mask follows the design's centreline. The desktop never parses
@@ -180,7 +182,7 @@ for (const sample of frames) {
 }
 
 // The native player applies the shared finish to the sampled silhouettes.
-// A handful of palette values replaces three more sets of 123 PNGs.
+// A handful of palette values replaces three complete sets of PNGs.
 function rgb(hex: string) {
 	if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new Error("Expected a hex color");
 	return "[" + Buffer.from(hex.slice(1), "hex").join(",") + "]";

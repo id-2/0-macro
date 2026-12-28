@@ -12,8 +12,12 @@ const glyph = master.match(/<path [^>]+\/>/g);
 if (glyph?.length !== 1) throw new Error('Expected a single stroked path in rox-mark.svg');
 const path = glyph[0].match(/ d="([^"]+)"/)[1];
 const weight = glyph[0].match(/stroke-width="([^"]+)"/)[1];
-// System-masked tiles keep the four relief layers, without a baked-in rim.
-const square = master.replace(/<rect x="[^>]+\/>/, '').replace(/ rx="[^"]+"/, '');
+// System masks supply their own edges. Fill the whole background before
+// applying optical layers so there is no alpha channel or dark matte.
+const fullBleed = ['ice', 'rox-pool', 'rox-shine'].map((layer) =>
+  `<rect width="100" height="100" fill="url(#${layer})"/>`
+).join('');
+const square = master.replace(/<rect [^>]+\/>/g, '').replace('</defs>', '</defs>' + fullBleed);
 
 function write(file, contents) {
   const output = resolve(__dirname, file);
@@ -24,7 +28,7 @@ function write(file, contents) {
 // Retain RGBA for Tauri and opaque RGB for App Store artwork.
 async function render(svg, size, opaque = false) {
   const image = sharp(Buffer.from(svg)).resize(size, size);
-  if (opaque) image.removeAlpha();
+  if (opaque) image.flatten({ background: '#E7FAFF' });
   else image.ensureAlpha();
   return image.png({ compressionLevel: 9 }).toBuffer();
 }
@@ -159,7 +163,7 @@ ${stops.join('\n')}
 </vector>
 `);
 
-  const round = master.replace('rx="21.5"', 'rx="50"').replace('rx="21.14"', 'rx="49.64"');
+  const round = master.replace(/rx="[^"]+"/g, 'rx="50"');
   for (const [density, ratio] of [
     ['mdpi', 1], ['hdpi', 1.5], ['xhdpi', 2], ['xxhdpi', 3], ['xxxhdpi', 4],
   ]) {
