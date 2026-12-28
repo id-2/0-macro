@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 144
 title: "fix(routines): start no bot or suggestion work for a closed account"
 date: 2026-12-28
 area: "routines"
