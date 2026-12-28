@@ -1,7 +1,14 @@
-import { t } from '@app/lib/i18n';
+import { formatLocale, t } from '@app/lib/i18n';
 import { AgentTag } from '@core/component/AgentTag';
 import { UserIcon } from '@core/component/UserIcon';
-import { type JSX, Show } from 'solid-js';
+import ChevronDownIcon from '@icon/system/regular/caret-down.svg';
+import { Button, cn } from '@ui';
+import { createSignal, createUniqueId, type JSX, Show } from 'solid-js';
+import { match } from 'ts-pattern';
+import {
+  type MemberPresence,
+  presenceState,
+} from '../core/team-member-activity';
 
 /**
  * Text that may be an email address, which a narrow row wraps before its
@@ -18,6 +25,21 @@ export function AddressBreak(props: { text: string }) {
   );
 }
 
+function presenceText(presence: MemberPresence) {
+  return match(presenceState(presence))
+    .with({ kind: 'online' }, () => t('teamMembers.online'))
+    .with({ kind: 'neverSeen' }, () => t('teamMembers.neverSeen'))
+    .with({ kind: 'lastSeen' }, ({ at }) =>
+      t('teamMembers.lastSeen', {
+        when: new Intl.DateTimeFormat(formatLocale(), {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        }).format(at),
+      })
+    )
+    .exhaustive();
+}
+
 /**
  * A person in Team › Members, laid out like a Machines row: their picture,
  * name and email, one muted line with their role and seat plan, and a ⋯ that
@@ -32,47 +54,92 @@ export function TeamMemberRow(props: {
   isCurrentUser: boolean;
   isAgent: boolean;
   summary: JSX.Element;
+  /** Left out while unknown. */
+  presence?: MemberPresence;
   menu?: JSX.Element;
+  /** What the row opens to; built only once it is open. */
+  details?: () => JSX.Element;
 }) {
+  const [open, setOpen] = createSignal(false);
+  const detailsId = createUniqueId();
   return (
-    <div
-      data-team-member={props.userId}
-      class="flex items-center gap-3 px-4 py-4"
-    >
-      <div class="shrink-0">
-        <UserIcon id={props.userId} isDeleted={false} size="lg" />
-      </div>
-      <div class="min-w-0 flex-1">
-        <div class="flex min-w-0 items-center gap-1.5">
-          <div
-            data-member-name
-            class="truncate text-sm font-medium text-ink @max-[480px]:whitespace-normal @max-[480px]:break-words"
-          >
-            <AddressBreak text={props.name} />
-            {props.isCurrentUser && (
-              <span class="font-normal text-ink-muted">
-                {' '}
-                {t('teamMembers.you')}
-              </span>
-            )}
+    <div data-team-member={props.userId}>
+      <div class="flex items-center gap-3 px-4 py-4">
+        <div class="shrink-0">
+          <UserIcon id={props.userId} isDeleted={false} size="lg" />
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="flex min-w-0 items-center gap-1.5">
+            <div
+              data-member-name
+              class="truncate text-sm font-medium text-ink @max-[480px]:whitespace-normal @max-[480px]:break-words"
+            >
+              <AddressBreak text={props.name} />
+              {props.isCurrentUser && (
+                <span class="font-normal text-ink-muted">
+                  {' '}
+                  {t('teamMembers.you')}
+                </span>
+              )}
+            </div>
+            <Show when={props.isAgent}>
+              <AgentTag userId={props.userId} />
+            </Show>
           </div>
-          <Show when={props.isAgent}>
-            <AgentTag userId={props.userId} />
+          <Show when={props.email}>
+            <div
+              data-member-email
+              class="truncate text-xs text-ink-muted @max-[480px]:whitespace-normal @max-[480px]:break-words"
+            >
+              <AddressBreak text={props.email ?? ''} />
+            </div>
+          </Show>
+          <div data-member-summary class="text-xs text-ink-muted">
+            {props.summary}
+          </div>
+          <Show when={props.presence}>
+            {(presence) => (
+              <div
+                data-member-presence
+                class="flex items-center gap-1.5 text-xs text-ink-muted"
+              >
+                <Show when={presence().online}>
+                  <span
+                    class="size-1.5 shrink-0 rounded-full bg-success"
+                    aria-hidden="true"
+                  />
+                </Show>
+                {presenceText(presence())}
+              </div>
+            )}
           </Show>
         </div>
-        <Show when={props.email}>
-          <div
-            data-member-email
-            class="truncate text-xs text-ink-muted @max-[480px]:whitespace-normal @max-[480px]:break-words"
+        <Show when={props.details}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t('teamMembers.detailsFor', { name: props.name })}
+            aria-expanded={open()}
+            aria-controls={open() ? detailsId : undefined}
+            onClick={() => setOpen(!open())}
           >
-            <AddressBreak text={props.email ?? ''} />
-          </div>
+            <ChevronDownIcon
+              class={cn(
+                'size-4 transition-transform motion-reduce:transition-none',
+                !open() && 'rotate-180'
+              )}
+            />
+          </Button>
         </Show>
-        <div data-member-summary class="text-xs text-ink-muted">
-          {props.summary}
-        </div>
+        {props.menu}
       </div>
-      {props.menu}
+      <Show when={open() && props.details}>
+        {(details) => (
+          <div id={detailsId} class="px-4 pb-4 pl-15 @max-[480px]:pl-4">
+            {details()()}
+          </div>
+        )}
+      </Show>
     </div>
   );
 }

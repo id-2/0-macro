@@ -7,3 +7,4 @@ The domain: models, ports and services. No I/O. Family guide: [`last_online_trac
 - `models`
 - `ports`
 - `services`
+- `team_presence`: a team's presence, its port on the team's people, and the service.

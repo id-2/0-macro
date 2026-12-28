@@ -12,7 +12,10 @@ export function QueryChart(props: { data: QueryChartData }) {
   // The figure's padding and border; the chart draws inside them.
   const width = () => Math.max(180, (size.width || 346) - 26);
   const label = () =>
-    `${props.data.title}. ${chartModeLabel(props.data.mark)}.`;
+    t('databaseAnswers.chartLabel', {
+      title: props.data.title,
+      kind: chartModeLabel(props.data.mark),
+    });
   return (
     <figure
       ref={setElement}
