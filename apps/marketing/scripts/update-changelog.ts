@@ -60,7 +60,9 @@ const list = (numbers: number[]) =>
   numbers.length ? numbers.map((number) => `#${number}`).join(', ') : 'none';
 console.log(`New in the changelog: ${list(report.added)}`);
 console.log(`No longer live, removed: ${list(report.withdrawn)}`);
-console.log(`Merged, not live yet: ${list(report.waiting)}`);
+console.log(
+  `${live ? 'Merged, not live yet' : 'Merged, unknown whether live'}: ${list(report.waiting)}`
+);
 console.log(`Held, needs a reviewed note: ${list(report.held)}`);
 console.log(`Taken back by a later change: ${list(report.cancelled)}`);
 console.log(`Live without a note: ${list(report.missing)}`);

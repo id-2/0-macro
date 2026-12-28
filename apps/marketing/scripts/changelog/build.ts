@@ -27,7 +27,7 @@ export interface Report {
   added: number[];
   /** Listed before, but the live app no longer has them. */
   withdrawn: number[];
-  /** Merged, not in the live app yet. */
+  /** Merged, not known to be in the live app. */
   waiting: number[];
   /** Touch security, keys or access. A person has to allow the text. */
   held: number[];
@@ -40,7 +40,7 @@ export interface Report {
 }
 
 const SENSITIVE_TOPIC =
-  /\b(auth\w*|oauth|sso|security|secure|access|permissions?|tokens?|secrets?|credentials?|keys?|encrypt\w*|passwords?|passkeys?|vulnerab\w*|cve|exploit\w*|leaks?|xss|csrf|ssrf|injection|approvals?|private|privacy|bypass\w*|takeover|hijack\w*|fixation|traversal|sandbox|2fa|mfa)\b|безопасн|уязвим|защи[тщ]|взлом|обход|двухфактор|аутентиф|авториз|(?<![а-яё])доступ(?!н)|разрешени|токен|секрет|(?<![а-яё])ключ|шифр|парол|утечк|подтвержден/i;
+  /\b(auth\w*|oauth|sso|security|secure|access|permissions?|tokens?|secrets?|credentials?|keys?|encrypt\w*|passwords?|passkeys?|vulnerab\w*|cve|exploit\w*|leaks?|xss|csrf|ssrf|injection|approvals?|private|privacy|bypass\w*|takeover|hijack\w*|fixation|traversal|sandbox|rights|2fa|mfa)\b|безопасн|уязвим|защи[тщ]|взлом|обход|двухфактор|аутентиф|авториз|(?<![а-яё])доступ(?!н)|(?<![а-яё])прав(?:[аоуе]|ам|ами|ах)?(?![а-яё])|разрешени|токен|секрет|(?<![а-яё])ключ|шифр|парол|утечк|подтвержден/i;
 const SENSITIVE_BODY =
   /\b(vulnerab\w*|cve-\d+|exploit\w*|leak(?:s|ed|ing)?|xss|csrf|ssrf)\b|уязвим|утечк/i;
 

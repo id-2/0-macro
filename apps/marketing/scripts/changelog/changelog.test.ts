@@ -175,6 +175,7 @@ describe('what readers see', () => {
     'Поле access_token',
     'Поле apiKey',
     'Session fixation',
+    'Права участников канала',
   ])('holds a note about "%s"', (title) => {
     const body = note(`- Исправлено · Чат: ${title}.`);
     expect(publish({ body }).report.held).toEqual([1]);
@@ -189,7 +190,7 @@ describe('what readers see', () => {
 
   it('does not take ordinary words for security', () => {
     const body = note(
-      '- Улучшено · Чат: Включение звука. Кнопка доступна на телефоне.'
+      '- Улучшено · Чат: Включение звука. Кнопка справа доступна на телефоне, правки видны сразу.'
     );
     expect(entries(publish({ body }))).toHaveLength(1);
   });
