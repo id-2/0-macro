@@ -1,8 +1,14 @@
 ---
-pr: 0
+pr: 99
 title: "fix(rebrand): rename the product name in text people read"
 date: 2026-12-27
 area: rebrand
+crates:
+  - "rox_rebrand"
+  - "web"
+  - "invite_email"
+  - "mcp_auth_proxy_service"
+  - "calendar_events_core"
 paths:
   - "tooling/rox_rebrand/visible_name.py"
   - "apps/web/src"
@@ -59,7 +65,7 @@ older calendar events.
 
 ## Prior art
 
-- `postmortems/2026/2026-12-27-pr0-rename-names-inside-patterns.md`: names
+- `postmortems/2026/2026-12-27-pr99-rename-names-inside-patterns.md`: names
   inside patterns were skipped by the same engine.
 - `d2e68adc6d`: the engine renamed a name that belongs to someone else, which
   is why the module lists what it leaves alone.
