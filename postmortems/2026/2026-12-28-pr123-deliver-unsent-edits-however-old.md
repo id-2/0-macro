@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 123
 title: "fix(collaboration): deliver unsent edits however old they are"
 date: 2026-12-28
 area: "collaboration"
@@ -19,7 +19,7 @@ source: written
 
 # fix(collaboration): deliver unsent edits however old they are
 
-[#0](https://github.com/rox-one/rox/pull/0).
+[#123](https://github.com/rox-one/rox/pull/123).
 
 ## Symptom
 
