@@ -120,13 +120,8 @@ export function EmailThreadView(props: EmailThreadViewProps) {
             }}
           >
             {/* Edge-to-edge on mobile/tablet: the message list carries its own
-                  insets in-scroll and under-scrolls the floating chrome. On
-                  every device persistent prompts wait rather than cover its
-                  last attachments, reply bar and reply composer. */}
-            <div
-              class="size-full select-none overscroll-none overflow-hidden flex flex-col"
-              data-holds-prompts
-            >
+                  insets in-scroll and under-scrolls the floating chrome. */}
+            <div class="size-full select-none overscroll-none overflow-hidden flex flex-col">
               {props.header}
               {props.actions}
               {viewContext.rendering.renderOrganizationStatus?.({
