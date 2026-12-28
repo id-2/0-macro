@@ -1,0 +1,22 @@
+[package]
+edition = "2024"
+name = "team_usage_outbound"
+publish = false
+version = "0.1.0"
+
+[features]
+postgres = ["dep:sqlx"]
+
+[dependencies]
+workspace-hack = { version = "0.1", path = "../../../workspace_hack" }
+ai_usage_core = { workspace = true }
+chrono = { workspace = true }
+rox_user_id = { workspace = true }
+sqlx = { workspace = true, optional = true }
+team_usage_core = { workspace = true, default-features = false }
+tracing = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+anyhow = { workspace = true }
+rox_db_migrator = { workspace = true }

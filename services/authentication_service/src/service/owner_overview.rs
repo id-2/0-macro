@@ -14,6 +14,7 @@ use uuid::Uuid;
 use super::{owner_change::ChangeError, owner_incidents, owner_probe};
 
 mod bots;
+mod people_spend;
 #[cfg(test)]
 mod test;
 
@@ -31,6 +32,21 @@ struct OverviewQuery {
     window_hours: Option<i64>,
 }
 
+/// Refuses a query that `read` can't answer.
+pub(crate) fn check(query: &Value) -> Result<(), ChangeError> {
+    if is_bots_spend(query) {
+        return bots::Period::parse(query).map(|_| ());
+    }
+    if is_people_spend(query) {
+        return people_spend::Period::parse(query).map(|_| ());
+    }
+    window_hours(query).map(|_| ())
+}
+
+fn is_people_spend(query: &Value) -> bool {
+    query.get("view").and_then(Value::as_str) == Some(people_spend::VIEW)
+}
+
 /// Period the query asks for, in hours.
 fn window_hours(query: &Value) -> Result<i64, ChangeError> {
     let query = OverviewQuery::deserialize(query).map_err(|_| ChangeError::Invalid)?;
@@ -45,17 +61,12 @@ fn is_bots_spend(query: &Value) -> bool {
     query.get("view").and_then(Value::as_str) == Some(bots::VIEW)
 }
 
-/// Whether `read` takes this query, asked before the journal lock is released.
-pub(crate) fn check(query: &Value) -> Result<(), ChangeError> {
-    if is_bots_spend(query) {
-        return bots::Period::parse(query).map(|_| ());
-    }
-    window_hours(query).map(|_| ())
-}
-
 pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value, ChangeError> {
     if is_bots_spend(&query) {
         return bots::spend(conn, bots::Period::parse(&query)?).await;
+    }
+    if is_people_spend(&query) {
+        return people_spend::read(conn, people_spend::Period::parse(&query)?).await;
     }
     let window_hours = window_hours(&query)?;
     let now = Utc::now();

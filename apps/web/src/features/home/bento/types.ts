@@ -12,7 +12,8 @@ export type HomeWidgetId =
   | 'pinned-bases'
   | 'crm-pipeline'
   | 'today-calendar'
-  | 'feed';
+  | 'feed'
+  | 'team-online';
 
 export type HomeWidgetSpan = '1/3' | '1/2' | '2/3' | 'full';
 

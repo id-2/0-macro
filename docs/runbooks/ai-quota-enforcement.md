@@ -383,6 +383,11 @@ The usage row is written under a child `ai_usage.record` span that carries the
 same `sponsorship.hold_id`. A call refused before its hold has no
 `billing.settlement`, and neither has a `credits` call that got no answer.
 
+A hold is the most its call can cost: every byte of the request as a token at
+the dearest input rate, a fixed allowance for what the bytes don't show, and
+the whole allowed answer. A request with fields or blocks that may make the
+provider read more than was sent is held at the model's whole input instead.
+
 A caller that hangs up before the request is sent gets its hold back, and so
 does one the provider answers with 429. Once the request may have gone out, any
 other answer that reports no usage keeps its hold, because the provider may bill

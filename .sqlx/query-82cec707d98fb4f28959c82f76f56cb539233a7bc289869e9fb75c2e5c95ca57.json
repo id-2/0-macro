@@ -1,0 +1,60 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                person.user_id as \"user_id!\",\n                person.recorded_since,\n                seat.user_id IS NOT NULL as \"current!\",\n                COALESCE(account.\"isAgent\", FALSE) as \"agent!\",\n                disk.used_bytes as \"used_bytes?\",\n                disk.quota_bytes as \"quota_bytes?\",\n                disk.usage_complete as \"usage_complete?\"\n            FROM (\n                SELECT history.user_profile_id as user_id,\n                       MIN(history.valid_from) as recorded_since\n                FROM owner_team_membership_history history\n                WHERE history.team_id = $1 AND history.user_profile_id IS NOT NULL\n                GROUP BY history.user_profile_id\n                HAVING BOOL_OR(\n                    history.valid_from < $3\n                    AND (history.valid_until IS NULL OR history.valid_until > $2)\n                )\n                UNION ALL\n                SELECT member.user_id, NULL\n                FROM team_user member\n                WHERE member.team_id = $1\n                  AND NOT EXISTS (\n                      SELECT 1 FROM owner_team_membership_history history\n                      WHERE history.team_id = $1\n                        AND history.user_profile_id = member.user_id\n                  )\n            ) person\n            LEFT JOIN team_user seat ON seat.team_id = $1 AND seat.user_id = person.user_id\n            LEFT JOIN \"User\" account ON account.id = person.user_id\n            LEFT JOIN account_user_links link ON link.user_profile_id = seat.user_id\n            LEFT JOIN storage_accounts disk\n                ON disk.owner_kind = 'account' AND disk.owner_id = link.account_id\n            ORDER BY person.user_id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "recorded_since",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "current!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 3,
+        "name": "agent!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "used_bytes?",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "quota_bytes?",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "usage_complete?",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "82cec707d98fb4f28959c82f76f56cb539233a7bc289869e9fb75c2e5c95ca57"
+}

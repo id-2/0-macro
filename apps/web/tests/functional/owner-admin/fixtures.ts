@@ -278,6 +278,37 @@ const spend = {
   ],
 };
 
+const NOBODY = { account_id: null, username: null, display_name: null };
+const personSpend = {
+  kind: 'person',
+  account_id: id(1),
+  username: 'anna',
+  display_name: 'Человек 1',
+  people: 1,
+  calls: 2,
+  input_tokens: 150,
+  output_tokens: 15,
+  cost_usd: 1.25 as number | null,
+  browser_usd: 0.25,
+  own_key_usd: 0,
+  unpriced_calls: 1,
+};
+const peopleSpend = {
+  read_at: at(1),
+  items: [
+    personSpend,
+    { ...personSpend, ...NOBODY, kind: 'rest', people: 7, cost_usd: 3 },
+    {
+      ...personSpend,
+      ...NOBODY,
+      kind: 'unlinked',
+      people: 0,
+      cost_usd: null,
+      browser_usd: 0,
+    },
+  ],
+};
+
 const teams = {
   next_offset: null,
   teams: [
@@ -604,12 +635,16 @@ const admins = {
   ],
 };
 
+const overviews: Record<string, unknown> = {
+  bots_spend: botsSpend,
+  people_spend: peopleSpend,
+};
+
 export function answer(
   domain: string,
   query: Record<string, unknown>
 ): unknown {
-  if (domain === 'overview')
-    return query.view === 'bots_spend' ? botsSpend : overview;
+  if (domain === 'overview') return overviews[String(query.view)] ?? overview;
   if (domain === 'services') return services;
   if (domain === 'supply') return supply;
   if (domain === 'plans') return plans;

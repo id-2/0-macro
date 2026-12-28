@@ -3,7 +3,10 @@
 The native macOS app reserves 40 px above the app layout for the inset overlay
 title bar's traffic-light controls. Drag this top strip to move the window, or
 double-click it to toggle zoom. The loading shell uses the same inset; browser,
-Windows, Linux, and mobile layouts do not add this space.
+Windows, Linux, and mobile layouts do not add this space. Pages outside the app
+(sign-in, onboarding, invites) show no title bar controls; sign-in, onboarding,
+and invites draw their background up to the window's top edge, and the same strip
+still moves the window.
 
 On macOS, Back and Forward arrows beside the traffic lights navigate the active
 split's history. Each arrow is

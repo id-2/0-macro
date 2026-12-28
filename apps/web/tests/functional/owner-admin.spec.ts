@@ -89,10 +89,35 @@ test('shows one journal row per change with its steps inside', async ({
 
 test('opens the person behind a spend row', async ({ page }) => {
   await openConsole(page, 'spend', 1280);
-  await expect(page.getByText('Цена неизвестна').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Открыть', exact: true }).click();
+  const ledger = page.getByRole('table').last();
+  await expect(ledger.getByText('Цена неизвестна').first()).toBeVisible();
+  await ledger.getByRole('button', { name: 'Открыть', exact: true }).click();
   await expect(page.getByText('Показан один человек.')).toBeVisible();
 });
+
+for (const width of [390, 1280]) {
+  test(`adds up spend by person at ${width}px`, async ({ page }) => {
+    await openConsole(page, 'spend', width);
+    const people = page.getByRole('region', { name: 'Расход по людям' });
+    const rows = people.getByRole('row');
+    await expect(rows.nth(1)).toContainText('Человек 1');
+    await expect(rows.nth(1)).toContainText('1,25 $');
+    await expect(rows.nth(1)).toContainText('без цены: 1');
+    await expect(rows.nth(2)).toContainText('Остальные люди: 7');
+    await expect(rows.nth(3)).toContainText('не связан');
+    await expect(rows.nth(3)).toContainText('Цена неизвестна');
+    // Every call is in the total, the ones without a person too.
+    await expect(rows.last()).toContainText('4,25 $');
+    await expect(rows.last()).toContainText('без цены: 3');
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth
+      )
+    ).toBe(0);
+  });
+}
 
 test('keeps no limit, an inherited limit and a zero limit apart', async ({
   page,

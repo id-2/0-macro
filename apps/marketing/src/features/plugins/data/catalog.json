@@ -1,0 +1,2539 @@
+{
+  "packages": [
+    {
+      "id": "rox.bots.home-errands",
+      "name": "Домашние дела",
+      "summary": "Держит счета, покупки и домашние дела в одном списке и вовремя о них напоминает.",
+      "description": "Держит счета, покупки и домашние дела в одном списке и вовремя о них напоминает.",
+      "group": "bots",
+      "icon": "robot",
+      "version": "1.0.0",
+      "updated": "2026-12-21",
+      "platforms": [
+        "web",
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "permissions": [],
+      "license": "Apache-2.0",
+      "author": "Rox",
+      "services": [
+        "Todoist"
+      ]
+    },
+    {
+      "id": "rox.bots.client-file",
+      "name": "Досье клиента",
+      "summary": "Собирает на одной странице всё, что вы знаете о клиенте, перед разговором с ним.",
+      "description": "Собирает на одной странице всё, что вы знаете о клиенте, перед разговором с ним.",
+      "group": "bots",
+      "icon": "robot",
+      "version": "1.0.0",
+      "updated": "2026-12-21",
+      "platforms": [
+        "web",
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "permissions": [],
+      "license": "Apache-2.0",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.bots.evening-wrap",
+      "name": "Итог дня",
+      "summary": "Помогает закончить рабочий день: что сделано и что перенести на завтра.",
+      "description": "Помогает закончить рабочий день: что сделано и что перенести на завтра.",
+      "group": "bots",
+      "icon": "robot",
+      "version": "1.0.0",
+      "updated": "2026-12-21",
+      "platforms": [
+        "web",
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "permissions": [],
+      "license": "Apache-2.0",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.bots.silence-watcher",
+      "name": "Кто не ответил",
+      "summary": "Находит ваши письма, на которые никто не ответил, и предлагает вежливое напоминание.",
+      "description": "Находит ваши письма, на которые никто не ответил, и предлагает вежливое напоминание.",
+      "group": "bots",
+      "icon": "robot",
+      "version": "1.0.0",
+      "updated": "2026-12-21",
+      "platforms": [
+        "web",
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "permissions": [],
+      "license": "Apache-2.0",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.bots.task-catcher",
+      "name": "Ловец поручений",
+      "summary": "Находит просьбы и обещания в письмах, каналах и звонках и предлагает завести по ним задачи.",
+      "description": "Находит просьбы и обещания в письмах, каналах и звонках и предлагает завести по ним задачи.",
+      "group": "bots",
+      "icon": "robot",
+      "version": "1.0.0",
+      "updated": "2026-12-21",
+      "platforms": [
+        "web",
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "permissions": [],
+      "license": "Apache-2.0",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.bots.trip-folder",
+      "name": "Папка поездки",
+      "summary": "Собирает билеты, брони и адреса для поездки и проверяет, что ничего не расходится.",
+      "description": "Собирает билеты, брони и адреса для поездки и проверяет, что ничего не расходится.",
+      "group": "bots",
+      "icon": "robot",
+      "version": "1.0.0",
+      "updated": "2026-12-21",
+      "platforms": [
+        "web",
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "permissions": [],
+      "license": "Apache-2.0",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.bots.lead-greeter",
+      "name": "Первый ответ",
+      "summary": "Встречает новое обращение: выясняет, кто пишет, и готовит первый ответ.",
+      "description": "Встречает новое обращение: выясняет, кто пишет, и готовит первый ответ.",
+      "group": "bots",
+      "icon": "robot",
+      "version": "1.0.0",
+      "updated": "2026-12-21",
+      "platforms": [
+        "web",
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "permissions": [],
+      "license": "Apache-2.0",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.bots.day-outline",
+      "name": "План дня",
+      "summary": "Составляет выполнимый план дня из встреч, задач и писем.",
+      "description": "Составляет выполнимый план дня из встреч, задач и писем.",
+      "group": "bots",
+      "icon": "robot",
+      "version": "1.0.0",
+      "updated": "2026-12-21",
+      "platforms": [
+        "web",
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "permissions": [],
+      "license": "Apache-2.0",
+      "author": "Rox",
+      "services": [
+        "Todoist"
+      ]
+    },
+    {
+      "id": "rox.bots.step-splitter",
+      "name": "По шагам",
+      "summary": "Разбивает большую или неясную задачу на понятные шаги, и первый можно сделать сразу.",
+      "description": "Разбивает большую или неясную задачу на понятные шаги, и первый можно сделать сразу.",
+      "group": "bots",
+      "icon": "robot",
+      "version": "1.0.0",
+      "updated": "2026-12-21",
+      "platforms": [
+        "web",
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "permissions": [],
+      "license": "Apache-2.0",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.bots.calendar-keeper",
+      "name": "Порядок в календаре",
+      "summary": "Замечает накладки, дни без перерыва и встречи, которые потеряли смысл.",
+      "description": "Замечает накладки, дни без перерыва и встречи, которые потеряли смысл.",
+      "group": "bots",
+      "icon": "robot",
+      "version": "1.0.0",
+      "updated": "2026-12-21",
+      "platforms": [
+        "web",
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "permissions": [],
+      "license": "Apache-2.0",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.bots.client-care",
+      "name": "После сделки",
+      "summary": "Напоминает о клиентах, с которыми вы давно не общались, и предлагает хороший повод написать.",
+      "description": "Напоминает о клиентах, с которыми вы давно не общались, и предлагает хороший повод написать.",
+      "group": "bots",
+      "icon": "robot",
+      "version": "1.0.0",
+      "updated": "2026-12-21",
+      "platforms": [
+        "web",
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "permissions": [],
+      "license": "Apache-2.0",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.bots.minute-taker",
+      "name": "Протокол",
+      "summary": "Превращает завершённый звонок в решения, поручения и открытые вопросы.",
+      "description": "Превращает завершённый звонок в решения, поручения и открытые вопросы.",
+      "group": "bots",
+      "icon": "robot",
+      "version": "1.0.0",
+      "updated": "2026-12-21",
+      "platforms": [
+        "web",
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "permissions": [],
+      "license": "Apache-2.0",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.bots.project-pulse",
+      "name": "Пульс проекта",
+      "summary": "Пишет честный недельный отчёт о проекте: что сделано, что застряло и что дальше.",
+      "description": "Пишет честный недельный отчёт о проекте: что сделано, что застряло и что дальше.",
+      "group": "bots",
+      "icon": "robot",
+      "version": "1.0.0",
+      "updated": "2026-12-21",
+      "platforms": [
+        "web",
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "permissions": [],
+      "license": "Apache-2.0",
+      "author": "Rox",
+      "services": [
+        "Linear"
+      ]
+    },
+    {
+      "id": "rox.bots.deal-radar",
+      "name": "Радар сделок",
+      "summary": "Показывает сделки, которые затихли, и подсказывает, как сдвинуть каждую.",
+      "description": "Показывает сделки, которые затихли, и подсказывает, как сдвинуть каждую.",
+      "group": "bots",
+      "icon": "robot",
+      "version": "1.0.0",
+      "updated": "2026-12-21",
+      "platforms": [
+        "web",
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "permissions": [],
+      "license": "Apache-2.0",
+      "author": "Rox",
+      "services": [
+        "HubSpot"
+      ]
+    },
+    {
+      "id": "rox.bots.letter-sorter",
+      "name": "Разборщик писем",
+      "summary": "Раскладывает новую почту: что требует ответа сегодня, что подождёт, а что можно не открывать.",
+      "description": "Раскладывает новую почту: что требует ответа сегодня, что подождёт, а что можно не открывать.",
+      "group": "bots",
+      "icon": "robot",
+      "version": "1.0.0",
+      "updated": "2026-12-21",
+      "platforms": [
+        "web",
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "permissions": [],
+      "license": "Apache-2.0",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.bots.fact-checker",
+      "name": "Сверка фактов",
+      "summary": "Проверяет имена, цифры и утверждения в вашем тексте, пока его не увидели другие.",
+      "description": "Проверяет имена, цифры и утверждения в вашем тексте, пока его не увидели другие.",
+      "group": "bots",
+      "icon": "robot",
+      "version": "1.0.0",
+      "updated": "2026-12-21",
+      "platforms": [
+        "web",
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "permissions": [],
+      "license": "Apache-2.0",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.bots.time-finder",
+      "name": "Свободное окно",
+      "summary": "Находит время, которое подходит всем, и готовит приглашение.",
+      "description": "Находит время, которое подходит всем, и готовит приглашение.",
+      "group": "bots",
+      "icon": "robot",
+      "version": "1.0.0",
+      "updated": "2026-12-21",
+      "platforms": [
+        "web",
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "permissions": [],
+      "license": "Apache-2.0",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.bots.meeting-brief",
+      "name": "Справка к встрече",
+      "summary": "Собирает к встрече главное: кто придёт, о чём договорились в прошлый раз и что решить сейчас.",
+      "description": "Собирает к встрече главное: кто придёт, о чём договорились в прошлый раз и что решить сейчас.",
+      "group": "bots",
+      "icon": "robot",
+      "version": "1.0.0",
+      "updated": "2026-12-21",
+      "platforms": [
+        "web",
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "permissions": [],
+      "license": "Apache-2.0",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.bots.deadline-guard",
+      "name": "Страж сроков",
+      "summary": "Вовремя предупреждает о сроках и помогает решить: сделать, перенести или снять.",
+      "description": "Вовремя предупреждает о сроках и помогает решить: сделать, перенести или снять.",
+      "group": "bots",
+      "icon": "robot",
+      "version": "1.0.0",
+      "updated": "2026-12-21",
+      "platforms": [
+        "web",
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "permissions": [],
+      "license": "Apache-2.0",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.bots.document-digest",
+      "name": "Суть документа",
+      "summary": "Читает длинный документ и выписывает главное: суть, цифры и подводные камни.",
+      "description": "Читает длинный документ и выписывает главное: суть, цифры и подводные камни.",
+      "group": "bots",
+      "icon": "robot",
+      "version": "1.0.0",
+      "updated": "2026-12-21",
+      "platforms": [
+        "web",
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "permissions": [],
+      "license": "Apache-2.0",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.bots.knowledge-keeper",
+      "name": "Хранитель знаний",
+      "summary": "Находит в заметках устаревшее и повторы и отвечает на вопросы по вашим записям.",
+      "description": "Находит в заметках устаревшее и повторы и отвечает на вопросы по вашим записям.",
+      "group": "bots",
+      "icon": "robot",
+      "version": "1.0.0",
+      "updated": "2026-12-21",
+      "platforms": [
+        "web",
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "permissions": [],
+      "license": "Apache-2.0",
+      "author": "Rox",
+      "services": [
+        "Notion"
+      ]
+    },
+    {
+      "id": "rox.bots.reply-drafter",
+      "name": "Черновик ответа",
+      "summary": "Готовит черновик ответа в вашем стиле на письма, которые его ждут. Отправляете вы сами.",
+      "description": "Готовит черновик ответа в вашем стиле на письма, которые его ждут. Отправляете вы сами.",
+      "group": "bots",
+      "icon": "robot",
+      "version": "1.0.0",
+      "updated": "2026-12-21",
+      "platforms": [
+        "web",
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "permissions": [],
+      "license": "Apache-2.0",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.bots.change-notes",
+      "name": "Что изменилось",
+      "summary": "Рассказывает, что коллеги поменяли в общих документах и почему это важно.",
+      "description": "Рассказывает, что коллеги поменяли в общих документах и почему это важно.",
+      "group": "bots",
+      "icon": "robot",
+      "version": "1.0.0",
+      "updated": "2026-12-21",
+      "platforms": [
+        "web",
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "permissions": [],
+      "license": "Apache-2.0",
+      "author": "Rox",
+      "services": [
+        "Google Drive"
+      ]
+    },
+    {
+      "id": "rox.bots.channel-echo",
+      "name": "Эхо каналов",
+      "summary": "Пересказывает, что было в каналах, и показывает, где ждут именно вас.",
+      "description": "Пересказывает, что было в каналах, и показывает, где ждут именно вас.",
+      "group": "bots",
+      "icon": "robot",
+      "version": "1.0.0",
+      "updated": "2026-12-21",
+      "platforms": [
+        "web",
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "permissions": [],
+      "license": "Apache-2.0",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.ext.conversation-titles",
+      "name": "Автозаголовки",
+      "summary": "Обновление автозаголовка при смене темы с сохранением ручных названий.",
+      "description": "Когда тема беседы меняется, автоматический заголовок обновляется по вашим запросам через model.call и sessions.rename. Подходящий заголовок сохраняется дословно, а отредактированный вручную никогда не перезаписывается.",
+      "group": "agents",
+      "icon": "sparkles",
+      "version": "0.1.3",
+      "updated": "2026-12-16",
+      "platforms": [
+        "web",
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "permissions": [
+        "model.call",
+        "sessions.read",
+        "sessions.write"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "id": "rox.side-chat",
+      "name": "Боковая беседа",
+      "summary": "Ответвление беседы с текущего сообщения рядом с основной.",
+      "description": "Команда /side копирует беседу до текущего сообщения в боковую ветку рядом с основным диалогом. Можно ответить в боковой ветке и вернуться назад, не затрагивая основной диалог.",
+      "group": "agents",
+      "icon": "git-branch",
+      "version": "0.2.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "sessions.read",
+        "sessions.start",
+        "sessions.write"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "id": "rox.agent-browser",
+      "name": "Браузер агента",
+      "summary": "Агент управляет изолированным браузером и показывает живой предпросмотр в диалоге.",
+      "description": "Агент открывает изолированный браузер на выбранной среде, выполняет действия на странице, делает снимки и показывает карточку с живым предпросмотром. Управление можно перехватить или отозвать в любой момент. Сеанс закрывается через 20 минут без действий.",
+      "group": "agents",
+      "icon": "globe",
+      "version": "0.2.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "computer.control",
+        "files.write",
+        "network.connect",
+        "process.launch",
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/get-bb/bb"
+    },
+    {
+      "id": "rox.skills-pstack",
+      "name": "Навыки инженерной практики",
+      "summary": "Пять оригинальных навыков для агентов: архитектура, отладка, ревью кода, радиус влияния и расследование.",
+      "description": "Включает пять статических markdown-руководств agentSkill (architect, diagnosing-bugs, code-review, blast-radius, figure-it-out) и краткие инструкции пакета. Навыки проверяются при выдаче согласия, а пользовательские навыки имеют приоритет при совпадении имен.",
+      "group": "agents",
+      "icon": "layers",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.skills-matt-pocock",
+      "name": "Навыки инженерных процессов",
+      "summary": "Пять оригинальных навыков для агентов: планирование, спецификации, декомпозиция, архитектура и TDD.",
+      "description": "Включает пять статических markdown-навыков agentSkill (grill-me, to-spec, to-tickets, improve-codebase-architecture, tdd-workflow) и краткие инструкции пакета. Навыки проверяются при выдаче согласия, а пользовательские навыки имеют приоритет при совпадении имен.",
+      "group": "agents",
+      "icon": "brain",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.session-handoff",
+      "name": "Передача сессии",
+      "summary": "Передайте выбранную часть сессии другому агенту или на другую машину со ссылкой на оригинал.",
+      "description": "Продолжите работу в новой сессии у другого провайдера или на другой машине. Выберите диапазон ходов, проверьте включённое и исключённое и подтвердите передачу. Повтор не создаёт дубликатов, а учётные данные и недоступные вложения исключаются.",
+      "group": "agents",
+      "icon": "arrow-right-left",
+      "version": "0.1.3",
+      "updated": "2026-12-16",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "files.read",
+        "sessions.read",
+        "sessions.start"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/vburojevic/bb-plugin-handoff"
+    },
+    {
+      "id": "rox.subagent-claude-code",
+      "name": "Подагент Claude Code",
+      "summary": "Разовая задача для Claude Code.",
+      "description": "Передайте одну самодостаточную задачу новому процессу Claude Code без сохранения истории в папке сессии. У делегаций нет общей истории, а stderr не попадает в сессию.",
+      "group": "agents",
+      "icon": "terminal",
+      "version": "0.2.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "agents.delegate",
+        "process.launch",
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "id": "rox.subagent-codex",
+      "name": "Подагент Codex",
+      "summary": "Разовая задача для Codex через app-server.",
+      "description": "Передайте одну самодостаточную задачу новому запуску Codex в папке сессии. В сессию возвращается только итоговый ответ или короткая заметка об ошибке. Codex использует собственные вход и настройки.",
+      "group": "agents",
+      "icon": "terminal",
+      "version": "0.2.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "agents.delegate",
+        "process.launch",
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "id": "rox.session-search",
+      "name": "Поиск прошлых сессий",
+      "summary": "Поиск прошлых сессий агента по фразе в доступной области.",
+      "description": "Позволяет вам и агенту искать прошлые сессии по фразе и сразу переходить к найденному сообщению. Результаты и подсказки берутся только из сессий, которые вы уже можете открыть.",
+      "group": "agents",
+      "icon": "search",
+      "version": "0.1.3",
+      "updated": "2026-12-16",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "id": "rox.provider-antigravity",
+      "name": "Провайдер Antigravity",
+      "summary": "Провайдер Antigravity ACP с окнами квот и сжатием контекста.",
+      "description": "Подключает сессии агентов Rox к CLI провайдера Antigravity ACP. Показывает выбор модели и уровня рассуждений, индикаторы квот и статус сжатия или ответвления, завершая работу с ошибкой при отсутствии подключенного исполнителя.",
+      "group": "agents",
+      "icon": "sparkles",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "agents.delegate",
+        "process.launch",
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.provider-freehand",
+      "name": "Провайдер Freehand",
+      "summary": "Диагностика Freehand ACP, управление сессией и поток событий.",
+      "description": "Подключает сессии агентов Rox к CLI провайдера Freehand ACP. Предоставляет диагностику ACP, паузу и отмену сессии, а также ограниченный журнал потока событий с безопасным отказом без подключенной среды выполнения.",
+      "group": "agents",
+      "icon": "plug",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "agents.delegate",
+        "process.launch",
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.provider-pi",
+      "name": "Провайдер Pi",
+      "summary": "Инспектор редактирования сообщений и сжатия Pi ACP.",
+      "description": "Подключает сессии агентов Rox к CLI провайдера Pi ACP. Показывает ревизии правок сообщений, стратегии сжатия и экономию токенов, завершая работу с ошибкой без подключенного исполнителя.",
+      "group": "agents",
+      "icon": "code",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "agents.delegate",
+        "process.launch",
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.agent.action-review",
+      "name": "Проверка действий",
+      "summary": "Рекомендация модели по риску перед вызовом инструмента.",
+      "description": "Перед запуском инструмента модель сверяет вызов с вашей просьбой и оценивает риск. Рискованный вызов ждёт вашего подтверждения. Решают всегда правила хоста: положительная рекомендация не открывает запрещённое действие.",
+      "group": "agents",
+      "icon": "shield-check",
+      "version": "0.2.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "model.call",
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "id": "rox.agent.session-resume",
+      "name": "Продолжение сессий",
+      "summary": "Продолжает ход, прерванный перезапуском.",
+      "description": "Если перезапуск прервал агента посреди хода, Rox продолжит этот ход автоматически один раз. При повторном сбое Rox запросит явное ручное подтверждение, исключая бесконечный цикл.",
+      "group": "agents",
+      "icon": "rotate-ccw",
+      "version": "0.2.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "sessions.read",
+        "sessions.write"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "id": "rox.advisor",
+      "name": "Советник",
+      "summary": "Независимые замечания ревью и заметки о рисках подтверждения.",
+      "description": "Просматривайте замечания уровней blocker, concern и note со ссылками file:line рядом с сессией агента или ожидающим подтверждением инструмента.",
+      "group": "agents",
+      "icon": "shield-check",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.agent.session-collab",
+      "name": "Совместные сессии",
+      "summary": "Просмотр, ограниченная запись и ответвление для сессий агентов.",
+      "description": "Откройте сессию агента коллеге в режиме только просмотра или ограниченной записи и отдельно решите, можно ли создавать свою копию. Отзыв доступа сразу закрывает поток и блокирует повторный вход.",
+      "group": "agents",
+      "icon": "users",
+      "version": "0.1.3",
+      "updated": "2026-12-16",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "sessions.read",
+        "sessions.start",
+        "sessions.write"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "id": "rox.specialists",
+      "name": "Специалисты",
+      "summary": "Независимый каталог специалистов с изолированными диалогами, ролями в проектах и личной памятью.",
+      "description": "Создавайте специалистов для повторяющихся задач. Каждый специалист хранит изолированные инструкции, личную память, привязанные проекты и собственный список диалогов. Отключение расширения возвращает стандартную навигацию раздела «Агенты», сохраняя диалоги и данные.",
+      "group": "agents",
+      "icon": "users",
+      "version": "0.2.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "profile.read",
+        "sessions.read",
+        "sessions.start",
+        "sessions.write"
+      ],
+      "license": "AGPL-3.0-only",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.graph-studio",
+      "name": "Студия графов",
+      "summary": "Визуальный конструктор графов процессов и монитор запусков.",
+      "description": "Проектируйте многошаговые процессы агентов с узлами шага, цикла, подтверждения и параллельного выполнения. Проверяйте графы на циклы и недостижимые узлы перед запуском и отслеживайте хронологию шагов.",
+      "group": "agents",
+      "icon": "git-branch",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.computer-control",
+      "name": "Управление компьютером",
+      "summary": "Разрешите агенту работать в одном выбранном вами окне на macOS или Windows.",
+      "description": "Агент видит только выбранное вами окно и действует только в нём. Пароли, экраны входа, запросы разрешений и все остальные окна недоступны. Отзыв доступа сразу прекращает ввод.",
+      "group": "agents",
+      "icon": "monitor",
+      "version": "0.2.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "desktop"
+      ],
+      "permissions": [
+        "computer.control",
+        "process.launch",
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "id": "rox.factory",
+      "name": "Фабрика разработки",
+      "summary": "Канбан-доска ролей специалистов и журнал вердиктов по PR.",
+      "description": "Координируйте работу ролей планировщика, разработчика, QA, дизайнера, рецензента и безопасности на канбан-доске. Фильтруйте заблокированные задачи и фиксируйте вердикты по пулл-реквестам.",
+      "group": "agents",
+      "icon": "kanban",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "tasks.read",
+        "tasks.write"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.ralph-loops",
+      "name": "Циклы Ralph",
+      "summary": "Новый подагент на каждой итерации.",
+      "description": "Запустите цикл Ralph с неизменной целью. Rox создаёт нового изолированного агента на каждый проход и передаёт только цель и ограниченный отчёт предыдущего прохода. Цикл завершается при выполнении, препятствии, достижении лимита или досрочной остановке.",
+      "group": "agents",
+      "icon": "repeat",
+      "version": "0.1.3",
+      "updated": "2026-12-16",
+      "platforms": [
+        "web",
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "permissions": [
+        "agents.delegate",
+        "sessions.read",
+        "sessions.start",
+        "sessions.write"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "id": "rox.autoresearch",
+      "name": "Автоисследования",
+      "summary": "Исследования оптимизации с метриками и сборкой описания PR.",
+      "description": "Отслеживайте итеративные эксперименты оптимизации с графиками метрик, вердиктами keep/discard/revert, паузой и возобновлением, а также сборкой сводки для пулл-реквеста.",
+      "group": "docs",
+      "icon": "flask-conical",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.evolve",
+      "name": "База знаний Evolve",
+      "summary": "Внешняя вики, наложения правил и очередь кандидатов.",
+      "description": "Просматривайте страницы внешней вики знаний и наложения правил с метками происхождения. Разбирайте очередь кандидатов с действиями одобрения, отклонения и откладывания.",
+      "group": "docs",
+      "icon": "layers",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "memory.read",
+        "memory.write"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.artifacts",
+      "name": "Галерея артефактов",
+      "summary": "Опубликованные артефакты со строгой проверкой ссылок https.",
+      "description": "Собирайте опубликованные отчёты, презентации, спецификации и пакеты из сессий агентов и документов. Не-https ссылки блокируются до сохранения и отображения.",
+      "group": "docs",
+      "icon": "archive",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "messages.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.office-readonly",
+      "name": "Документы Office",
+      "summary": "Просмотр файлов DOCX, XLSX и PPTX только для чтения без изменения исходника.",
+      "description": "Добавляет режим просмотра только для чтения для файлов Word (DOCX), Excel (XLSX) и PowerPoint (PPTX) без сеанса редактирования и синхронизации. Исходные файлы остаются неизменными. На неподдерживаемых платформах открывается запасной режим (PDF или скачивание).",
+      "group": "docs",
+      "icon": "file-text",
+      "version": "0.1.3",
+      "updated": "2026-12-16",
+      "platforms": [
+        "web",
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "permissions": [
+        "documents.read",
+        "files.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "id": "rox.forage",
+      "name": "Исследование Forage",
+      "summary": "Снимки первоисточников, ограниченные обходы и встроенные цитаты.",
+      "description": "Сохраняйте неизменяемые снимки HTTPS-источников с хешами содержимого, отслеживайте ограниченные задачи обхода, сравнивайте снимки через DiffView и отображайте безопасные директивы ::forage-cite.",
+      "group": "docs",
+      "icon": "globe",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "documents.read",
+        "messages.read",
+        "network.connect"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.dream",
+      "name": "Консолидация Dream",
+      "summary": "Пробная консолидация памяти и восстановление из копий.",
+      "description": "Просматривайте различия запланированной ночной консолидации памяти перед применением. Отклоняйте шумные объединения или безопасно восстанавливайте прошлые резервные копии.",
+      "group": "docs",
+      "icon": "brain",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "memory.read",
+        "memory.write"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.references",
+      "name": "Мудборд референсов",
+      "summary": "Сохраняйте, помечайте тегами, закрепляйте и просматривайте визуальные референсы только по HTTPS.",
+      "description": "Хранит галерею визуальных референсов с просмотром в диалоге, фильтром по тегам, закреплением и секцией инспектора для проектов и документов. Принимаются только публичные https-адреса изображений.",
+      "group": "docs",
+      "icon": "layers",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "documents.read",
+        "projects.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.project-memory",
+      "name": "Память проекта",
+      "summary": "Долговременные знания проекта с источником, общие для всех агентов проекта.",
+      "description": "Агенты сохраняют факты, решения и порядок действий в память текущего проекта. У каждой записи есть источник и автор. Любой агент того же проекта может её найти; соседние проекты её не видят. Удалённые записи исключаются из всех будущих выборок.",
+      "group": "docs",
+      "icon": "brain",
+      "version": "0.2.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "documents.read",
+        "messages.read",
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/get-bb/bb"
+    },
+    {
+      "id": "rox.postgres-viewer",
+      "name": "Просмотр дампов PostgreSQL",
+      "summary": "Просмотр схемы и SQL-запросы только для чтения для дампов и резервных копий PostgreSQL.",
+      "description": "Открывайте файлы .sql, .dump, .pgdump и .backup в режиме только для чтения. Извлекайте схемы CREATE TABLE без выполнения DDL, просматривайте метаданные дампа и статистику, выполняйте ограниченные SELECT по снимкам и безопасно экспортируйте CSV или JSON.",
+      "group": "docs",
+      "icon": "server",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "documents.read",
+        "files.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.jsonl-viewer",
+      "name": "Просмотр JSONL",
+      "summary": "Вывод схемы, диагностика строк и SQL-запросы только для чтения для файлов JSONL и NDJSON.",
+      "description": "Открывайте файлы .jsonl и .ndjson в режиме только для чтения. Определяйте типы полей и статистику столбцов, отмечайте некорректные строки, выполняйте ограниченные запросы SELECT и экспортируйте CSV или JSON с защитой от инъекции формул.",
+      "group": "docs",
+      "icon": "list-tree",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "documents.read",
+        "files.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.parquet-viewer",
+      "name": "Просмотр Parquet",
+      "summary": "Просмотр схемы, метаданных групп строк и SQL-запросы только для чтения для файлов Parquet.",
+      "description": "Открывайте файлы .parquet в режиме только для чтения. Изучайте схемы столбцов, сжатие и метаданные групп строк, статистику, выполняйте ограниченные запросы SELECT и экспортируйте CSV или JSON с защитой от инъекции формул.",
+      "group": "docs",
+      "icon": "table",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "documents.read",
+        "files.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.sqlite-viewer",
+      "name": "Просмотр SQLite",
+      "summary": "Просмотр схемы и SQL-запросы только для чтения для файлов баз данных SQLite.",
+      "description": "Открывайте файлы .sqlite, .sqlite3 и .db в режиме только для чтения. Просматривайте таблицы и представления, схемы и статистику столбцов, выполняйте ограниченные запросы SELECT и экспортируйте CSV или JSON с защитой от инъекции формул.",
+      "group": "docs",
+      "icon": "table",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "documents.read",
+        "files.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.doc-review",
+      "name": "Ревью документов",
+      "summary": "Управление комментариями с привязкой к фрагментам Markdown, PDF, Office и HTML.",
+      "description": "Отслеживает комментарии ревью с привязкой к строкам, страницам, слайдам, ячейкам таблиц и селекторам в файлах .md, .pdf, .docx, .pptx, .xlsx и .html. Поддерживает ответы, переходы между открытым и решенным статусом, проверку импортируемых пакетов комментариев и экспорт сводки в Markdown или JSON.",
+      "group": "docs",
+      "icon": "file-text",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "attachments.read",
+        "documents.read",
+        "documents.write"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.openspec-review",
+      "name": "Ревью OpenSpec",
+      "summary": "Проверка предлагаемых патчей спецификаций со статусами важности и защитой ревизий.",
+      "description": "Добавляет боковую панель ревью OpenSpec с просмотром unified/split diff, метками важности (blocker, major, minor, nit), конечным автоматом переходов apply/dismiss/resolve/reopen с проверкой ревизии и безопасным экспортом сводки в Markdown.",
+      "group": "docs",
+      "icon": "file-code",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "documents.read",
+        "documents.write",
+        "projects.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.shared-notes",
+      "name": "Совместные заметки",
+      "summary": "Редактируйте заметки Markdown в беседе и проверяйте правки агента до применения.",
+      "description": "Добавляет редактируемую карточку заметки Markdown в беседу и боковую панель предложений. Агент предлагает блочные правки вместо прямой перезаписи. Несколько участников могут принимать независимые правки и отменять последнюю без потери чужих изменений.",
+      "group": "docs",
+      "icon": "file-text",
+      "version": "0.2.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "permissions": [
+        "documents.read",
+        "documents.write",
+        "messages.write",
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/get-bb/bb"
+    },
+    {
+      "id": "rox.animation",
+      "name": "Студия анимации сцен",
+      "summary": "Проверка, воспроизведение и экспорт пошаговых схем .scene.json.",
+      "description": "Отображает директивы сообщений ::scene и сплит-панель студии с безопасным декларативным SVG-воспроизведением, перемоткой шагов, диагностикой ошибок и автономным экспортом HTML без CDN.",
+      "group": "docs",
+      "icon": "sparkles",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "messages.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.agent-annotations",
+      "name": "Аннотации элементов",
+      "summary": "Закрепляйте проверенные аннотации элементов браузера с комментариями, важностью и тегами.",
+      "description": "Добавляет структурированные метки на элементы браузера с проверкой CSS-селектора, уровнями важности, фильтром по тегам, редактированием комментариев и переключателем статуса.",
+      "group": "dev",
+      "icon": "pin",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.branch-graph",
+      "name": "Граф веток",
+      "summary": "Визуализация топологии коммитов и веток с раскладкой дорожек, счетчиками ahead/behind и предпросмотром diff.",
+      "description": "Рисует детерминированный SVG DAG коммитов с обнаружением слияний и циклов, метками опережения/отставания веток и встроенным предпросмотром DiffView.",
+      "group": "dev",
+      "icon": "git-branch",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "files.read",
+        "projects.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.shared-worktree",
+      "name": "Общее рабочее дерево",
+      "summary": "Совместный доступ по редактируемым кодам с атрибуцией изменений участников, детектором конфликтов и откатом к контрольным точкам.",
+      "description": "Отслеживает, какой участник изменил каждый диапазон строк, находит пересекающиеся конфликты до синхронизации, не сохраняет сырые токены доступа в аудите и защищает откат диалогом подтверждения.",
+      "group": "dev",
+      "icon": "git-fork",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "files.write",
+        "projects.read",
+        "sessions.read",
+        "sessions.share"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.agentation",
+      "name": "Очередь правок UI",
+      "summary": "Сбор, разбор, ответы и закрытие визуальных аннотаций UI с контекстом компонента.",
+      "description": "Хранит визуальные аннотации UI с маршрутом, CSS-селектором, путем к компоненту, сменой статусов, ветками ответов и плавающим индикатором режима наблюдения.",
+      "group": "dev",
+      "icon": "bug",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "documents.read",
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.gitlab-merge-requests",
+      "name": "Панель GitLab",
+      "summary": "Изменения и проверки merge request рядом с сессией.",
+      "description": "Держите merge request GitLab рядом с беседой. Видны его состояние, задания конвейера (pipeline) и diff текущей ревизии. Запускайте сессию в отдельной рабочей копии, чтобы изолировать задачу.",
+      "group": "dev",
+      "icon": "git-merge",
+      "version": "0.1.3",
+      "updated": "2026-12-16",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "network.connect",
+        "secrets.use",
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "id": "rox.git-worktrees",
+      "name": "Рабочие копии Git",
+      "summary": "Создание и переключение worktree из сессии.",
+      "description": "Попросите поработать в новой ветке. Агент создаст отдельную рабочую копию Git, продолжит там и сможет вернуться в исходную. Текущая рабочая копия не меняется.",
+      "group": "dev",
+      "icon": "git-branch",
+      "version": "0.2.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "files.write",
+        "process.launch",
+        "sessions.read",
+        "sessions.write"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "id": "rox.workspaces",
+      "name": "Рабочие пространства",
+      "summary": "Переключатель мульти-репозиториев с метками веток, dirty, ahead/behind и безопасным предпросмотром синхронизации.",
+      "description": "Группирует локальные репозитории в переключаемые рабочие пространства, подсвечивает измененные и разошедшиеся копии и строит предпросмотр только fast-forward синхронизации.",
+      "group": "dev",
+      "icon": "folder-tree",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "files.read",
+        "process.launch",
+        "projects.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.workspace-editor",
+      "name": "Редактор рабочей копии",
+      "summary": "Дерево файлов, поиск, вкладки и безопасное сохранение для рабочей копии сессии.",
+      "description": "Откройте рабочую копию сессии агента. Просматривайте дерево файлов, ищите текст по файлам, держите файлы во вкладках и правьте их. При сохранении проверяется ревизия файла: если файл изменил кто-то ещё, сохранение останавливается.",
+      "group": "dev",
+      "icon": "file-code",
+      "version": "0.2.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "files.read",
+        "files.write",
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/abdoutelb/bb-plugin-files-editor"
+    },
+    {
+      "id": "rox.xcode",
+      "name": "Сборки Xcode",
+      "summary": "Запуск сборок Xcode и просмотр диагностики и падений тестов из xcresult.",
+      "description": "Запускает сборку, тестирование, анализ и очистку Xcode на подключенном раннере macOS roxd. Показывает структурированные ошибки, предупреждения и падения тестов xcresult в боковой панели и строке состояния. При отсутствии раннера macOS возвращает executor_unavailable.",
+      "group": "dev",
+      "icon": "terminal",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "process.launch",
+        "projects.read",
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.ios-simulator",
+      "name": "Симулятор iOS",
+      "summary": "Управление устройствами iOS Simulator, темой, ориентацией и блокировкой перехвата.",
+      "description": "Подключение к iOS Simulator по проверенному UUID UDID, переключение внешнего вида и ориентации, блокировка действий агента при ручном управлении и журнал UI-команд. При отсутствии раннера macOS roxd возвращает executor_unavailable.",
+      "group": "dev",
+      "icon": "monitor",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "process.launch",
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.environment-modal-sandbox",
+      "name": "Среда песочниц Modal",
+      "summary": "Безопасное управление облачными песочницами и снимками Modal.",
+      "description": "Создает, запускает, останавливает, снимает снимки, восстанавливает и удаляет облачные песочницы Modal. Принимает только непрозрачные ссылки secret_ref; необработанные ключи API и токены всегда отклоняются и не сохраняются.",
+      "group": "dev",
+      "icon": "server",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "network.connect",
+        "secrets.use",
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.session-environment",
+      "name": "Среда сессии",
+      "summary": "Вызовы инструментов сессии выполняются на разрешённом SSH-хосте в выбранном каталоге.",
+      "description": "Добавляет в сессии агента выбор SSH-хоста и рабочего каталога. Алиасы хостов должны быть явно разрешены, а их ключи закреплены. При обрыве связи вызовы завершаются ошибкой без тихого переключения на локальное выполнение.",
+      "group": "dev",
+      "icon": "server",
+      "version": "0.1.3",
+      "updated": "2026-12-16",
+      "platforms": [
+        "desktop"
+      ],
+      "permissions": [
+        "files.read",
+        "network.connect",
+        "process.launch",
+        "sessions.read",
+        "sessions.write"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "id": "rox.agent-terminals",
+      "name": "Терминалы агентов",
+      "summary": "Наблюдение за терминалами агента и перехват управления.",
+      "description": "Даёт агенту терминалы, которые остаются открытыми между вызовами инструментов и видны вкладками рядом с сессией. Вы можете следить за выводом, принять управление и остановить команду. Другие профили не видят поток.",
+      "group": "dev",
+      "icon": "terminal",
+      "version": "0.2.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "process.launch",
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "id": "rox.machine-files",
+      "name": "Файлы машины",
+      "summary": "Просмотр, загрузка и переименование файлов в каталоге машины, к которому вы дали доступ.",
+      "description": "Работайте с файлами на компьютере Rox или подключённой машине в пределах одного каталога, к которому вы дали доступ. Загружайте файлы частями с возобновлением, переименовывайте, открывайте и передавайте файл агенту сессии.",
+      "group": "dev",
+      "icon": "folder",
+      "version": "0.1.3",
+      "updated": "2026-12-16",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "files.read",
+        "files.write",
+        "sessions.read",
+        "sessions.write"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/xMinor-1/bb-plugins"
+    },
+    {
+      "id": "rox.android-emulator",
+      "name": "Эмулятор Android",
+      "summary": "Управление Android Virtual Devices (AVD) со строгим отказом от физических устройств.",
+      "description": "Просмотр и запуск AVD, навигация Назад, Домой и Недавние, а также журнал действий ADB. Разрешены только серийные номера emulator-*; физические USB и TCP устройства строго отклоняются. При отсутствии раннера roxd возвращает executor_unavailable.",
+      "group": "dev",
+      "icon": "monitor",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "process.launch",
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.github-agent",
+      "name": "GitHub для агента",
+      "summary": "Подключите разрешённые репозитории, выберите issue или PR и передайте его контекст агенту.",
+      "description": "Показывает issues и запросы на слияние из разрешённых вами репозиториев. Выберите запись в поле ввода или прикрепите выделенный фрагмент диффа к сессии агента. Отзыв репозитория немедленно очищает поиск и кэш.",
+      "group": "dev",
+      "icon": "git-pull-request",
+      "version": "0.2.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "connections.use",
+        "network.connect",
+        "sessions.read",
+        "sessions.start"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/get-bb/bb"
+    },
+    {
+      "id": "rox.thread-status-badges",
+      "name": "Бейджи статусов тредов",
+      "summary": "Показывайте бейджи needs-you, blocked, waiting-dep, running и done на сессиях.",
+      "description": "Отображайте компактные бейджи статусов в строках сессий боковой панели и в заголовках тредов с настройкой видимости каждого статуса.",
+      "group": "work",
+      "icon": "bookmark",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.prompt-library",
+      "name": "Библиотека промптов",
+      "summary": "История промптов с поиском и избранные шаблоны с подстановкой переменных.",
+      "description": "Храните многоразовые шаблоны промптов и историю недавних запросов в одной боковой панели с поиском и в slash-меню. Подставляйте значения вместо {{var}} перед копированием или вставкой.",
+      "group": "work",
+      "icon": "bookmark",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "messages.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.voice-input",
+      "name": "Голосовой ввод",
+      "summary": "Диктуйте в черновик с локальным распознаванием или облачной расшифровкой с вашего согласия.",
+      "description": "Добавляет выбор распознавателя (локальная модель на компьютере или облако Rox /dictation/transcribe), выбор микрофона и расшифровку аудиофайла в черновик. Без вашего разрешения микрофон выключен, и аудио не покидает устройство.",
+      "group": "work",
+      "icon": "mic",
+      "version": "0.1.3",
+      "updated": "2026-12-16",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "connections.use",
+        "files.read",
+        "network.connect",
+        "profile.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "id": "rox.automation-groups",
+      "name": "Группы автоматизаций",
+      "summary": "Организуйте автоматизации по папкам с паузой, возобновлением и пакетным запуском.",
+      "description": "Создавайте и переименовывайте папки автоматизаций, переносите элементы между группами, ставьте на паузу или возобновляйте целые группы и подтверждайте пакетный запуск.",
+      "group": "work",
+      "icon": "folder",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.conversation-groups",
+      "name": "Группы диалогов",
+      "summary": "Сортировка и группировка диалогов в сворачиваемые секции с разрешёнными групповыми действиями.",
+      "description": "Упорядочивает диалоги с помощью ручного порядка, режимов сортировки и сворачиваемых секций. Выполняет групповые действия над выбранными диалогами с проверкой прав по каждому элементу и отчётом о частичном результате. Порядок сохраняется после перезапуска отдельно для каждого профиля.",
+      "group": "work",
+      "icon": "layers",
+      "version": "0.2.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "profile.read",
+        "sessions.read",
+        "sessions.write"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/yusuf8834/bb-sidebar"
+    },
+    {
+      "id": "rox.team-tasks",
+      "name": "Задачи команды",
+      "summary": "Поручайте задачу агенту по пресету и следите за работой прямо в задаче.",
+      "description": "Добавляет действие «Поручить» с пресетами, панель связанных запусков агентов в каждой задаче и действие, которое открывает результат запуска рядом с задачей. Одно поручение запускает одну работу.",
+      "group": "work",
+      "icon": "check-square",
+      "version": "0.2.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "sessions.link",
+        "sessions.read",
+        "sessions.start",
+        "tasks.read",
+        "tasks.write",
+        "ui.split"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.interactive-answers",
+      "name": "Интерактивные ответы",
+      "summary": "Графики и вопросы с вариантами ответа в сообщениях агентов.",
+      "description": "Агенты отвечают структурированными карточками, графиками, элементами управления, встроенными директивами или вопросом с вариантами на основе проверенного представления. Ваш выбор возвращается агенту один раз. У каждой карточки есть текстовая версия, в том числе когда расширение выключено.",
+      "group": "work",
+      "icon": "message-square",
+      "version": "0.2.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "messages.read",
+        "sessions.read",
+        "sessions.write"
+      ],
+      "license": "AGPL-3.0-only",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.agent-calendar",
+      "name": "Календарь агентов",
+      "summary": "Календарь активности и разбивка времени по дням и проектам.",
+      "description": "Отслеживайте часы и количество сессий агентов по дням и проектам с безопасными агрегатами для пустых данных и столбчатыми графиками.",
+      "group": "work",
+      "icon": "calendar",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.keep-awake",
+      "name": "Не засыпать",
+      "summary": "Управление блокировкой сна экрана с таймером, ползунком и обратным отсчетом.",
+      "description": "Запрашивает и освобождает блокировку Screen Wake Lock в браузере, чтобы экран не гас во время долгих сборок или сессий. Поддерживает таймер от 15 минут до 8 часов или бессрочный режим, обратный отсчет и автоматическое освобождение. Честно сообщает о неподдерживаемых браузерах.",
+      "group": "work",
+      "icon": "gauge",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.read-aloud",
+      "name": "Озвучивание ответов",
+      "summary": "Слушайте один выбранный ответ ассистента и останавливайте чтение в любой момент.",
+      "description": "Добавляет управление «Прочитать вслух» и «Остановить чтение» для готовых ответов ассистента. В синтезатор попадает только видимый текст выбранного ответа — соседние сообщения, блоки кода, таблицы, вызовы инструментов, рассуждения и скрытые поля никогда не передаются.",
+      "group": "work",
+      "icon": "volume-2",
+      "version": "0.1.3",
+      "updated": "2026-12-16",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "connections.use",
+        "messages.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "id": "rox.scheduled-send",
+      "name": "Отложенная отправка",
+      "summary": "Очередь сообщений для будущей отправки по UTC или локальному времени.",
+      "description": "Планируйте отправку сообщений из меню отправки. Проверяйте даты по UTC или локальному времени с запретом времени в прошлом, редактируйте, отменяйте или отправляйте сообщения сразу.",
+      "group": "work",
+      "icon": "calendar",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.directory-finder",
+      "name": "Показать в Finder",
+      "summary": "Проверка локальных путей и открытие проектов или файлов в Finder при наличии моста.",
+      "description": "Добавляет действие Показать в Finder для проектов, файлов и заголовков панелей. Нормализует пути и отклоняет сегменты .., нулевые байты и нелокальные схемы URI. В браузере или удаленной сессии без нативного моста Finder показывает уведомление и предлагает копирование пути.",
+      "group": "work",
+      "icon": "folder",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "attachments.read",
+        "files.read",
+        "projects.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.promptsmith",
+      "name": "Редактор промптов",
+      "summary": "Переписывание черновиков промптов с подсказками и diff-предпросмотром.",
+      "description": "Улучшайте черновики промптов прямо из слота поля ввода. Находите размытые глаголы, отсутствие критериев приёмки и нечёткую область задач, затем проверяйте единый diff перед применением.",
+      "group": "work",
+      "icon": "sparkles",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "messages.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.agent-checklists",
+      "name": "Чек-листы агента",
+      "summary": "Постоянные чек-листы с отслеживанием выполнения в сессиях и задачах.",
+      "description": "Прикрепляйте постоянные чек-листы к сессиям агентов и задачам. Добавляйте, отмечайте и удаляйте пункты в боковой панели и следите за прогрессом в футере сообщений.",
+      "group": "work",
+      "icon": "check-square",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "messages.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.im-bots",
+      "name": "Боты Feishu/Lark и QQ",
+      "summary": "Подключайте ботов мессенджеров к агентам Rox. У каждой переписки своя сессия.",
+      "description": "Создавайте любое число ботов Feishu, Lark и QQ. У каждого бота своя непрозрачная ссылка на секрет, своё правило доступа и свой агент. История каждой переписки каждого бота хранится отдельно, а повторная доставка события не создаёт второй ответ.",
+      "group": "connect",
+      "icon": "message-square",
+      "version": "0.1.3",
+      "updated": "2026-12-16",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "network.connect",
+        "secrets.use",
+        "sessions.read",
+        "sessions.start"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "id": "rox.external-taskboard",
+      "name": "Внешняя доска задач",
+      "summary": "Задачи проекта из GitHub, GitLab, Gitea, Linear и Jira списком и канбан-доской.",
+      "description": "Привяжите к проекту внешний трекер и просматривайте задачи списком или канбан-доской с пагинацией, кэшем и статусом синхронизации. Смена подключённого аккаунта немедленно очищает старые кэшированные записи. В v0.1 только чтение.",
+      "group": "connect",
+      "icon": "kanban",
+      "version": "0.2.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "connections.use",
+        "network.connect",
+        "sessions.read",
+        "tasks.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/MateoCerquetella/bb-plugins"
+    },
+    {
+      "id": "rox.connector.feishu",
+      "name": "Документы Feishu / Lark",
+      "summary": "Чтение и правка документов Feishu из Rox через lark-cli.",
+      "description": "Подключите учётную запись Feishu или Lark, которую lark-cli уже использует на вашем компьютере. Агент открывает доступные вам документы и после вашего разрешения правит их. Rox не устанавливает lark-cli.",
+      "group": "connect",
+      "icon": "file-text",
+      "version": "0.1.3",
+      "updated": "2026-12-16",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "network.connect",
+        "process.launch",
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "id": "rox.ext.deepseek-chat-import",
+      "name": "Импорт диалогов DeepSeek",
+      "summary": "Загрузка ZIP-архива экспорта DeepSeek в выбранную рабочую область.",
+      "description": "Импортируйте диалоги, экспортированные с сайта DeepSeek. Каждый диалог становится чатом Rox с исходным названием, вопросами, рассуждениями, ссылками и ответами. Повторный импорт того же архива не создаёт дублей.",
+      "group": "connect",
+      "icon": "upload",
+      "version": "0.1.3",
+      "updated": "2026-12-16",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "documents.write",
+        "files.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "id": "rox.ext-catalog-sources",
+      "name": "Источники каталога",
+      "summary": "Импорт подписанных внешних индексов расширений в очередь черновиков куратора.",
+      "description": "Добавляет подписанные сторонние источники индексов расширений для кураторов. Каждая проверенная запись попадает строго в черновики куратора — ничего не публикуется и не устанавливается автоматически. Отключение расширения сохраняет работу основной витрины Rox Marketplace.",
+      "group": "connect",
+      "icon": "package-search",
+      "version": "0.1.3",
+      "updated": "2026-12-16",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "catalog.propose",
+        "network.connect",
+        "profile.read",
+        "profile.write"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "id": "rox.connections.manager",
+      "name": "Подключения",
+      "summary": "Управление коннекторами и внешними MCP-серверами.",
+      "description": "Одна страница для подключённых приложений и своих MCP-серверов. Добавьте сервер, проверьте его, включите или отключите и удалите. Отключённый сервер не даёт агенту инструментов.",
+      "group": "connect",
+      "icon": "plug",
+      "version": "0.1.3",
+      "updated": "2026-12-16",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "connections.manage",
+        "network.connect",
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "id": "rox.connector.dingtalk",
+      "name": "Рабочие данные DingTalk",
+      "summary": "Чтение расписания DingTalk из Rox через dws.",
+      "description": "Подключите учётную запись DingTalk, которую dws использует на вашем компьютере. Агент читает расписание, доступное вашей учётной записи. Отказ в авторизации останавливает действие: Rox не повторяет команду и не запускает новый вход. Rox не устанавливает dws.",
+      "group": "connect",
+      "icon": "calendar",
+      "version": "0.1.3",
+      "updated": "2026-12-16",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "network.connect",
+        "process.launch",
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "id": "rox.connector.wecom",
+      "name": "Справочник WeCom",
+      "summary": "Поиск коллег в справочнике WeCom из Rox через wecom-cli.",
+      "description": "Подключите бота WeCom, которого wecom-cli использует на вашем компьютере. Агент ищет людей по имени и показывает отдел и должность. Rox не устанавливает wecom-cli.",
+      "group": "connect",
+      "icon": "users",
+      "version": "0.1.3",
+      "updated": "2026-12-16",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "network.connect",
+        "process.launch",
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "id": "rox.ext.linear",
+      "name": "Linear",
+      "summary": "Поиск задач Linear по ключу и открытие в виде карточек.",
+      "description": "Использует вашу учётную запись Linear через официальный MCP-сервер Linear. Назовите ключ задачи и получите карточку с названием, статусом и исполнителем. В этой версии только чтение.",
+      "group": "connect",
+      "icon": "check-square",
+      "version": "0.2.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "connections.use",
+        "network.connect",
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "id": "rox.ext.notion",
+      "name": "Notion",
+      "summary": "Подключение страниц Notion и чтение их блоков в чате.",
+      "description": "Использует вашу учётную запись Notion через официальный MCP-сервер Notion. Подключите страницу и задавайте вопросы по её блокам. Rox читает только подключённые вами страницы и не хранит их содержимое.",
+      "group": "connect",
+      "icon": "file-text",
+      "version": "0.1.3",
+      "updated": "2026-12-16",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "connections.use",
+        "network.connect",
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "id": "rox.connector.tencent-docs",
+      "name": "Tencent Docs",
+      "summary": "Чтение документов и таблиц Tencent Docs в Rox через официальный MCP-сервер.",
+      "description": "Подключите учётную запись Tencent Docs. Агент читает документы и таблицы, которые вы можете открыть. Редактирование выключено, пока вы не переключите режим доступа на чтение и запись.",
+      "group": "connect",
+      "icon": "table",
+      "version": "0.1.3",
+      "updated": "2026-12-16",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "connections.use",
+        "network.connect",
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "id": "rox.connector.tencent-meeting",
+      "name": "Tencent Meeting",
+      "summary": "Расписание Tencent Meeting в Rox через tmeet.",
+      "description": "Подключите учётную запись Tencent Meeting, которую tmeet использует на вашем компьютере. Агент показывает встречи за день в вашем часовом поясе. Изменение встречи требует отдельного разрешения. Rox не устанавливает tmeet.",
+      "group": "connect",
+      "icon": "video",
+      "version": "0.1.3",
+      "updated": "2026-12-16",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "network.connect",
+        "process.launch",
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "id": "rox.agent-graph",
+      "name": "Граф агентов",
+      "summary": "Живая карта задач, сессий, вызовов и подагентов.",
+      "description": "Показывает живые связи задач, сессий, вызовов инструментов и подагентов. Откройте любой узел, чтобы перейти к источнику. Сессии и ветки, к которым у вас нет доступа, не показываются.",
+      "group": "watch",
+      "icon": "git-fork",
+      "version": "0.2.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "sessions.read",
+        "tasks.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/nathancolgate/bb-plugin-agent-graph"
+    },
+    {
+      "id": "rox.harness",
+      "name": "Диагностика сред",
+      "summary": "Матрица возможностей, диагностика и таблица оценок.",
+      "description": "Проверяйте готовность возможностей сред выполнения агентов, просматривайте диагностические статусы и отслеживайте долю успешных проверок в таблице оценок с индикаторами ProgressPill.",
+      "group": "watch",
+      "icon": "gauge",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "runtimes.read",
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.activity-board",
+      "name": "Доска активности",
+      "summary": "Ход работ по проектам: состояние исполнителя, завершение и актуальность данных.",
+      "description": "Показывает работу агентов по вашим проектам на одной доске. Карточка отображает статус сессии, состояние исполнителя, запросы внимания и итог завершения. При обрыве источника карточки явно показывают устаревание без ложного успеха.",
+      "group": "watch",
+      "icon": "activity",
+      "version": "0.2.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "profile.read",
+        "sessions.read",
+        "tasks.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/aaronphifer/bb-plugin-agent-board"
+    },
+    {
+      "id": "rox.agent-session-inspector",
+      "name": "Инспектор",
+      "summary": "Статистика и диагностика сессии со строгим скрытием секретов.",
+      "description": "Показывает, что Rox записал для сессии агента: события по ходам и шагам, поиск сбоя по событию и статистику по токенам, кэшу, задержке первого токена, времени модели и инструментов. Секреты скрыты в интерфейсе и в экспорте. Чужие сессии недоступны.",
+      "group": "watch",
+      "icon": "bug",
+      "version": "0.2.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "id": "rox.provider-limits",
+      "name": "Лимиты провайдеров",
+      "summary": "Остаток квот, источник и время сброса по провайдерам.",
+      "description": "Компактно показывает остаток квоты каждого подключённого провайдера рядом друг с другом с указанием источника показания и времени сброса. Если показаний нет, выводит неизвестное значение и время последнего обновления.",
+      "group": "watch",
+      "icon": "gauge",
+      "version": "0.2.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "connections.use",
+        "network.connect",
+        "secrets.use"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/MateoCerquetella/bb-plugins"
+    },
+    {
+      "id": "rox.machines-glance",
+      "name": "Обзор машин",
+      "summary": "Мониторинг CPU, RAM, диска, портов и контейнеров с безопасным белым списком исправлений.",
+      "description": "Объединяет маяки состояния хостов и обзор парка машин в одной панели и статус-баре. Выполняет только разрешенные идентификаторы исправлений через диалог подтверждения и обновляет снимки каждые 5 минут.",
+      "group": "watch",
+      "icon": "server",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "process.launch",
+        "runtimes.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.work-cost",
+      "name": "Стоимость работы",
+      "summary": "Стоимость шага, всей сессии и дочерних задач.",
+      "description": "Показывает стоимость каждого шага сессии агента, всей сессии и итог с дочерними задачами. У каждой суммы указаны версия тарифа и валюта, а кэшированные токены выделены отдельно. Общая дочерняя задача считается ровно один раз. Модели без известной цены явно помечаются как неоценённые.",
+      "group": "watch",
+      "icon": "coins",
+      "version": "0.2.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "profile.read",
+        "sessions.read",
+        "usage.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/kalindudc/burn"
+    },
+    {
+      "id": "rox.agent-traces",
+      "name": "Трассировка агента",
+      "summary": "Временная диаграмма вызовов, ожиданий, ошибок и подагентов со скрытием секретов.",
+      "description": "Показывает, на что уходит время агента в каждом ходе: вызовы инструментов, ожидания ответа, ошибки и подагенты. Фильтруйте интервалы, находите самый долгий перекрывающийся вызов, сравнивайте ходы и экспортируйте OTLP JSON или HTML без секретов.",
+      "group": "watch",
+      "icon": "activity",
+      "version": "0.2.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "network.connect",
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/charpeni/bb-plugins"
+    },
+    {
+      "id": "rox.work-progress",
+      "name": "Ход работы",
+      "summary": "Дерево задач и отчёты по таймеру для работы агента.",
+      "description": "Показывает, над чем работает агент и что он закончил. Дерево задач и индикатор прогресса следуют за сессией. Отчёты по таймеру фиксируют изменения за каждый период.",
+      "group": "watch",
+      "icon": "list-tree",
+      "version": "0.1.3",
+      "updated": "2026-12-16",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "model.call",
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/deepseek-ai/deepseek-harness"
+    },
+    {
+      "id": "rox.github-actions",
+      "name": "GitHub Actions",
+      "summary": "Просмотр запусков workflow, матриц задач и тренда успешности с безопасным перезапуском и отменой.",
+      "description": "Загружает запуски GitHub Actions по HTTPS api.github.com с использованием непрозрачных учетных данных. Показывает статусы матрицы задач, график тренда успешности и отмену с подтверждением.",
+      "group": "watch",
+      "icon": "activity",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "connections.use",
+        "network.connect",
+        "secrets.use",
+        "sessions.read"
+      ],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.chat-styling",
+      "name": "Оформление диалогов",
+      "summary": "Обратимое оформление сообщений, поля ввода и индикаторов через токены дизайна Rox в светлой и тёмной темах.",
+      "description": "Предлагает альтернативное оформление сообщений пользователя, поля ввода, строк инструментов и индикаторов работы строго на семантических токенах Rox. Работает в светлой и тёмной темах, сохраняет черновик и фокус при переключении и мгновенно возвращает стандартный вид при отключении.",
+      "group": "look",
+      "icon": "sparkles",
+      "version": "0.2.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "permissions": [],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/diip3sh/bb-plugin-beautiful-chat"
+    },
+    {
+      "id": "rox.agent-icons",
+      "name": "Пользовательские иконки агентов",
+      "summary": "Геометрические встроенные SVG-бейджи для пользовательских провайдеров ACP, Claude, Codex и Gemini.",
+      "description": "Заменяет слоты иконок пользовательских провайдеров легкими геометрическими SVG-бейджами на семантических CSS-токенах Rox. Внешние изображения не загружаются.",
+      "group": "look",
+      "icon": "sparkles",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.fonts",
+      "name": "Пресеты типографики чата",
+      "summary": "Настраиваемые семейства основного и моноширинного шрифтов, размер и межстрочный интервал через обратимые CSS-токены.",
+      "description": "Предоставляет безопасные локальные наборы шрифтов и ползунки размера для сообщений чата и блоков кода через styleSlot chat-surface. Внешние URL шрифтов не загружаются, а отключение возвращает стандартную типографику.",
+      "group": "look",
+      "icon": "file-text",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.theme-check",
+      "name": "Проверка тем",
+      "summary": "Предпросмотр токенов дизайна Rox, поверхностей, состояний и контраста WCAG без смены основной темы.",
+      "description": "Показывает семантические токены Rox, образцы поверхностей и состояний вместе с коэффициентом контраста WCAG для каждой пары. Основная тема не меняется; закрытие предпросмотра возвращает исходные токены.",
+      "group": "look",
+      "icon": "palette",
+      "version": "0.2.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [
+        "profile.read"
+      ],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/get-bb/bb"
+    },
+    {
+      "id": "rox.russian-glossary",
+      "name": "Русские пояснения",
+      "summary": "Локальный русский глоссарий команд и подсказок сторонних пакетов со сравнением оригинала и перевода.",
+      "description": "Показывает локальное русское пояснение рядом с исходным английским текстом описаний, команд и подсказок сторонних расширений. Команды, флаги, пути и названия продуктов остаются без изменений. Встроенный русский интерфейс Rox от этого расширения не зависит, а логи, поля, сообщения и код никогда не передаются переводчикам.",
+      "group": "look",
+      "icon": "languages",
+      "version": "0.1.3",
+      "updated": "2026-12-16",
+      "platforms": [
+        "web",
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "permissions": [],
+      "license": "MIT",
+      "author": "Rox",
+      "basedOn": "https://github.com/g94590/bb-plugin-russian"
+    },
+    {
+      "id": "rox.theme-ocean-dark",
+      "name": "Тема Ocean Dark",
+      "summary": "Глубокая океаническая темная палитра на безопасных CSS-токенах --rox-* с проверенным контрастом WCAG AA.",
+      "description": "Применяет спокойную глубокую океаническую темную палитру с циановыми акцентами и мягкими сланцево-бирюзовыми рамками. Каждая пара переднего плана и фона проверена по WCAG AA 4.5:1 и полностью откатывается при отключении.",
+      "group": "look",
+      "icon": "palette",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.theme-liquid-glass",
+      "name": "Темы Liquid Glass",
+      "summary": "Светлая и темная темы с эффектом матового стекла на базе сплошных резервных токенов Rox и проверенного контраста WCAG AA.",
+      "description": "Добавляет две обратимые темы Rox в стиле матового стекла. Все цвета заданы безопасными сплошными hex-токенами с контрастом не ниже WCAG AA 4.5:1 для текста, акцентов, полей ввода, сообщений и статусов.",
+      "group": "look",
+      "icon": "palette",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [],
+      "license": "MIT",
+      "author": "Rox"
+    },
+    {
+      "id": "rox.css-snippets",
+      "name": "CSS-сниппеты токенов",
+      "summary": "Переключаемые безопасные сниппеты CSS-переменных для скругления, плотности отступов, рамок и блоков кода в чате.",
+      "description": "Позволяет включать небольшие обратимые правки CSS-токенов поверхности чата без произвольных таблиц стилей. Каждое значение проходит строгую проверку и отклоняет url(), @import, expression(), javascript:, фигурные скобки, точки с запятой, обратные слеши и строки длиннее 128 символов.",
+      "group": "look",
+      "icon": "code",
+      "version": "0.1.0",
+      "updated": "2026-12-22",
+      "platforms": [
+        "web",
+        "desktop"
+      ],
+      "permissions": [],
+      "license": "MIT",
+      "author": "Rox"
+    }
+  ],
+  "icons": {
+    "activity": "M240,128a8,8,0,0,1-8,8H204.94l-37.78,75.58A8,8,0,0,1,160,216h-.4a8,8,0,0,1-7.08-5.14L95.35,60.76,63.28,131.31A8,8,0,0,1,56,136H24a8,8,0,0,1,0-16H50.85L88.72,36.69a8,8,0,0,1,14.76.46l57.51,151,31.85-63.71A8,8,0,0,1,200,120h32A8,8,0,0,1,240,128Z",
+    "archive": "M224,48H32A16,16,0,0,0,16,64V88a16,16,0,0,0,16,16v88a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V104a16,16,0,0,0,16-16V64A16,16,0,0,0,224,48ZM208,192H48V104H208ZM224,88H32V64H224V88ZM96,136a8,8,0,0,1,8-8h48a8,8,0,0,1,0,16H104A8,8,0,0,1,96,136Z",
+    "arrow-right-left": "M213.66,181.66l-32,32a8,8,0,0,1-11.32-11.32L188.69,184H48a8,8,0,0,1,0-16H188.69l-18.35-18.34a8,8,0,0,1,11.32-11.32l32,32A8,8,0,0,1,213.66,181.66Zm-139.32-64a8,8,0,0,0,11.32-11.32L67.31,88H208a8,8,0,0,0,0-16H67.31L85.66,53.66A8,8,0,0,0,74.34,42.34l-32,32a8,8,0,0,0,0,11.32Z",
+    "bookmark": "M42.76,50A8,8,0,0,0,40,56V224a8,8,0,0,0,16,0V179.77c26.79-21.16,49.87-9.75,76.45,3.41,16.4,8.11,34.06,16.85,53,16.85,13.93,0,28.54-4.75,43.82-18a8,8,0,0,0,2.76-6V56A8,8,0,0,0,218.76,50c-28,24.23-51.72,12.49-79.21-1.12C111.07,34.76,78.78,18.79,42.76,50ZM216,172.25c-26.79,21.16-49.87,9.74-76.45-3.41-25-12.35-52.81-26.13-83.55-8.4V59.79c26.79-21.16,49.87-9.75,76.45,3.4,25,12.35,52.82,26.13,83.55,8.4Z",
+    "brain": "M248,124a56.11,56.11,0,0,0-32-50.61V72a48,48,0,0,0-88-26.49A48,48,0,0,0,40,72v1.39a56,56,0,0,0,0,101.2V176a48,48,0,0,0,88,26.49A48,48,0,0,0,216,176v-1.41A56.09,56.09,0,0,0,248,124ZM88,208a32,32,0,0,1-31.81-28.56A55.87,55.87,0,0,0,64,180h8a8,8,0,0,0,0-16H64A40,40,0,0,1,50.67,86.27,8,8,0,0,0,56,78.73V72a32,32,0,0,1,64,0v68.26A47.8,47.8,0,0,0,88,128a8,8,0,0,0,0,16,32,32,0,0,1,0,64Zm104-44h-8a8,8,0,0,0,0,16h8a55.87,55.87,0,0,0,7.81-.56A32,32,0,1,1,168,144a8,8,0,0,0,0-16,47.8,47.8,0,0,0-32,12.26V72a32,32,0,0,1,64,0v6.73a8,8,0,0,0,5.33,7.54A40,40,0,0,1,192,164Zm16-52a8,8,0,0,1-8,8h-4a36,36,0,0,1-36-36V80a8,8,0,0,1,16,0v4a20,20,0,0,0,20,20h4A8,8,0,0,1,208,112ZM60,120H56a8,8,0,0,1,0-16h4A20,20,0,0,0,80,84V80a8,8,0,0,1,16,0v4A36,36,0,0,1,60,120Z",
+    "bug": "M144,92a12,12,0,1,1,12,12A12,12,0,0,1,144,92ZM100,80a12,12,0,1,0,12,12A12,12,0,0,0,100,80Zm116,64A87.76,87.76,0,0,1,213,167l22.24,9.72A8,8,0,0,1,232,192a7.89,7.89,0,0,1-3.2-.67L207.38,182a88,88,0,0,1-158.76,0L27.2,191.33A7.89,7.89,0,0,1,24,192a8,8,0,0,1-3.2-15.33L43,167A87.76,87.76,0,0,1,40,144v-8H16a8,8,0,0,1,0-16H40v-8a87.76,87.76,0,0,1,3-23L20.8,79.33a8,8,0,1,1,6.4-14.66L48.62,74a88,88,0,0,1,158.76,0l21.42-9.36a8,8,0,0,1,6.4,14.66L213,89.05a87.76,87.76,0,0,1,3,23v8h24a8,8,0,0,1,0,16H216ZM56,120H200v-8a72,72,0,0,0-144,0Zm64,95.54V136H56v8A72.08,72.08,0,0,0,120,215.54ZM200,144v-8H136v79.54A72.08,72.08,0,0,0,200,144Z",
+    "calendar": "M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Zm-96-88v64a8,8,0,0,1-16,0V132.94l-4.42,2.22a8,8,0,0,1-7.16-14.32l16-8A8,8,0,0,1,112,120Zm59.16,30.45L152,176h16a8,8,0,0,1,0,16H136a8,8,0,0,1-6.4-12.8l28.78-38.37A8,8,0,1,0,145.07,132a8,8,0,1,1-13.85-8A24,24,0,0,1,176,136,23.76,23.76,0,0,1,171.16,150.45Z",
+    "check-square": "M173.66,98.34a8,8,0,0,1,0,11.32l-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35A8,8,0,0,1,173.66,98.34ZM224,48V208a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V48A16,16,0,0,1,48,32H208A16,16,0,0,1,224,48ZM208,208V48H48V208H208Z",
+    "code": "M69.12,94.15,28.5,128l40.62,33.85a8,8,0,1,1-10.24,12.29l-48-40a8,8,0,0,1,0-12.29l48-40a8,8,0,0,1,10.24,12.3Zm176,27.7-48-40a8,8,0,1,0-10.24,12.3L227.5,128l-40.62,33.85a8,8,0,1,0,10.24,12.29l48-40a8,8,0,0,0,0-12.29ZM162.73,32.48a8,8,0,0,0-10.25,4.79l-64,176a8,8,0,0,0,4.79,10.26A8.14,8.14,0,0,0,96,224a8,8,0,0,0,7.52-5.27l64-176A8,8,0,0,0,162.73,32.48Z",
+    "coins": "M152,120H136V56h8a32,32,0,0,1,32,32,8,8,0,0,0,16,0,48.05,48.05,0,0,0-48-48h-8V24a8,8,0,0,0-16,0V40h-8a48,48,0,0,0,0,96h8v64H104a32,32,0,0,1-32-32,8,8,0,0,0-16,0,48.05,48.05,0,0,0,48,48h16v16a8,8,0,0,0,16,0V216h16a48,48,0,0,0,0-96Zm-40,0a32,32,0,0,1,0-64h8v64Zm40,80H136V136h16a32,32,0,0,1,0,64Z",
+    "file-code": "M181.66,146.34a8,8,0,0,1,0,11.32l-24,24a8,8,0,0,1-11.32-11.32L164.69,152l-18.35-18.34a8,8,0,0,1,11.32-11.32Zm-72-24a8,8,0,0,0-11.32,0l-24,24a8,8,0,0,0,0,11.32l24,24a8,8,0,0,0,11.32-11.32L91.31,152l18.35-18.34A8,8,0,0,0,109.66,122.34ZM216,88V216a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V40A16,16,0,0,1,56,24h96a8,8,0,0,1,5.66,2.34l56,56A8,8,0,0,1,216,88Zm-56-8h28.69L160,51.31Zm40,136V96H152a8,8,0,0,1-8-8V40H56V216H200Z",
+    "file-text": "M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Zm-32-80a8,8,0,0,1-8,8H96a8,8,0,0,1,0-16h64A8,8,0,0,1,168,136Zm0,32a8,8,0,0,1-8,8H96a8,8,0,0,1,0-16h64A8,8,0,0,1,168,168Z",
+    "flask-conical": "M221.69,199.77,160,96.92V40h8a8,8,0,0,0,0-16H88a8,8,0,0,0,0,16h8V96.92L34.31,199.77A16,16,0,0,0,48,224H208a16,16,0,0,0,13.72-24.23ZM110.86,103.25A7.93,7.93,0,0,0,112,99.14V40h32V99.14a7.93,7.93,0,0,0,1.14,4.11L183.36,167c-12,2.37-29.07,1.37-51.75-10.11-15.91-8.05-31.05-12.32-45.22-12.81ZM48,208l28.54-47.58c14.25-1.74,30.31,1.85,47.82,10.72,19,9.61,35,12.88,48,12.88a69.89,69.89,0,0,0,19.55-2.7L208,208Z",
+    "folder": "M216,72H131.31L104,44.69A15.86,15.86,0,0,0,92.69,40H40A16,16,0,0,0,24,56V200.62A15.4,15.4,0,0,0,39.38,216H216.89A15.13,15.13,0,0,0,232,200.89V88A16,16,0,0,0,216,72ZM40,56H92.69l16,16H40ZM216,200H40V88H216Z",
+    "folder-tree": "M160,112h48a16,16,0,0,0,16-16V48a16,16,0,0,0-16-16H160a16,16,0,0,0-16,16V64H128a24,24,0,0,0-24,24v32H72v-8A16,16,0,0,0,56,96H24A16,16,0,0,0,8,112v32a16,16,0,0,0,16,16H56a16,16,0,0,0,16-16v-8h32v32a24,24,0,0,0,24,24h16v16a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V160a16,16,0,0,0-16-16H160a16,16,0,0,0-16,16v16H128a8,8,0,0,1-8-8V88a8,8,0,0,1,8-8h16V96A16,16,0,0,0,160,112ZM56,144H24V112H56v32Zm104,16h48v48H160Zm0-112h48V96H160Z",
+    "gauge": "M207.06,72.67A111.24,111.24,0,0,0,128,40h-.4C66.07,40.21,16,91,16,153.13V176a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V152A111.25,111.25,0,0,0,207.06,72.67ZM224,176H119.71l54.76-75.3a8,8,0,0,0-12.94-9.42L99.92,176H32V153.13c0-3.08.15-6.12.43-9.13H56a8,8,0,0,0,0-16H35.27c10.32-38.86,44-68.24,84.73-71.66V80a8,8,0,0,0,16,0V56.33A96.14,96.14,0,0,1,221,128H200a8,8,0,0,0,0,16h23.67c.21,2.65.33,5.31.33,8Z",
+    "git-branch": "M232,64a32,32,0,1,0-40,31v17a8,8,0,0,1-8,8H96a23.84,23.84,0,0,0-8,1.38V95a32,32,0,1,0-16,0v66a32,32,0,1,0,16,0V144a8,8,0,0,1,8-8h88a24,24,0,0,0,24-24V95A32.06,32.06,0,0,0,232,64ZM64,64A16,16,0,1,1,80,80,16,16,0,0,1,64,64ZM96,192a16,16,0,1,1-16-16A16,16,0,0,1,96,192ZM200,80a16,16,0,1,1,16-16A16,16,0,0,1,200,80Z",
+    "git-fork": "M224,64a32,32,0,1,0-40,31v17a8,8,0,0,1-8,8H80a8,8,0,0,1-8-8V95a32,32,0,1,0-16,0v17a24,24,0,0,0,24,24h40v25a32,32,0,1,0,16,0V136h40a24,24,0,0,0,24-24V95A32.06,32.06,0,0,0,224,64ZM48,64A16,16,0,1,1,64,80,16,16,0,0,1,48,64Zm96,128a16,16,0,1,1-16-16A16,16,0,0,1,144,192ZM192,80a16,16,0,1,1,16-16A16,16,0,0,1,192,80Z",
+    "git-merge": "M208,112a32.05,32.05,0,0,0-30.69,23l-42.21-6a8,8,0,0,1-4.95-2.71L94.43,84.55A32,32,0,1,0,72,87v82a32,32,0,1,0,16,0V101.63l30,35a24,24,0,0,0,14.83,8.14l44,6.28A32,32,0,1,0,208,112ZM64,56A16,16,0,1,1,80,72,16,16,0,0,1,64,56ZM96,200a16,16,0,1,1-16-16A16,16,0,0,1,96,200Zm112-40a16,16,0,1,1,16-16A16,16,0,0,1,208,160Z",
+    "git-pull-request": "M104,64A32,32,0,1,0,64,95v66a32,32,0,1,0,16,0V95A32.06,32.06,0,0,0,104,64ZM56,64A16,16,0,1,1,72,80,16,16,0,0,1,56,64ZM88,192a16,16,0,1,1-16-16A16,16,0,0,1,88,192Zm120-31V110.63a23.85,23.85,0,0,0-7-17L163.31,56H192a8,8,0,0,0,0-16H144a8,8,0,0,0-8,8V96a8,8,0,0,0,16,0V67.31L189.66,105a8,8,0,0,1,2.34,5.66V161a32,32,0,1,0,16,0Zm-8,47a16,16,0,1,1,16-16A16,16,0,0,1,200,208Z",
+    "globe": "M128,24h0A104,104,0,1,0,232,128,104.12,104.12,0,0,0,128,24Zm88,104a87.61,87.61,0,0,1-3.33,24H174.16a157.44,157.44,0,0,0,0-48h38.51A87.61,87.61,0,0,1,216,128ZM102,168H154a115.11,115.11,0,0,1-26,45A115.27,115.27,0,0,1,102,168Zm-3.9-16a140.84,140.84,0,0,1,0-48h59.88a140.84,140.84,0,0,1,0,48ZM40,128a87.61,87.61,0,0,1,3.33-24H81.84a157.44,157.44,0,0,0,0,48H43.33A87.61,87.61,0,0,1,40,128ZM154,88H102a115.11,115.11,0,0,1,26-45A115.27,115.27,0,0,1,154,88Zm52.33,0H170.71a135.28,135.28,0,0,0-22.3-45.6A88.29,88.29,0,0,1,206.37,88ZM107.59,42.4A135.28,135.28,0,0,0,85.29,88H49.63A88.29,88.29,0,0,1,107.59,42.4ZM49.63,168H85.29a135.28,135.28,0,0,0,22.3,45.6A88.29,88.29,0,0,1,49.63,168Zm98.78,45.6a135.28,135.28,0,0,0,22.3-45.6h35.66A88.29,88.29,0,0,1,148.41,213.6Z",
+    "kanban": "M216,48H40a8,8,0,0,0-8,8V208a16,16,0,0,0,16,16H88a16,16,0,0,0,16-16V160h48v16a16,16,0,0,0,16,16h40a16,16,0,0,0,16-16V56A8,8,0,0,0,216,48ZM88,208H48V128H88Zm0-96H48V64H88Zm64,32H104V64h48Zm56,32H168V128h40Zm0-64H168V64h40Z",
+    "languages": "M87.24,52.59a8,8,0,0,0-14.48,0l-64,136a8,8,0,1,0,14.48,6.81L39.9,160h80.2l16.66,35.4a8,8,0,1,0,14.48-6.81ZM47.43,144,80,74.79,112.57,144ZM200,96c-12.76,0-22.73,3.47-29.63,10.32a8,8,0,0,0,11.26,11.36c3.8-3.77,10-5.68,18.37-5.68,13.23,0,24,9,24,20v3.22A42.76,42.76,0,0,0,200,128c-22.06,0-40,16.15-40,36s17.94,36,40,36a42.73,42.73,0,0,0,24-7.25,8,8,0,0,0,16-.75V132C240,112.15,222.06,96,200,96Zm0,88c-13.23,0-24-9-24-20s10.77-20,24-20,24,9,24,20S213.23,184,200,184Z",
+    "layers": "M230.91,172A8,8,0,0,1,228,182.91l-96,56a8,8,0,0,1-8.06,0l-96-56A8,8,0,0,1,36,169.09l92,53.65,92-53.65A8,8,0,0,1,230.91,172ZM220,121.09l-92,53.65L36,121.09A8,8,0,0,0,28,134.91l96,56a8,8,0,0,0,8.06,0l96-56A8,8,0,1,0,220,121.09ZM24,80a8,8,0,0,1,4-6.91l96-56a8,8,0,0,1,8.06,0l96,56a8,8,0,0,1,0,13.82l-96,56a8,8,0,0,1-8.06,0l-96-56A8,8,0,0,1,24,80Zm23.88,0L128,126.74,208.12,80,128,33.26Z",
+    "list-tree": "M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128ZM40,72H216a8,8,0,0,0,0-16H40a8,8,0,0,0,0,16ZM216,184H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Z",
+    "message-square": "M216,48H40A16,16,0,0,0,24,64V224a15.85,15.85,0,0,0,9.24,14.5A16.13,16.13,0,0,0,40,240a15.89,15.89,0,0,0,10.25-3.78l.09-.07L83,208H216a16,16,0,0,0,16-16V64A16,16,0,0,0,216,48ZM40,224h0ZM216,192H80a8,8,0,0,0-5.23,1.95L40,224V64H216ZM88,112a8,8,0,0,1,8-8h64a8,8,0,0,1,0,16H96A8,8,0,0,1,88,112Zm0,32a8,8,0,0,1,8-8h64a8,8,0,1,1,0,16H96A8,8,0,0,1,88,144Z",
+    "mic": "M128,176a48.05,48.05,0,0,0,48-48V64a48,48,0,0,0-96,0v64A48.05,48.05,0,0,0,128,176ZM96,64a32,32,0,0,1,64,0v64a32,32,0,0,1-64,0Zm40,143.6V240a8,8,0,0,1-16,0V207.6A80.11,80.11,0,0,1,48,128a8,8,0,0,1,16,0,64,64,0,0,0,128,0,8,8,0,0,1,16,0A80.11,80.11,0,0,1,136,207.6Z",
+    "monitor": "M208,40H48A24,24,0,0,0,24,64V176a24,24,0,0,0,24,24h72v16H96a8,8,0,0,0,0,16h64a8,8,0,0,0,0-16H136V200h72a24,24,0,0,0,24-24V64A24,24,0,0,0,208,40ZM48,56H208a8,8,0,0,1,8,8v80H40V64A8,8,0,0,1,48,56ZM208,184H48a8,8,0,0,1-8-8V160H216v16A8,8,0,0,1,208,184Z",
+    "package-search": "M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z",
+    "palette": "M200.77,53.89A103.27,103.27,0,0,0,128,24h-1.07A104,104,0,0,0,24,128c0,43,26.58,79.06,69.36,94.17A32,32,0,0,0,136,192a16,16,0,0,1,16-16h46.21a31.81,31.81,0,0,0,31.2-24.88,104.43,104.43,0,0,0,2.59-24A103.28,103.28,0,0,0,200.77,53.89Zm13,93.71A15.89,15.89,0,0,1,198.21,160H152a32,32,0,0,0-32,32,16,16,0,0,1-21.31,15.07C62.49,194.3,40,164,40,128a88,88,0,0,1,87.09-88h.9a88.35,88.35,0,0,1,88,87.25A88.86,88.86,0,0,1,213.81,147.6ZM140,76a12,12,0,1,1-12-12A12,12,0,0,1,140,76ZM96,100A12,12,0,1,1,84,88,12,12,0,0,1,96,100Zm0,56a12,12,0,1,1-12-12A12,12,0,0,1,96,156Zm88-56a12,12,0,1,1-12-12A12,12,0,0,1,184,100Z",
+    "pin": "M235.32,81.37,174.63,20.69a16,16,0,0,0-22.63,0L98.37,74.49c-10.66-3.34-35-7.37-60.4,13.14a16,16,0,0,0-1.29,23.78L85,159.71,42.34,202.34a8,8,0,0,0,11.32,11.32L96.29,171l48.29,48.29A16,16,0,0,0,155.9,224c.38,0,.75,0,1.13,0a15.93,15.93,0,0,0,11.64-6.33c19.64-26.1,17.75-47.32,13.19-60L235.33,104A16,16,0,0,0,235.32,81.37ZM224,92.69h0l-57.27,57.46a8,8,0,0,0-1.49,9.22c9.46,18.93-1.8,38.59-9.34,48.62L48,100.08c12.08-9.74,23.64-12.31,32.48-12.31A40.13,40.13,0,0,1,96.81,91a8,8,0,0,0,9.25-1.51L163.32,32,224,92.68Z",
+    "plug": "M237.66,66.34a8,8,0,0,0-11.32,0L192,100.69,155.31,64l34.35-34.34a8,8,0,1,0-11.32-11.32L144,52.69,117.66,26.34a8,8,0,0,0-11.32,11.32L112.69,44l-53,53a40,40,0,0,0,0,56.57l15.71,15.71L26.34,218.34a8,8,0,0,0,11.32,11.32l49.09-49.09,15.71,15.71a40,40,0,0,0,56.57,0l53-53,6.34,6.35a8,8,0,0,0,11.32-11.32L203.31,112l34.35-34.34A8,8,0,0,0,237.66,66.34ZM147.72,185a24,24,0,0,1-33.95,0L71,142.23a24,24,0,0,1,0-33.95l53-53L200.69,132Z",
+    "repeat": "M24,128A72.08,72.08,0,0,1,96,56H204.69L194.34,45.66a8,8,0,0,1,11.32-11.32l24,24a8,8,0,0,1,0,11.32l-24,24a8,8,0,0,1-11.32-11.32L204.69,72H96a56.06,56.06,0,0,0-56,56,8,8,0,0,1-16,0Zm200-8a8,8,0,0,0-8,8,56.06,56.06,0,0,1-56,56H51.31l10.35-10.34a8,8,0,0,0-11.32-11.32l-24,24a8,8,0,0,0,0,11.32l24,24a8,8,0,0,0,11.32-11.32L51.31,200H160a72.08,72.08,0,0,0,72-72A8,8,0,0,0,224,120Z",
+    "robot": "M200,48H136V16a8,8,0,0,0-16,0V48H56A32,32,0,0,0,24,80V192a32,32,0,0,0,32,32H200a32,32,0,0,0,32-32V80A32,32,0,0,0,200,48Zm16,144a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V80A16,16,0,0,1,56,64H200a16,16,0,0,1,16,16Zm-52-56H92a28,28,0,0,0,0,56h72a28,28,0,0,0,0-56Zm-24,16v24H116V152ZM80,164a12,12,0,0,1,12-12h8v24H92A12,12,0,0,1,80,164Zm84,12h-8V152h8a12,12,0,0,1,0,24ZM72,108a12,12,0,1,1,12,12A12,12,0,0,1,72,108Zm88,0a12,12,0,1,1,12,12A12,12,0,0,1,160,108Z",
+    "rotate-ccw": "M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z",
+    "search": "M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z",
+    "server": "M208,136H48a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V152A16,16,0,0,0,208,136Zm0,64H48V152H208v48Zm0-160H48A16,16,0,0,0,32,56v48a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V56A16,16,0,0,0,208,40Zm0,64H48V56H208v48ZM192,80a12,12,0,1,1-12-12A12,12,0,0,1,192,80Zm0,96a12,12,0,1,1-12-12A12,12,0,0,1,192,176Z",
+    "shield-check": "M208,40H48A16,16,0,0,0,32,56v56c0,52.72,25.52,84.67,46.93,102.19,23.06,18.86,46,25.26,47,25.53a8,8,0,0,0,4.2,0c1-.27,23.91-6.67,47-25.53C198.48,196.67,224,164.72,224,112V56A16,16,0,0,0,208,40Zm0,72c0,37.07-13.66,67.16-40.6,89.42A129.3,129.3,0,0,1,128,223.62a128.25,128.25,0,0,1-38.92-21.81C61.82,179.51,48,149.3,48,112l0-56,160,0ZM82.34,141.66a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32l-56,56a8,8,0,0,1-11.32,0Z",
+    "sparkles": "M197.58,129.06,146,110l-19-51.62a15.92,15.92,0,0,0-29.88,0L78,110l-51.62,19a15.92,15.92,0,0,0,0,29.88L78,178l19,51.62a15.92,15.92,0,0,0,29.88,0L146,178l51.62-19a15.92,15.92,0,0,0,0-29.88ZM137,164.22a8,8,0,0,0-4.74,4.74L112,223.85,91.78,169A8,8,0,0,0,87,164.22L32.15,144,87,123.78A8,8,0,0,0,91.78,119L112,64.15,132.22,119a8,8,0,0,0,4.74,4.74L191.85,144ZM144,40a8,8,0,0,1,8-8h16V16a8,8,0,0,1,16,0V32h16a8,8,0,0,1,0,16H184V64a8,8,0,0,1-16,0V48H152A8,8,0,0,1,144,40ZM248,88a8,8,0,0,1-8,8h-8v8a8,8,0,0,1-16,0V96h-8a8,8,0,0,1,0-16h8V72a8,8,0,0,1,16,0v8h8A8,8,0,0,1,248,88Z",
+    "table": "M224,48H32a8,8,0,0,0-8,8V192a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A8,8,0,0,0,224,48ZM40,112H80v32H40Zm56,0H216v32H96ZM216,64V96H40V64ZM40,160H80v32H40Zm176,32H96V160H216v32Z",
+    "terminal": "M117.31,134l-72,64a8,8,0,1,1-10.63-12L100,128,34.69,70A8,8,0,1,1,45.32,58l72,64a8,8,0,0,1,0,12ZM216,184H120a8,8,0,0,0,0,16h96a8,8,0,0,0,0-16Z",
+    "upload": "M240,136v64a16,16,0,0,1-16,16H32a16,16,0,0,1-16-16V136a16,16,0,0,1,16-16H80a8,8,0,0,1,0,16H32v64H224V136H176a8,8,0,0,1,0-16h48A16,16,0,0,1,240,136ZM85.66,77.66,120,43.31V128a8,8,0,0,0,16,0V43.31l34.34,34.35a8,8,0,0,0,11.32-11.32l-48-48a8,8,0,0,0-11.32,0l-48,48A8,8,0,0,0,85.66,77.66ZM200,168a12,12,0,1,0-12,12A12,12,0,0,0,200,168Z",
+    "users": "M117.25,157.92a60,60,0,1,0-66.5,0A95.83,95.83,0,0,0,3.53,195.63a8,8,0,1,0,13.4,8.74,80,80,0,0,1,134.14,0,8,8,0,0,0,13.4-8.74A95.83,95.83,0,0,0,117.25,157.92ZM40,108a44,44,0,1,1,44,44A44.05,44.05,0,0,1,40,108Zm210.14,98.7a8,8,0,0,1-11.07-2.33A79.83,79.83,0,0,0,172,168a8,8,0,0,1,0-16,44,44,0,1,0-16.34-84.87,8,8,0,1,1-5.94-14.85,60,60,0,0,1,55.53,105.64,95.83,95.83,0,0,1,47.22,37.71A8,8,0,0,1,250.14,206.7Z",
+    "video": "M251.77,73a8,8,0,0,0-8.21.39L208,97.05V72a16,16,0,0,0-16-16H32A16,16,0,0,0,16,72V184a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V159l35.56,23.71A8,8,0,0,0,248,184a8,8,0,0,0,8-8V80A8,8,0,0,0,251.77,73ZM192,184H32V72H192V184Zm48-22.95-32-21.33V116.28L240,95Z",
+    "volume-2": "M155.51,24.81a8,8,0,0,0-8.42.88L77.25,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H77.25l69.84,54.31A8,8,0,0,0,160,224V32A8,8,0,0,0,155.51,24.81ZM32,96H72v64H32ZM144,207.64,88,164.09V91.91l56-43.55Zm54-106.08a40,40,0,0,1,0,52.88,8,8,0,0,1-12-10.58,24,24,0,0,0,0-31.72,8,8,0,0,1,12-10.58ZM248,128a79.9,79.9,0,0,1-20.37,53.34,8,8,0,0,1-11.92-10.67,64,64,0,0,0,0-85.33,8,8,0,1,1,11.92-10.67A79.83,79.83,0,0,1,248,128Z"
+  }
+}

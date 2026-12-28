@@ -26,6 +26,10 @@ pub static SYSTEM_USER_ID: LazyLock<RoxUserIdStr<'static>> = LazyLock::new(|| {
     RoxUserIdStr::try_from("macro|ai-system@rox.one".to_string()).expect("system user id is valid")
 });
 
+/// What the running time of a browser for a bot is recorded as, in place of a
+/// model. Its credits are millionths of a dollar.
+pub const BROWSER_TIME: &str = "cloudflare-browser-run";
+
 /// Everything we use AI for. The wire / DB form of each variant is its
 /// `snake_case` name.
 #[derive(
