@@ -14,6 +14,18 @@ pub mod guarded;
 #[cfg(test)]
 mod test;
 
+rox_env_var::maybe_env_var! {
+    /// `true` on a server that runs `ENVIRONMENT=local` but is open to the
+    /// internet: hosts its users choose must then be public, as in a
+    /// deployed environment. Unset on a developer's stack.
+    pub struct UserHostsPublicOnly;
+}
+
+/// `USER_HOSTS_PUBLIC_ONLY` holds something other than `true` or `false`.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("USER_HOSTS_PUBLIC_ONLY must be true or false")]
+pub struct InvalidUserHostsPublicOnly;
+
 /// Which addresses a guarded client may connect to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AddressPolicy {
@@ -31,6 +43,31 @@ impl AddressPolicy {
         match environment {
             Environment::Local => Self::AnyAddress,
             Environment::Develop | Environment::Production => Self::PublicOnly,
+        }
+    }
+
+    /// The policy for hosts users choose (MCP servers, webhook endpoints),
+    /// from `environment` and `USER_HOSTS_PUBLIC_ONLY`. Read it once at
+    /// startup, which fails on a value that is neither `true` nor `false`.
+    pub fn for_user_hosts(environment: Environment) -> Result<Self, InvalidUserHostsPublicOnly> {
+        Self::with_public_only(
+            environment,
+            UserHostsPublicOnly::new()
+                .as_ref()
+                .and_then(|set| set.value()),
+        )
+    }
+
+    /// The setting only tightens a local stack; no value of it opens a
+    /// deployed environment.
+    fn with_public_only(
+        environment: Environment,
+        public_only: Option<&str>,
+    ) -> Result<Self, InvalidUserHostsPublicOnly> {
+        match public_only.map(str::trim) {
+            Some("true") => Ok(Self::PublicOnly),
+            None | Some("" | "false") => Ok(Self::for_environment(environment)),
+            Some(_) => Err(InvalidUserHostsPublicOnly),
         }
     }
 

@@ -10747,6 +10747,7 @@ dependencies = [
  "properties_inbound",
  "properties_outbound",
  "properties_types",
+ "public_address",
  "rate_limit_core",
  "rate_limit_outbound",
  "rayon",
@@ -24231,6 +24232,7 @@ version = "0.1.0"
 dependencies = [
  "reqwest 0.13.4",
  "rox_env",
+ "rox_env_var",
  "thiserror 2.0.18",
  "tokio",
  "tracing",

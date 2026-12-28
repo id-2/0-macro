@@ -53,3 +53,41 @@ fn only_public_unicast_is_public() {
         assert!(is_public(ip(allowed)), "{allowed} should be allowed");
     }
 }
+
+#[test]
+fn a_public_server_in_local_mode_reaches_only_public_user_hosts() {
+    let policy = AddressPolicy::with_public_only(Environment::Local, Some("true")).unwrap();
+    assert_eq!(policy, AddressPolicy::PublicOnly);
+    for internal in ["127.0.0.1", "172.18.0.5", "169.254.169.254"] {
+        assert!(!policy.allows(ip(internal)), "{internal}");
+    }
+}
+
+#[test]
+fn the_setting_never_opens_a_deployed_environment() {
+    for value in [None, Some(""), Some("false")] {
+        assert_eq!(
+            AddressPolicy::with_public_only(Environment::Local, value),
+            Ok(AddressPolicy::AnyAddress),
+            "{value:?}"
+        );
+        for deployed in [Environment::Develop, Environment::Production] {
+            assert_eq!(
+                AddressPolicy::with_public_only(deployed, value),
+                Ok(AddressPolicy::PublicOnly),
+                "{value:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_mistyped_setting_is_refused() {
+    for value in ["1", "yes", "True"] {
+        assert_eq!(
+            AddressPolicy::with_public_only(Environment::Local, Some(value)),
+            Err(InvalidUserHostsPublicOnly),
+            "{value}"
+        );
+    }
+}

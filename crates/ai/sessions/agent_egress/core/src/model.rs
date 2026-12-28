@@ -1022,6 +1022,8 @@ pub struct UpstreamCall {
     scope: Vec<(HeaderName, HeaderValue)>,
     on_failure: Option<UpstreamFailed>,
     served_by: Option<integrations_core::served::ServedBy>,
+    /// Bound for this stack's own service; see [`Self::is_local_service`].
+    local_service: bool,
     /// The named endpoint of its integration the call addresses, where the
     /// source names one (a Macro Connect provider's MCP server).
     endpoint: Option<String>,
@@ -1054,9 +1056,18 @@ impl UpstreamCall {
             scope: Vec::new(),
             on_failure: None,
             served_by: None,
+            local_service: true,
             endpoint: None,
             endpoints: Vec::new(),
         }
+    }
+
+    /// Whether the call goes to a service of this local stack, at a URL from
+    /// its configuration ([`Self::bearer_over_local_cleartext`]). It is on the
+    /// stack's own network, so the address rules for hosts users choose do
+    /// not apply.
+    pub fn is_local_service(&self) -> bool {
+        self.local_service
     }
 
     /// A call authorized by Basic credentials.
@@ -1099,6 +1110,7 @@ impl UpstreamCall {
             scope: Vec::new(),
             on_failure: None,
             served_by: None,
+            local_service: false,
             endpoint: None,
             endpoints: Vec::new(),
         })
@@ -1133,6 +1145,7 @@ impl UpstreamCall {
             scope: Vec::new(),
             on_failure: None,
             served_by: None,
+            local_service: false,
             endpoint: None,
             endpoints: Vec::new(),
         })
@@ -1405,6 +1418,12 @@ fn media_type(value: &str) -> Option<(&str, &str)> {
     .parse(value);
     parsed.ok().map(|(_, media)| media)
 }
+
+/// Marks a request bound for this stack's own service
+/// ([`UpstreamCall::is_local_service`]), so the forwarder reaches it inside
+/// the stack's network. Only the egress service inserts it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LocalServiceCall;
 
 /// Marks a request bound for the connector service (a signed upstream whose
 /// origin was pinned when it was resolved), in its extensions, so the

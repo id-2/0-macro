@@ -952,9 +952,10 @@ pub async fn run() -> anyhow::Result<()> {
     // The connection services every consumer below binds on.
     let connectors_service = Arc::new(connectors.connectors.clone());
 
-    // Session egress reaches only public addresses, except on a local stack
-    // whose MCP and preview services sit on the compose network.
-    let mcp_address_policy = public_address::AddressPolicy::for_environment(config.environment);
+    // Session egress reaches only public addresses, except on a developer's
+    // stack. A stack's own MCP and preview services on the compose network
+    // are reached under either policy.
+    let mcp_address_policy = public_address::AddressPolicy::for_user_hosts(config.environment)?;
 
     // Every session's MCP servers: Macro's own under the reserved `macro`
     // slug, then the owner's connections as the connectors decide them. The

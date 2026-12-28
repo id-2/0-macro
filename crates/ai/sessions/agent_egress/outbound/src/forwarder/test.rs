@@ -56,6 +56,25 @@ async fn internal_upstreams_are_refused_outside_local_development() {
     assert_eq!(hits.load(Ordering::SeqCst), 0);
 }
 
+/// A server open to the internet in local mode: its own services answer on
+/// the stack's network, a user's server there does not.
+#[tokio::test]
+async fn only_the_stacks_own_service_is_reached_inside_it() {
+    let hits = Arc::new(AtomicUsize::new(0));
+    let port = serve(Arc::clone(&hits)).await;
+    let forwarder = ReqwestForwarder::new(AddressPolicy::PublicOnly).unwrap();
+    let url = format!("http://localhost:{port}/");
+
+    assert!(forwarder.forward(get_request(&url)).await.is_err());
+    assert_eq!(hits.load(Ordering::SeqCst), 0);
+
+    let mut own = get_request(&url);
+    own.extensions_mut().insert(LocalServiceCall);
+    let response = forwarder.forward(own).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(hits.load(Ordering::SeqCst), 1);
+}
+
 #[tokio::test]
 async fn redirects_go_back_to_the_caller() {
     let hits = Arc::new(AtomicUsize::new(0));

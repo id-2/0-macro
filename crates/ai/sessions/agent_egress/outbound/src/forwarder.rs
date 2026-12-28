@@ -10,15 +10,18 @@ use public_address::AddressPolicy;
 use public_address::guarded as guarded_http;
 
 use agent_egress_core::error::EgressError;
-use agent_egress_core::model::{BoxError, ConnectorCall, ProxyRequest, ProxyResponse};
+use agent_egress_core::model::{
+    BoxError, ConnectorCall, LocalServiceCall, ProxyRequest, ProxyResponse,
+};
 use agent_egress_core::ports::Forwarder;
 
 /// Forwards over a shared reqwest client.
 pub struct ReqwestForwarder {
     policy: AddressPolicy,
     client: reqwest::Client,
-    /// For the connector service, Macro's own: its origin was pinned when
-    /// the call was resolved, so it is not address-guarded; no redirects.
+    /// For the connector service and a local stack's own services: their
+    /// origins come from configuration, so they are not address-guarded; no
+    /// redirects.
     connector_client: reqwest::Client,
 }
 
@@ -78,6 +81,7 @@ impl Forwarder for ReqwestForwarder {
     ))]
     async fn forward(&self, mut request: ProxyRequest) -> Result<ProxyResponse, EgressError> {
         let connector_call = request.extensions().get::<ConnectorCall>().is_some();
+        let local_service = request.extensions().get::<LocalServiceCall>().is_some();
         if connector_call {
             // Macro's own service joins this trace; third parties get none.
             rox_tower_layers::inject_trace_headers(request.headers_mut());
@@ -91,7 +95,7 @@ impl Forwarder for ReqwestForwarder {
             EgressError::Internal(rootcause::report!("request is not sendable: {error}"))
         })?;
 
-        let client = if connector_call {
+        let client = if connector_call || local_service {
             &self.connector_client
         } else {
             guarded_http::check_url(self.policy, request.url())
