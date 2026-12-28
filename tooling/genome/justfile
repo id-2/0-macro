@@ -1,0 +1,113 @@
+set positional-arguments
+
+# Project the current catalog without running untrusted tools.
+run *args:
+    @python3 -B genome.py "$@"
+
+check:
+    @python3 -B genome.py check
+
+# Optional cross-check when the factory tooling is present. Uses synthetic inputs.
+check-factory:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out="$(mktemp -d)"
+    trap 'rm -rf "$out"' EXIT
+    cat > "$out/demand" <<'EOF'
+    [
+      {"org":"org1","app":"follow-up","needs":[["rox.factory","0.1.0","board"],["example","1","extract"]]},
+      {"org":"org2","app":"inbox","needs":[["example","1","extract"]]},
+      {"org":"org3","app":"digest","needs":[["example","1","extract"],["example","1","format"]]}
+    ]
+    EOF
+    python3 -B genome.py gaps "$out/demand" > "$out/ranking"
+    jq -e '.[0].soleBlockerFor == ["follow-up","inbox"]' "$out/ranking" > /dev/null
+    just -f ../factory/justfile scenario 1000 > "$out/events"
+    jq --slurpfile g "$out/ranking" '.[0:2] | .[1].data.study = $g[0][0].study | .[1].data.task = "build1"' "$out/events" > "$out/input"
+    just -f ../factory/justfile run preview "$out" "$out/input" > "$out/forecast"
+    test ! -f "$out/factory-v1.json"
+    just -f ../factory/justfile run apply "$out" "$out/input" > "$out/actual"
+    cmp "$out/forecast" "$out/actual"
+    cat > "$out/selection" <<'EOF'
+    {
+      "from":["rox.factory","0.1.0","board"],
+      "to":["rox.factory","0.1.0","assign"],
+      "result":{"tasks":[{"id":"build1","title":"Example","role":"planner","blocked":false,"blockedReason":null}],"verdicts":[]},
+      "select":"build1","inputs":{"role":"builder"}
+    }
+    EOF
+    python3 -B genome.py bind "$out/selection" --grant tasks.read --grant tasks.write > "$out/request"
+    jq -e --slurpfile b "$out/request" '.tasks.build1.assign == $b[0].proposedInput and $b[0].authorized == false' "$out/actual"
+
+# Attach reviewed schemas to an existing private definition index snapshot.
+graph store revision:
+    @bun --no-install ./graph.mjs "$@"
+
+# Requires the definition index and installed SDK MCP dependencies.
+check-graph index="../definition_index/justfile":
+    #!/usr/bin/env python3
+    import hashlib
+    import json
+    from pathlib import Path
+    import subprocess
+    import sys
+    import tempfile
+
+    sys.path.insert(0, str(Path.cwd()))
+    from registry import ROOT, contracts, decode, verify_projection
+
+    pin = decode(Path('sources.json').read_bytes())['rox.factory']
+    manifest = (ROOT / 'extensions/rox.factory/rox-extension.json').read_bytes()
+    changed = contracts()['rox.factory']
+    del changed['board']['properties']['tasks']
+    try:
+        verify_projection(pin, changed, manifest, ROOT)
+    except ValueError as error:
+        assert 'review changed output contracts' in str(error)
+    else:
+        raise ValueError('accepted a changed output schema')
+
+    with tempfile.TemporaryDirectory() as work:
+        index = ['just', '-f', sys.argv[1], 'index']
+        graph = ['just', 'graph', work]
+
+        def run(*args, refused=None):
+            result = subprocess.run(args, text=True, capture_output=True)
+            if refused:
+                assert result.returncode and refused in result.stderr and not result.stdout, result
+                return
+            assert not result.returncode, result.stderr
+            return json.loads(result.stdout)
+
+        base = run(*index, 'snapshot', work, '--path', 'crates/extensions/extension_packages/src/')['id']
+        linked = run(*graph, base)
+        assert linked['linked'] == 12 and linked['unlinked'] > 0
+        assert run(*graph, base) == linked
+        child = linked['id']
+        label = 'extension:rox.factory@0.1.0/board'
+        handler = 'crates/extensions/extension_packages/src/software_factory/impls.rs#fn:impl SoftwareFactory::tool_board'
+        view = run(*index, 'slice', work, child, label)['definitions']
+        assert handler in view and json.loads(view[label]['source'])['handler'] == 'toolBoard'
+        impact = run(*index, 'trace', work, child, handler)
+        assert {'name':label,'chain':[label,handler]} in impact['operations']
+        history = run(*index, 'history', work, child, label)
+        assert history[1]['id'] == base and history[1]['definition'] is None
+        run(*graph, child, refused='expected an unlinked snapshot')
+
+        # Use genuine objects under intentionally mismatched labels. Both the
+        # graph digest and the substituted object's digest are still valid.
+        objects = Path(work) / 'objects'
+        revision = json.loads((objects / base).read_bytes())
+        definitions = revision['graph']['definitions']
+        wrong = handler.replace('tool_board', 'tool_assign')
+        for reason in ('stale handler', 'missing handler'):
+            if reason == 'stale handler':
+                definitions[handler] = definitions[wrong]
+            else:
+                del definitions[handler]
+                del revision['graph']['operations'][handler]
+            data = json.dumps(revision, separators=(',', ':')).encode()
+            digest = hashlib.sha256(data).hexdigest()
+            (objects / digest).write_bytes(data)
+            run(*graph, digest, refused=reason)
+        print('Verified projection links, impact, history and stale-handler rejection')

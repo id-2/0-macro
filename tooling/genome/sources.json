@@ -1,0 +1,50 @@
+{
+  "rox.factory": {
+    "path": "crates/extensions/extension_packages/src/software_factory/impls.rs",
+    "handler": "90f5f931c489aa666c7336fabdb26c0b9efcf94e83c0146969020534d76be3b7",
+    "manifest": "c9f1ec2713809e09c7d0a44d7ccf51b325a22d6c8e1ef23b0c2db90d24fe8a64",
+    "receiver": "SoftwareFactory",
+    "outputs": "dc23aa087f76c9d1017d76aed8c93a13317f2e9c64e2b93313216cc0050c1abb",
+    "methods": {
+      "board": "5e6cfb4241e1607909074129f0e965e0070a52e776a463712a864ac28c33ce79",
+      "assign": "ff6e2890ffda28e64fe16d1e7d0d700bc67a0d3de11ecd0814123340f82bd905",
+      "verdict": "3cff80e50ffddecbd1c3c42738fa0e51bcb9976b59fdc7d32270eb440c42b589"
+    }
+  },
+  "rox.autoresearch": {
+    "path": "crates/extensions/extension_packages/src/autoresearch/impls.rs",
+    "handler": "64acd6561e24d35977d7695834488cb325aed4db70a603636f181f69f660c723",
+    "manifest": "d770b0e63e36243bcd48c23aa6152de894d19ac3d56c7a055333372072aa5bc3",
+    "receiver": "Autoresearch",
+    "outputs": "f014bd1248fe318634a0e121fada5bc1f39ba7021c6b6d21cd1750de3b121738",
+    "methods": {
+      "propose": "05dcd456f74d198fef1125953665e184ed6263f8b7d582103352bd92a870a1af",
+      "evidence": "8d3a10b80973bdae9e24ba5a240283d9604e689279adf9564a2b300eee7ae73b",
+      "harvest": "8aa78c3feec70c521cc9307a93fca1918c6f765274c0e62e769daf02c641bfce"
+    }
+  },
+  "rox.evolve": {
+    "path": "crates/extensions/extension_packages/src/evolve/impls.rs",
+    "handler": "fe734ea5729a7b00ffb241c7881288b48bba72e3d84b90d01a06fd2bb705dd82",
+    "manifest": "6da8f34bd497757cf900075abad665c08d7f1cf05aa3ab4860b16b2f7c5101fa",
+    "receiver": "Evolve",
+    "outputs": "cc847577fd9d0fbdc2be1fa7114700655f321fb2529fd2c152f1f280e3c48f1b",
+    "methods": {
+      "record": "1deccbcd82f0ecda3fa9655b5553b4ef564b3e0a05bb7e3a2af7472cc58d1eb0",
+      "closeout": "85c2b944e9954a5cf811a4eab23cfba984ad1e4e47ae438677c8d06c631c6722",
+      "recall": "d73862718625d6355a258735cb8fb599bdcf49fbff96ec4ce43443d06a4f736f"
+    }
+  },
+  "rox.graph-studio": {
+    "path": "crates/extensions/extension_packages/src/graph_studio/impls.rs",
+    "handler": "141ae73cce4c3afe9dbbb24ea5fe2165c6277f6c595e83a9686df9aa08c79d5e",
+    "manifest": "5ba324f85e45cc05d6f60e673ce809ba62f8a901d82a66d2cbcff29628c0d950",
+    "receiver": "GraphStudio",
+    "outputs": "29a273cdf07d7dd6576f4067f3f901b0917293b10a593b9db8635b10246880bc",
+    "methods": {
+      "list": "7f07e47f1545eb9cc3c26b25a6a920b5fc1d0be50b5f947da70281500344d461",
+      "run": "ba9d31daa8d389bf9f301330284b7d72f67650fd262c4adfcbc30624ed9de15c",
+      "status": "87b89365d1c24e2034a54bb997618e9114463ab6c71f31fc1953a989e406c482"
+    }
+  }
+}
