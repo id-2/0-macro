@@ -29,6 +29,7 @@ pub async fn create_user(
 
     // Create macro user (unconfirmed until FusionAuth fires user.create.complete
     // or mints a JWT, so a retry after a timed-out user.create can adopt it).
+    let username = crate::rox_user::signup_username(username, email);
     let claim_handle_now = rox_user_id::handle::MailboxHandle::parse(username).is_ok();
     let rox_user_id: uuid::Uuid = sqlx::query_scalar(
         r#"

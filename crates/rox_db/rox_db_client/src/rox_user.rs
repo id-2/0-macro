@@ -1,3 +1,17 @@
+/// An identity provider can supply a username without going through reservation.
+/// Keep the email as the unclaimed placeholder for protected names.
+pub(crate) fn signup_username<'a>(candidate: &'a str, email: &'a str) -> &'a str {
+    let canonical = candidate.trim().to_ascii_lowercase();
+    if rox_user_id::handle::RESERVED_HANDLES
+        .binary_search(&canonical.as_str())
+        .is_ok()
+    {
+        email
+    } else {
+        candidate
+    }
+}
+
 /// Creates a new macro user in the database
 #[tracing::instrument(skip(transaction))]
 pub async fn create_rox_user(
@@ -8,6 +22,7 @@ pub async fn create_rox_user(
     email: &str,
 ) -> anyhow::Result<()> {
     let fusionauth_user_id = rox_uuid::string_to_uuid(fusionauth_user_id)?;
+    let username = signup_username(username, email);
 
     sqlx::query!(
         r#"

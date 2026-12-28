@@ -1381,3 +1381,34 @@ async fn rox_native_mailbox_does_not_consume_free_external_inbox_quota(db: PgPoo
         .await
         .unwrap();
 }
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_readable_username_is_not_enough_to_issue_a_protected_address(db: PgPool) {
+    let owner = actor(&db, "legacy-name@example.org").await;
+    sqlx::query!(
+        "UPDATE rox_user SET username = 'stats' WHERE id = $1",
+        owner.0
+    )
+    .execute(&db)
+    .await
+    .unwrap();
+    assert!(
+        ensure_rox_mailbox(&db, &owner.0.to_string(), owner.1.clone(), true)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    sqlx::query!(
+        "UPDATE rox_user SET mailbox_handle_claimed_at = now() WHERE id = $1",
+        owner.0
+    )
+    .execute(&db)
+    .await
+    .unwrap();
+    assert!(
+        ensure_rox_mailbox(&db, &owner.0.to_string(), owner.1, true)
+            .await
+            .unwrap()
+            .is_some()
+    );
+}

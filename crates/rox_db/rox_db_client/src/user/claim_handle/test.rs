@@ -125,3 +125,29 @@ async fn legacy_username_is_preserved_until_claimed(pool: sqlx::PgPool) {
     .unwrap();
     assert_eq!(username, "ada");
 }
+
+#[sqlx::test]
+async fn a_protected_handle_requires_evidence_before_the_first_write(pool: sqlx::PgPool) {
+    let id = uuid::Uuid::new_v4();
+    let email = "fresh@example.org";
+    insert_user(&pool, &id.to_string(), "stats", email).await;
+    let handle = MailboxHandle::parse("stats").unwrap();
+    assert!(matches!(
+        claim_handle(&pool, &id.to_string(), &handle).await,
+        Err(ClaimHandleError::Taken)
+    ));
+    let row = crate::rox_user::get_rox_user(&pool, &id.to_string())
+        .await
+        .unwrap();
+    assert_eq!(row.username, email);
+
+    sqlx::query!(
+        "UPDATE rox_user SET username = 'stats', mailbox_handle_claimed_at = now() WHERE id = $1",
+        id
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    claim_handle(&pool, &id.to_string(), &handle).await.unwrap();
+    claim_handle(&pool, &id.to_string(), &handle).await.unwrap();
+}

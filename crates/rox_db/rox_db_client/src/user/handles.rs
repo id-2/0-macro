@@ -12,6 +12,37 @@ use rox_user_id::handle::MailboxHandle;
 use sqlx::{PgConnection, PgPool, Row};
 use uuid::Uuid;
 
+/// Check ownership before writing a legacy claim marker or issuing a new mailbox.
+/// An existing registry row wins over the legacy marker. Hold the user row until
+/// the caller finishes, so a concurrent re-key cannot transfer that evidence.
+pub async fn owns_protected_handle_in_tx(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    handle: &MailboxHandle,
+) -> Result<bool, sqlx::Error> {
+    Ok(sqlx::query_scalar!(
+        r#"
+        SELECT u.id
+        FROM rox_user u
+        LEFT JOIN handles h ON h.normalized = $2
+        WHERE u.id = $1 AND (
+            (h.normalized IS NULL AND u.mailbox_handle_claimed_at IS NOT NULL
+             AND lower(u.username) = $2)
+            OR (h.state = 'active' AND h.owner_kind = 'account' AND EXISTS (
+                SELECT 1 FROM account_user_links l
+                WHERE l.account_id = h.account_id AND l.rox_user_id = u.id
+            ))
+        )
+        FOR UPDATE OF u
+        "#,
+        user_id,
+        handle.as_str(),
+    )
+    .fetch_optional(conn)
+    .await?
+    .is_some())
+}
+
 /// Default registration reservation TTL: 15 minutes.
 pub const DEFAULT_RESERVATION_TTL_SECS: i64 = 15 * 60;
 

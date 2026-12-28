@@ -87,6 +87,12 @@ pub async fn claim_handle(
         .map_err(|_| ClaimHandleError::InvalidIdentity)?;
 
     let mut tx = db.begin().await?;
+    if handle.reserved_for_claim()
+        && !crate::user::handles::owns_protected_handle_in_tx(&mut tx, fusionauth_user_id, handle)
+            .await?
+    {
+        return Err(ClaimHandleError::Taken);
+    }
 
     let email = match sqlx::query_scalar::<_, String>(
         r#"
