@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 120
 title: "fix(owner): give later accounts their tier quota"
 date: 2026-12-27
 area: accounts
