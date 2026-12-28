@@ -35,7 +35,7 @@ use sha2::{Digest, Sha256};
 use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
-use crate::extensions_host_calls::{HostCallBackends, parse_task_status};
+use crate::extensions_host_calls::{HostCallBackends, ModelSession, parse_task_status};
 use crate::extensions_journal::{
     JournalPage, find_in_journal, load_projected_journal, load_session_plan,
 };
@@ -1136,12 +1136,13 @@ pub(crate) async fn handle_extended_broker_call(
             if !has_session_access(pool, session_id, user_id).await? {
                 return Err(RuntimeError::new(StatusCode::NOT_FOUND, "not_found"));
             }
+            let target = resolve_session_target(pool, profile_id, session_id).await?;
             let text = backends
                 .complete_model(
                     pool,
                     caller(user_id)?,
                     package_id,
-                    session_id,
+                    ModelSession::new(session_id, &target),
                     prompt.to_owned(),
                     max_response_bytes,
                 )
@@ -1365,7 +1366,7 @@ pub(crate) async fn handle_extended_broker_call(
                     continue;
                 }
                 if let Ok(sid) = Uuid::parse_str(sid_str)
-                    && let Ok(Some(entry)) = find_in_journal(pool, sid, &query).await
+                    && let Some(entry) = find_in_journal(pool, sid, &query).await?
                 {
                     let snippet: String =
                         entry.text.unwrap_or_default().chars().take(180).collect();
