@@ -106,8 +106,10 @@ export function SuggestedEditCard(props: {
  */
 function mayHoldSuggestions(root: MessageListItem): boolean {
   if (root.parent.type !== 'document') return false;
+  // An empty `detached_text` is a deleted text nobody kept a copy of.
   const onText =
-    root.state?.anchor?.type === 'markdown' || !!root.state?.detached_text;
+    root.state?.anchor?.type === 'markdown' ||
+    root.state?.detached_text != null;
   if (!onText) return false;
   const { preview, reply_count } = root.thread;
   return (

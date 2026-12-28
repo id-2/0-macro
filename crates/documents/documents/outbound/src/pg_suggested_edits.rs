@@ -3,7 +3,7 @@
 
 use chrono::{DateTime, Utc};
 use documents_core::suggested_edit::{
-    Claimed, SuggestedEdit, SuggestedEditRepo, SuggestedEditStatus, WAITING_LIMIT,
+    Claimed, SuggestedEdit, SuggestedEditRepo, SuggestedEditStatus,
 };
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -66,17 +66,13 @@ impl SuggestedEditRepo for PgSuggestedEditRepo {
         thread_id: Uuid,
         original_text: &str,
         replacement_text: &str,
-    ) -> anyhow::Result<Option<SuggestedEdit>> {
+    ) -> anyhow::Result<SuggestedEdit> {
         sqlx::query_as!(
             Row,
             r#"
             INSERT INTO document_suggested_edits
                 (message_id, thread_id, original_text, replacement_text)
-            SELECT $1, $2, $3, $4
-            WHERE (
-                SELECT count(*) FROM document_suggested_edits
-                WHERE thread_id = $2 AND status = 'pending'
-            ) < $5
+            VALUES ($1, $2, $3, $4)
             RETURNING message_id, thread_id, original_text, replacement_text, status,
                 decided_by, decided_at, created_at, claimed_at
             "#,
@@ -84,12 +80,10 @@ impl SuggestedEditRepo for PgSuggestedEditRepo {
             thread_id,
             original_text,
             replacement_text,
-            WAITING_LIMIT,
         )
-        .fetch_optional(&self.pool)
+        .fetch_one(&self.pool)
         .await?
-        .map(TryInto::try_into)
-        .transpose()
+        .try_into()
     }
 
     #[tracing::instrument(skip(self), err)]

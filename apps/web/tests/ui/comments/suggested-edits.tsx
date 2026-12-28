@@ -39,20 +39,24 @@ const replies = [
   message('first', 'Agent one', 'The date moved.'),
   message('second', 'Agent two', 'Shorter.'),
 ];
+const query = new URLSearchParams(location.search);
+const on = query.get('on') ?? 'text';
+
 const root: MessageListItem = {
   ...message('root', 'Morgan Ellison', 'Can this be clearer?'),
   state: {
     root_id: 'root',
     user_id: '',
     resolved: false,
-    anchor: { type: 'markdown', mark_id: 'mark' },
+    anchor: on === 'text' ? { type: 'markdown', mark_id: 'mark' } : null,
+    detached_text: on === 'deleted-text' ? '' : null,
     created_at: AT,
     updated_at: AT,
   },
   thread: { reply_count: 2, preview: replies, latest_reply_at: AT },
 };
 
-const canDecide = !new URLSearchParams(location.search).has('view-only');
+const canDecide = !query.has('view-only');
 
 // 280px is the narrowest margin card.
 render(

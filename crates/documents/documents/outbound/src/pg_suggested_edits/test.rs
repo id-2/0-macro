@@ -142,28 +142,3 @@ async fn suggestions_are_listed_by_discussion_and_go_with_it(
     assert_eq!(ids(repo.list(OTHER_THREAD).await?), [ELSEWHERE]);
     Ok(())
 }
-
-#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
-async fn a_discussion_takes_a_limited_number_of_waiting_suggestions(
-    pool: Pool<Postgres>,
-) -> anyhow::Result<()> {
-    let repo = seeded(&pool).await?;
-    // Two wait already.
-    for n in 2..WAITING_LIMIT {
-        let id = Uuid::from_u128(100 + n as u128);
-        assert!(repo.insert(id, THREAD, "Friday", "June").await?.is_some());
-    }
-    let extra = Uuid::from_u128(900);
-    assert!(
-        repo.insert(extra, THREAD, "Friday", "July")
-            .await?
-            .is_none()
-    );
-    repo.reject(FIRST, USER).await?;
-    assert!(
-        repo.insert(extra, THREAD, "Friday", "July")
-            .await?
-            .is_some()
-    );
-    Ok(())
-}

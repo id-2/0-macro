@@ -168,14 +168,11 @@ impl SuggestedEditRepo for Store {
         _thread_id: Uuid,
         original_text: &str,
         replacement_text: &str,
-    ) -> anyhow::Result<Option<SuggestedEdit>> {
+    ) -> anyhow::Result<SuggestedEdit> {
         assert_eq!(original_text, ORIGINAL);
-        if self.0.lock().unwrap().len() >= WAITING_LIMIT as usize {
-            return Ok(None);
-        }
         let edit = suggestion(message_id, replacement_text, SuggestedEditStatus::Pending);
         self.0.lock().unwrap().push(edit.clone());
-        Ok(Some(edit))
+        Ok(edit)
     }
 
     async fn remove(&self, message_id: Uuid) -> anyhow::Result<()> {
@@ -476,11 +473,6 @@ async fn suggestions_that_cannot_be_applied_are_refused_before_anything_is_kept(
         let error = host.suggest(replacement).await.unwrap_err();
         assert!(matches!(error, SuggestedEditError::Invalid(_)), "{error:?}");
     }
-    let full = Host::new();
-    let waiting = suggestion(ROOT, "is late", SuggestedEditStatus::Pending);
-    *full.store.0.lock().unwrap() = vec![waiting; WAITING_LIMIT as usize];
-    let error = full.suggest("ships on Monday").await.unwrap_err();
-    assert!(matches!(error, SuggestedEditError::Invalid(_)), "{error:?}");
     let mut unanchored = Host::new();
     unanchored.reader = discussion(false);
     let error = unanchored.suggest("ships on Monday").await.unwrap_err();
@@ -521,4 +513,27 @@ async fn suggestions_on_deleted_replies_are_not_listed() {
     let listed = host.edits().list(receipt(DOCUMENT), ROOT).await.unwrap();
     let ids: Vec<_> = listed.iter().map(|edit| edit.message_id).collect();
     assert_eq!(ids, [live]);
+}
+
+#[tokio::test]
+async fn a_full_discussion_takes_another_suggestion_once_a_reply_is_deleted() {
+    let ids: Vec<_> = (0..WAITING_LIMIT)
+        .map(|n| Uuid::from_u128(100 + n as u128))
+        .collect();
+    for (deleted, accepted) in [(false, false), (true, true)] {
+        let mut host = Host::new();
+        *host.store.0.lock().unwrap() = ids
+            .iter()
+            .map(|id| suggestion(*id, "is late", SuggestedEditStatus::Pending))
+            .collect();
+        let mut replies: Vec<_> = ids.iter().map(|id| message(*id)).collect();
+        replies[0].deleted_at = deleted.then(at);
+        let mut reader = MockMessageReader::new();
+        reader
+            .expect_get_thread()
+            .returning(move |_, _| Ok(thread(true, replies.clone())));
+        host.reader = reader;
+        let suggested = host.suggest("ships on Monday").await;
+        assert_eq!(suggested.is_ok(), accepted, "{suggested:?}");
+    }
 }

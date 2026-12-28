@@ -32,7 +32,7 @@ mod test;
 pub const REPLACEMENT_LIMIT: usize = 10_000;
 
 /// Most suggestions that can wait in one discussion.
-pub const WAITING_LIMIT: i64 = 50;
+pub const WAITING_LIMIT: usize = 50;
 
 /// Where a suggested edit stands.
 #[derive(
@@ -107,14 +107,13 @@ pub enum Claimed {
 #[cfg_attr(test, mockall::automock)]
 pub trait SuggestedEditRepo: Send + Sync + 'static {
     /// Keep a suggestion for the reply about to be posted as `message_id`.
-    /// `None` when [`WAITING_LIMIT`] of them already wait in the discussion.
     fn insert(
         &self,
         message_id: Uuid,
         thread_id: Uuid,
         original_text: &str,
         replacement_text: &str,
-    ) -> impl Future<Output = anyhow::Result<Option<SuggestedEdit>>> + Send;
+    ) -> impl Future<Output = anyhow::Result<SuggestedEdit>> + Send;
 
     /// Drop a suggestion whose reply could not be posted.
     fn remove(&self, message_id: Uuid) -> impl Future<Output = anyhow::Result<()>> + Send;
@@ -235,6 +234,16 @@ impl<Worker: EditingWorkerService, Repo: SuggestedEditRepo> SuggestedEdits<'_, W
         ensure_document(view.entity(), document)?;
         validate(document, &request)?;
         let document_id = document.document_id.as_str();
+        let waiting = self.list(view.clone(), request.thread_id).await?;
+        let waiting = waiting
+            .iter()
+            .filter(|edit| edit.status == SuggestedEditStatus::Pending)
+            .count();
+        if waiting >= WAITING_LIMIT {
+            return Err(SuggestedEditError::Invalid(format!(
+                "{WAITING_LIMIT} suggested edits already wait for a decision in this thread"
+            )));
+        }
         let mark_id = self
             .mark_of(view, request.thread_id)
             .await?
@@ -278,12 +287,7 @@ impl<Worker: EditingWorkerService, Repo: SuggestedEditRepo> SuggestedEdits<'_, W
                 request.replacement,
             )
             .await
-            .map_err(SuggestedEditError::Storage)?
-            .ok_or_else(|| {
-                SuggestedEditError::Invalid(format!(
-                    "{WAITING_LIMIT} suggested edits already wait for a decision in this thread"
-                ))
-            })?;
+            .map_err(SuggestedEditError::Storage)?;
         let posted = self
             .replies
             .post(

@@ -111,3 +111,23 @@ test('an interrupted accept can be finished but not rejected', async ({
   await card('first').getByRole('button', { name: 'Accept' }).click();
   await expect(card('first')).toHaveAttribute('data-status', 'accepted');
 });
+
+test('suggestions stay readable once their text is deleted', async ({
+  page,
+}) => {
+  const { card } = await open(page, '?on=deleted-text&view-only');
+  await expect(card('second')).toBeVisible();
+});
+
+test('a discussion that is not on text asks for no suggestions', async ({
+  page,
+}) => {
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/suggested-edits')) asked.push(request.url());
+  });
+  await serve(page, test.info().project.use.baseURL, 'pending');
+  await page.goto('/tests/ui/comments/suggested-edits.html?on=document');
+  await expect(page.locator('[data-message-id="second"]')).toBeVisible();
+  expect(asked).toEqual([]);
+});
