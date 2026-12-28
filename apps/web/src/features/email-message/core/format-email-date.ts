@@ -1,8 +1,10 @@
+import { formatLocale } from '@app/lib/i18n';
+
 type DateValue = Date | string | number;
 
 export function formatFullDate(date: DateValue): string {
   return new Date(date)
-    .toLocaleString('en-US', {
+    .toLocaleString(formatLocale(), {
       weekday: 'long',
       year: 'numeric',
       month: 'long',
@@ -15,7 +17,7 @@ export function formatFullDate(date: DateValue): string {
 }
 
 export function formatShortDateTime(date: DateValue): string {
-  return new Date(date).toLocaleString('en-US', {
+  return new Date(date).toLocaleString(formatLocale(), {
     month: 'short',
     day: 'numeric',
     hour: 'numeric',
@@ -26,13 +28,13 @@ export function formatShortDateTime(date: DateValue): string {
 export function formatShortDate(date: DateValue): string {
   const d = new Date(date);
   if (d.getFullYear() !== new Date().getFullYear()) {
-    return d.toLocaleDateString('en-US', {
+    return d.toLocaleDateString(formatLocale(), {
       month: 'numeric',
       day: 'numeric',
       year: '2-digit',
     });
   }
-  return d.toLocaleDateString('en-US', {
+  return d.toLocaleDateString(formatLocale(), {
     month: 'short',
     day: 'numeric',
   });

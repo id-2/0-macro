@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { EmailMessage } from './email-message';
 import { formatShortDateTime } from './format-email-date';
 
@@ -43,13 +44,20 @@ export function showsReadReceiptPixel(
 }
 
 export function readReceiptLabel(receipt: ReadReceipt): string {
-  return receipt.openCount > 0 ? 'Opened' : 'Not opened';
+  return receipt.openCount > 0
+    ? t('emailMessage.opened')
+    : t('emailMessage.notOpened');
 }
 
 export function readReceiptDetail(receipt: ReadReceipt): string {
   const { openCount, firstOpenedAt, lastOpenedAt } = receipt;
-  if (openCount === 0 || !lastOpenedAt) return 'Not opened yet';
+  if (openCount === 0 || !lastOpenedAt) return t('emailMessage.notOpenedYet');
   const last = formatShortDateTime(lastOpenedAt);
-  if (openCount === 1 || !firstOpenedAt) return `Opened ${last}`;
-  return `Opened ${openCount} times · first ${formatShortDateTime(firstOpenedAt)} · last ${last}`;
+  if (openCount === 1 || !firstOpenedAt)
+    return t('emailMessage.openedOnce', { date: last });
+  return t('emailMessage.openedTimes', {
+    count: openCount,
+    first: formatShortDateTime(firstOpenedAt),
+    last,
+  });
 }

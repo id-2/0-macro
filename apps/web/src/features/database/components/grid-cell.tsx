@@ -1,4 +1,5 @@
 import { TimeRangeEditor } from '@app/components/date-time-range/time-range-editor';
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import CaretDownIcon from '@icon/system/regular/caret-down.svg';
 import CheckIcon from '@icon/system/regular/check.svg';
@@ -847,7 +848,11 @@ function TextCell(props: {
     return formatted();
   };
   const hint = () =>
-    props.onOpen ? 'Click to open' : props.editable ? 'Click to edit' : '';
+    props.onOpen
+      ? t('databaseView.clickToOpen')
+      : props.editable
+        ? t('databaseView.clickToEdit')
+        : '';
   return (
     <button
       ref={props.ref}
@@ -1050,7 +1055,7 @@ function InlineEditor(props: {
           ? parseNumber(props.draft)
           : props.draft;
     if (value === undefined) {
-      setError('Enter a valid number');
+      setError(t('databaseView.invalidNumber'));
       return false;
     }
     finishing = true;
@@ -1302,7 +1307,7 @@ function SelectCell(props: GridCellProps) {
     const saved = props.column.isMultiSelect
       ? await props.onAddOption(value, withOption(value))
       : await props.onAddOption(value);
-    if (!saved) setError('Could not save. Try again.');
+    if (!saved) setError(t('databaseView.couldNotSave'));
     else if (props.column.isMultiSelect) {
       setSearch('');
       searchInput?.focus();

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { Skeleton } from '@ui/components/Skeleton';
 import { For } from 'solid-js';
 
@@ -10,7 +11,7 @@ const MESSAGES = [0, 1];
 export function EmailThreadSkeleton() {
   return (
     <Skeleton.Root
-      label="Loading email"
+      label={t('emailThread.loadingEmail')}
       class="mx-auto flex size-full max-w-3xl flex-col gap-4 overflow-hidden px-4 pt-6 touch:pt-(--mobile-content-inset-top)"
     >
       <div class="flex flex-col gap-2">

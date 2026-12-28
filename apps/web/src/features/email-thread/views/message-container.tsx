@@ -1,4 +1,5 @@
 import type { EmailMessage } from '@app/features/email-message/core/email-message';
+import { t } from '@app/lib/i18n';
 import { FloatingInputLoader } from '@core/component/FloatingInputLoader';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { createMemo, createSignal, Match, Show, Switch } from 'solid-js';
@@ -269,7 +270,7 @@ export function MessageContainer(props: MessageContainerProps) {
           <Show when={props.isLastMessage && !isTouchDevice()}>
             <FloatingInputLoader
               isLoading={context.query.isFetching}
-              loadingText="Loading messages"
+              loadingText={t('emailThread.loadingMessages')}
             />
           </Show>
           <div class="px-4">

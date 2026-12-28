@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { DatabaseOpsError } from '@service-storage/databases';
 import type { DatabaseView } from '@service-storage/generated/schemas/databaseView';
 import {
@@ -18,7 +19,15 @@ import {
   ResultAsync,
 } from 'neverthrow';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type {
   Board,
   Catalog,
@@ -38,6 +47,8 @@ import {
   type DatabaseRecordsActions,
   DatabaseRecordsView,
 } from './database-records-view';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 // Date interactions are covered by the GridCell tests.
 vi.mock('@property/editors/selectors/PropertyDateSelector', () => ({

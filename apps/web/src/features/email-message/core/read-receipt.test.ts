@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { message } from '../tests/messages';
 import { formatShortDateTime } from './format-email-date';
 import {
@@ -8,6 +9,8 @@ import {
   showsReadReceiptPixel,
   type ViewerInbox,
 } from './read-receipt';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const first = '2026-10-20T09:15:00Z';
 const last = '2026-10-21T16:40:00Z';

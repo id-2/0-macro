@@ -266,4 +266,10 @@ export default {
   columns: 'Столбцы',
   unavailableTag: 'Недоступный тег',
   unavailableOption: 'Недоступный вариант',
+  bucketOlder: 'Ранее',
+  bucketToday: 'Сегодня',
+  bucketYesterday: 'Вчера',
+  bucketLast7: 'Последние 7 дней',
+  bucketEarlierMonth: 'Ранее в этом месяце',
+  bucketLastMonth: 'Прошлый месяц',
 };

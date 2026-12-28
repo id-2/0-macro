@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { FloatingInputLoader } from '@core/component/FloatingInputLoader';
 import { Dialog } from '@ui';
 import { createMemo, onCleanup, Show } from 'solid-js';
@@ -53,11 +54,13 @@ export function MobileEmailCompose(props: {
           }}
           class="flex flex-col overflow-hidden bg-surface text-ink"
         >
-          <Dialog.Title class="sr-only">Reply composer</Dialog.Title>
+          <Dialog.Title class="sr-only">
+            {t('emailThread.replyComposer')}
+          </Dialog.Title>
           <div class="relative flex min-h-0 flex-1 flex-col">
             <FloatingInputLoader
               isLoading={context.query.isFetching}
-              loadingText="Loading messages"
+              loadingText={t('emailThread.loadingMessages')}
             />
             <ThreadReplyInput
               replyingTo={() => info().replyingTo}

@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import {
   cleanup,
   fireEvent,
@@ -6,11 +7,13 @@ import {
   waitFor,
 } from '@solidjs/testing-library';
 import { createSignal, type JSX, Show } from 'solid-js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import type { CalendarInvitation } from '../core/calendar-invitation';
 import { invitationFixture } from '../core/calendar-invitation-fixtures';
 import type { EmailMessage } from '../core/email-message';
 import { EmailMessageView } from './email-message';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 vi.mock('@app/features/email-message/components/message-card', () => ({
   MessageCard: (props: { children: JSX.Element }) => (

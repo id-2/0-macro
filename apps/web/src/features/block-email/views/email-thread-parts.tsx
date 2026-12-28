@@ -55,9 +55,15 @@ function EmailThreadControls(props: EmailThreadControlState) {
       <Show when={props.isOwnThread}>
         <ButtonGroup.Button
           variant="ghost"
-          aria-label={props.isUnread ? 'Mark as read' : 'Mark as unread'}
+          aria-label={
+            props.isUnread
+              ? t('emailThread.actionMarkRead')
+              : t('emailThread.actionMarkUnread')
+          }
           tooltip={{
-            content: props.isUnread ? 'Mark as read' : 'Mark as unread',
+            content: props.isUnread
+              ? t('emailThread.actionMarkRead')
+              : t('emailThread.actionMarkUnread'),
             hotkey: props.isUnread
               ? TOKENS.entity.action.markRead
               : TOKENS.entity.action.markUnread,
@@ -79,9 +85,15 @@ function EmailThreadControls(props: EmailThreadControlState) {
       <Show when={props.isOwnThread && props.canToggleDone}>
         <ButtonGroup.Button
           variant="ghost"
-          aria-label={props.isDone ? 'Mark as not done' : 'Mark done'}
+          aria-label={
+            props.isDone
+              ? t('emailThread.actionMarkNotDone')
+              : t('emailThread.actionMarkDone')
+          }
           tooltip={{
-            content: props.isDone ? 'Mark as not done' : 'Mark done',
+            content: props.isDone
+              ? t('emailThread.actionMarkNotDone')
+              : t('emailThread.actionMarkDone'),
             hotkey: props.isDone
               ? TOKENS.entity.action.markNotDone
               : TOKENS.entity.action.markDone,
@@ -109,12 +121,12 @@ export function EmailThreadControlGroups(props: {
 }) {
   return (
     <div class="flex items-center gap-2">
-      <HeaderActionGroup label="Email actions" size="md">
+      <HeaderActionGroup label={t('emailThread.emailActions')} size="md">
         <EmailThreadControls {...props.controls} />
       </HeaderActionGroup>
       <Show when={props.navigation}>
         {(navigation) => (
-          <HeaderActionGroup label="Item navigation" size="md">
+          <HeaderActionGroup label={t('emailThread.itemNavigation')} size="md">
             <ListNavigationButtons
               navigation={navigation()}
               size="md"
@@ -137,7 +149,7 @@ export function EmailThreadHeaderActions(props: {
       {props.controls}
       <SidePanel.HeaderActionsOutlet />
       <Show when={props.share}>
-        <HeaderActionGroup label="Sharing" size="md">
+        <HeaderActionGroup label={t('emailThread.sharing')} size="md">
           {props.share}
         </HeaderActionGroup>
       </Show>
@@ -155,7 +167,7 @@ export function EmailThreadActions(props: {
 
   return (
     <SidePanel.HeaderActions>
-      <HeaderActionGroup label="Actions" size="md">
+      <HeaderActionGroup label={t('emailThread.actions')} size="md">
         <Show when={context.thread()?.db_id}>
           {(id) => (
             <AskMacroButton
@@ -169,8 +181,8 @@ export function EmailThreadActions(props: {
           <HeaderActionButton
             grouped
             size="icon-md"
-            tooltip="Create task"
-            label="Create task"
+            tooltip={t('emailThread.createTask')}
+            label={t('emailThread.createTask')}
             onClick={props.onCreateTask}
             icon={<TaskIcon class="size-3.5 shrink-0 pointer-events-none" />}
           />

@@ -94,4 +94,5 @@ export default {
   comparisonUnavailable: 'comparison unavailable',
   comparisonUnavailableWhy:
     'The previous period has no data, so there is nothing to compare with.',
+  spokenExactValue: '{{range}}, exact value {{value}}',
 };

@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { DatabaseOpsError } from '@service-storage/databases';
 import {
   cleanup,
@@ -10,7 +11,15 @@ import {
 import userEvent from '@testing-library/user-event';
 import { err, ok, okAsync, type Result, ResultAsync } from 'neverthrow';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type { LaneKey } from '../../../lib/core/database-sql/generated/types';
 import {
   type OptionEditing,
@@ -22,6 +31,8 @@ import { boardLane } from '../tests/board-layout';
 import { BoardLaneHeader } from './board-lane-header';
 import { DatabaseBoard } from './database-board';
 import { GridCell } from './grid-cell';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 let menuStyles: HTMLStyleElement;
 beforeEach(() => {

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import PlusIcon from '@icon/system/regular/plus.svg';
 import XIcon from '@icon/system/regular/x.svg';
 import { Input, type InputProps } from '@ui';
@@ -29,8 +30,18 @@ import { OptionPill } from './select-pill';
 import { ViewSelect } from './view-select';
 
 const CONJUNCTIONS: { value: Conjunction; label: string }[] = [
-  { value: 'and', label: 'And' },
-  { value: 'or', label: 'Or' },
+  {
+    value: 'and',
+    get label() {
+      return t('databaseView.and');
+    },
+  },
+  {
+    value: 'or',
+    get label() {
+      return t('databaseView.or');
+    },
+  },
 ];
 
 const EMPTY: FilterGroup = { conjunction: 'and', conditions: [] };
@@ -96,7 +107,7 @@ export function FilterPanel(props: {
             size="sm"
             onClick={() => change({ ...draft(), conditions: [] })}
           >
-            Clear filters
+            {t('databaseView.clearFilters')}
           </Button>
         </Show>
       </div>
@@ -121,7 +132,7 @@ function GroupEditor(props: {
               when={index > 0}
               fallback={
                 <span class="flex h-8 w-16 shrink-0 items-center px-2 text-xs text-ink-muted">
-                  Where
+                  {t('databaseView.where')}
                 </span>
               }
             >
@@ -129,12 +140,14 @@ function GroupEditor(props: {
                 when={index === 1}
                 fallback={
                   <span class="flex h-8 w-16 shrink-0 items-center px-2 text-xs text-ink-muted">
-                    {props.group.conjunction === 'and' ? 'And' : 'Or'}
+                    {props.group.conjunction === 'and'
+                      ? t('databaseView.and')
+                      : t('databaseView.or')}
                   </span>
                 }
               >
                 <ViewSelect
-                  label="Match conditions with"
+                  label={t('databaseView.matchWith')}
                   value={props.group.conjunction}
                   class="w-16 shrink-0"
                   options={CONJUNCTIONS}
@@ -167,7 +180,7 @@ function GroupEditor(props: {
                 {(group) => (
                   <div
                     role="group"
-                    aria-label="Filter group"
+                    aria-label={t('databaseView.filterGroup')}
                     class="flex min-w-0 flex-1 flex-col gap-2 rounded-md border border-edge-muted p-2"
                   >
                     <GroupEditor
@@ -196,7 +209,7 @@ function GroupEditor(props: {
                           props.onChange(removeNode(props.root, path()))
                         }
                       >
-                        Remove group
+                        {t('databaseView.removeGroup')}
                       </Button>
                     </div>
                   </div>
@@ -234,7 +247,7 @@ function ConditionEditor(props: {
   return (
     <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
       <ViewSelect
-        label="Filter property"
+        label={t('databaseView.filterProperty')}
         value={props.condition.column}
         class="w-28 min-w-0"
         options={props.columns.map((item) => ({
@@ -250,7 +263,7 @@ function ConditionEditor(props: {
         {(current) => (
           <>
             <ViewSelect
-              label="Filter condition"
+              label={t('databaseView.filterCondition')}
               value={operatorChoiceOf(current(), props.condition.test)?.id}
               class="w-32 min-w-0"
               options={filterOperators(current()).map((choice) => ({
@@ -274,8 +287,8 @@ function ConditionEditor(props: {
         )}
       </Show>
       <Button
-        aria-label="Remove filter"
-        tooltip="Remove filter"
+        aria-label={t('databaseView.removeFilter')}
+        tooltip={t('databaseView.removeFilter')}
         variant="ghost"
         size="icon-md"
         onClick={props.onRemove}
@@ -287,7 +300,13 @@ function ConditionEditor(props: {
 }
 
 function FilterValueInput(props: InputProps) {
-  return <Input aria-label="Filter value" class="min-w-28 flex-1" {...props} />;
+  return (
+    <Input
+      aria-label={t('databaseView.filterValue')}
+      class="min-w-28 flex-1"
+      {...props}
+    />
+  );
 }
 
 /** What a test compares against: text, a number, a day, or options. */
@@ -310,7 +329,7 @@ function TestValue(props: {
         {(test) => (
           <FilterValueInput
             value={test().value}
-            placeholder="Enter a value…"
+            placeholder={t('databaseView.enterValue')}
             onInput={(event) =>
               props.onChange({ ...test(), value: event.currentTarget.value })
             }
@@ -366,12 +385,16 @@ function TestValue(props: {
           <Dropdown>
             <Dropdown.Trigger
               variant="ghost"
-              aria-label="Filter value"
+              aria-label={t('databaseView.filterValue')}
               class="h-8 min-w-28 flex-1 justify-start gap-1 rounded-md border border-edge-muted bg-input px-2 text-xs"
             >
               <Show
                 when={test().options.length}
-                fallback={<span class="text-ink-placeholder">Choose</span>}
+                fallback={
+                  <span class="text-ink-placeholder">
+                    {t('databaseView.choose')}
+                  </span>
+                }
               >
                 <span class="flex min-w-0 flex-wrap gap-1">
                   <For

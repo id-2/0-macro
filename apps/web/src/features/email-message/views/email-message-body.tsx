@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { StaticMarkdown } from '@core/component/LexicalMarkdown/component/core/StaticMarkdown';
 import { channelTheme } from '@core/component/LexicalMarkdown/theme';
 import DotsThree from '@icon/system/regular/dots-three.svg';
@@ -62,8 +63,8 @@ export function EmailMessageBody(props: EmailMessageBodyProps) {
         <Show when={!showFullHTML() && hasHiddenReplyStructure()}>
           <div class="flex items-center mt-1.5 mb-2">
             <Button
-              aria-label="Show quoted text"
-              tooltip="Show quoted text"
+              aria-label={t('emailMessage.showQuoted')}
+              tooltip={t('emailMessage.showQuoted')}
               variant="ghost"
               size="icon-sm"
               onClick={() => setShowFullHTML(true)}

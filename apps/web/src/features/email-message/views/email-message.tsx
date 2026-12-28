@@ -4,6 +4,7 @@ import { EmailMessageTopBar } from '@app/features/email-message/components/email
 import { MessageCard } from '@app/features/email-message/components/message-card';
 import type { EmailMessage } from '@app/features/email-message/core/email-message';
 import { EmailMessageBody } from '@app/features/email-message/views/email-message-body';
+import { t } from '@app/lib/i18n';
 import { ImageGalleryPreview } from '@core/component/ImageGalleryPreview';
 import { VideoPreview } from '@core/component/VideoPreview';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -237,10 +238,9 @@ export function EmailMessageView(props: EmailMessageViewProps) {
                     <details class="group border-t border-edge-muted">
                       <summary class={DISCLOSURE_SUMMARY}>
                         <CaretRight class={DISCLOSURE_CARET} />
-                        View {group().related.length} related{' '}
-                        {group().related.length === 1
-                          ? 'occurrence'
-                          : 'occurrences'}
+                        {t('emailMessage.relatedOccurrences', {
+                          count: group().related.length,
+                        })}
                       </summary>
                       <Key each={group().related} by={(invite) => invite.id}>
                         {(invite) => renderInvitation(invite())}
@@ -256,7 +256,7 @@ export function EmailMessageView(props: EmailMessageViewProps) {
             <details class="group mb-3 border-t border-edge-muted">
               <summary class={DISCLOSURE_SUMMARY}>
                 <CaretRight class={DISCLOSURE_CARET} />
-                View original email
+                {t('emailMessage.viewOriginal')}
               </summary>
               {body()}
             </details>

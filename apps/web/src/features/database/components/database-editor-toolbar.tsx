@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import CheckIcon from '@icon/system/regular/check.svg';
 import FunnelIcon from '@icon/system/regular/funnel-simple.svg';
@@ -89,14 +90,14 @@ export function ViewOptions(props: {
   const groupColumns = () => boardGroupColumns(props.columns);
 
   return (
-    <HeaderActionGroup label="Table view options">
+    <HeaderActionGroup label={t('databaseView.viewOptions')}>
       <Show when={board()}>
         {(current) => (
           <Dropdown placement="bottom-start">
             <Dropdown.Trigger
               as={ButtonGroup.Button}
-              aria-label="Group board by"
-              tooltip="Group by"
+              aria-label={t('databaseView.groupBoardBy')}
+              tooltip={t('databaseView.groupBy')}
               size="icon-md"
               variant="ghost"
             >
@@ -135,7 +136,7 @@ export function ViewOptions(props: {
       </Show>
 
       <ToolbarPopover
-        label="Filter"
+        label={t('databaseView.filter')}
         compact
         grouped
         count={filterConditionCount(props.view.query.filter)}
@@ -152,7 +153,7 @@ export function ViewOptions(props: {
         />
       </ToolbarPopover>
       <ToolbarPopover
-        label="Sort"
+        label={t('databaseView.sort')}
         compact
         grouped
         count={sort().length}
@@ -180,14 +181,16 @@ export function CreateRecordButton(props: {
       size="md"
       variant="secondary"
       aria-label={
-        props.creating ? 'Saving record' : (props.label ?? 'New record')
+        props.creating
+          ? t('databaseView.savingRecord')
+          : (props.label ?? t('databaseView.newRecord'))
       }
       disabled={!props.canCreateRecord || props.creating}
       onClick={() => props.onCreateRecord()}
     >
       <PlusIcon class="size-3.5" />
-      <Show when={!props.creating} fallback="Saving…">
-        {props.label ?? 'New'}
+      <Show when={!props.creating} fallback={t('databaseView.saving')}>
+        {props.label ?? t('databaseView.new')}
       </Show>
     </Button>
   );

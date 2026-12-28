@@ -2,17 +2,20 @@ import {
   DEFAULT_GUEST_POLICY,
   NO_VIEWER_CAPABILITIES,
 } from '@app/features/calendar/types';
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { CalendarOccurrenceItem } from '@service-storage/generated/schemas/calendarOccurrenceItem';
 import type { EventTime } from '@service-storage/generated/schemas/eventTime';
 import { cleanup, render, screen, within } from '@solidjs/testing-library';
 import type { JSX } from 'solid-js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   type CalendarInvitation,
   invitationSchedule,
 } from '../email-message/core/calendar-invitation';
 import { invitationFixture } from '../email-message/core/calendar-invitation-fixtures';
 import { CalendarInvitationDay } from './calendar-invitation-day';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const day = vi.hoisted(() => ({
   state: 'success' as 'loading' | 'paused' | 'success' | 'error',

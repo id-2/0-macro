@@ -1,4 +1,4 @@
-import { t } from '@app/lib/i18n';
+import { formatLocale, t } from '@app/lib/i18n';
 
 export type BookingValueUnit = {
   id: string;
@@ -141,12 +141,26 @@ export function convertBookingValue(
   return Math.min(max, Math.max(min, storedBookingValue(amount, unit)));
 }
 
+const INTL_UNITS: Record<string, string | undefined> = {
+  minutes: 'minute',
+  hours: 'hour',
+  days: 'day',
+  weeks: 'week',
+};
+
 export function describeBookingValue(
   value: number,
   units: readonly BookingValueUnit[]
 ): string {
   const unit = automaticBookingUnit(value, units);
   const amount = displayBookingValue(value, unit);
-  const name = amount === 1 ? unit.label.replace(/s$/, '') : unit.label;
-  return `${amount} ${name.toLowerCase()}`;
+  const intlUnit = INTL_UNITS[unit.id];
+  if (amount === '') return '';
+  if (!intlUnit) return `${amount} ${unit.label.toLowerCase()}`;
+  // Intl picks the plural form the language needs: 2 часа, 60 дней.
+  return new Intl.NumberFormat(formatLocale(), {
+    style: 'unit',
+    unit: intlUnit,
+    unitDisplay: 'long',
+  }).format(amount);
 }

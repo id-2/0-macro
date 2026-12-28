@@ -1,4 +1,5 @@
 import type { EmailMessage } from '@app/features/email-message/core/email-message';
+import { t } from '@app/lib/i18n';
 import { deepEqual } from '@core/util/compareUtils';
 import CaretRight from '@icon/system/regular/caret-right.svg';
 import Checks from '@icon/system/regular/checks.svg';
@@ -110,10 +111,10 @@ function ExpandedDetails(props: {
 
   return (
     <div class="mt-2.5 py-3 border-y border-ink-muted/8 flex flex-col gap-1.5 text-xs">
-      <DetailRow label="From" recipients={fromRecipients()} />
-      <DetailRow label="To" recipients={to()} />
-      <DetailRow label="Cc" recipients={cc()} />
-      <DetailRow label="Bcc" recipients={bcc()} />
+      <DetailRow label={t('emailMessage.from')} recipients={fromRecipients()} />
+      <DetailRow label={t('emailMessage.to')} recipients={to()} />
+      <DetailRow label={t('emailMessage.cc')} recipients={cc()} />
+      <DetailRow label={t('emailMessage.bcc')} recipients={bcc()} />
       <Show when={props.message.internal_date_ts}>
         <div class="text-xs text-ink-extra-muted tabular-nums mt-1.5 select-text cursor-text">
           {formatFullDate(props.message.internal_date_ts!)}
@@ -165,7 +166,9 @@ function CollapsedRecipientList(props: {
               <span class="cursor-default">{displayName()}</span>
             </EmailUserTooltip>
             <Show when={!isLast()}>
-              <span>{isSecondToLast() ? ' & ' : ', '}</span>
+              <span>
+                {isSecondToLast() ? t('emailMessage.lastPerson') : ', '}
+              </span>
             </Show>
           </>
         );
@@ -200,7 +203,7 @@ function HeaderTopRow(props: {
           <span class="text-ink font-medium">{props.senderName}</span>
         </EmailUserTooltip>
         <span class="text-ink-extra-muted/60 truncate">
-          to{' '}
+          {t('emailMessage.toPeople')}{' '}
           <CollapsedRecipientList
             recipients={allRecipients()}
             currentUserEmail={props.currentUserEmail}
@@ -215,8 +218,8 @@ function HeaderTopRow(props: {
           <Tooltip
             label={
               props.isExpanded
-                ? 'Collapse Message Header'
-                : 'Expand Message Header'
+                ? t('emailMessage.collapseHeader')
+                : t('emailMessage.expandHeader')
             }
           >
             <Button

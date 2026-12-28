@@ -1,3 +1,4 @@
+import { formatLocale, t } from '@app/lib/i18n';
 import { useUserId } from '@core/context/user';
 import {
   createCalendarOccurrenceQueryRange,
@@ -56,25 +57,27 @@ export function CalendarInvitationDay(props: {
     isEvent(item) && occurrenceAtInvitationTime(props.invitation, item);
   const invitationListed = () => items()?.some(isInvitation) ?? false;
   const label = (value: string) =>
-    new Intl.DateTimeFormat(undefined, {
+    new Intl.DateTimeFormat(formatLocale(), {
       hour: 'numeric',
       minute: '2-digit',
       hour12: props.hour12,
     }).format(new Date(value));
   return (
     <section
-      aria-label="Your day"
+      aria-label={t('emailThread.yourDay')}
       class="mb-4 rounded-lg border border-edge-muted p-4 text-sm"
     >
       <div class="flex items-center justify-between">
-        <h4 class="font-medium">Your day</h4>
+        <h4 class="font-medium">{t('emailThread.yourDay')}</h4>
         <Button variant="ghost" class="min-h-11" onClick={props.onClose}>
-          Close
+          {t('emailThread.close')}
         </Button>
       </div>
       <Show when={!query.isLoading && !invitationListed()}>
         <p class="my-3 rounded-md bg-accent-bg p-3 text-ink">
-          <span class="mr-2 font-medium">This invitation</span>
+          <span class="mr-2 font-medium">
+            {t('emailThread.thisInvitation')}
+          </span>
           {
             invitationSchedule(
               props.invitation,
@@ -86,29 +89,22 @@ export function CalendarInvitationDay(props: {
       </Show>
       <Show
         when={range()}
-        fallback={
-          <p role="status">
-            This invitation's time is unresolved, so conflicts could not be
-            checked.
-          </p>
-        }
+        fallback={<p role="status">{t('emailThread.timeUnresolved')}</p>}
       >
         <Show when={query.isPending}>
-          <AgendaSkeleton label="Loading calendar" />
+          <AgendaSkeleton label={t('emailThread.loadingCalendar')} />
         </Show>
       </Show>
       <Show when={query.isError}>
-        <p role="status">
-          Calendar unavailable. Conflicts could not be checked.
-        </p>
+        <p role="status">{t('emailThread.conflictsUnavailable')}</p>
       </Show>
       <Show when={data()?.syncStatus === 'syncing'}>
-        <p role="status">Calendar is syncing. This agenda may be incomplete.</p>
+        <p role="status">{t('emailThread.calendarSyncing')}</p>
       </Show>
       <Show
         when={data()?.items.length === 0 && data()?.syncStatus !== 'syncing'}
       >
-        <p>No events found for this day.</p>
+        <p>{t('emailThread.noEvents')}</p>
       </Show>
       <ul class="mt-3 flex flex-col gap-2">
         <For each={items()}>
@@ -120,15 +116,17 @@ export function CalendarInvitationDay(props: {
               <span class="mr-3 text-ink-muted">
                 {item.occurrence.time.kind === 'timed'
                   ? `${label(item.occurrence.time.startsAt)}–${label(item.occurrence.time.endsAt)}`
-                  : 'All day'}
+                  : t('emailThread.allDay')}
               </span>
               {item.event.title}
               <Show when={isInvitation(item)}>
-                <span class="ml-2 font-medium">This invitation</span>
+                <span class="ml-2 font-medium">
+                  {t('emailThread.thisInvitation')}
+                </span>
               </Show>
               <Show when={invitationConflicts(props.invitation, item, props)}>
                 <span class="ml-2 text-ink-muted">
-                  Overlaps this invitation
+                  {t('emailThread.overlaps')}
                 </span>
               </Show>
             </li>
@@ -136,9 +134,7 @@ export function CalendarInvitationDay(props: {
         </For>
       </ul>
       <Show when={(data()?.items.length ?? 0) > 20}>
-        <p class="mt-2 text-ink-muted">
-          More events are available in your calendar.
-        </p>
+        <p class="mt-2 text-ink-muted">{t('emailThread.moreEvents')}</p>
       </Show>
     </section>
   );

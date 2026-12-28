@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import ArrowClockwiseIcon from '@icon/system/regular/arrow-clockwise.svg';
 import WarningIcon from '@icon/system/regular/warning-circle.svg';
 import { Button } from '@ui/components/Button';
@@ -21,7 +22,7 @@ export function DatabaseLoadFailure(props: {
       <p class="max-w-96 text-xs text-ink-muted">{props.message}</p>
       <Button variant="ghost" size="sm" class="gap-2" onClick={props.onRetry}>
         <ArrowClockwiseIcon class="size-3.5" />
-        Try again
+        {t('databaseView.tryAgain')}
       </Button>
     </div>
   );
@@ -31,7 +32,7 @@ export function DatabaseLoadFailure(props: {
 export function TableSkeleton(props: { toolbar?: boolean }) {
   return (
     <Skeleton.Table
-      label="Loading records"
+      label={t('databaseView.loadingRecords')}
       toolbar={props.toolbar ?? false}
       class="flex-1"
     />
@@ -40,7 +41,9 @@ export function TableSkeleton(props: { toolbar?: boolean }) {
 
 /** A board view's lanes before its cards arrive. */
 export function BoardSkeleton() {
-  return <Skeleton.Board label="Loading board" class="flex-1" />;
+  return (
+    <Skeleton.Board label={t('databaseView.loadingBoard')} class="flex-1" />
+  );
 }
 
 /** The records area in the shape of the view that will draw it. */
