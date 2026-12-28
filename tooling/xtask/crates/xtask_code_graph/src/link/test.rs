@@ -102,3 +102,49 @@ fn a_table_nothing_creates_is_a_gap_and_no_effect() {
             .any(|gap| gap.kind == GapKind::UnknownTable && gap.text == "the")
     );
 }
+
+#[test]
+fn a_field_and_a_base_class_say_what_a_typescript_call_runs() {
+    let linked = fixture::linked(&fixture::files(&[
+        (
+            "packages/sdk/src/notes.ts",
+            "class Entity {\n  protected async mutate(run: Run) {}\n}\nexport class Notes extends Entity {\n  remove(id: string) {\n    return this.mutate((c) => c.storage.deleteNote({ path: { id } }));\n  }\n}\n",
+        ),
+        (
+            "packages/sdk/src/folder.ts",
+            "import { Notes } from './notes';\n\nexport class Folder {\n  constructor(readonly notes: Notes) {}\n}\n\nexport class Shelf {\n  constructor(private readonly folder: Folder) {}\n\n  clear() {\n    return this.folder.notes.remove('1');\n  }\n}\n\nexport function empty(folder: Folder | undefined) {\n  return folder?.notes.remove('1');\n}\n",
+        ),
+    ]));
+
+    let remove = "packages/sdk/src/notes.ts#Notes.remove";
+    assert_eq!(
+        explain(&linked, remove, "packages/sdk/src/notes.ts#Entity.mutate").len(),
+        1
+    );
+    assert_eq!(
+        explain(&linked, remove, "route:storage DELETE /notes/{id}"),
+        [
+            "packages/sdk/src/notes.ts#Notes.remove --requests--> route:storage DELETE /notes/{id} (line 6, inferred)"
+        ]
+    );
+    for caller in ["Shelf.clear", "empty"] {
+        let caller = format!("packages/sdk/src/folder.ts#{caller}");
+        assert_eq!(explain(&linked, &caller, remove).len(), 1, "{caller}");
+    }
+}
+
+#[test]
+fn an_outside_name_seen_through_the_parent_module_is_no_gap() {
+    let service = fixture::edited(SERVICE, "self.notes.delete(id);", "Uuid::now_v7();");
+    let service = format!("use uuid::Uuid;\n{service}");
+    let test = "use super::*;\n\nfn id() -> Uuid {\n    Uuid::now_v7()\n}\n";
+    let manifest = "[package]\nname = \"notes_core\"\n[dependencies]\nuuid = \"1\"\n";
+    let linked = fixture::linked(&fixture::files(&[
+        (SERVICE, &service),
+        ("crates/notes/core/src/test.rs", test),
+        ("crates/notes/core/Cargo.toml", manifest),
+    ]));
+
+    let gaps: Vec<_> = linked.gaps.iter().map(|gap| gap.text.as_str()).collect();
+    assert!(!gaps.contains(&"Uuid::now_v7"), "{gaps:?}");
+}

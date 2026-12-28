@@ -21,6 +21,9 @@ pub struct FileFacts {
     pub syntax_errors: u32,
 }
 
+/// The key of [`Symbol::receiver_types`] that holds the class a class extends.
+pub const BASE_CLASS: &str = "super";
+
 /// One named thing a change can touch.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Symbol {

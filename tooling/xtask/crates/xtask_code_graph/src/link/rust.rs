@@ -534,6 +534,7 @@ impl<'a> RustNames<'a> {
 
     /// Follows `pub use` and, for `super::*`, a module's private imports.
     fn forwarded(&self, owner: usize, path: &[String], hops: u32) -> Found {
+        let mut external = false;
         for length in (0..path.len()).rev() {
             let Some((module, rest)) = path.split_at_checked(length) else {
                 continue;
@@ -562,9 +563,11 @@ impl<'a> RustNames<'a> {
             for import in file.facts.imports.iter().filter(|i| i.local == "*") {
                 let mut full: Vec<String> = import.from.split("::").map(str::to_string).collect();
                 full.extend_from_slice(rest);
-                let found = self.lookup_from_module(file, module, &full, hops + 1);
-                if matches!(found, Found::Nodes(..)) {
-                    return found;
+                match self.lookup_from_module(file, module, &full, hops + 1) {
+                    Found::Nodes(nodes, confidence) => return Found::Nodes(nodes, confidence),
+                    // A lone name is called external for want of anything better.
+                    Found::External => external |= !after.is_empty(),
+                    Found::Unresolved => {}
                 }
             }
 
@@ -572,7 +575,11 @@ impl<'a> RustNames<'a> {
             break;
         }
 
-        Found::Unresolved
+        if external {
+            Found::External
+        } else {
+            Found::Unresolved
+        }
     }
 
     fn by_short_name(&self, owner: usize, path: &[String]) -> Found {

@@ -46,6 +46,7 @@ fn comments_and_strings_hold_no_tables() {
 #[test]
 fn prose_is_not_sql() {
     assert!(!looks_like_sql("Select a file from the list"));
+    assert!(!looks_like_sql("truncate text-sm"));
     assert!(looks_like_sql("select id from files"));
 }
 
@@ -67,5 +68,13 @@ fn a_view_is_made_and_dropped_like_a_table() {
             ("b".to_string(), TableAction::CreatesTable),
             ("c".to_string(), TableAction::Reads),
         ]
+    );
+}
+
+#[test]
+fn a_function_in_a_lateral_join_is_no_table() {
+    assert_eq!(
+        uses("SELECT 1 FROM a CROSS JOIN LATERAL jsonb_array_elements(a.items) AS item"),
+        [("a".to_string(), TableAction::Reads)]
     );
 }

@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use crate::facts::{FileFacts, Symbol, SymbolKind};
+use crate::facts::{BASE_CLASS, FileFacts, Symbol, SymbolKind};
 use crate::graph::NodeId;
 
 /// Re-exports may form long chains or loops.
@@ -35,6 +35,7 @@ pub struct NodePackage {
 }
 
 struct File<'a> {
+    path: &'a str,
     facts: &'a FileFacts,
     nodes: &'a [NodeId],
     /// Top-level names and `Owner.member` names.
@@ -70,6 +71,13 @@ pub enum Found {
     Unresolved,
 }
 
+impl<'a> File<'a> {
+    fn symbol(&self, name: &str) -> Option<&'a Symbol> {
+        let index = self.names.get(name)?.checked_sub(*self.nodes.first()?)?;
+        self.facts.symbols.get(index)
+    }
+}
+
 impl<'a> TypeScriptNames<'a> {
     pub fn new(
         known_files: HashSet<&'a str>,
@@ -88,7 +96,7 @@ impl<'a> TypeScriptNames<'a> {
         }
     }
 
-    pub fn add_file(&mut self, path: &str, facts: &'a FileFacts, nodes: &'a [NodeId]) {
+    pub fn add_file(&mut self, path: &'a str, facts: &'a FileFacts, nodes: &'a [NodeId]) {
         let names = facts
             .symbols
             .iter()
@@ -103,6 +111,7 @@ impl<'a> TypeScriptNames<'a> {
         self.files.insert(
             path.to_string(),
             File {
+                path,
                 facts,
                 nodes,
                 names,
@@ -250,22 +259,26 @@ impl<'a> TypeScriptNames<'a> {
     pub fn name(&self, file: &str, symbol: &Symbol, dotted: &str) -> Found {
         let mut parts = dotted.split('.');
         let root = parts.next().unwrap_or_default();
-        let member = parts.next();
+        let members: Vec<&str> = parts.collect();
 
         if root == "this" {
             let owned = symbol
                 .owner
                 .as_ref()
-                .zip(member)
-                .and_then(|(owner, member)| {
-                    let name = format!("{owner}.{member}");
-                    self.files.get(file)?.names.get(name.as_str()).copied()
-                });
+                .and_then(|owner| self.member_at(file, owner, &members));
             return owned.map_or(Found::External, Found::Node);
         }
 
+        if let Some(types) = symbol.receiver_types.get(root)
+            && !members.is_empty()
+        {
+            return self
+                .member_of_types(file, types, &members)
+                .map_or(Found::External, Found::Node);
+        }
+
         let found = self.local(file, root, 0);
-        let Some(member) = member else {
+        let Some(member) = members.first() else {
             return found;
         };
 
@@ -282,8 +295,79 @@ impl<'a> TypeScriptNames<'a> {
     fn member(&self, owner: NodeId, member: &str) -> Option<NodeId> {
         let (file, index) = self.owner_file(owner)?;
         let symbol = file.facts.symbols.get(index)?;
-        let name = format!("{}.{member}", symbol.name);
-        file.names.get(name.as_str()).copied()
+        self.member_of(file.path, &symbol.name, member, 0)
+    }
+
+    /// A member of a class or of the classes it extends.
+    fn member_of(&self, file: &str, class: &str, member: &str, hops: u32) -> Option<NodeId> {
+        let module = self.files.get(file)?;
+        if let Some(own) = module.names.get(format!("{class}.{member}").as_str()) {
+            return Some(*own);
+        }
+
+        let (file, base) = self.base_class(file, class, hops)?;
+        self.member_of(file, base, member, hops + 1)
+    }
+
+    /// The types written for a field, and the file that writes them.
+    fn types_of_field(
+        &self,
+        file: &str,
+        class: &str,
+        field: &str,
+        hops: u32,
+    ) -> Option<(&'a str, &'a [String])> {
+        let module = self.files.get(file)?;
+        let types = module.symbol(class)?.receiver_types.get(field);
+        if let Some(types) = types.filter(|t| !t.is_empty()) {
+            return Some((module.path, types));
+        }
+
+        let (file, base) = self.base_class(file, class, hops)?;
+        self.types_of_field(file, base, field, hops + 1)
+    }
+
+    fn base_class(&self, file: &str, class: &str, hops: u32) -> Option<(&'a str, &'a str)> {
+        if hops > MAX_HOPS {
+            return None;
+        }
+
+        let base = self
+            .files
+            .get(file)?
+            .symbol(class)?
+            .receiver_types
+            .get(BASE_CLASS)?
+            .first()?;
+        self.class(file, base)
+    }
+
+    /// Where the class behind a name is written, and its name there.
+    fn class(&self, file: &str, name: &str) -> Option<(&'a str, &'a str)> {
+        let Found::Node(node) = self.local(file, name, 0) else {
+            return None;
+        };
+        let (file, index) = self.owner_file(node)?;
+        Some((file.path, file.facts.symbols.get(index)?.name.as_str()))
+    }
+
+    /// `table.database.rename` seen from a class: the member at the end of the
+    /// fields, or the first field when their classes are not known.
+    fn member_at(&self, file: &str, class: &str, members: &[&str]) -> Option<NodeId> {
+        let (first, rest) = members.split_first()?;
+        let further = (!rest.is_empty())
+            .then(|| self.types_of_field(file, class, first, 0))
+            .flatten()
+            .and_then(|(file, types)| self.member_of_types(file, types, rest));
+
+        further.or_else(|| self.member_of(file, class, first, 0))
+    }
+
+    fn member_of_types(&self, file: &str, types: &[String], members: &[&str]) -> Option<NodeId> {
+        types.iter().find_map(|name| {
+            let (file, class) = self.class(file, name)?;
+            self.member_at(file, class, members)
+        })
     }
 
     /// The file of a node and the node's place in it.

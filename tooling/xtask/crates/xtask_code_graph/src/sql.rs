@@ -38,7 +38,8 @@ pub fn looks_like_sql(text: &str) -> bool {
         "INSERT" => contains_word(text, "INTO"),
         "UPDATE" => contains_word(text, "SET"),
         "DELETE" => contains_word(text, "FROM"),
-        "TRUNCATE" => true,
+        // `truncate text-sm` is a list of CSS classes.
+        "TRUNCATE" => first == "TRUNCATE",
         "CREATE" | "ALTER" | "DROP" => contains_word(text, "TABLE"),
         _ => false,
     }
@@ -218,7 +219,9 @@ fn table_name(tokens: &[Token], at: usize) -> Option<String> {
             .checked_sub(1)
             .and_then(|i| tokens.get(i))
             .is_some_and(|t| {
-                t.text.eq_ignore_ascii_case("FROM") || t.text.eq_ignore_ascii_case("JOIN")
+                ["FROM", "JOIN", "LATERAL"]
+                    .iter()
+                    .any(|word| t.text.eq_ignore_ascii_case(word))
             });
 
     // PostgreSQL folds a name without quotes to lower case.

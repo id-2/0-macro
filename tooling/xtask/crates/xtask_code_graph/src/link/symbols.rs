@@ -342,12 +342,13 @@ impl Reader<'_> {
 
         for call in &self.symbol.calls {
             if let Some(receiver) = &call.receiver
-                && let Some(route) = self.context.routes.operation(receiver, &call.name)
+                && let Some((route, confidence)) =
+                    self.context.routes.operation(receiver, &call.name)
             {
                 self.edge(
                     Target::Known(route),
                     EdgeKind::Requests,
-                    Confidence::Resolved,
+                    confidence,
                     call.line,
                 );
                 self.found.names.resolved += 1;

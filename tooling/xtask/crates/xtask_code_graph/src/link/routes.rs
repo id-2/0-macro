@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use crate::data::Operation;
 use crate::facts::Request;
-use crate::graph::NodeId;
+use crate::graph::{Confidence, NodeId};
 use crate::rules::Rules;
 
 type ServiceAndVerb = (String, String);
@@ -45,15 +45,21 @@ impl<'r> Routes<'r> {
     }
 
     /// `this.client.<service>.<operation>` of the SDK.
-    pub fn operation(&self, receiver: &str, name: &str) -> Option<NodeId> {
+    ///
+    /// A closure may name the client as it likes: `(c) => c.storage.deleteBot()`.
+    /// Then only the service and the operation say that this is a request.
+    pub fn operation(&self, receiver: &str, name: &str) -> Option<(NodeId, Confidence)> {
         let (client, service) = receiver.rsplit_once('.')?;
-        if !client.ends_with("client") {
+        let confidence = if client.ends_with("client") {
+            Confidence::Resolved
+        } else if client.contains(['.', '?']) {
             return None;
-        }
+        } else {
+            Confidence::Inferred
+        };
 
-        self.by_operation
-            .get(&(plain(service), plain(name)))
-            .copied()
+        let route = self.by_operation.get(&(plain(service), plain(name)))?;
+        Some((*route, confidence))
     }
 
     pub fn request(&self, request: &Request) -> Match {

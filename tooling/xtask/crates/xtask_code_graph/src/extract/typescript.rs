@@ -5,7 +5,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use tree_sitter::Node;
 
 use super::source::{self, Source, children, is_test_path};
-use crate::facts::{Arm, Call, FileFacts, Import, Log, NameUse, Request, Symbol, SymbolKind, Text};
+use crate::facts::{
+    Arm, BASE_CLASS, Call, FileFacts, Import, Log, NameUse, Request, Symbol, SymbolKind, Text,
+};
 use crate::sql;
 
 /// The one table of backend hosts in the web app.
@@ -147,10 +149,18 @@ impl Walk<'_> {
         };
 
         for part in children(node).filter(|c| c.kind() == "class_heritage") {
+            let base = children(part)
+                .find(|c| c.kind() == "extends_clause")
+                .and_then(|c| c.child_by_field_name("value"))
+                .map(|value| self.dotted(value));
+            self.symbol(class)
+                .receiver_types
+                .insert(BASE_CLASS.to_string(), base.into_iter().collect());
             self.node(part, class);
         }
 
         for member in children(body) {
+            self.fields(member, class);
             let member_name = member
                 .child_by_field_name("name")
                 .map(|n| self.source.text(n).to_string());
@@ -166,6 +176,67 @@ impl Walk<'_> {
                 }
                 _ => self.node(member, class),
             }
+        }
+    }
+
+    /// Types of the fields a member declares: `a: A`, `constructor(private a: A)`.
+    fn fields(&mut self, member: Node, class: Scope) {
+        if member.kind() == "public_field_definition" {
+            self.binding(member, "name", class);
+        }
+
+        let parameters = member.child_by_field_name("parameters");
+        for parameter in parameters.iter().flat_map(|p| children(*p)) {
+            if children(parameter)
+                .any(|c| matches!(c.kind(), "accessibility_modifier" | "readonly"))
+            {
+                self.binding(parameter, "pattern", class);
+            }
+        }
+    }
+
+    /// Records the class a name holds, when a type or `new` says so.
+    fn binding(&mut self, node: Node, name_field: &str, scope: Scope) {
+        let Some(name) = node.child_by_field_name(name_field) else {
+            return;
+        };
+        let name = self.source.text(name).to_string();
+
+        let mut types = Vec::new();
+        if let Some(kind) = node.child_by_field_name("type") {
+            self.outer_types(kind, &mut types);
+        } else if let Some(class) = node
+            .child_by_field_name("value")
+            .filter(|v| v.kind() == "new_expression")
+            .and_then(|v| v.child_by_field_name("constructor"))
+        {
+            types.push(self.dotted(class));
+        }
+
+        // Closures of one symbol may use a name for different things.
+        let known = self.symbol(scope).receiver_types.entry(name).or_default();
+        for kind in types {
+            if !known.contains(&kind) {
+                known.push(kind);
+            }
+        }
+    }
+
+    /// `A | undefined` holds an `A`; `Promise<A>` and `A[]` do not.
+    fn outer_types(&self, node: Node, types: &mut Vec<String>) {
+        match node.kind() {
+            "type_identifier" => types.push(self.source.text(node).to_string()),
+            "generic_type" => {
+                if let Some(name) = node.child_by_field_name("name") {
+                    self.outer_types(name, types);
+                }
+            }
+            "type_annotation" | "union_type" | "intersection_type" | "parenthesized_type" => {
+                for part in children(node) {
+                    self.outer_types(part, types);
+                }
+            }
+            _ => {}
         }
     }
 
@@ -424,6 +495,14 @@ impl Walk<'_> {
                 }
             }
             "call_expression" => self.call(node, scope),
+            "required_parameter" | "optional_parameter" => {
+                self.binding(node, "pattern", scope);
+                self.all(node, scope);
+            }
+            "variable_declarator" => {
+                self.binding(node, "name", scope);
+                self.all(node, scope);
+            }
             "new_expression" => {
                 if let Some(constructor) = node.child_by_field_name("constructor") {
                     let name = self.dotted(constructor);

@@ -9,11 +9,13 @@ use crate::link::{Linked, NameCounts};
 use crate::snapshot::Snapshot;
 
 /// Areas no reader covers, whatever the revision.
-const NOT_MODELLED: [&str; 8] = [
+const NOT_MODELLED: [&str; 10] = [
     "calls observed in a running system: every edge comes from committed text",
     "GraphQL: operations are not joined to resolvers, only to the code that names them",
     "code made by macros and derives, except the names written inside a macro call",
     "Rust types: a method call is matched by the receiver's written type or by a unique name",
+    "TypeScript types: a receiver's class is known from its written type, a field or `new`, not from what a call returns",
+    "browser tests: the page they open is not joined to the code behind it",
     "routes, topics and SQL put together at run time",
     "Swift, Kotlin, Python, shell, CSS, Nix and workflow files",
     "generated TypeScript clients: requests are joined to routes by verb and path instead",
@@ -47,7 +49,7 @@ pub fn coverage(snapshot: &Snapshot, linked: &Linked) -> Coverage {
     for (id, node) in graph.nodes.iter().enumerate() {
         *nodes.entry(node.kind.as_ref().to_string()).or_default() += 1;
         if node.kind == NodeKind::Route {
-            if graph.outgoing(id).any(|e| e.kind == EdgeKind::HandledBy) {
+            if graph.outgoing(id).any(|e| e.kind == EdgeKind::Serves) {
                 routes.0 += 1;
             } else {
                 routes.1 += 1;
