@@ -9,7 +9,7 @@ use super::*;
 
 const MACRO: &str = "11111111-1111-1111-1111-111111111111";
 const ROX_PLANNING: &str = "22222222-2222-2222-2222-222222222222";
-const MACARONI: &str = "33333333-3333-3333-3333-333333333333";
+const ROOFTOP: &str = "33333333-3333-3333-3333-333333333333";
 const GABRIEL_DM: &str = "66666666-6666-6666-6666-666666666666";
 const PETER_TEO_GROUP: &str = "77777777-7777-7777-7777-777777777777";
 const NAMELESS_DM: &str = "88888888-8888-8888-8888-888888888888";
@@ -19,8 +19,8 @@ const DESIGN_DECKS: &str = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 const HOLLIS_DM: &str = "cccccccc-cccc-cccc-cccc-cccccccccccc";
 const UNKNOWN_BOT_DM: &str = "dddddddd-dddd-dddd-dddd-dddddddddddd";
 
-const MEMBER: &str = "macro|member@test.com";
-const GABRIEL: &str = "macro|gabriel@test.com";
+const MEMBER: &str = "macro|member@example.com";
+const GABRIEL: &str = "macro|gabriel@example.com";
 
 fn channel_names(pool: &Pool<Postgres>) -> channels_outbound::channel_name::PgChannelNames {
     channels_outbound::channel_name::PgChannelNames::new(pool.clone())
@@ -63,7 +63,7 @@ async fn member_sees_matching_channels_but_non_member_does_not(
 
     let non_member_results = search_channel_names(
         &channel_names(&pool),
-        &user("macro|nonmember@test.com"),
+        &user("macro|nonmember@example.com"),
         ChannelNameSearchScope::default(),
         "Rox".to_string(),
         false,
@@ -87,19 +87,19 @@ async fn partial_matches_substrings_while_exact_requires_a_complete_token(
         &channel_names(&pool),
         &user(MEMBER),
         ChannelNameSearchScope::default(),
-        "Mac".to_string(),
+        "Ro".to_string(),
         false,
         10,
         None,
     )
     .await?;
-    assert_eq!(ids(&prefix), [MACARONI, ROX_PLANNING, MACRO]);
+    assert_eq!(ids(&prefix), [ROOFTOP, ROX_PLANNING, MACRO]);
 
     let infix = search_channel_names(
         &channel_names(&pool),
         &user(MEMBER),
         ChannelNameSearchScope::default(),
-        "acro".to_string(),
+        "ox".to_string(),
         false,
         10,
         None,
@@ -111,7 +111,7 @@ async fn partial_matches_substrings_while_exact_requires_a_complete_token(
         &channel_names(&pool),
         &user(MEMBER),
         ChannelNameSearchScope::default(),
-        "Mac".to_string(),
+        "Ro".to_string(),
         true,
         10,
         None,
@@ -140,7 +140,7 @@ async fn partial_matches_substrings_while_exact_requires_a_complete_token(
 async fn former_participant_cannot_find_channel(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let results = search_channel_names(
         &channel_names(&pool),
-        &user("macro|former@test.com"),
+        &user("macro|former@example.com"),
         ChannelNameSearchScope::default(),
         "Rox".to_string(),
         false,
@@ -499,7 +499,7 @@ async fn channel_ids_narrow_the_search(pool: Pool<Postgres>) -> anyhow::Result<(
             channel_types: &[],
             excluded_terms: &[],
         },
-        "mac".to_string(),
+        "ro".to_string(),
         false,
         10,
         None,
@@ -607,8 +607,8 @@ async fn results_match_the_names_the_viewer_sees(pool: Pool<Postgres>) -> anyhow
     assert_eq!(resolved_names.len(), 11);
 
     for term in [
-        "mac",
-        "acro",
+        "ro",
+        "ox",
         "gab",
         "birman",
         "peter",
@@ -622,7 +622,7 @@ async fn results_match_the_names_the_viewer_sees(pool: Pool<Postgres>) -> anyhow
         "hollis",
         "member",
         "peter teo",
-        "macro plan",
+        "rox plan",
         "bot",
         "zzz",
     ] {
@@ -688,8 +688,8 @@ async fn a_left_out_word_drops_channels_whose_name_as_the_viewer_sees_it_holds_i
         }
     };
 
-    let by_stored_name = search("mac", &["planning"], false).await?;
-    assert_eq!(ids(&by_stored_name), [MACARONI, MACRO]);
+    let by_stored_name = search("ro", &["planning"], false).await?;
+    assert_eq!(ids(&by_stored_name), [ROOFTOP, MACRO]);
 
     let by_another_participant = search("chinman", &["nys"], false).await?;
     assert!(ids(&by_another_participant).is_empty());
@@ -698,9 +698,9 @@ async fn a_left_out_word_drops_channels_whose_name_as_the_viewer_sees_it_holds_i
 
     // A left-out word matches as the search's own words do: a substring, or
     // a whole word in an exact search.
-    let partial = search("macro", &["plan"], false).await?;
+    let partial = search("rox", &["plan"], false).await?;
     assert_eq!(ids(&partial), [MACRO]);
-    let exact = search("macro", &["plan"], true).await?;
+    let exact = search("rox", &["plan"], true).await?;
     assert_eq!(ids(&exact), [ROX_PLANNING, MACRO]);
     Ok(())
 }
