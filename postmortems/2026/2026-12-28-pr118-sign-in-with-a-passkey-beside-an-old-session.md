@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 118
 title: "fix(auth): sign in with a passkey beside an old session cookie"
 date: 2026-12-28
 area: "auth"
@@ -13,7 +13,7 @@ source: written
 
 # fix(auth): sign in with a passkey beside an old session cookie
 
-[#0](https://github.com/rox-one/rox/pull/0).
+[#118](https://github.com/rox-one/rox/pull/118).
 
 ## Symptom
 
