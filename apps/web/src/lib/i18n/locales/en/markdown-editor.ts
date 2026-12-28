@@ -409,4 +409,9 @@ export default {
   quote: 'Quote',
   callout: 'Callout',
   code: 'Code',
+  aiEditFailed: 'AI edit failed',
+  aiEditTimeout: 'The AI did not answer in time. Nothing changed. Try again.',
+  aiEditBusy: 'The AI is busy. Nothing changed. Try again in a minute.',
+  aiEditUnavailable:
+    'AI editing is unavailable right now. Nothing changed. Try again later.',
 };

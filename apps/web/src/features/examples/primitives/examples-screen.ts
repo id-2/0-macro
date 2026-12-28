@@ -1,8 +1,10 @@
 import type { Language } from '@app/lib/i18n';
+import type { SplitSearchState } from '@app/lib/split-router';
 import { type Accessor, createMemo } from 'solid-js';
 import {
   categoriesWithExamples,
   EXAMPLE_SECTION_PATHS,
+  EXAMPLE_SECTION_SEARCH,
   type Example,
   examplesIn,
   filterExamples,
@@ -24,7 +26,7 @@ export type ExamplesLocation = {
     options?: { history: 'push' | 'replace' }
   ) => void;
   /** Keeps the catalog's filter, so coming back returns to it. */
-  go: (path: string) => void;
+  go: (path: string, search?: SplitSearchState) => void;
 };
 
 /** State and actions both the desktop and the touch view draw. */
@@ -59,7 +61,10 @@ export function createExamplesScreen(
     open: (example: Example) => location.go(examplePath(example.id)),
     openCatalog: () => location.go('/examples'),
     openSection: (example: Example) =>
-      location.go(EXAMPLE_SECTION_PATHS[example.section]),
+      location.go(
+        EXAMPLE_SECTION_PATHS[example.section],
+        EXAMPLE_SECTION_SEARCH[example.section]
+      ),
   };
 }
 

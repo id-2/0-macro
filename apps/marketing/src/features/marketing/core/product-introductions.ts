@@ -1,3 +1,4 @@
+import { OPEN } from './availability';
 /**
  * Product introductions, based on the founder's README and product guides.
  * [[Macro Routines]] renders as that product's linked mention, and *asterisks*
@@ -57,7 +58,7 @@ export const productIntroductions: Partial<Record<string, readonly string[]>> =
     ],
     Agents: [
       'It gets old re-explaining your company every time you open a new chat window and you don’t want to switch work tools every time a better model comes out.',
-      '[[Rox Agents]] share one team memory built from your [[Rox Mail]], [[Rox Chat]], [[Rox Docs]], [[Rox Tasks]], and [[Rox Calls]]. You can switch models right inside Rox or connect Claude Code, Codex, and Cursor over MCP while keeping your memory portable in plain markdown.',
+      `[[Rox Agents]] share one team memory built from your [[Rox Mail]], [[Rox Chat]], [[Rox Docs]], [[Rox Tasks]], and [[Rox Calls]]. You can switch models right inside Rox${OPEN.mcp ? ' or connect Claude Code, Codex, and Cursor over MCP' : ''} while keeping your memory portable in plain markdown.`,
     ],
     Calendar: [
       'Coordinating across work, personal, and teammate calendars on Google and Microsoft usually turns a simple meeting into five back-and-forth messages.',

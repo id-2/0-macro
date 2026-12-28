@@ -22,6 +22,7 @@ import {
   TaskFragment,
 } from '../components/home/HomeFragments';
 import { SiteIcon } from '../components/SiteIcon';
+import { OPEN } from '../core/availability';
 import { DEMO_REQUEST_PATH } from '../core/navigation';
 import { PLAN_PRICES, PRO_TRIAL_DAYS } from '../core/plan-catalog';
 import {
@@ -153,23 +154,25 @@ function CodePanel() {
   );
   return (
     <div class="rx-code">
-      <fieldset class="rx-code-tabs">
-        <legend class="rx-sr-only">Пример кода</legend>
-        <button
-          type="button"
-          aria-pressed={tab() === 'sdk'}
-          onClick={() => setTab('sdk')}
-        >
-          SDK
-        </button>
-        <button
-          type="button"
-          aria-pressed={tab() === 'mcp'}
-          onClick={() => setTab('mcp')}
-        >
-          MCP
-        </button>
-      </fieldset>
+      <Show when={OPEN.mcp}>
+        <fieldset class="rx-code-tabs">
+          <legend class="rx-sr-only">Пример кода</legend>
+          <button
+            type="button"
+            aria-pressed={tab() === 'sdk'}
+            onClick={() => setTab('sdk')}
+          >
+            SDK
+          </button>
+          <button
+            type="button"
+            aria-pressed={tab() === 'mcp'}
+            onClick={() => setTab('mcp')}
+          >
+            MCP
+          </button>
+        </fieldset>
+      </Show>
       {/* Both samples take the same grid cell, so switching never moves the page. */}
       <div class="rx-code-samples">
         <pre data-shown={tab() === 'sdk'}>
@@ -194,17 +197,19 @@ function CodePanel() {
             {')) {\n  console.log(hit);\n}'}
           </code>
         </pre>
-        <pre data-shown={tab() === 'mcp'}>
-          <code>
-            <Note># Claude Code</Note>
-            {'\nclaude mcp add \\\n  --transport http rox \\\n  '}
-            <Text>https://mcp-server.rox.one/mcp</Text>
-            {'\n\n'}
-            <Note># Codex CLI</Note>
-            {'\ncodex mcp add rox \\\n  --url '}
-            <Text>https://mcp-server.rox.one/mcp</Text>
-          </code>
-        </pre>
+        <Show when={OPEN.mcp}>
+          <pre data-shown={tab() === 'mcp'}>
+            <code>
+              <Note># Claude Code</Note>
+              {'\nclaude mcp add \\\n  --transport http rox \\\n  '}
+              <Text>https://mcp-server.rox.one/mcp</Text>
+              {'\n\n'}
+              <Note># Codex CLI</Note>
+              {'\ncodex mcp add rox \\\n  --url '}
+              <Text>https://mcp-server.rox.one/mcp</Text>
+            </code>
+          </pre>
+        </Show>
       </div>
     </div>
   );
@@ -333,8 +338,10 @@ export function HomePage() {
           <div class="rx-dev-text">
             <h2 id="rx-open">Код открыт. Стройте на нём</h2>
             <p>
-              Rox распространяется по лицензии AGPL-3.0. Подключите своего
-              агента по MCP или пишите на TypeScript SDK.
+              Rox распространяется по лицензии AGPL-3.0.{' '}
+              {OPEN.mcp
+                ? 'Подключите своего агента по MCP или пишите на TypeScript SDK.'
+                : 'Пишите свои сценарии и приложения на TypeScript SDK.'}
             </p>
             <div class="rx-dev-actions">
               <a

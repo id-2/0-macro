@@ -100,7 +100,7 @@ function random(seed: number) {
 const uncached = (document: GraphicsDocument): GraphicsDocument =>
   structuredClone(document);
 
-it.each([1, 2, 3])(
+it.each([1, 2, 3, 21])(
   'keeps the same scene through edits, undo and merges as one read from scratch (seed %i)',
   (seed) => {
     const { lab, editors } = peers(grid());
