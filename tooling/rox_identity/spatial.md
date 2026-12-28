@@ -8,7 +8,8 @@ as optional color treatments.
 
 The web renderer follows the pointer inside the tile. In the native SwiftUI
 view, local macOS hover moves the light by up to 36 horizontal and 34 vertical
-units. The surface catches 74% of that movement and the symbol catches 30%.
+units. Touch an interactive iOS tile to move its highlight by the same amount.
+The surface catches 74% of that movement and the symbol catches 30%.
 On visionOS those two fractions govern layer offsets in a depth budget of
 5% of the tile width. The system handles hover. Rox never reads gaze data.
 
@@ -43,5 +44,5 @@ The shipping macOS application uses the web component and generated Dock
 art. To inspect the reusable SwiftUI version, open the package in Xcode,
 select a macOS 14+, iOS 17+ or visionOS simulator destination and open
 `Sources/RoxSpatial/RoxSpatialMark.swift` in the live canvas. Tap any tile
-to compare all three materials through R, O, square, X, up, northwest, right
-and Play. The repository has no visionOS application target.
+to compare all three materials. The preview uses the Play sequence generated
+from the web editor, including the squircle and the three arrow directions. The repository has no visionOS application target.

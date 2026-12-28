@@ -39,6 +39,23 @@ final class RoxActivityTests: XCTestCase {
         XCTAssertTrue(full.phase.ongoing)
     }
 
+    func testStoredMeasurementsRespectPhaseAndSampleSize() throws {
+        let alert = Data(#"{"phase":"decision","observedAt":0,"material":"clear","agents":6,"percent":81}"#.utf8)
+        let decision = try JSONDecoder().decode(RoxStatus.self, from: alert)
+        XCTAssertNil(decision.agents)
+        XCTAssertNil(decision.percent)
+
+        let group = Data(#"{"phase":"working","observedAt":0,"material":"prism","agents":2,"percent":51}"#.utf8)
+        let multiple = try JSONDecoder().decode(RoxStatus.self, from: group)
+        XCTAssertEqual(multiple.agents, 2)
+        XCTAssertNil(multiple.fraction)
+
+        let upload = Data(#"{"phase":"uploading","observedAt":0,"material":"frost","percent":123}"#.utf8)
+        XCTAssertNil(try JSONDecoder().decode(RoxStatus.self, from: upload).percent)
+        XCTAssertNil(RoxStatus(.working, at: now, percent: 42).percent)
+        XCTAssertEqual(RoxStatus(.working, at: now, agents: 1, percent: 42).percent, 42)
+    }
+
     func testFreshnessBoundsAndTerminalExpiry() {
         let status = RoxStatus(.waiting, at: now)
         XCTAssertFalse(status.isFresh(at: now.addingTimeInterval(-1)))

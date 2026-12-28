@@ -55,8 +55,22 @@ public struct RoxStatus: Codable, Hashable, Sendable {
         self.observedAt = now
         self.material = material
         self.agents = phase == .working ? agents.flatMap { (1...65535).contains($0) ? $0 : nil } : nil
-        let measurable = phase == .uploading || phase == .downloading || phase == .working
+        let measurable = phase == .uploading || phase == .downloading ||
+            (phase == .working && agents == 1)
         self.percent = measurable ? percent.flatMap { (0...100).contains($0) ? $0 : nil } : nil
+    }
+
+    // Synthesized Decodable would bypass the initializer and restore hidden
+    // measurements from a stale snapshot or an earlier version of the host.
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            try values.decode(RoxPhase.self, forKey: .phase),
+            at: try values.decode(Date.self, forKey: .observedAt),
+            material: try values.decode(RoxMaterial.self, forKey: .material),
+            agents: try values.decodeIfPresent(Int.self, forKey: .agents),
+            percent: try values.decodeIfPresent(Int.self, forKey: .percent)
+        )
     }
 
     public var fraction: Double? { percent.map { Double($0) / 100 } }

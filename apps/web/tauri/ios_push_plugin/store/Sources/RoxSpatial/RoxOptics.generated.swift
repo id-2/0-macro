@@ -17,6 +17,8 @@ enum RoxOptics {
 public enum RoxSymbol: CaseIterable, Sendable {
     case play, triangle, r, square, oval, plus, x, arrow, o, up, northeast, right, southeast, down, southwest, left, squircle, diamond, eye
 
+    static let playSequence: [RoxSymbol] = [.r, .o, .squircle, .square, .x, .arrow, .up, .right, .play, .triangle]
+
     var points: [CGFloat] {
         switch self {
         case .play:

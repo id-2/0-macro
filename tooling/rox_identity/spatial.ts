@@ -5,6 +5,7 @@ import {
 	finishes,
 	materials,
 } from "../../apps/web/src/lib/core/identity/finish";
+import { glyphs, presets } from "../../apps/web/src/lib/core/identity/flow";
 import {
 	contour,
 	type Glyph,
@@ -51,6 +52,10 @@ ${Object.entries({ ...spatial, pen })
 
 public enum RoxSymbol: CaseIterable, Sendable {
     case ${symbols.join(", ")}
+
+    static let playSequence: [RoxSymbol] = [${presets.Play.map(
+		(step) => `.${glyphs[step.symbol]}`,
+	).join(", ")}]
 
     var points: [CGFloat] {
         switch self {

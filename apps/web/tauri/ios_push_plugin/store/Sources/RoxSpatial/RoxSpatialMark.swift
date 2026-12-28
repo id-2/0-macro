@@ -139,17 +139,31 @@ public struct RoxSpatialMark: View {
         .frame(width: size, height: size)
     }
 
+    private func illuminate(_ location: CGPoint) {
+        func axis(_ p: CGFloat) -> CGFloat { min(1, max(-1, 2 * p / size - 1)) }
+        pointer = CGPoint(x: axis(location.x), y: axis(location.y))
+    }
+
     public var body: some View {
         if moves {
             #if os(macOS)
             tile.onContinuousHover { phase in
-                func axis(_ p: CGFloat) -> CGFloat { min(1, max(-1, 2 * p / size - 1)) }
                 switch phase {
-                case .active(let p): pointer = CGPoint(x: axis(p.x), y: axis(p.y))
+                case .active(let p): illuminate(p)
                 case .ended: pointer = .zero
                 }
             }
-            #elseif os(iOS) || os(visionOS)
+            #elseif os(iOS)
+            // Listen on the interactive tile only. WidgetKit renders a still
+            // mark, and a parent button retains its own tap gesture.
+            tile.hoverEffect(.highlight)
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 0, coordinateSpace: .local)
+                        .onChanged { illuminate($0.location) }
+                        .onEnded { _ in pointer = .zero }
+                )
+                .onDisappear { pointer = .zero }
+            #elseif os(visionOS)
             tile.hoverEffect(.highlight)
             #else
             tile
@@ -163,7 +177,7 @@ public struct RoxSpatialMark: View {
 #if DEBUG
 @available(iOS 17, macOS 14, visionOS 1, *)
 private struct GlassPreview: View {
-    private let sequence: [RoxSymbol] = [.r, .o, .square, .x, .up, .arrow, .right, .play]
+    private let sequence = RoxSymbol.playSequence
     @State private var index = 0
 
     var body: some View {

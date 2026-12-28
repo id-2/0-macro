@@ -52,7 +52,19 @@ The widget overlay links [RoxSpatial](../../../tooling/rox_identity/spatial.md)
 for full-color glass artwork. Lock Screen and Island templates stay monochrome.
 A previous Titanium value in a snapshot resolves to Clear.
 
-From `apps/web` on macOS with XcodeGen available:
+For local verification on macOS, run these commands from the repository root.
+
+- `bun tooling/rox_identity/check-apple.mjs` checks metadata, App Groups and
+  generated optics, then tests the shared package and builds the SwiftUI target.
+- Add `--simulator` to build the unsigned overlay and verify the host and all
+  three embedded extensions. This requires XcodeGen and the iOS toolchain.
+- Use `--signed /path/to/host.app` on an existing device build of the overlay to
+  verify signatures, signed App Groups, versions and bundle IDs without signing
+  or uploading an app. The script prints a separate warning if the ordinary
+  project identifiers differ. Before changing distribution identifiers, compare
+  the intended update path against the last signed archive.
+
+For manual builds from `apps/web` on macOS with XcodeGen available:
 
 1. Run `swift test --package-path tauri/ios_push_plugin/store` and
    `just ios-widgets` for the unsigned arm64 simulator. The wrapper uses
