@@ -610,11 +610,15 @@ export const authServiceClient = {
    * What each person on the caller's own team consumed on the UTC days from
    * `from` to `to`, both included. For the team's owner only.
    */
-  async getTeamConsumption(period: { from: string; to: string }) {
+  async getTeamConsumption(
+    period: { from: string; to: string },
+    init?: Pick<SafeFetchInit, 'signal'>
+  ) {
     return fetchWithAuth<TeamConsumption, 'TOO_SLOW'>(
       `${authHost}/team/consumption?${new URLSearchParams(period)}`,
       {
         method: 'GET',
+        signal: init?.signal,
         errorResponseHandler: async (response) =>
           response.status === 503
             ? {

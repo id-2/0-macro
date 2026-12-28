@@ -175,7 +175,7 @@ function Report(props: {
       <h3 class="text-sm font-medium text-ink">
         {t('teamConsumption.people')}
       </h3>
-      <SettingsCard class="max-h-[640px] overflow-y-auto! overscroll-contain">
+      <SettingsCard>
         <For each={props.report.members}>
           {(member) => (
             <MemberRow
@@ -267,7 +267,6 @@ export function TeamConsumptionSection(props: {
           <Match when={ready()}>
             {(report) => (
               <>
-                <Report report={report()} identityOf={props.identityOf} />
                 <div class="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
                   <span role="status">
                     {t('teamConsumption.readAt', {
@@ -288,6 +287,7 @@ export function TeamConsumptionSection(props: {
                     {t('teamConsumption.refreshFailed')}
                   </p>
                 </Show>
+                <Report report={report()} identityOf={props.identityOf} />
                 <p class="text-xs text-ink-muted">
                   {t('teamConsumption.utcDays')} {t('teamConsumption.costNote')}{' '}
                   {t('teamConsumption.notRecorded')}

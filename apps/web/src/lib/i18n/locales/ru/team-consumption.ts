@@ -33,6 +33,7 @@ export default {
   cost: 'Стоимость',
   costUnknown: 'Цена неизвестна',
   costUnpriced: 'Вызовов без цены, в сумму не вошли: {{count}}',
+  unpriced: 'Без цены: {{count}}',
   calls: 'Вызовы ИИ',
   ownKey: 'По собственному ключу: {{count}}',
   tokens: 'Токены',

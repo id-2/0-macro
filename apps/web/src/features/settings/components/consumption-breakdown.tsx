@@ -70,12 +70,6 @@ export function costText(used: Consumption) {
     : formatUsd(cost.usd);
 }
 
-function unpricedText(used: Consumption) {
-  return used.unpricedCalls > 0
-    ? t('teamConsumption.costUnpriced', { count: used.unpricedCalls })
-    : undefined;
-}
-
 const tokensText = (used: Consumption) =>
   compactNumber(used.inputTokens + used.outputTokens);
 
@@ -94,7 +88,13 @@ function Totals(props: {
       <UsageFigure
         label={t('teamConsumption.cost')}
         value={costText(props.used)}
-        detail={unpricedText(props.used)}
+        detail={
+          props.used.unpricedCalls > 0
+            ? t('teamConsumption.costUnpriced', {
+                count: props.used.unpricedCalls,
+              })
+            : undefined
+        }
       />
       <UsageFigure
         label={t('teamConsumption.calls')}
@@ -147,7 +147,11 @@ function AmountCells(props: { used: Consumption }) {
       <td class="py-1.5 pl-2 text-right tabular-nums">
         {costText(props.used)}
         <Show when={costOf(props.used).kind === 'partial'}>
-          <div class="text-ink-muted">{unpricedText(props.used)}</div>
+          <div class="text-ink-muted">
+            {t('teamConsumption.unpriced', {
+              count: props.used.unpricedCalls,
+            })}
+          </div>
         </Show>
       </td>
     </>

@@ -22,12 +22,13 @@ const teamConsumptionQueryOptions = (
       request?.from ?? '',
       request?.to ?? ''
     ).queryKey,
-    queryFn: () =>
+    // Choosing another period stops the read of the one before.
+    queryFn: ({ signal }) =>
       throwOnErr(() =>
-        authServiceClient.getTeamConsumption({
-          from: request?.from ?? '',
-          to: request?.to ?? '',
-        })
+        authServiceClient.getTeamConsumption(
+          { from: request?.from ?? '', to: request?.to ?? '' },
+          { signal }
+        )
       ),
     enabled: request !== undefined,
     staleTime: STALE_MS,

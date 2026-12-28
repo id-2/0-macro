@@ -33,6 +33,7 @@ export default {
   cost: 'Cost',
   costUnknown: 'Price unknown',
   costUnpriced: 'Calls without a price, not in the sum: {{count}}',
+  unpriced: 'No price: {{count}}',
   calls: 'AI calls',
   ownKey: 'With their own key: {{count}}',
   tokens: 'Tokens',

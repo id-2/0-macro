@@ -141,7 +141,7 @@ test('breaks a person down by day and by resource with one total', async ({
   const rows = anna.getByRole('table').getByRole('row');
   await expect(rows.nth(1)).toContainText('Dec 2, 2026');
   await expect(rows.last()).toContainText('$1.25');
-  await expect(rows.last()).toContainText('not in the sum: 1');
+  await expect(rows.last()).toContainText('No price: 1');
 
   await anna.getByText('By resource', { exact: true }).click();
   await expect(rows.nth(1)).toContainText('Chat');
