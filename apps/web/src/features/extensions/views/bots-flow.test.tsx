@@ -185,40 +185,6 @@ describe('adding a bot', () => {
     expect(fake.calls.apply).toEqual([]);
   });
 
-  it('allows a fresh install after deletion while the previous origin is cached', async () => {
-    const fake = createFakeBots({
-      own: ownBots(1),
-      installed: [{ botId: 'own-0', templateId: INBOX_ID, withdrawn: false }],
-    });
-    const view = open(fake, { packageId: INBOX_ID });
-    await button('Open the chat with Bot 0');
-    fake.setOwn([]);
-    fireEvent.click(await button('Add bot'));
-    await waitFor(() => expect(view.openedChats).toEqual(['bot-1']));
-    expect(fake.calls.apply).toHaveLength(1);
-  });
-
-  it('does not navigate on a late identity read after signing in again', async () => {
-    const fake = createFakeBots();
-    let finish!: () => void;
-    const waiting = new Promise<void>((resolve) => {
-      finish = resolve;
-    });
-    const read = vi.spyOn(fake.bots, 'read').mockImplementation(async () => {
-      await waiting;
-      return undefined;
-    });
-    const view = open(fake, { packageId: INBOX_ID });
-    fireEvent.click(await button('Add bot'));
-    await waitFor(() => expect(read).toHaveBeenCalled());
-    fake.setSession(1);
-    finish();
-    await waiting;
-    await button('Open the chat with Letter Sorter');
-    expect(view.openedChats).toEqual([]);
-    expect(view.announced).toEqual([]);
-  });
-
   it('shows how to free a slot instead of the confirmation, and goes on once it is free', async () => {
     const fake = createFakeBots({ own: ownBots(6) });
     const view = open(fake, { packageId: INBOX_ID });

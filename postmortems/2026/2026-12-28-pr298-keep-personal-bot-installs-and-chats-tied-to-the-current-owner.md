@@ -6,6 +6,7 @@ area: bots
 crates:
   - "web"
 paths:
+  - "apps/web/src/features/agent-dms/dm-opener.ts"
   - "apps/web/src/features/agent-dms/open-agent-dm.test.ts"
   - "apps/web/src/features/agent-dms/open-agent-dm.ts"
   - "apps/web/src/features/bot-profile/core/activity.test.ts"
@@ -18,11 +19,12 @@ paths:
   - "apps/web/src/features/bot-profile/schedule/cron.ts"
   - "apps/web/src/features/extensions/context/extensions-context.tsx"
   - "apps/web/src/features/extensions/extensions-settings-tab.tsx"
+  - "apps/web/src/features/extensions/primitives/bots.test.ts"
   - "apps/web/src/features/extensions/primitives/bots.ts"
   - "apps/web/src/features/extensions/queries/bots.ts"
   - "apps/web/src/features/extensions/route-views.tsx"
   - "apps/web/src/features/extensions/tests/fake-bots.ts"
-  - "apps/web/src/features/extensions/views/bots-flow.test.tsx"
+  - "apps/web/src/features/settings/computers/views/computer-setup-dialog.tsx"
   - "docs/agent-guide/ai-chat.md"
   - "postmortems/2026/2026-12-28-pr298-keep-personal-bot-installs-and-chats-tied-to-the-current-owner.md"
 severity: user-facing
@@ -51,6 +53,10 @@ Scope template reads and chat navigation to the current sign-in. Match live pers
 deletion and fall back to the profile on failure. Keep one pasted entry, validate whole time fields
 and match outstanding decisions once.
 
+Keep owner-scoped installs visible during a directory failure and retry failed reads. Bind each
+completion to the sign-in and attempt that started it. Leaving a card cancels both success and
+failure navigation. Computer setup closes only when the conversation is ready.
+
 ## How it was found
 
 The install and return paths were traced across a deletion, a delayed read and a failed chat open.
@@ -60,7 +66,8 @@ Calendar, memory and activity fixtures reproduced the input and ordering cases.
 
 Exercise fresh installation after deletion, delayed success and failure after sign-in, motion between
 two bot chats and recovery from a failed open. Cover pasted lines, invalid schedule fields and
-overlapping activity updates.
+overlapping activity updates. Replay an older apply and two overlapping status checks. Each
+successful installation may announce and open only once.
 
 ## Prior art
 

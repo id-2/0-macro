@@ -46,7 +46,7 @@ describe('groupWork', () => {
       requests: [REQUEST],
       actions: [],
     });
-    expect(work.running).toEqual([]);
+    expect(work).toEqual({ waiting: [], running: [], finished: [] });
   });
 
   it('uses the newest action for a missing session regardless of page order', () => {
@@ -54,12 +54,14 @@ describe('groupWork', () => {
       ...action('b', 'gone'),
       createdAt: '2026-12-22T00:00:00Z',
     };
-    const work = groupWork({
-      sessions: [],
-      requests: [],
-      actions: [action('a', 'gone'), latest],
-    });
-    expect(work.finished[0]?.title).toBe(latest.summary);
+    const older = action('a', 'gone');
+    for (const actions of [
+      [older, latest],
+      [latest, older],
+    ]) {
+      const work = groupWork({ sessions: [], requests: [], actions });
+      expect(work.finished.map((item) => item.title)).toEqual([latest.summary]);
+    }
   });
 
   it('sorts work by what the owner has to do about it, newest first', () => {
