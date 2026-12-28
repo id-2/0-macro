@@ -73,17 +73,23 @@ export function GithubReauthenticationPrompt() {
     items: () => (needsReauth() && !reconnecting() ? ['github'] : []),
     key: (item) => item,
     toast: () => ({
-      title: 'Reconnect GitHub',
+      get title() {
+        return t('reconnectPrompt.githubTitle');
+      },
       icon: PlugIcon,
       color: 'var(--color-failure)',
       titleColor: 'var(--color-failure)',
-      dismissLabel: t('common.maybeLater'),
+      get dismissLabel() {
+        return t('common.maybeLater');
+      },
       content(): string {
-        return 'Your GitHub authorization has expired. Reconnect GitHub to restore pull request details.';
+        return t('reconnectPrompt.githubContent');
       },
       actions: [
         {
-          label: 'Reconnect',
+          get label() {
+            return t('reconnectPrompt.action');
+          },
           icon: ArrowCounterClockwise,
           onClick: () => {
             fireAndForget(reconnect(), 'github-reauth');

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { ComposerSurface } from '@ui';
 import { Skeleton } from '@ui/components/Skeleton';
 
@@ -7,7 +8,7 @@ import { Skeleton } from '@ui/components/Skeleton';
 export function EmailThreadSkeleton() {
   return (
     <Skeleton.Root
-      label="Loading email"
+      label={t('emailThread.loadingEmail')}
       class="@container flex size-full flex-col items-center overflow-hidden"
     >
       <div class="macro-message-width macro-message-padding shrink-0 pt-2 pb-8 touch:pt-[calc(var(--mobile-content-inset-top,0px)+2rem)] touch:pb-3">

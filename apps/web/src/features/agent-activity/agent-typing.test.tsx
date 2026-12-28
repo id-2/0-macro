@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type {
   FoldedMessage,
   SessionMetadata,
@@ -12,7 +13,7 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/solid-query';
 import { ok } from 'neverthrow';
 import { createSignal, For, type JSX, Show } from 'solid-js';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   issue: vi.fn(),
@@ -119,6 +120,9 @@ import {
   TYPING_INDICATOR_TIMEOUT_MS,
 } from '@queries/messages/typing';
 import { AgentTyping } from './agent-typing';
+
+// These assert the English copy.
+beforeAll(() => setInterfaceLanguage('en'));
 
 const parent = { type: 'channel', id: 'dm' } as const;
 const BOT = 'bot|0a8f5e1c-2b3d-4e5f-8a9b-0c1d2e3f4a5b';

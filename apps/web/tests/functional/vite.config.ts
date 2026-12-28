@@ -170,6 +170,7 @@ export default defineConfig(async (environment) => {
             directory,
             'integrations-catalog/index.html'
           ),
+          skillsMobile: resolve(directory, 'skills-mobile/index.html'),
           settingsSearchTarget: resolve(
             directory,
             'settings-search-target/index.html'
@@ -183,6 +184,7 @@ export default defineConfig(async (environment) => {
             'task-status-settings/index.html'
           ),
           taskTree: resolve(directory, 'task-tree/index.html'),
+          teamConsumption: resolve(directory, 'team-consumption/index.html'),
         },
       },
     },

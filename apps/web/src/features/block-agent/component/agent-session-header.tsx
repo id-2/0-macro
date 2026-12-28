@@ -14,7 +14,7 @@ import { isSessionArchived } from '@service-agent-harness/session-archive';
 import type { Accessor } from 'solid-js';
 import { useAgentSession } from '../context/AgentSessionContext';
 import {
-  MACHINE_SESSION_PUBLIC_LINK_REASON,
+  machineSessionPublicLinkReason,
   sessionRunsOnMachine,
 } from '../core/session-runtime';
 import { changeSessionArchiveState } from '../queries/change-session-archive-state';
@@ -67,9 +67,7 @@ export function agentSessionTitle(
   if (name && name !== 'Agent Session') return name;
   return (
     transcriptTitle ??
-    (name === 'Agent Session'
-      ? t('common.agentSessionDefaultTitle')
-      : name) ??
+    (name === 'Agent Session' ? t('common.agentSessionDefaultTitle') : name) ??
     sessionHarnessTitle(session ?? {})
   );
 }
@@ -138,7 +136,7 @@ export function useAgentSessionHeader(props: {
       blockAlias: 'agent',
       userPermissions: permissions(),
       publicLinkViewOnlyReason: sessionRunsOnMachine(response)
-        ? MACHINE_SESSION_PUBLIC_LINK_REASON
+        ? machineSessionPublicLinkReason()
         : undefined,
     };
   });

@@ -35,6 +35,7 @@ function lastRun(routine: RoutineSnapshot): RoutineRow['lastRun'] {
       ? (failedStep(record)?.error ?? record.error)?.trim() || undefined
       : undefined;
   return {
+    startedAt: at,
     at: runTime(at),
     outcome,
     summary: summarizeRun(record, stepsForRun(record, routine)),

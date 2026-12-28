@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { URL_PARAMS } from '@block-md/constants';
 import {
   type CommentId,
@@ -22,6 +23,7 @@ import {
   SELECT_BLOCK_COMMENT_COMMAND,
 } from '@core/component/LexicalMarkdown/plugins/comments/commentPlugin';
 import { useParamNavigationCount } from '@core/component/ParamsProvider';
+import { toast } from '@core/component/Toast/Toast';
 import { useUserId } from '@core/context/user';
 import { createLinkTakeover } from '@core/messages/follow-message-link';
 import {
@@ -29,11 +31,16 @@ import {
   jumpToLinkedElement,
 } from '@core/messages/scroll-to-rendered-target';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
+import { fireAndForget } from '@core/util/fireAndForget';
 import { onElementConnect } from '@core/util/onElementConnect';
 import {
   useMessageLink,
   useMessageRootsQuery,
 } from '@queries/messages/document-messages';
+import {
+  type PlacedDiscussion,
+  returnDiscussionToMark,
+} from '@queries/messages/marked-discussions';
 import {
   newMessageId,
   usePatchThreadMutation,
@@ -197,6 +204,14 @@ export const MessageCommentsProvider: VoidComponent<{
   // Pending commands, not a comment projection: metadata for an old root may
   // still be loading when its text is removed.
   const removedMarks = new Set<string>();
+  // Discussions this session took off deleted text, for when undo or a paste
+  // brings the text back. `settled` once the server answered the detach.
+  const detachedMarks = new Map<
+    string,
+    { discussion: PlacedDiscussion; settled: Promise<void> }
+  >();
+  const isMounted = (markId: string) =>
+    Object.values(mountedMarks[markId] ?? {}).some(Boolean);
   // Blocks this session removed whose discussions still have to be resolved.
   const removedBlocks = new Set<string>();
   // Discussions deleted or moved away, which the query may still hold.
@@ -366,8 +381,12 @@ export const MessageCommentsProvider: VoidComponent<{
   ) => {
     const markNodeKey = markNode.getKey();
     updateMarkPresentation(markNode, markElement);
+    // Every edit inside a mark reports it again; only its return counts.
+    const returned = !isMounted(markId);
     if (!mountedMarks[markId]) setMountedMarks(markId, {});
     setMountedMarks(markId, markNodeKey, markElement);
+    if (returned && detachedMarks.has(markId))
+      fireAndForget(reattachThread(markId), 'comment-reattach');
     const existing = marks[markId];
 
     if (existing) {
@@ -399,6 +418,22 @@ export const MessageCommentsProvider: VoidComponent<{
 
   const deleteNewComments = useDeleteNewComments();
 
+  const detachThread = (markId: string, discussion: PlacedDiscussion) => {
+    const detach = async () => {
+      try {
+        await patchThread.mutateAsync({
+          parent: parent(),
+          rootId: discussion.rootId,
+          patch: { detach_anchor: true },
+        });
+      } catch {
+        // The mutation reports its own failure. The server may still have
+        // applied it, so text that returns places the discussion regardless.
+      }
+    };
+    detachedMarks.set(markId, { discussion, settled: detach() });
+  };
+
   const detachRemovedThreads = () => {
     if (blocksMoving || !canEdit()) return;
     for (const thread of commentThreadsData()) {
@@ -408,14 +443,56 @@ export const MessageCommentsProvider: VoidComponent<{
         continue;
       removedMarks.delete(anchor.mark_id);
       // Undo can restore the range before a paged thread has loaded.
-      if (Object.values(mountedMarks[anchor.mark_id] ?? {}).some(Boolean))
-        continue;
-      patchThread.mutate({
-        parent: parent(),
+      if (isMounted(anchor.mark_id)) continue;
+      detachThread(anchor.mark_id, {
         rootId: thread.id,
-        patch: { detach_anchor: true },
+        place: { markId: anchor.mark_id, markedText: anchor.marked_text },
       });
     }
+  };
+
+  /** Put a discussion back on its text once that text is in the document again. */
+  const reattachThread = async (markId: string) => {
+    const entry = detachedMarks.get(markId);
+    if (!entry) return;
+    await entry.settled;
+    // Deleted again, or already handled for another range of the same mark.
+    if (detachedMarks.get(markId) !== entry || !isMounted(markId)) return;
+    detachedMarks.delete(markId);
+    const { discussion } = entry;
+    if (goneThreads.has(discussion.rootId)) return;
+    const outcome = await Telemetry.span(
+      'document.comment.reattach',
+      async (span) => {
+        span.setAttr('document.id', documentId);
+        span.setAttr('comment.mark_id', markId);
+        span.setAttr('comment.root_id', discussion.rootId);
+        const outcome = await returnDiscussionToMark(
+          discussion,
+          documentId,
+          span
+        );
+        span.setAttr('comment.reattach_outcome', outcome);
+        return outcome;
+      }
+    );
+    if (outcome === 'gone' || detachedMarks.has(markId)) return;
+    if (outcome === 'failed') {
+      // The next time the text comes back is another chance.
+      detachedMarks.set(markId, entry);
+      if (isMounted(markId)) toast.failure(t('common.discussionReattachError'));
+      return;
+    }
+    // Deleted again while the request ran: its mark had no thread bound yet,
+    // so nothing else would take the discussion off the missing text.
+    if (isMounted(markId)) return;
+    // A moving block takes its discussions along, or comes back with them.
+    if (blocksMoving) {
+      removedMarks.add(markId);
+      return;
+    }
+    removedMarks.delete(markId);
+    detachThread(markId, discussion);
   };
 
   autoRegister(

@@ -9,7 +9,7 @@ use chrono_tz::Tz;
 
 use super::{
     meeting_links::{first_macro_call_url, strip_macro_call},
-    models::{ConferenceProvider, EventTime, EventType},
+    models::{ConferenceProvider, EventStart, EventTime, EventType},
 };
 
 /// Longest content line, in octets, before RFC 5545 folding.
@@ -204,6 +204,27 @@ pub enum IcsPurpose<'a> {
     },
 }
 
+/// One event of the document an organizer sends their guests: a meeting, or
+/// one occurrence of a series as it differs from the series.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IcsNoticeEvent {
+    /// The event as the guests should have it.
+    pub event: CalendarEventExport,
+    /// The attendees it names.
+    pub invitees: Vec<IcsParticipant>,
+    /// The occurrence the event is, when it isn't a whole meeting.
+    pub occurrence: Option<IcsOccurrence>,
+}
+
+/// Which occurrence of a series an event replaces.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IcsOccurrence {
+    /// The start the series gives the occurrence.
+    pub original: EventStart,
+    /// The time of the series' first instance.
+    pub series_time: EventTime,
+}
+
 /// How a forward reaches its recipients, decided from the forwarder's copy.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CalendarEventForwardKind {
@@ -314,6 +335,61 @@ const GOOGLE_UID_SUFFIX: &str = "@google.com";
 /// `TZID` carries no `VTIMEZONE` block, which Google, Apple and Outlook
 /// resolve by name but strict importers may reject.
 pub fn render_event_ics(event: &CalendarEventExport, purpose: IcsPurpose<'_>) -> String {
+    let method = match purpose {
+        IcsPurpose::Forward {
+            invitees: Some(_), ..
+        } => "REQUEST",
+        IcsPurpose::Forward { invitees: None, .. } | IcsPurpose::Share => "PUBLISH",
+    };
+    calendar_document(method, event_lines(event, purpose, None, false))
+}
+
+/// Render what an organizer tells the guests of their meeting: an invitation
+/// or a change to it (`METHOD:REQUEST`), or that it is off for them
+/// (`METHOD:CANCEL`). A series comes with an event for each occurrence that
+/// differs from it, since a client drops the ones it isn't sent.
+pub fn render_notice_ics(events: &[IcsNoticeEvent], cancelled: bool) -> String {
+    let lines = events.iter().flat_map(|notice| {
+        let purpose = IcsPurpose::Forward {
+            join_link: None,
+            invitees: Some(&notice.invitees),
+        };
+        event_lines(
+            &notice.event,
+            purpose,
+            notice.occurrence.as_ref(),
+            cancelled,
+        )
+    });
+    calendar_document(if cancelled { "CANCEL" } else { "REQUEST" }, lines)
+}
+
+/// A `VCALENDAR` of the given events' lines, folded.
+fn calendar_document(method: &str, event_lines: impl IntoIterator<Item = String>) -> String {
+    let mut document = String::new();
+    for line in [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//Macro//Calendar//EN",
+        "CALSCALE:GREGORIAN",
+        &format!("METHOD:{method}"),
+    ] {
+        fold_line(line, &mut document);
+    }
+    for line in event_lines {
+        fold_line(&line, &mut document);
+    }
+    fold_line("END:VCALENDAR", &mut document);
+    document
+}
+
+/// The lines of one `VEVENT`.
+fn event_lines(
+    event: &CalendarEventExport,
+    purpose: IcsPurpose<'_>,
+    occurrence: Option<&IcsOccurrence>,
+    cancelled: bool,
+) -> Vec<String> {
     let (join_link, invitees) = match purpose {
         IcsPurpose::Share => (None, None),
         IcsPurpose::Forward {
@@ -321,17 +397,7 @@ pub fn render_event_ics(event: &CalendarEventExport, purpose: IcsPurpose<'_>) ->
             invitees,
         } => (join_link, invitees),
     };
-    let method = if invitees.is_some() {
-        "METHOD:REQUEST"
-    } else {
-        "METHOD:PUBLISH"
-    };
     let mut lines = vec![
-        "BEGIN:VCALENDAR".to_string(),
-        "VERSION:2.0".to_string(),
-        "PRODID:-//Macro//Calendar//EN".to_string(),
-        "CALSCALE:GREGORIAN".to_string(),
-        method.to_string(),
         "BEGIN:VEVENT".to_string(),
         format!("UID:{}", escape_text(&event.ical_uid)),
         format!("DTSTAMP:{}", utc_stamp(event.updated_at)),
@@ -343,7 +409,20 @@ pub fn render_event_ics(event: &CalendarEventExport, purpose: IcsPurpose<'_>) ->
         .map(|line| line.trim())
         .filter(|line| !line.is_empty())
         .collect();
-    lines.extend(time_lines(&event.time, !recurrence_lines.is_empty()));
+    if cancelled {
+        lines.push("STATUS:CANCELLED".to_string());
+    }
+    if let Some(occurrence) = occurrence {
+        lines.push(start_line(
+            "RECURRENCE-ID",
+            &occurrence.original,
+            &occurrence.series_time,
+        ));
+    }
+    lines.extend(time_lines(
+        &event.time,
+        occurrence.is_some() || !recurrence_lines.is_empty(),
+    ));
     lines.extend(recurrence_lines.into_iter().map(str::to_string));
     lines.push(format!("SUMMARY:{}", escape_text(&event.title)));
     let description = event
@@ -396,13 +475,7 @@ pub fn render_event_ics(event: &CalendarEventExport, purpose: IcsPurpose<'_>) ->
         ));
     }
     lines.push("END:VEVENT".to_string());
-    lines.push("END:VCALENDAR".to_string());
-
-    let mut document = String::new();
-    for line in lines {
-        fold_line(&line, &mut document);
-    }
-    document
+    lines
 }
 
 /// A participant's `CN` parameter, or nothing without a name.
@@ -477,6 +550,35 @@ fn time_lines(time: &EventTime, is_recurring: bool) -> [String; 2] {
             format!("DTSTART;VALUE=DATE:{}", ics_date(*start_date)),
             format!("DTEND;VALUE=DATE:{}", ics_date(*end_date)),
         ],
+    }
+}
+
+/// The `EXDATE` line that takes the occurrence starting at `start` out of a
+/// series whose first instance is at `series_time`.
+pub fn exdate_line(start: &EventStart, series_time: &EventTime) -> String {
+    start_line("EXDATE", start, series_time)
+}
+
+/// A property naming one start of a series, written the way [`time_lines`]
+/// writes the series' own `DTSTART`, so clients match the two.
+fn start_line(property: &str, start: &EventStart, series_time: &EventTime) -> String {
+    let instant = match start {
+        EventStart::AllDay(date) => return format!("{property};VALUE=DATE:{}", ics_date(*date)),
+        EventStart::Timed(instant) => *instant,
+    };
+    let zone = match series_time {
+        EventTime::Timed { time_zone, .. } => time_zone
+            .as_deref()
+            .and_then(|zone| zone.parse::<Tz>().ok()),
+        EventTime::AllDay { .. } => None,
+    };
+    match zone {
+        Some(zone) => format!(
+            "{property};TZID={}:{}",
+            zone.name(),
+            instant.with_timezone(&zone).format("%Y%m%dT%H%M%S")
+        ),
+        None => format!("{property}:{}", utc_stamp(instant)),
     }
 }
 

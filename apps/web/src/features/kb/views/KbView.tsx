@@ -6,7 +6,12 @@ import { KbDialogs } from '../components/KbDialogs';
 import { KbInspectorPane } from '../components/KbInspectorPane';
 import { KbNavigationTree } from '../components/KbNavigationTree';
 import { KbRecordList } from '../components/KbRecordList';
-import { type KbInitialParams, KbProvider, useKb } from '../context/KbContext';
+import {
+  type KbDocumentActions,
+  type KbInitialParams,
+  KbProvider,
+  useKb,
+} from '../context/KbContext';
 
 function KbShellInner() {
   const kb = useKb();
@@ -75,9 +80,15 @@ function KbShellInner() {
   );
 }
 
-export function KbView(props: { initial?: KbInitialParams }) {
+export function KbView(props: {
+  initial?: KbInitialParams;
+  documentActions?: KbDocumentActions;
+}) {
   return (
-    <KbProvider initial={() => props.initial ?? {}}>
+    <KbProvider
+      initial={() => props.initial ?? {}}
+      documentActions={props.documentActions}
+    >
       <KbShellInner />
     </KbProvider>
   );

@@ -178,6 +178,7 @@ fn discussion(root: Message, replies: Vec<Message>, anchor: Option<ThreadAnchor>
             created_at: root.created_at,
             updated_at: root.created_at,
             deleted_at: None,
+            detached_text: None,
         },
         root,
         replies,

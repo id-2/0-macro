@@ -1,0 +1,197 @@
+// Sends a self-hosted stack's server traces and metrics to PostHog.
+//
+// The Rust services export OTLP over gRPC without credentials; PostHog takes
+// OTLP over HTTP with the project key. This is the one place that holds the
+// key and decides what may leave the machine: PostHog is a third party, so
+// spans keep only the attributes allowed below, and logs are never sent.
+// See docs/runbooks/posthog.md.
+
+logging {
+	level = "warn"
+}
+
+otelcol.receiver.otlp "services" {
+	grpc {
+		endpoint = "0.0.0.0:4317"
+	}
+
+	http {
+		endpoint = "0.0.0.0:4318"
+	}
+
+	output {
+		// Accepted, so that services don't log an export error every few seconds,
+		// and dropped by the filter below.
+		logs    = [otelcol.processor.filter.no_logs.input]
+		metrics = [otelcol.processor.memory_limiter.posthog.input]
+		traces  = [otelcol.processor.memory_limiter.posthog.input]
+	}
+}
+
+otelcol.processor.filter "no_logs" {
+	error_mode = "propagate"
+
+	logs {
+		log_record = ["true"]
+	}
+
+	output {
+		logs = [otelcol.exporter.otlphttp.nowhere.input]
+	}
+}
+
+// Logs need some exporter for the receiver to accept them. This one leads
+// nowhere, so no log would reach PostHog even if the filter let one through.
+otelcol.exporter.otlphttp "nowhere" {
+	client {
+		endpoint = "http://127.0.0.1:9"
+	}
+
+	retry_on_failure {
+		enabled = false
+	}
+}
+
+otelcol.processor.memory_limiter "posthog" {
+	check_interval = "1s"
+	limit          = "384MiB"
+	spike_limit    = "64MiB"
+
+	output {
+		metrics = [otelcol.processor.transform.posthog.input]
+		traces  = [otelcol.processor.filter.posthog.input]
+	}
+}
+
+// Health checks run every few seconds. Span events are log lines and exception
+// messages, which can quote what a person wrote.
+otelcol.processor.filter "posthog" {
+	error_mode = "propagate"
+
+	traces {
+		span      = [`IsMatch(attributes["http.route"], "^/(health|ready|live)[a-z_/-]*$")`]
+		spanevent = ["true"]
+	}
+
+	output {
+		traces = [otelcol.processor.tail_sampling.posthog.input]
+	}
+}
+
+// Every trace with an error or a slow start in its first 30 seconds, and a
+// tenth of the rest. Later spans follow the decision.
+otelcol.processor.tail_sampling "posthog" {
+	decision_wait = "30s"
+	num_traces    = 20000
+
+	policy {
+		name = "errors"
+		type = "status_code"
+
+		status_code {
+			status_codes = ["ERROR"]
+		}
+	}
+
+	policy {
+		name = "slow"
+		type = "latency"
+
+		latency {
+			threshold_ms = 2000
+		}
+	}
+
+	policy {
+		name = "a-tenth"
+		type = "probabilistic"
+
+		probabilistic {
+			sampling_percentage = 10
+		}
+	}
+
+	output {
+		traces = [otelcol.processor.transform.posthog.input]
+	}
+}
+
+// `propagate` drops a batch that can't be cleaned; `ignore` would send it as is.
+otelcol.processor.transform "posthog" {
+	error_mode = "propagate"
+
+	trace_statements {
+		context    = "resource"
+		statements = [
+			`keep_matching_keys(attributes, "^(service|deployment|telemetry[.]sdk)[.]")`,
+		]
+	}
+
+	trace_statements {
+		context    = "span"
+		statements = [
+			// Names a value can be read from only as an id, a size, a time or a
+			// category. Free text (names, messages, reasons, URLs, SQL) is left out.
+			`keep_matching_keys(attributes, "^(http[.]route|(.*[._])?(id|ids|count|total|len|size|bytes|rows|limit|ms|ns|secs|seconds|duration|tokens|method|status|status_code|outcome|kind|type|phase|stage|operation|system|attempt|attempts|retries|cached|hit|hits|model|provider|version))$")`,
+			`delete_matching_keys(attributes, "(?i)(token([^s]|$)|secret|passw|cookie|authorization|credential|api_?key|signature)")`,
+			`replace_all_patterns(attributes, "value", "[^\\s|<>\"',;]+(@|%40)[^\\s|<>\"',;]+", "[email]")`,
+			`replace_pattern(name, "[^\\s|<>\"',;]+(@|%40)[^\\s|<>\"',;]+", "[email]")`,
+			`replace_pattern(name, "[?].*$", "")`,
+			`truncate_all(attributes, 256)`,
+			`set(status.message, "")`,
+		]
+	}
+
+	metric_statements {
+		context    = "resource"
+		statements = [
+			`keep_matching_keys(attributes, "^(service|deployment|telemetry[.]sdk)[.]")`,
+		]
+	}
+
+	metric_statements {
+		context    = "datapoint"
+		statements = [
+			`replace_all_patterns(attributes, "value", "[^\\s|<>\"',;]+(@|%40)[^\\s|<>\"',;]+", "[email]")`,
+		]
+	}
+
+	output {
+		metrics = [otelcol.processor.batch.posthog.input]
+		traces  = [otelcol.processor.batch.posthog.input]
+	}
+}
+
+otelcol.processor.batch "posthog" {
+	timeout             = "5s"
+	send_batch_size     = 512
+	send_batch_max_size = 1024
+
+	output {
+		metrics = [otelcol.exporter.otlphttp.posthog.input]
+		traces  = [otelcol.exporter.otlphttp.posthog.input]
+	}
+}
+
+otelcol.auth.bearer "posthog" {
+	token = sys.env("POSTHOG_API_KEY")
+}
+
+otelcol.exporter.otlphttp "posthog" {
+	traces_endpoint  = sys.env("POSTHOG_OTLP_ORIGIN") + "/i/v1/traces"
+	metrics_endpoint = sys.env("POSTHOG_OTLP_ORIGIN") + "/i/v1/metrics"
+
+	client {
+		endpoint = sys.env("POSTHOG_OTLP_ORIGIN")
+		auth     = otelcol.auth.bearer.posthog.handler
+		timeout  = "10s"
+	}
+	// PostHog being away costs telemetry, never the services' memory.
+	retry_on_failure {
+		max_elapsed_time = "2m"
+	}
+
+	sending_queue {
+		queue_size = 200
+	}
+}

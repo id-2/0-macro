@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { emailReminderScheduleLabel } from './row-schedule';
 import { formatReminderOccurrence } from './schedule-instant';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 it('uses a compact exact instant without repeating a local zone', () => {
   expect(

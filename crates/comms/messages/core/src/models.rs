@@ -297,6 +297,11 @@ pub struct ThreadState {
     pub updated_at: DateTime<Utc>,
     /// Explicit deletion of the entire thread, distinct from root deletion.
     pub deleted_at: Option<DateTime<Utc>>,
+    /// The text this discussion was on before that text was deleted from its
+    /// document; empty when no copy of it was kept. Absent while anchored and
+    /// for discussions that were always about the whole parent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detached_text: Option<String>,
 }
 
 /// Partial changes to discussion lifecycle or document anchor placement.

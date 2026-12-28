@@ -5,6 +5,7 @@
  * row-level facts every card shares.
  */
 
+import { t } from '@app/lib/i18n';
 import type {
   MessagePart,
   ToolName,
@@ -76,7 +77,7 @@ export function toolUsedAfter(
 export function pathsSubtitle(paths: string[]): string | undefined {
   if (paths.length === 0) return undefined;
   if (paths.length === 1) return paths[0];
-  return `${paths.length} files`;
+  return t('agentSession.files', { count: paths.length });
 }
 
 /**

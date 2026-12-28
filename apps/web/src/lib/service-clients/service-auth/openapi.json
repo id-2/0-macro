@@ -5455,6 +5455,97 @@
         }
       }
     },
+    "/team/consumption": {
+      "get": {
+        "tags": ["team"],
+        "summary": "What each person on the caller's own team consumed, by day and by\nresource, with cost at model prices. Only the team's owner, signed in\nthemselves, gets it: it names people and what was spent on each.",
+        "operationId": "get_team_consumption",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "description": "The first day, such as `2026-12-01`.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "The last day, such as `2026-12-31`.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamConsumption"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The period is too long to add up in time",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/team/crm": {
       "patch": {
         "tags": ["teams::inbound::axum_router::patch_team_crm_settings"],
@@ -6687,6 +6778,55 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/team/usage": {
+      "get": {
+        "tags": ["team"],
+        "summary": "What people on the caller's team used in the last 30 days. Admins and the\nowner get the whole team, other members only themselves.",
+        "operationId": "get_team_usage",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamUsage"
                 }
               }
             }
@@ -10977,6 +11117,122 @@
           }
         }
       },
+      "ConnectedModel": {
+        "type": "string",
+        "description": "A model account of a person's own that Rox can use.",
+        "enum": ["claude", "codex", "cursor"]
+      },
+      "ConsumedResource": {
+        "type": "object",
+        "description": "What a consumption was spent on.",
+        "required": ["feature", "model"],
+        "properties": {
+          "feature": {
+            "type": "string",
+            "description": "The part of Rox that used it, such as `chat`."
+          },
+          "model": {
+            "type": "string",
+            "description": "The model or service."
+          }
+        }
+      },
+      "Consumption": {
+        "type": "object",
+        "description": "Amounts that add up. Money is in billionths of a dollar, so that days and\nresources sum to exactly the same total.",
+        "required": [
+          "calls",
+          "inputTokens",
+          "outputTokens",
+          "cachedTokens",
+          "audioMs",
+          "costNanoUsd",
+          "browserCostNanoUsd",
+          "unpricedCalls",
+          "ownKeyCalls"
+        ],
+        "properties": {
+          "audioMs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Audio that was transcribed, in milliseconds.",
+            "minimum": 0
+          },
+          "browserCostNanoUsd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The part of `costNanoUsd` that is running time of browsers for bots.",
+            "minimum": 0
+          },
+          "cachedTokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Tokens read from or written to a model's cache.",
+            "minimum": 0
+          },
+          "calls": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Requests to AI models and AI services.",
+            "minimum": 0
+          },
+          "costNanoUsd": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Everything with a known price, at model prices. Not a bill. Calls paid\nby a key of the person's own are left out.",
+            "minimum": 0
+          },
+          "inputTokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Tokens sent to models, without those read from or written to a cache.",
+            "minimum": 0
+          },
+          "outputTokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Tokens models answered with.",
+            "minimum": 0
+          },
+          "ownKeyCalls": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Calls paid by an API key an agent brought, not by the team.",
+            "minimum": 0
+          },
+          "unpricedCalls": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Calls whose price is unknown, so `costNanoUsd` misses them.",
+            "minimum": 0
+          }
+        }
+      },
+      "ConsumptionBreakdown": {
+        "type": "object",
+        "description": "The same consumption three ways: `days` and `resources` each add up to\n`total`.",
+        "required": ["total", "days", "resources"],
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DayConsumption"
+            },
+            "description": "By day, oldest first, without days nothing was used on."
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResourceConsumption"
+            },
+            "description": "By resource, the most expensive first."
+          },
+          "total": {
+            "$ref": "#/components/schemas/Consumption",
+            "description": "The whole period."
+          }
+        }
+      },
       "CostCurrency": {
         "type": "string",
         "description": "The currency of every amount.",
@@ -11376,6 +11632,22 @@
               "$ref": "#/components/schemas/CursorModelOption"
             },
             "description": "The offered models, in the order Cursor returned them."
+          }
+        }
+      },
+      "DayConsumption": {
+        "type": "object",
+        "description": "One day's consumption.",
+        "required": ["day", "used"],
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "description": "The day, in UTC."
+          },
+          "used": {
+            "$ref": "#/components/schemas/Consumption",
+            "description": "What was used on it."
           }
         }
       },
@@ -12766,6 +13038,145 @@
           }
         }
       },
+      "MemberConsumption": {
+        "type": "object",
+        "description": "One person's consumption on the team.",
+        "required": ["userId", "seat", "agent", "used"],
+        "properties": {
+          "agent": {
+            "type": "boolean",
+            "description": "Whether this is an agent teammate. What its creator pays for is counted\nwith the creator."
+          },
+          "countedSince": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Since when their usage is counted here: when they are known to have\njoined. Nothing means it is not recorded, so nothing is counted."
+          },
+          "disk": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MemberDisk",
+                "description": "Their disk space now, not at the end of the period. Nothing when they\nleft or none has been set up."
+              }
+            ]
+          },
+          "seat": {
+            "$ref": "#/components/schemas/MemberSeat",
+            "description": "Whether they still are on the team."
+          },
+          "used": {
+            "$ref": "#/components/schemas/ConsumptionBreakdown",
+            "description": "What they used."
+          },
+          "userId": {
+            "type": "string",
+            "description": "Who."
+          }
+        }
+      },
+      "MemberDisk": {
+        "type": "object",
+        "description": "The disk space of a person's own files.",
+        "required": ["usedBytes", "quotaBytes", "complete"],
+        "properties": {
+          "complete": {
+            "type": "boolean",
+            "description": "Whether `usedBytes` covers every file. When not, they use at least that."
+          },
+          "quotaBytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Bytes set aside for them.",
+            "minimum": 0
+          },
+          "usedBytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Bytes counted so far.",
+            "minimum": 0
+          }
+        }
+      },
+      "MemberSeat": {
+        "type": "string",
+        "description": "Whether someone is still on the team.",
+        "enum": ["current", "former"]
+      },
+      "MemberUsage": {
+        "type": "object",
+        "description": "What one person has used. AI figures cover the report's period; the rest is\nas of now.",
+        "required": [
+          "userId",
+          "inputTokens",
+          "outputTokens",
+          "cachedTokens",
+          "agentSessions",
+          "routineRuns",
+          "connectedModels"
+        ],
+        "properties": {
+          "agentSessions": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Agent sessions that called a model.",
+            "minimum": 0
+          },
+          "cachedTokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Tokens read from or written to a model's cache.",
+            "minimum": 0
+          },
+          "connectedModels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectedModel"
+            },
+            "description": "Model accounts of their own that are connected now."
+          },
+          "countedSince": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Since when their AI usage is counted here: when they are known to have\njoined the team. Nothing means it is not recorded, so nothing is\ncounted."
+          },
+          "disk": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MemberDisk",
+                "description": "Their disk space, or nothing when none has been set up yet."
+              }
+            ]
+          },
+          "inputTokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Tokens sent to models, without those read from or written to a cache.",
+            "minimum": 0
+          },
+          "outputTokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Tokens models answered with.",
+            "minimum": 0
+          },
+          "routineRuns": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Routine runs that called a model.",
+            "minimum": 0
+          },
+          "userId": {
+            "type": "string",
+            "description": "The person."
+          }
+        }
+      },
       "MergeGithubPullRequestRequest": {
         "type": "object",
         "description": "A request to merge one pull request on the user's behalf.",
@@ -12865,6 +13276,10 @@
             "type": "string",
             "description": "The email to initiate passwordless authentication for"
           },
+          "existing_account_only": {
+            "type": "boolean",
+            "description": "Email a code only if this address already has an account, and never\ncreate one. The answer is the same whether or not it has one."
+          },
           "handle": {
             "type": ["string", "null"],
             "description": "Required when this address creates a new account; ignored for an\nexisting account, whose username remains unchanged until it claims one."
@@ -12880,10 +13295,6 @@
           "referral_code": {
             "type": ["string", "null"],
             "description": "The referral code"
-          },
-          "existing_account_only": {
-            "type": "boolean",
-            "description": "Email a code only if this address already has an account, and never\ncreate one. The answer is the same whether or not it has one."
           }
         }
       },
@@ -13565,6 +13976,21 @@
             "type": "string",
             "description": "The IANA zone.",
             "example": "America/New_York"
+          }
+        }
+      },
+      "ResourceConsumption": {
+        "type": "object",
+        "description": "One resource's consumption.",
+        "required": ["resource", "used"],
+        "properties": {
+          "resource": {
+            "$ref": "#/components/schemas/ConsumedResource",
+            "description": "What was used."
+          },
+          "used": {
+            "$ref": "#/components/schemas/Consumption",
+            "description": "How much of it."
           }
         }
       },
@@ -14940,6 +15366,44 @@
           }
         }
       },
+      "TeamConsumption": {
+        "type": "object",
+        "description": "A team's consumption over a period, for its owner.",
+        "required": ["from", "to", "readAt", "team", "members"],
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date",
+            "description": "The first day, in UTC."
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberConsumption"
+            },
+            "description": "Everyone who was on the team in the period, the most expensive first."
+          },
+          "readAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When this was read. Later usage isn't in it."
+          },
+          "recordedSince": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Since when it is recorded who is on the team. Usage before that can't\nbe told apart from people's own and isn't counted."
+          },
+          "team": {
+            "$ref": "#/components/schemas/ConsumptionBreakdown",
+            "description": "The whole team."
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "description": "The last day, in UTC."
+          }
+        }
+      },
       "TeamInviteDetails": {
         "type": "object",
         "description": "Detailed information about a team invite",
@@ -15121,6 +15585,34 @@
         "type": "string",
         "description": "Ordered from least to most access top -> bottom",
         "enum": ["member", "admin", "owner"]
+      },
+      "TeamUsage": {
+        "type": "object",
+        "description": "A team's usage, as far as the caller may see it.",
+        "required": ["since", "until", "wholeTeam", "members"],
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberUsage"
+            },
+            "description": "People and what they used, without agents and closed accounts."
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Start of the period AI usage is counted from."
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When this was read, and the period's end. A whole team's usage can be\na few minutes old."
+          },
+          "wholeTeam": {
+            "type": "boolean",
+            "description": "Whether `members` is the whole team. Otherwise it is the caller alone."
+          }
+        }
       },
       "TeamWithMembers": {
         "type": "object",

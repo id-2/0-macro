@@ -37,7 +37,7 @@ export function PlanComparison(props: {
       </p>
       <p class="mt-5">
         Pro removes the account limit, unlocks every AI model, and gives you
-        more storage and team features.
+        team features.
       </p>
 
       <div class="mt-10">

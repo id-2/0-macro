@@ -39,6 +39,9 @@ members = [
   "crates/accounts/system_status/core",
   "crates/accounts/system_status/inbound",
   "crates/accounts/system_status/outbound",
+  "crates/accounts/team_usage/core",
+  "crates/accounts/team_usage/inbound",
+  "crates/accounts/team_usage/outbound",
   "crates/accounts/teams/core",
   "crates/accounts/teams/inbound",
   "crates/accounts/teams/outbound",
@@ -1754,6 +1757,9 @@ teammate_work_log_outbound = { path = "crates/ai/teammates/teammate_work_log/out
 teammates_control_core = { path = "crates/ai/teammates/teammates_control/core" }
 teammates_control_inbound = { path = "crates/ai/teammates/teammates_control/inbound" }
 teammates_control_outbound = { path = "crates/ai/teammates/teammates_control/outbound" }
+team_usage_core = { path = "crates/accounts/team_usage/core", default-features = false }
+team_usage_inbound = { path = "crates/accounts/team_usage/inbound", default-features = false }
+team_usage_outbound = { path = "crates/accounts/team_usage/outbound", default-features = false }
 teams_core = { path = "crates/accounts/teams/core", default-features = false }
 teams_inbound = { path = "crates/accounts/teams/inbound", default-features = false }
 teams_outbound = { path = "crates/accounts/teams/outbound", default-features = false }

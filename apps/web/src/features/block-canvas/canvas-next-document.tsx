@@ -1,4 +1,6 @@
+import { t } from '@app/lib/i18n';
 import { useFlow, usePending } from '@app/observability/flow';
+import { toast } from '@core/component/Toast/Toast';
 import { ENABLE_MENTION_TRACKING } from '@core/constant/featureFlags';
 import { useUserId } from '@core/context/user';
 import { getDisplayName, tryRoxId } from '@core/user';
@@ -9,6 +11,7 @@ import {
   createResource,
   createSignal,
   Match,
+  on,
   onCleanup,
   Show,
   Switch,
@@ -22,6 +25,7 @@ import { readSharedCanvas } from './core/collaboration';
 import type { CanvasFile } from './core/document-format';
 import { createNumericParser } from './core/parse';
 import { createSharedReferenceTracking } from './primitives/create-shared-reference-tracking';
+import { hasPendingCards, takePendingCards } from './primitives/pending-cards';
 import {
   fetchCanvasViewLocation,
   saveCanvasViewLocation,
@@ -91,6 +95,19 @@ function CanvasDocumentSession(
     const state = session.state();
     return state.t === 'error' ? state.message : session.failure();
   };
+  // A board the person can only look at takes no cards; say so, once it is
+  // known, instead of leaving the card unmentioned.
+  createEffect(
+    on(
+      [() => session.state().t, canEdit, () => hasPendingCards(documentId)],
+      ([state, editable, waiting]) => {
+        if (props.isNested || !waiting) return;
+        if (state !== 'unshared' && (state !== 'ready' || editable)) return;
+        takePendingCards(documentId, 'refused');
+        toast.alert(t('kb.boardReadOnly'));
+      }
+    )
+  );
   const [revision, setRevision] = createSignal(0);
   const [editor, setEditor] = createSignal<GraphicsEditor>();
   const [savedLocation] = createResource(async () =>
