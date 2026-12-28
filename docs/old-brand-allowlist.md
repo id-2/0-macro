@@ -14,6 +14,7 @@
 
 | Имя | Где | Почему |
 | --- | --- | --- |
+| `macro-theme`, `macro-selected` | `apps/web/index.html` | ключи браузера `macro-theme-mode` и `macro-selected-theme` нужны для переноса прежнего выбора темы до первой отрисовки |
 | `macro_user`, `macro_organization` | `crates/platform/auth/rox_auth/src/middleware/decode_jwt.rs` | входные JWT claims `macro_user_id`, `macro_organization_id` сохраняются как aliases действующих токенов; parser предпочитает новые `rox_*` claims, а regression tests проверяют legacy и dual-claim токены |
 | `macro_user` | `infra/stacks/fusionauth-instance/templates/populate_jwt_local.js` | локальный FusionAuth выдаёт одновременно `rox_user_id` и совместимый `macro_user_id`; удалять старый claim можно только вместе с миграцией его потребителей |
 | `macro-inc` | `*` | ссылки на исходный публичный репозиторий `macro-inc/macro` и одноимённую организацию на GitHub; это чужое имя, а не наше |

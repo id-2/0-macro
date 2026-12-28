@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-theme-light="true">
   <head>
     <title>Rox</title>
     <meta charset="utf-8" />
@@ -12,15 +12,64 @@
     <meta name="description" content="Rox AI Workspace" />
     <meta name="rox-bundle-build" content="__ROX_BUNDLE_BUILD__" />
     <script>
+      // Migrate pre-Air preferences before either the boot shell or Solid reads them.
+      (() => {
+        const root = document.documentElement;
+        root.dataset.themeLight = "true";
+        try {
+          const storage = window.localStorage;
+          const version = "rox-air:v1:applied";
+          const backup = "rox-air:v1:previous";
+          if (storage.getItem(version) !== "1") {
+            const next = {
+              "macro-theme-mode": '"light"',
+              "rox-light-mode-theme": '"Macro Light"',
+              "macro-selected-theme": '"Macro Light"',
+              "html-color-theme": JSON.stringify({
+                color: "#EAF5FE",
+                panel: "#FFFFFF",
+                ink: "#142D43",
+                muted: "#36536B",
+                input: "#FFFFFF"
+              })
+            };
+            // Preserve the four presentation keys before touching any of them.
+            const previous = Object.entries(next).map(([key]) => [key, storage.getItem(key)]);
+            if (storage.getItem(backup) === null) {
+              storage.setItem(backup, JSON.stringify(Object.fromEntries(previous)));
+            }
+            try {
+              for (const [key, value] of Object.entries(next)) storage.setItem(key, value);
+              storage.setItem(version, "1");
+            } catch (error) {
+              for (const [key, value] of previous) {
+                if (value === null) storage.removeItem(key);
+                else storage.setItem(key, value);
+              }
+              throw error;
+            }
+          }
+          const mode = storage.getItem("macro-theme-mode");
+          if (mode === '"dark"' || (mode === '"system"' && matchMedia("(prefers-color-scheme: dark)").matches)) {
+            root.dataset.themeLight = "false";
+          }
+        } catch {
+          // A blocked store must not prevent first paint.
+        }
+      })();
       // Match the website dialog before the stylesheet and app bundle load.
       const siteColorScheme = window.frameElement?.getAttribute("data-site-color-scheme");
       if (siteColorScheme === "light" || siteColorScheme === "dark") {
-        document.documentElement.dataset.siteColorScheme = siteColorScheme;
+        const root = document.documentElement;
+        root.dataset.siteColorScheme = root.dataset.themeLight === "false" ? "dark" : "light";
       }
     </script>
+    <link rel="icon" href="/favicon.ico?v=a82a6ec3a64f" sizes="any" />
+    <link rel="icon" href="/favicon-16x16.png?v=a82a6ec3a64f" sizes="16x16" type="image/png" />
+    <link rel="icon" href="/favicon-32x32.png?v=a82a6ec3a64f" sizes="32x32" type="image/png" />
     <link rel="icon" href="/rox-mark.svg?v=a82a6ec3a64f" type="image/svg+xml" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=a82a6ec3a64f" />
+    <link rel="manifest" href="/manifest.json?v=a82a6ec3a64f" />
     <!-- The first API calls wait for the bundle; open their connection meanwhile. -->
     <link
       rel="preconnect"
@@ -35,13 +84,20 @@
       dismissBootShell).
     -->
     <style>
+      html[data-theme-light="true"] {
+        color-scheme: only light;
+        background-color: #EAF5FE;
+      }
+      html[data-theme-light="false"] {
+        color-scheme: dark;
+        background-color: #0E0E0E;
+      }
       #boot-shell {
-        /* Rox Dark, and Rox Light below; a saved theme replaces both. */
-        --bs-page: #0e0e0e;
+        --bs-page: #EAF5FE;
         --bs-top: transparent;
         --bs-bottom: transparent;
-        --bs-panel: #121212;
-        --bs-ink: oklch(1 0 0);
+        --bs-panel: #FFFFFF;
+        --bs-ink: #142D43;
         --bs-edge: color-mix(in oklch, var(--bs-ink) 8%, transparent);
         position: fixed;
         inset: 0;
@@ -55,19 +111,7 @@
         transition: opacity 180ms ease-out;
         pointer-events: none;
       }
-      @media (prefers-color-scheme: light) {
-        #boot-shell {
-          --bs-page: oklch(0.964 0 0);
-          --bs-panel: oklch(1 0 0);
-          --bs-ink: oklch(0.16 0 0);
-        }
-      }
-      html[data-site-color-scheme="light"] #boot-shell {
-        --bs-page: oklch(0.964 0 0);
-        --bs-panel: oklch(1 0 0);
-        --bs-ink: oklch(0.16 0 0);
-      }
-      html[data-site-color-scheme="dark"] #boot-shell {
+      html[data-theme-light="false"] #boot-shell {
         --bs-page: #0e0e0e;
         --bs-panel: #121212;
         --bs-ink: oklch(1 0 0);
@@ -147,7 +191,7 @@
           if (ink) shell.style.setProperty("--bs-ink", ink);
         }
         if (inSiteDialog || localStorage.getItem("macro:login") !== "true") {
-          shell.style.background = "#EAF5FE";
+          shell.style.backgroundColor = "var(--bs-page)";
         } else {
           shell.insertAdjacentHTML("afterbegin", '<div class="bs-rail"></div><div class="bs-content"></div>');
         }

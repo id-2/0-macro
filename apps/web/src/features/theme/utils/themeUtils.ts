@@ -2,7 +2,7 @@ import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { Telemetry } from '@rox-one/observability';
 import { batch, createEffect, on } from 'solid-js';
-import { DEFAULT_DARK_THEME } from '../constants';
+import { DEFAULT_LIGHT_THEME } from '../constants';
 import {
   currentThemeId,
   darkModeTheme,
@@ -27,7 +27,7 @@ import {
 } from '../signals/themeSignals';
 import type { ThemeColorTokens, ThemeV3 } from '../types/themeTypes';
 import { buttonAccentVars } from './buttonTheme';
-import { formatOklch } from './colorUtil';
+import { convertOklchTo, formatOklch } from './colorUtil';
 import { resolveThemeColors } from './resolvedThemeColors';
 import {
   isStructuralThemeToken,
@@ -173,7 +173,7 @@ export function applyTheme(id: string): void {
   let theme = themes().find((t) => t.id === id);
   if (!theme) {
     console.error(`theme not found: ${id}`);
-    theme = themes().find((t) => t.id === DEFAULT_DARK_THEME)!;
+    theme = themes().find((t) => t.id === DEFAULT_LIGHT_THEME)!;
   }
   setCurrentThemeId(theme.id);
   // Committing a theme supersedes any in-flight preview; drop the snapshot so
@@ -261,6 +261,9 @@ export function systemThemeEffect(): void {
 /** Only committed colors affect browser/notification icons and first paint. */
 function syncCommittedColors(): void {
   const colors = resolvedThemeColors();
+  const meta = document.querySelector('meta[name="theme-color"]');
+  const { l, c, h } = colors.page;
+  meta?.setAttribute('content', convertOklchTo(l, c, h, 'hex'));
   // index.html reads these before any JS loads to paint the boot shell.
   setHtmlColor({
     color: formatOklch(colors.page),
@@ -371,7 +374,7 @@ export function ensureMinimalThemeContrast() {
   const content = colors['content-0'];
   const lowContrastTheme = Math.abs(content.l - surface.l) < 0.2;
   if (lowContrastTheme) {
-    applyTheme(DEFAULT_DARK_THEME);
+    applyTheme(DEFAULT_LIGHT_THEME);
     toast.alert(t('settingsAppearance.toastLowContrast'));
   }
 }
