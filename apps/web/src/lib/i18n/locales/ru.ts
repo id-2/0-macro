@@ -13,6 +13,8 @@ import agentEvidence from './ru/agent-evidence';
 import agentNavigation from './ru/agent-navigation';
 import agentNotificationSettings from './ru/agent-notification-settings';
 import agentObjectAccess from './ru/agent-object-access';
+import agentPermissions from './ru/agent-permissions';
+import agentPermissionsChat from './ru/agent-permissions-chat';
 import agentRequests from './ru/agent-requests';
 import agentScreen from './ru/agent-screen';
 import agentSessionLoad from './ru/agent-session-load';
@@ -24,6 +26,7 @@ import aiStudio from './ru/ai-studio';
 import aiToolRows from './ru/ai-tool-rows';
 import aiUsage from './ru/ai-usage';
 import appearance from './ru/appearance';
+import artifacts from './ru/artifacts';
 import bookingPage from './ru/booking-page';
 import botBrowser from './ru/bot-browser';
 import botProfile from './ru/bot-profile';
@@ -85,6 +88,7 @@ import mailCompose from './ru/mail-compose';
 import mailImport from './ru/mail-import';
 import mailView from './ru/mail-view';
 import markdownEditor from './ru/markdown-editor';
+import markdownImage from './ru/markdown-image';
 import meetings from './ru/meetings';
 import messageActions from './ru/message-actions';
 import mobile from './ru/mobile';
@@ -98,6 +102,7 @@ import passwords from './ru/passwords';
 import planRaise from './ru/plan-raise';
 import prPage from './ru/pr-page';
 import promptBlock from './ru/prompt-block';
+import propertyPopover from './ru/property-popover';
 import reviewsView from './ru/reviews-view';
 import routineCatalog from './ru/routine-catalog';
 import routineDrafts from './ru/routine-drafts';
@@ -143,6 +148,7 @@ import settingsTasks from './ru/settings-tasks';
 import settingsTeam from './ru/settings-team';
 import settingsUsage from './ru/settings-usage';
 import skills from './ru/skills';
+import slashMenu from './ru/slash-menu';
 import splitMenu from './ru/split-menu';
 import subRoutines from './ru/sub-routines';
 import suggestions from './ru/suggestions';
@@ -334,4 +340,10 @@ export default {
   taskProperties,
   tasksProjects,
   tasksView,
+  agentPermissions,
+  agentPermissionsChat,
+  artifacts,
+  markdownImage,
+  propertyPopover,
+  slashMenu,
 } satisfies PartialDictionary;
