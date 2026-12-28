@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { macroThemeExtension } from '@block-code/component/cmTheme';
 import { SQLDialect, sql } from '@codemirror/lang-sql';
 import { Compartment, EditorState, Prec } from '@codemirror/state';
@@ -48,7 +49,7 @@ export function SqlEditor(props: {
           language.of(completion()),
           macroThemeExtension,
           EditorView.contentAttributes.of({
-            'aria-label': 'Query SQL',
+            'aria-label': t('databaseAnswers.querySql'),
             spellcheck: 'false',
           }),
           EditorView.lineWrapping,

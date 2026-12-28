@@ -300,6 +300,11 @@ function selectSyncServiceHost():
 
 export const SYNC_SERVICE_HOSTS = selectSyncServiceHost();
 
+/** Where the connection gateway answers plain requests; its host is a WebSocket one. */
+export const CONNECTION_GATEWAY_HTTP_HOST = SERVER_HOSTS[
+  'connection-gateway'
+].replace(/^ws/, 'http');
+
 // Desktop HTTP services share the native session cookie jar. Navigation-only
 // destinations and WebSocket endpoints do not define HTTP transport prefixes.
 const nativeSessionServices = {
@@ -309,7 +314,7 @@ const nativeSessionServices = {
   'document-storage-service': SERVER_HOSTS['document-storage-service'],
   'websocket-service': undefined,
   'cognition-service': SERVER_HOSTS['cognition-service'],
-  'connection-gateway': undefined,
+  'connection-gateway': CONNECTION_GATEWAY_HTTP_HOST,
   'notification-service': SERVER_HOSTS['notification-service'],
   'static-file': SERVER_HOSTS['static-file'],
   'unfurl-service': SERVER_HOSTS['unfurl-service'],

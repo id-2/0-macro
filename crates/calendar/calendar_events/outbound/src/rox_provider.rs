@@ -1,12 +1,13 @@
 //! Local PostgreSQL-backed `CalendarMutationProvider` for built-in Rox calendars.
 
+mod guest_mail;
 #[cfg(test)]
 mod test;
 
+pub use guest_mail::{RoxGuestMail, RoxGuestMailKind, RoxInviteEmailSender};
+
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
-    future::Future,
-    pin::Pin,
     sync::Arc,
 };
 
@@ -17,16 +18,13 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use calendar_events_core::{
-    ics::{
-        CalendarEventExport, CalendarEventExportAccess, IcsParticipant, IcsPurpose,
-        render_event_ics,
-    },
     models::{
         ActorInboxes, AttendeeResponseStatus, CalendarAttendee, CalendarAttendeeInput,
         CalendarEvent, CalendarEventDraft, CalendarEventOverride, CalendarEventPatch,
-        CalendarEventSource, CalendarEventUpsert, CalendarOccurrence, ConferenceChange, EventStart,
-        EventStatus, EventTime, EventTransparency, EventType, EventVisibility, GuestPolicy,
-        OccurrenceRange, ProviderCalendarTarget, ProviderEventSource, ViewerCapabilities,
+        CalendarEventSource, CalendarEventUpsert, CalendarOccurrence, CalendarProvider,
+        ConferenceChange, EventStart, EventStatus, EventTime, EventTransparency, EventType,
+        EventVisibility, GuestPolicy, OccurrenceRange, ProviderCalendarTarget, ProviderEventSource,
+        ViewerCapabilities,
     },
     ports::{
         CalendarMutationProvider, CalendarProviderError, CalendarProviderErrorKind,
@@ -37,6 +35,7 @@ use calendar_events_core::{
 };
 
 use crate::pg::StoredSourceProjection;
+use guest_mail::{MeetingState, PendingGuestMail, guest_mail};
 
 const COMPACT_DATE: &str = "%Y%m%d";
 const COMPACT_DATE_TIME: &str = "%Y%m%dT%H%M%S";
@@ -44,25 +43,14 @@ const COMPACT_INSTANT: &str = "%Y%m%dT%H%M%SZ";
 /// Maximum expanded occurrences within a materialization horizon.
 const MAX_OCCURRENCES: u16 = 2500;
 
-/// Best-effort outbound sender for `.ics` invitations from `@rox.one` organizers.
-pub trait RoxInviteEmailSender: Send + Sync + 'static {
-    /// Deliver an iCalendar invitation to newly invited or updated recipients.
-    fn send_invite(
-        &self,
-        organizer_email: String,
-        organizer_name: Option<String>,
-        recipients: Vec<String>,
-        subject: String,
-        ics_content: String,
-    ) -> Pin<Box<dyn Future<Output = ()> + Send>>;
-}
-
 /// Built-in Rox calendar mutation provider backed by PostgreSQL projections and
 /// RFC 5545 recurrence expansion (`rrule`).
 #[derive(Clone)]
 pub struct RoxCalendarProvider {
     pool: PgPool,
     invite_sender: Option<Arc<dyn RoxInviteEmailSender>>,
+    /// Mail for changes answered to the caller and not yet stored by it.
+    pending_mail: PendingGuestMail,
 }
 
 impl RoxCalendarProvider {
@@ -71,6 +59,7 @@ impl RoxCalendarProvider {
         Self {
             pool,
             invite_sender: None,
+            pending_mail: PendingGuestMail::default(),
         }
     }
 
@@ -174,71 +163,61 @@ impl RoxCalendarProvider {
         Ok(Some((projection, source)))
     }
 
-    async fn notify_external_invitees(&self, event: &CalendarEvent, recipients: Vec<String>) {
-        let Some(sender) = &self.invite_sender else {
-            return;
-        };
-        let Some(organizer_email) = event.organizer_email.clone() else {
-            return;
-        };
-        let recipients: Vec<String> = recipients
-            .into_iter()
-            .filter(|email| !email.eq_ignore_ascii_case(&organizer_email))
-            .collect();
-        if recipients.is_empty() {
+    /// Writes what the guests hear about a change, to be sent once the caller
+    /// has stored it ([`CalendarMutationProvider::change_stored`]). `next` is
+    /// `None` when the change removes the event.
+    fn prepare_guest_mail(
+        &self,
+        target: &ProviderCalendarTarget,
+        provider_event_id: &str,
+        previous: Option<&MeetingState>,
+        next: Option<&StoredSourceProjection>,
+    ) {
+        if self.invite_sender.is_none() {
             return;
         }
-        let participants: Vec<IcsParticipant> = event
-            .attendees
-            .iter()
-            .map(|attendee| IcsParticipant {
-                email: attendee.email.clone(),
-                name: attendee.display_name.clone(),
-            })
-            .collect();
-        let export = CalendarEventExport {
-            access: CalendarEventExportAccess::OwnCopy,
-            owner_id: event.owner_id.clone(),
-            event_type: event.event_type,
-            ical_uid: event.ical_uid.clone(),
-            sequence: event.sequence,
-            title: event.title.clone(),
-            description: event.description.clone(),
-            location: event.location.clone(),
-            time: event.time.clone(),
-            recurrence_lines: event.recurrence_lines.clone(),
-            organizer_email: event.organizer_email.clone(),
-            organizer_name: event.organizer_name.clone(),
-            updated_at: event.updated_at,
-        };
-        let ics = render_event_ics(
-            &export,
-            IcsPurpose::Forward {
-                join_link: None,
-                invitees: Some(&participants),
-            },
+        let now = Utc::now();
+        let next = next.map(MeetingState::of);
+        self.pending_mail.put(
+            target.calendar_id,
+            provider_event_id,
+            next.as_ref().map(|state| state.event.updated_at),
+            guest_mail(previous, next.as_ref(), now),
+            now,
         );
-        sender
-            .send_invite(
-                organizer_email,
-                event.organizer_name.clone(),
-                recipients,
-                event.title.clone(),
-                ics,
-            )
-            .await;
     }
 }
 
 impl CalendarMutationProvider for RoxCalendarProvider {
+    fn change_stored(
+        &self,
+        _provider: CalendarProvider,
+        calendar_id: Uuid,
+        provider_event_id: &str,
+        revision: Option<DateTime<Utc>>,
+    ) {
+        let Some(sender) = &self.invite_sender else {
+            return;
+        };
+        let mail = self
+            .pending_mail
+            .take(calendar_id, provider_event_id, revision);
+        if !mail.is_empty() {
+            sender.send(calendar_id, provider_event_id, mail);
+        }
+    }
+
     async fn delete_created_event(
         &self,
-        _access_token: &str,
+        access_token: &str,
         target: &ProviderCalendarTarget,
         creation_key: Uuid,
     ) -> Result<Vec<String>, CalendarProviderError> {
         let uuid = Uuid::new_v5(&creation_key, target.owner_id.as_bytes());
-        Ok(vec![format!("rox-evt:{uuid}")])
+        let provider_event_id = format!("rox-evt:{uuid}");
+        self.delete_event(access_token, target, &provider_event_id)
+            .await?;
+        Ok(vec![provider_event_id])
     }
 
     async fn create_event(
@@ -263,6 +242,13 @@ impl CalendarMutationProvider for RoxCalendarProvider {
             .map(|key| Uuid::new_v5(&key, target.owner_id.as_bytes()))
             .unwrap_or_else(Uuid::now_v7);
         let provider_event_id = format!("rox-evt:{event_uuid}");
+        // A create sent again is the same meeting, whose guests were invited
+        // when it was stored.
+        let is_repeated = draft.idempotency_key.is_some()
+            && self
+                .load_projection(target, &provider_event_id)
+                .await?
+                .is_some();
         let ical_uid = format!("{event_uuid}@rox.one");
         let now = Utc::now();
         let event_id = Uuid::now_v7();
@@ -314,8 +300,16 @@ impl CalendarMutationProvider for RoxCalendarProvider {
             &[],
             &target.range,
         )?;
-        let recipients: Vec<String> = event.attendees.iter().map(|a| a.email.clone()).collect();
-        self.notify_external_invitees(&event, recipients).await;
+        let projection = StoredSourceProjection {
+            automatic_decline: None,
+            event,
+            overrides: Vec::new(),
+            occurrences: Vec::new(),
+        };
+        if !is_repeated {
+            self.prepare_guest_mail(target, &provider_event_id, None, Some(&projection));
+        }
+        let event = projection.event;
 
         Ok(CalendarEventUpsert {
             event,
@@ -359,8 +353,13 @@ impl CalendarMutationProvider for RoxCalendarProvider {
             return Ok(None);
         };
 
-        let previous_attendees = projection.event.attendees.clone();
+        let previous = MeetingState::of(&projection);
         apply_patch_to_event(&mut projection.event, patch);
+        carry_guest_changes(
+            &previous.event.attendees,
+            &projection.event.attendees,
+            &mut projection.overrides,
+        );
         if let Some(lines) = &patch.recurrence_lines {
             projection.event.recurrence_lines = lines.clone();
             if lines.is_empty() {
@@ -387,18 +386,12 @@ impl CalendarMutationProvider for RoxCalendarProvider {
             &target.range,
         )?;
 
-        if patch.attendees.is_some()
-            || patch.time.is_some()
-            || patch.title.is_some()
-            || patch.location.is_some()
-            || patch.description.is_some()
-        {
-            let recipients =
-                updated_invite_recipients(&previous_attendees, &projection.event.attendees, patch);
-            self.notify_external_invitees(&projection.event, recipients)
-                .await;
-        }
-
+        self.prepare_guest_mail(
+            target,
+            provider_event_id,
+            Some(&previous),
+            Some(&projection),
+        );
         Ok(Some(CalendarEventUpsert {
             event: projection.event,
             source: CalendarEventSource::Rox(source),
@@ -435,6 +428,7 @@ impl CalendarMutationProvider for RoxCalendarProvider {
             return Ok(ProviderInstanceUpdateOutcome::SeriesGone);
         };
 
+        let previous = MeetingState::of(&projection);
         let key = start.occurrence_key();
         let existing_idx = projection
             .overrides
@@ -519,6 +513,12 @@ impl CalendarMutationProvider for RoxCalendarProvider {
             &target.range,
         )?;
 
+        self.prepare_guest_mail(
+            target,
+            master_provider_event_id,
+            Some(&previous),
+            Some(&projection),
+        );
         Ok(ProviderInstanceUpdateOutcome::Applied(Box::new(
             CalendarEventUpsert {
                 event: projection.event,
@@ -562,9 +562,21 @@ impl CalendarMutationProvider for RoxCalendarProvider {
     async fn delete_event(
         &self,
         _access_token: &str,
-        _target: &ProviderCalendarTarget,
-        _provider_event_id: &str,
+        target: &ProviderCalendarTarget,
+        provider_event_id: &str,
     ) -> Result<(), CalendarProviderError> {
+        // The caller deletes the stored event; not being able to read it is no
+        // reason to keep it.
+        match self.load_projection(target, provider_event_id).await {
+            Ok(Some((projection, _))) => {
+                let previous = MeetingState::of(&projection);
+                self.prepare_guest_mail(target, provider_event_id, Some(&previous), None);
+            }
+            Ok(None) => {}
+            Err(error) => {
+                tracing::warn!(error = ?error, "deleting a Rox event without telling its guests");
+            }
+        }
         Ok(())
     }
 
@@ -588,6 +600,7 @@ impl CalendarMutationProvider for RoxCalendarProvider {
             return Ok(ProviderSeriesMutationOutcome::Gone);
         };
 
+        let previous = MeetingState::of(&projection);
         let key = start.occurrence_key();
         let now = Utc::now();
         if let Some(existing) = projection
@@ -649,8 +662,15 @@ impl CalendarMutationProvider for RoxCalendarProvider {
             &target.range,
         )?;
         if occurrences.is_empty() && projection.event.recurrence_lines.is_empty() {
+            self.prepare_guest_mail(target, master_provider_event_id, Some(&previous), None);
             return Ok(ProviderSeriesMutationOutcome::SeriesDeleted);
         }
+        self.prepare_guest_mail(
+            target,
+            master_provider_event_id,
+            Some(&previous),
+            Some(&projection),
+        );
         Ok(ProviderSeriesMutationOutcome::Applied(Box::new(
             CalendarEventUpsert {
                 event: projection.event,
@@ -681,8 +701,10 @@ impl CalendarMutationProvider for RoxCalendarProvider {
             return Ok(ProviderSeriesMutationOutcome::Gone);
         };
 
+        let previous = MeetingState::of(&projection);
         let master_start = event_start_of(&projection.event.time);
         if !occurrence_is_after(&cutoff, &master_start) {
+            self.prepare_guest_mail(target, master_provider_event_id, Some(&previous), None);
             return Ok(ProviderSeriesMutationOutcome::SeriesDeleted);
         }
 
@@ -702,8 +724,15 @@ impl CalendarMutationProvider for RoxCalendarProvider {
             &target.range,
         )?;
         if occurrences.is_empty() {
+            self.prepare_guest_mail(target, master_provider_event_id, Some(&previous), None);
             return Ok(ProviderSeriesMutationOutcome::SeriesDeleted);
         }
+        self.prepare_guest_mail(
+            target,
+            master_provider_event_id,
+            Some(&previous),
+            Some(&projection),
+        );
         Ok(ProviderSeriesMutationOutcome::Applied(Box::new(
             CalendarEventUpsert {
                 event: projection.event,
@@ -866,7 +895,8 @@ impl CalendarMutationProvider for RoxCalendarProvider {
         }
 
         let now = Utc::now();
-        let mut newly_added = Vec::new();
+        let previous = MeetingState::of(&projection);
+        let mut newly_added = false;
         match scope {
             CalendarUpdateScope::All => {
                 for guest in guests {
@@ -880,7 +910,7 @@ impl CalendarMutationProvider for RoxCalendarProvider {
                     {
                         continue;
                     }
-                    newly_added.push(normalized.to_string());
+                    newly_added = true;
                     projection.event.attendees.push(CalendarAttendee {
                         email: normalized.to_string(),
                         display_name: None,
@@ -897,6 +927,11 @@ impl CalendarMutationProvider for RoxCalendarProvider {
                         comment: None,
                     });
                 }
+                carry_guest_changes(
+                    &previous.event.attendees,
+                    &projection.event.attendees,
+                    &mut projection.overrides,
+                );
             }
             CalendarUpdateScope::ThisEvent { recurrence_id } => {
                 let Some(start) = parse_occurrence_start(recurrence_id) else {
@@ -975,7 +1010,7 @@ impl CalendarMutationProvider for RoxCalendarProvider {
                     {
                         continue;
                     }
-                    newly_added.push(normalized.to_string());
+                    newly_added = true;
                     list.push(CalendarAttendee {
                         email: normalized.to_string(),
                         display_name: None,
@@ -995,11 +1030,15 @@ impl CalendarMutationProvider for RoxCalendarProvider {
             }
         }
 
-        if !newly_added.is_empty() {
+        if newly_added {
             projection.event.sequence = projection.event.sequence.saturating_add(1);
             projection.event.updated_at = now;
-            self.notify_external_invitees(&projection.event, newly_added)
-                .await;
+            self.prepare_guest_mail(
+                target,
+                master_provider_event_id,
+                Some(&previous),
+                Some(&projection),
+            );
         }
         let occurrences = materialize_occurrences(
             projection.event.id,
@@ -1284,27 +1323,26 @@ fn apply_patch_to_override(
     ov.source_updated_at = Some(now);
 }
 
-fn updated_invite_recipients(
+/// Adds the guests a series gained to the occurrences with a guest list of
+/// their own, and takes off them the guests it lost. Answering one occurrence
+/// is enough to give it its own list.
+fn carry_guest_changes(
     previous: &[CalendarAttendee],
     current: &[CalendarAttendee],
-    patch: &CalendarEventPatch,
-) -> Vec<String> {
-    if patch.time.is_some()
-        || patch.title.is_some()
-        || patch.location.is_some()
-        || patch.description.is_some()
-    {
-        return current.iter().map(|a| a.email.clone()).collect();
+    overrides: &mut [CalendarEventOverride],
+) {
+    let has = |list: &[CalendarAttendee], email: &str| {
+        list.iter()
+            .any(|attendee| attendee.email.eq_ignore_ascii_case(email))
+    };
+    for list in overrides.iter_mut().filter_map(|ov| ov.attendees.as_mut()) {
+        list.retain(|guest| has(current, &guest.email) || !has(previous, &guest.email));
+        for guest in current {
+            if !has(previous, &guest.email) && !has(list, &guest.email) {
+                list.push(guest.clone());
+            }
+        }
     }
-    current
-        .iter()
-        .filter(|a| {
-            !previous
-                .iter()
-                .any(|old| old.email.eq_ignore_ascii_case(&a.email))
-        })
-        .map(|a| a.email.clone())
-        .collect()
 }
 
 fn parse_occurrence_start(value: &str) -> Option<EventStart> {

@@ -1,0 +1,17 @@
+export default {
+  frameTitle: 'Страница артефакта',
+  loading: 'Загружаем артефакт…',
+  loadFailed: 'Не удалось показать этот артефакт.',
+  unavailable: 'Артефакты пока недоступны.',
+  version: 'Версия {{number}}',
+  currentVersion: 'Версия {{number}} (текущая)',
+  versions: 'Версии',
+  versionPublished: 'Версия {{number}} · {{date}}',
+  scene: 'Сцена',
+  mainScene: 'Главная страница',
+  olderVersion: 'Вы смотрите версию {{number}}, а не текущую.',
+  showCurrent: 'Показать текущую',
+  restore: 'Восстановить эту версию',
+  restoreFailed: 'Не удалось восстановить эту версию.',
+  restored: 'Восстановлена версия {{number}}',
+};

@@ -9,9 +9,33 @@ import CaretRightIcon from '@icon/system/regular/caret-right.svg';
 import ColumnsPlusIcon from '@icon/system/regular/columns-plus-right.svg';
 import RowsPlusIcon from '@icon/system/regular/rows-plus-bottom.svg';
 import { Button } from '@ui';
-import { Show } from 'solid-js';
+import { Show, useContext } from 'solid-js';
+import { TitleBarContext } from './title-bar-context';
 
 export function DesktopTitleBar() {
+  const titleBar = useContext(TitleBarContext);
+  return (
+    <Show
+      when={!titleBar?.controlsHidden.on()}
+      fallback={<TitleBarDragRegion />}
+    >
+      <TitleBarControls />
+    </Show>
+  );
+}
+
+/** Moves the window from its top edge; above the page, which may reach under it. */
+function TitleBarDragRegion() {
+  return (
+    <div
+      data-tauri-drag-region
+      data-desktop-title-bar
+      class="absolute inset-x-0 top-0 z-60 h-[40px] select-none"
+    />
+  );
+}
+
+function TitleBarControls() {
   const activeSplit = () => globalSplitManager()?.activeSplit();
 
   return (

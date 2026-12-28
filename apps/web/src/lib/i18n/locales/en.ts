@@ -78,6 +78,7 @@ import emailThread from './en/email-thread';
 import emailViews from './en/email-views';
 import entityActions from './en/entity-actions';
 import entityIcons from './en/entity-icons';
+import examples from './en/examples';
 import extControlPackage from './en/ext-control-package';
 import extInteractiveAnswers from './en/ext-interactive-answers';
 import extTeamTasks from './en/ext-team-tasks';
@@ -269,6 +270,7 @@ import tasksProjects from './en/tasks-projects';
 import tasksView from './en/tasks-view';
 import teamAgents from './en/team-agents';
 import teamBotLimits from './en/team-bot-limits';
+import teamConsumption from './en/team-consumption';
 import teamJoin from './en/team-join';
 import teamMembers from './en/team-members';
 import teammatePeople from './en/teammate-people';
@@ -371,6 +373,7 @@ export default {
   emailThread,
   emailViews,
   entityActions,
+  examples,
   entityIcons,
   extActionReview,
   extActivityBoard,
@@ -504,6 +507,7 @@ export default {
   tasksView,
   teamAgents,
   teamBotLimits,
+  teamConsumption,
   teamJoin,
   teamMembers,
   teammatePeople,

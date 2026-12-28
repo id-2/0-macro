@@ -6,10 +6,15 @@ version = "0.1.0"
 
 [dependencies]
 workspace-hack = { version = "0.1", path = "../../../workspace_hack" }
-chrono = { workspace = true }
+chrono = { workspace = true, features = ["serde"] }
+entity_access_core = { workspace = true, default-features = false }
 rox_user_id = { workspace = true }
 rootcause = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }
 tracing = { workspace = true }
+utoipa = { workspace = true, features = ["chrono"] }
+uuid = { workspace = true }
 
 [dev-dependencies]
-tokio = { workspace = true, features = ["sync"] }
+tokio = { workspace = true, features = ["macros", "rt", "sync"] }

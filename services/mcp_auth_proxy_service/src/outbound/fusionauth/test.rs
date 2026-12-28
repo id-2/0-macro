@@ -130,7 +130,6 @@ fn refused(error: &str, reason: &str) -> FusionAuthClientError {
     FusionAuthClientError::OAuth2TokenRefused(OAuth2TokenError {
         error: error.to_owned(),
         error_reason: Some(reason.to_owned()),
-        error_description: Some("The refresh_token is invalid.".to_owned()),
     })
 }
 
@@ -141,10 +140,7 @@ fn a_refresh_token_fusionauth_no_longer_holds_is_an_invalid_grant() {
     let UpstreamGrantError::InvalidGrant { detail } = error else {
         panic!("expected an invalid grant, got {error:?}");
     };
-    assert_eq!(
-        detail,
-        "invalid_grant (refresh_token_not_found): The refresh_token is invalid."
-    );
+    assert_eq!(detail, "invalid_grant (refresh_token_not_found)");
 }
 
 #[test]
