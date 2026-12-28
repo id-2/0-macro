@@ -77,21 +77,22 @@ export class GraphStore {
     return id;
   }
 
-  private read(id: string): unknown {
+  private readText(id: string) {
     const file = join(this.objects, digest.parse(id));
     const text = readFileSync(file, 'utf8');
     if (hash(text) !== id) throw new Error('Store content mismatch');
-    return JSON.parse(text);
+    return text;
   }
 
   putDefinition(input: GraphDefinition) {
     return this.save(definition.parse(input));
   }
 
-  readDefinition = (id: string) => definition.parse(this.read(id));
+  readDefinition = (id: string) =>
+    definition.parse(JSON.parse(this.readText(id)));
 
   readRevision(id: string) {
-    return revision.parse(this.read(id));
+    return revision.parse(JSON.parse(this.readText(id)));
   }
 
   commit(input: GraphSnapshot, parents: string[]) {
@@ -166,5 +167,66 @@ export class GraphStore {
       revisions.push({ id, parents, definition: key ?? null });
     }
     return revisions;
+  }
+
+  /** Measure referenced definition payloads without printing stored source. */
+  stats(id: string, previousId?: string) {
+    const sizes = new Map<string, number>();
+    const measure = (revisionId: string) => {
+      const { graph } = this.readRevision(revisionId);
+      const references = Object.values(graph.definitions);
+      const objects = new Map<string, number>();
+      let referenceBytes = 0;
+      for (const hash of references) {
+        let bytes = sizes.get(hash);
+        if (bytes === undefined) {
+          const text = this.readText(hash);
+          definition.parse(JSON.parse(text));
+          bytes = Buffer.byteLength(text, 'utf8');
+          sizes.set(hash, bytes);
+        }
+        objects.set(hash, bytes);
+        referenceBytes += bytes;
+      }
+      return {
+        objects,
+        report: {
+          revision: revisionId,
+          operations: Object.keys(graph.operations).length,
+          definitionReferences: references.length,
+          uniqueObjects: objects.size,
+          referenceBytes,
+          uniqueBytes: [...objects.values()].reduce(
+            (sum, bytes) => sum + bytes,
+            0
+          ),
+        },
+      };
+    };
+
+    const current = measure(id);
+    if (previousId === undefined) return { current: current.report };
+
+    const previous = measure(previousId);
+    const shared = { objects: 0, bytes: 0 };
+    const onlyCurrent = { objects: 0, bytes: 0 };
+    const onlyPrevious = { objects: 0, bytes: 0 };
+    for (const [hash, bytes] of current.objects) {
+      const total = previous.objects.has(hash) ? shared : onlyCurrent;
+      total.objects++;
+      total.bytes += bytes;
+    }
+    for (const [hash, bytes] of previous.objects) {
+      if (current.objects.has(hash)) continue;
+      onlyPrevious.objects++;
+      onlyPrevious.bytes += bytes;
+    }
+    return {
+      current: current.report,
+      previous: previous.report,
+      shared,
+      onlyCurrent,
+      onlyPrevious,
+    };
   }
 }

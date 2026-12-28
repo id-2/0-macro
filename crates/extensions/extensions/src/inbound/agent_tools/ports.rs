@@ -178,6 +178,8 @@ pub enum ReadSection {
     Permissions,
     /// Bundled releases.
     Versions,
+    /// Agent tool declarations of the pinned (or current) version.
+    AgentTools,
     /// README, cut to 8 KiB, flagged untrusted.
     Readme,
 }
@@ -229,7 +231,39 @@ pub struct UntrustedText {
     pub untrusted: bool,
 }
 
-/// Read output. Never carries setting values, tokens or bodies other than the README.
+/// A manifest agent tool declaration, not a runtime registration.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct DeclaredAgentTool {
+    /// Contribution id within the package.
+    pub contribution_id: String,
+    /// Model-facing name, when valid.
+    pub model_name: Option<String>,
+    /// Part that enables this tool, if any.
+    pub part: Option<String>,
+    /// Model-facing description; untrusted manifest text.
+    pub description: String,
+    /// Declared argument schema.
+    pub input_schema: serde_json::Value,
+    /// Declared effect class.
+    pub hint: ToolHint,
+    /// Declared capabilities, not grants.
+    pub requires: Vec<String>,
+    /// Whether the manifest asks for the tool on every request.
+    pub always_listed: bool,
+}
+
+/// Agent tool documentation of one package release.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct DeclaredAgentTools {
+    /// Pinned version for an installed package, current version otherwise.
+    pub version: String,
+    /// None means release metadata is unavailable; an empty list means no tools.
+    pub tools: Option<Vec<DeclaredAgentTool>>,
+}
+
+/// Read output. Never carries setting values, tokens or executable code.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PackageDetails {
@@ -252,6 +286,9 @@ pub struct PackageDetails {
     /// Permissions, when asked.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub permissions: Option<Vec<PermissionView>>,
+    /// Agent tool declarations, when asked; not proof of runtime availability.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub agent_tools: Option<DeclaredAgentTools>,
     /// README, when asked.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub readme: Option<UntrustedText>,
@@ -645,7 +682,7 @@ pub struct DeleteDataOutcome {
 // ---------------------------------------------------------------------------
 
 /// Manifest `hint` of an `agentTool`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ToolHint {
     /// Modifies nothing.

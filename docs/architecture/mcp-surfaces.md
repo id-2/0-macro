@@ -59,6 +59,14 @@ Add an SDK method (`add-sdk-endpoint` skill) with its hint tag. Code mode picks
 it up from the SDK docs; the Worker picks it up from the generator, and the
 tool snapshots in `packages/sdk-mcp` show the change.
 
+The catalog projects each operation into a shared input field list for both
+MCP tool groupings and the runtime validator. Receiver references, optional
+parameters, rest arrays, and the synthetic iterable limit use the same
+field definitions. `maxItems` is optional, accepts integers from 1 to 200,
+and defaults to 50 at execution; the input schema, description, validator,
+and reserved parameter names derive from that declaration. This shares the
+input contract, not execution or authorization logic.
+
 ## Capability index
 
 From `packages/sdk-mcp`, run `bun run capabilities > /tmp/capabilities.json` for a
@@ -92,6 +100,7 @@ loading credentials or changing the generated catalog.
 
 ```sh
 bun run effects > /tmp/before.json
+bun run effects --summary
 bun run effects Document.delete
 bun run effects Document.delete '{}'
 bun run effects Document.delete '{"opts":{"permanent":true}}'
@@ -135,6 +144,26 @@ the source and starting a session. The tables list only the latter.
 The task link test host accepts either `sessions.link` or `tasks.write`,
 while the web broker checks `tasks.write`. Table comparison alone cannot
 establish effective permissions.
+
+### Effect descriptor ownership and coverage
+
+| Surface | Authoritative source | What it describes |
+| --- | --- | --- |
+| Entity mutations | [Rust mutation traits](../../crates/entities/entity_mutation/core/src/capability.rs) and their domain implementations | Required access receipts and ordered consequences returned by an actual mutation. |
+| Extension permissions | [Manifest capability vocabulary](../../crates/extensions/extension_manifest/src/capability.rs) and runtime host checks | Requested capabilities and the checks enforced by the host. A capability is not an exhaustive effect list. |
+| SDK operations | SDK declarations and reviewed rules in `packages/sdk-mcp/scripts/effects.ts` | Possible effects, with fingerprint-based freshness for the inspected graph. |
+| Extension host declarations | `HostData` docs and the web/test `DATA_CAPABILITIES` tables | Static declaration agreement, not runtime behavior. |
+
+`--summary` projects the same complete registry into counts without exposing
+operation names. SDK operations are partitioned into `mapped`, `unmapped`
+and `stale`. Host methods are partitioned into `missing` (at least one of
+the docs, broker or test declaration is absent), `different` (all three
+exist but disagree, including compound requirements), and `matching`
+(all three declarations agree). Missing takes precedence over disagreement.
+Each partition sums to its own total. A matching host declaration is not a
+verified effect rule or proof of authorization. Rust mutation outcomes are
+not included in these counts; they need their own evidence. The summary is
+not a full snapshot and cannot be used as a `--diff` baseline.
 
 After a change, `--diff` compares a prior full report with the checkout by
 name. It emits only changed rows, using a null before or after value for
@@ -403,6 +432,7 @@ store=$(mktemp -d)
 rev=$(bun run graph snapshot "$store" | jq -r .id)
 bun run graph get "$store" "$rev" Document.delete
 bun run graph history "$store" "$rev" Document.delete
+bun run graph stats "$store" "$rev"
 bun run graph check "$store" "$rev" Document.delete
 bun run graph build "$store"
 bun run graph verify "$store" "$rev"
@@ -432,6 +462,7 @@ parent reuses that revision. Two worktrees can start at the same revision.
 
 ```sh
 bun run graph diff "$store" "$rev" "$left"
+bun run graph stats "$store" "$left" "$rev"
 bun run graph merge "$store" "$rev" "$left" "$right"
 ```
 
@@ -444,10 +475,34 @@ types and behavior. Check coordinated changes in the actual source tree.
 
 | Command | Scope |
 | --- | --- |
+| `stats` | Measure definition-object references, distinct objects, and UTF-8 payload bytes for a revision. With an optional previous revision, measure shared and exclusive objects by content hash. No source, operation names, or new object records are emitted. |
 | `diff` | Traverse reverse references in both versions, including cycles. List affected operation names, including aliases whose targets changed. |
 | `verify` | Snapshot the current checkout relative to the supplied revision and run TypeScript semantic diagnostics on files containing affected definitions, callers and linked tests. Exit nonzero on diagnostics. |
 | `check` | Check isolated snippet syntax, optionally just a named closure. Methods and expressions get temporary wrappers. This never resolves imported types. |
 | `build` | Read inputs from the SDK's `tsconfig.build.json`, including generated modules and its exclusions. Skip test and declaration files, then transpile in isolated ES2022 mode. Return module names, output sizes and cache keys. No linking or packaging. |
+
+### Trace API and SDK impact
+
+```sh
+bun run graph trace "$store" "$rev" route 'storage GET /documents/{document_id}/text-content'
+bun run graph trace "$store" "$rev" operation Document.content
+```
+
+The `trace` query starts at an exact stored route key (service, HTTP verb,
+path), a public operation name, or a lexical `definition` label. It follows
+reverse resolved call edges to SDK callers and linked test files. Each
+operation and test includes one shortest chain from its root to a matched
+definition, with deterministic tie breaking. Aliases and cycles are handled;
+identical routes in different definitions are separate matches. Boundary
+labels identify affected definitions with recorded calls outside the graph.
+
+The report is read-only and contains labels, not stored source or argument
+values. `not-indexed` exits nonzero and does not mean a route or operation
+has no callers. A `matched` report is also partial: linked tests are
+candidates, not proof of coverage or a complete test selection. This is the
+stored SDK-to-API relationship, not a Rust backend or extension dependency
+graph. Server-only changes, types, dynamic calls and unindexed test suites
+can be missed. Do not skip full checks on the basis of this report.
 
 Snapshot collection still constructs the compiler program. Changes outside
 resolved function calls can escape impact analysis. Keep the full project
@@ -456,6 +511,13 @@ options, filename and source bytes. Every hit checks the stored output
 checksum. Integrity hashes detect damage but cannot authenticate writers.
 Concurrent first misses may compute the same output before publication.
 Store retention and access controls belong to the host.
+
+The `stats` byte totals are definition payload bytes, not filesystem
+allocation, cache size, or overhead of revision records. `referenceBytes`
+counts each lexical definition reference; `uniqueBytes` counts its content
+hash only once. `onlyCurrent` and `onlyPrevious` are relative to the chosen
+snapshots; they do not imply new writes or deletions in the backing store.
+The report verifies each referenced definition object before counting it.
 
 ### Compare measured implementations
 

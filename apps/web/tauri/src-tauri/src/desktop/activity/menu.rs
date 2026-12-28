@@ -25,7 +25,6 @@ const AGENTS: &str = "rox.agents";
 const FILES: &str = "rox.transfers";
 const WAITING: &str = "rox.waiting";
 const FAILED: &str = "rox.failed";
-#[cfg(not(target_os = "linux"))]
 const PAUSE: &str = "rox.motion";
 const QUIT: &str = "rox.quit";
 
@@ -40,20 +39,13 @@ pub(super) struct StatusMenu {
     files: MenuItem<AppRuntime>,
     waiting: MenuItem<AppRuntime>,
     failed: MenuItem<AppRuntime>,
-    #[cfg(not(target_os = "linux"))]
     pause: MenuItem<AppRuntime>,
     quit: MenuItem<AppRuntime>,
 }
 
 fn icon(signal: Signal, ms: u64, surface: art::glass::Surface) -> Image<'static> {
-    let pixels = art::tray(signal.track(), ms);
-    if cfg!(target_os = "macos") {
-        Image::new(pixels, art::TRAY_SIZE, art::TRAY_SIZE)
-    } else {
-        let mut rgba = pixels.to_vec();
-        surface.apply(&mut rgba, art::TRAY_SIZE as usize, 0, signal.track(), ms);
-        Image::new_owned(rgba, art::TRAY_SIZE, art::TRAY_SIZE)
-    }
+    let pixels = art::tray(signal, ms, surface);
+    Image::new_owned(pixels, art::TRAY_SIZE, art::TRAY_SIZE)
 }
 
 // The main window resolves the next session locally. Re-check at click time:
@@ -208,7 +200,6 @@ fn action(app: &AppHandle<AppRuntime>, id: &str) {
             }
             main_window::reveal(app);
         }
-        #[cfg(not(target_os = "linux"))]
         PAUSE => {
             if let Some(controller) = app.try_state::<Controller>() {
                 controller.inputs.send_if_modified(|v| {
@@ -249,7 +240,6 @@ impl StatusMenu {
         let files = item(FILES, "Transfers", false)?;
         let waiting = item(WAITING, "Next request for input", false)?;
         let failed = item(FAILED, "Next item needing attention", false)?;
-        #[cfg(not(target_os = "linux"))]
         let pause = item(PAUSE, "Pause animations", true)?;
         #[cfg(target_os = "macos")]
         let counter = CounterMenu::new(app)?;
@@ -267,7 +257,6 @@ impl StatusMenu {
                 &agents,
                 &files,
                 &PredefinedMenuItem::separator(app)?,
-                #[cfg(not(target_os = "linux"))]
                 &pause,
                 #[cfg(target_os = "macos")]
                 &counter.menu,
@@ -293,7 +282,6 @@ impl StatusMenu {
             files,
             waiting,
             failed,
-            #[cfg(not(target_os = "linux"))]
             pause,
             quit,
         })
@@ -337,11 +325,8 @@ impl StatusMenu {
             .set_enabled(destination(WAITING, report).is_some())?;
         self.failed
             .set_enabled(destination(FAILED, report).is_some())?;
-        #[cfg(not(target_os = "linux"))]
-        {
-            self.pause.set_text(labels.toggle)?;
-            self.pause.set_enabled(!report.reduced_motion)?;
-        }
+        self.pause.set_text(labels.toggle)?;
+        self.pause.set_enabled(!report.reduced_motion)?;
         Ok(())
     }
 }
@@ -354,7 +339,6 @@ struct Labels {
     files: String,
     waiting: String,
     failed: String,
-    #[cfg(not(target_os = "linux"))]
     toggle: &'static str,
     quit: &'static str,
 }
@@ -389,7 +373,6 @@ impl Labels {
             show_progress(section, r.progress_for(section), &mut agents, &mut files);
         }
 
-        #[cfg(not(target_os = "linux"))]
         let toggle = if r.reduced_motion {
             text("Reduced motion", "Движение уменьшено")
         } else if input.paused {
@@ -412,7 +395,6 @@ impl Labels {
                 "{}  ·  {failed}",
                 text("Next item needing attention", "Требует внимания")
             ),
-            #[cfg(not(target_os = "linux"))]
             toggle,
             quit: text("Quit Rox", "Выйти из Rox"),
         }

@@ -14,6 +14,7 @@ import {
 import { finishes } from '../identity/finish';
 import { markMaterial } from '../identity/material';
 import { MarkSurface } from './MarkSurface';
+import { RoxMark } from './RoxMark';
 import './rox-live-mark.css';
 
 function handoff(layer: SVGGElement, path: number[][], remove: boolean) {
@@ -100,7 +101,7 @@ export function RoxLiveMark(props: {
       class={`rox-live-mark shrink-0 ${props.class ?? ''}`}
       data-rox-state={stage()}
       data-motion={roxMarkPreferences().motion}
-      color={followsMaterial() ? finishes[markMaterial()].shade : theme().ink}
+      color={followsMaterial() ? finishes[markMaterial()].ink : theme().ink}
     >
       <Show
         when={followsMaterial()}
@@ -113,7 +114,14 @@ export function RoxLiveMark(props: {
           still={roxMarkPreferences().motion === 'static'}
         />
       </Show>
-      <g transform="translate(38 38) scale(.76)" innerHTML={art.r} />
+      <Show
+        when={roxMarkPreferences().motion === 'loop'}
+        fallback={<g transform="translate(38 38) scale(.76)" innerHTML={art.r} />}
+      >
+        <g transform="translate(27 27)">
+          <RoxMark size={98} monochrome />
+        </g>
+      </Show>
       <g transform="translate(142 38) scale(.76)" innerHTML={art.o} />
       <g
         transform="translate(38 142) scale(.76)"

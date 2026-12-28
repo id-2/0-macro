@@ -1,7 +1,12 @@
 import { match } from 'ts-pattern';
 import { z } from 'zod';
-import type { Catalog, Operation, Property, Schema } from './catalog';
-import { MAX_ITEMS_INPUT } from './tools';
+import {
+  type Catalog,
+  type Operation,
+  operationInputFields,
+  type Property,
+  type Schema,
+} from './catalog';
 
 /**
  * A handle an input names, minted once the call has an SDK client:
@@ -43,17 +48,10 @@ export class InputValidators {
     const cached = this.operations.get(operation.name);
     if (cached) return cached;
     const shape: Record<string, z.ZodType> = {};
-    if (operation.receiver.kind === 'handle')
-      shape[operation.receiver.property] = this.handle(
-        operation.receiver.class
-      );
-    for (const parameter of operation.parameters) {
-      const schema = this.schema(parameter.schema);
-      const value = parameter.rest ? z.array(schema) : schema;
-      shape[parameter.name] = parameter.optional ? value.optional() : value;
+    for (const field of operationInputFields(operation)) {
+      const schema = this.schema(field.schema);
+      shape[field.name] = field.optional ? schema.optional() : schema;
     }
-    if (operation.iterable)
-      shape[MAX_ITEMS_INPUT] = z.int().min(1).max(200).optional();
     const validator = z.object(shape).strict();
     this.operations.set(operation.name, validator);
     return validator;
@@ -64,6 +62,9 @@ export class InputValidators {
       .returnType<z.ZodType>()
       .with({ type: 'string' }, () => z.string())
       .with({ type: 'number' }, () => z.number())
+      .with({ type: 'integer' }, ({ minimum, maximum }) =>
+        z.int().min(minimum).max(maximum)
+      )
       .with({ type: 'boolean' }, () => z.boolean())
       .with({ type: 'null' }, () => z.null())
       .with({ type: 'json' }, () => z.unknown())

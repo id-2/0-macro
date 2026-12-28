@@ -896,12 +896,7 @@ async fn a_scoped_session_is_offered_only_the_tools_it_names() {
         .await
         .unwrap();
     assert_eq!(named.names().collect::<Vec<_>>(), vec![TOOL_NAME]);
-    assert!(
-        offered(Ok(All))
-            .for_turn(owner(), session)
-            .await
-            .is_some()
-    );
+    assert!(offered(Ok(All)).for_turn(owner(), session).await.is_some());
     for scope in [
         Ok(Only(Default::default())),
         Ok(Only(["ext__other__tool".to_owned()].into())),

@@ -10,6 +10,7 @@ import {
   compareEffects,
   effectReport,
   snapshot,
+  summarizeEffects,
 } from '../scripts/effect-report';
 import { describeOperation, preview } from '../scripts/effects';
 import { hostData, hostRequirements } from '../scripts/host-data';
@@ -306,6 +307,44 @@ describe('capability index', () => {
   }, 60_000);
 });
 
+describe('effect coverage', () => {
+  test('keeps missing and different declarations separate from matching ones', () => {
+    const matching = {
+      documented: ['tasks.read'],
+      broker: 'tasks.read',
+      testing: 'tasks.read',
+      differs: false,
+    };
+    expect(
+      summarizeEffects(
+        [
+          { status: 'mapped' },
+          { status: 'unmapped' },
+          { status: 'stale' },
+          { status: 'unmapped' },
+        ],
+        [
+          matching,
+          {
+            ...matching,
+            documented: ['tasks.read', 'tasks.write'],
+            differs: true,
+          },
+          { ...matching, broker: null, differs: true },
+          { ...matching, documented: [], differs: true },
+          { ...matching, testing: null, differs: true },
+          { ...matching, testing: 'tasks.write', differs: true },
+        ]
+      )
+    ).toEqual({
+      version: 1,
+      scope: 'summary',
+      sdk: { total: 4, mapped: 1, unmapped: 2, stale: 1 },
+      host: { total: 6, matching: 1, different: 2, missing: 3 },
+    });
+  });
+});
+
 describe('effect registry', () => {
   let report: z.infer<typeof snapshot>;
 
@@ -317,6 +356,22 @@ describe('effect registry', () => {
       timeout: 45_000,
     });
     report = snapshot.parse(JSON.parse(output));
+  }, 60_000);
+
+  test('summarizes the generated registry without changing the full snapshot', () => {
+    const output = execFileSync(
+      'bun',
+      ['scripts/generate.ts', '--effects', '--summary'],
+      {
+        cwd: new URL('../', import.meta.url),
+        encoding: 'utf8',
+        timeout: 45_000,
+      }
+    );
+    expect(JSON.parse(output)).toEqual(
+      summarizeEffects(report.operations, report.host)
+    );
+    expect(() => snapshot.parse(JSON.parse(output))).toThrow();
   }, 60_000);
 
   test('a generated profile distinguishes branches and shows broader host grants', async () => {
@@ -662,6 +717,9 @@ describe('effect registry', () => {
         'utf8'
       )
     );
+    expect(() =>
+      effectReport(sdkRoot, slice, ['--summary', 'unexpected'])
+    ).toThrow('Expected');
     expect(() =>
       effectReport(sdkRoot, slice, ['Document.content', '{bad-json'])
     ).toThrow(/Invalid options JSON for Document\.content/);

@@ -24,6 +24,10 @@ audit. Composed by `document_storage_service` (HTTP management API) and
 - `src/compose/dispatch.rs`: the one dispatcher of package `agentTool`
   handlers. A tool is listed only with a handler and an allow-list entry
   (`<package>/<tool>`); the rest show as `handler_missing` in health.
+- `ReadExtension` accepts the optional `agent_tools` section to read manifest
+  tool documentation for the installed version (or current version for an
+  uninstalled package). This is separate from the caller's live tool listing;
+  missing release metadata is `null`, known releases without tools are `[]`.
 - `src/inbound/agent_link.rs` and `src/outbound/agent_link.rs`: internal HTTP
   link (`/internal/extensions/agent`, internal key only). Document storage
   serves it; `agent_harness_service` uses the client. Every caller is a

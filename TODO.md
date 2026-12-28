@@ -11,13 +11,23 @@ can proceed independently of hosted CI. See the [identity guide](tooling/rox_ide
   It includes the desktop and touch editor suite, bounds, imports, exports,
   generation checks and web typechecks. Record the revision and results.
 
+- [ ] On a clean and an upgraded browser profile, watch two complete R → O → X → R
+  cycles at first paint, registration, sign-in, passkey retry, onboarding and
+  in the workspace. Check the tab before sign-in, after sign-out, with an
+  unread dot during a download, after restoring a hidden tab and with reduced
+  motion enabled. Repeat on the packaged desktop client.
+- [ ] Verify refreshed site artwork and tab animation on deployed marketing,
+  download, article, docs and screens pages after the independent releases.
+  Check Safari tab caching and pages with restricted scripts.
+
 ### Before release
 
 - [ ] Run scoped lint. In the app verify focus by keyboard, rapid edits
   to a selected step, pausing in a hidden tab, restoring a draft and native
   file handoff on mobile. Compare the saved motion with the active preview.
-- [ ] Run the read-only launcher check under Node with Sharp, then regenerate
-  in a clean worktree. Confirm that a second generation produces no diff.
+- [x] Compare the 101 launcher assets and generated website, Dock and spatial
+  data against their sources locally.
+- [ ] Regenerate in a clean worktree and confirm a second run produces no diff.
   Review the 16 and 32 px edges and the large installed icon on a device.
 - [ ] Build the full macOS CEF and Wry clients and run the native activity
   tests. Verify menu-bar pin, unpin, 99+ overflow, pause, Dock priorities,
