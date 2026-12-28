@@ -28,6 +28,7 @@ import { Button, ToggleSwitch } from '@ui';
 import { ok } from 'neverthrow';
 import { createMemo, createSignal, For, onCleanup, Show } from 'solid-js';
 import { SettingsRow } from '../primitives';
+import { RoxFlowEditor } from './rox-flow-editor';
 import { SettingsSelect } from './settings-select';
 
 const names = {
@@ -92,13 +93,16 @@ export function RoxMaterialSettings() {
     productSvg(markMaterial(), product(), motion() && !!product())
   );
   function download() {
-    const blob = new Blob([svg()], { type: 'image/svg+xml' });
+    const vector = motion() && !product()
+      ? productSvg(markMaterial(), undefined, true, loadingFlow()?.steps)
+      : svg();
+    const blob = new Blob([vector], { type: 'image/svg+xml' });
     const name =
       [
         'rox',
         markMaterial(),
         product(),
-        motion() && product() ? 'motion' : undefined,
+        motion() ? 'motion' : undefined,
       ]
         .filter(Boolean)
         .join('-') + '.svg';
@@ -109,7 +113,6 @@ export function RoxMaterialSettings() {
   }
   const flowControls = (
     <div class="flex items-center gap-2 flex-wrap">
-      <RoxMark size={42} state="loading" />
       <input
         ref={input}
         hidden
@@ -140,7 +143,7 @@ export function RoxMaterialSettings() {
   );
   return (
     <>
-      <div class="grid grid-cols-2 @[460px]:grid-cols-4 gap-2 p-3">
+      <div class="grid grid-cols-3 gap-2 p-3">
         <For each={materials}>
           {(material) => (
             <button
@@ -189,16 +192,14 @@ export function RoxMaterialSettings() {
         </div>
       </SettingsRow>
       <SettingsRow label={t('appearance.roxSave')}>
-        <div class="flex items-center gap-2">
-          <Show when={product()}>
-            <ToggleSwitch
-              size="md"
-              aria-label={t('appearance.roxAnimated')}
-              checked={motion()}
-              onChange={setMotion}
-            />
-            <span class="text-xs">{t('appearance.roxAnimated')}</span>
-          </Show>
+        <div class="flex flex-wrap items-center gap-2">
+          <ToggleSwitch
+            size="md"
+            aria-label={t('appearance.roxAnimated')}
+            checked={motion()}
+            onChange={setMotion}
+          />
+          <span class="text-xs">{t('appearance.roxAnimated')}</span>
           <Button variant="ghost" onClick={download}>
             {t('appearance.roxSvg')}
           </Button>
@@ -208,11 +209,17 @@ export function RoxMaterialSettings() {
         stackOnNarrow
         label={t('appearance.roxFlow')}
         description={
-          invalid() ? t('appearance.roxInvalid') : t('appearance.roxFlowHint')
+          invalid() ? t('appearance.roxInvalid') : t('appearance.roxLiquid')
         }
       >
         {flowControls}
       </SettingsRow>
+      <RoxFlowEditor
+        onEdit={() => {
+          revision++;
+          setInvalid(false);
+        }}
+      />
       <Show when={hasActivityExtension()}>
         <SettingsRow
           label={t('appearance.roxPrivacy')}

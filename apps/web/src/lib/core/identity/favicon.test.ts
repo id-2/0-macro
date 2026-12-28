@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { attachFavicon } from './favicon';
 import { isMaterial, lightPosition, materials } from './finish';
-import { durationOf, flowFrame, readFlow } from './flow';
-import { initial, sections } from './motion';
+import { durationOf, flowFrame, glyphs, presets, readFlow } from './flow';
+import { contour, effectCount, glyph } from './geometry';
+import { frame, initial, sections } from './motion';
 import { animateMark } from './player';
 import { productSvg, products } from './products';
 
@@ -187,7 +188,7 @@ describe('shared mark clock', () => {
     tab.setBadge('#abcdef');
     vi.advanceTimersByTime(1200);
     const letter = shape;
-    expect(ink).toBe('#486780');
+    expect(ink).toBe('#215982');
     expect(letter).not.toBe(initial);
     tab.setMaterial('prism');
     expect(shape).toBe(letter);
@@ -241,6 +242,8 @@ it('keeps only bounded motion instructions and loops at the exact seam', () => {
   const flow = readFlow(JSON.stringify(value));
   if (!flow) throw Error('missing flow');
   expect(flow.reflections).toBe(false);
+  const old = JSON.stringify({ ...value, material: 'titanium' });
+  expect(readFlow(old)?.material).toBe('clear');
   expect(flow.steps[0]).not.toHaveProperty('svg');
   expect(flowFrame(flow.steps, 0).path).toBe(initial);
   expect(flowFrame(flow.steps, 1100).path).not.toBe(initial);
@@ -248,11 +251,69 @@ it('keeps only bounded motion instructions and loops at the exact seam', () => {
   for (const steps of [
     [],
     Array(41).fill(step),
-    [{ ...step, symbol: 9 }],
-    [{ ...step, fx: 56 }],
+    [{ ...step, symbol: glyphs.length }],
+    [{ ...step, fx: effectCount }],
     [{ ...step, move: 0 }],
     [{ ...step, hold: '2' }],
   ]) {
     expect(readFlow(JSON.stringify({ ...value, steps }))).toBeUndefined();
+  }
+});
+
+it('holds a readable compass pose at each turn and closes the loading loop', () => {
+  expect(materials).toEqual(['clear', 'frost', 'prism']);
+  const track = presets.Play;
+  const poses = track.map((step) => glyphs[step.symbol]);
+  expect(poses).toEqual([
+    'r', 'o', 'squircle', 'square', 'x', 'arrow', 'up', 'right', 'play', 'triangle',
+  ]);
+  let ms = 0;
+  for (const step of track) {
+    const pose = glyphs[step.symbol];
+    const path = contour(pose, pose, 0, 1);
+    expect(frame('loading', ms + step.hold * 500)).toBe(path);
+    ms += (step.hold + step.move) * 1000;
+  }
+  expect(frame('loading', ms)).toBe(initial);
+  expect(durationOf(presets.Sprint)).toBeLessThan(durationOf(track));
+});
+
+it('keeps the legacy indices and imports every new preset without a broken seam', () => {
+  expect(glyph.arrow).toBe(7);
+  expect(glyph.o).toBe(8);
+  const distinct = new Set(glyphs.map((g) => contour(g, g, 0, 1)));
+  expect(distinct.size).toBe(glyphs.length);
+  for (const steps of Object.values(presets)) {
+    const flow = readFlow(JSON.stringify({ format: 'rox-one', version: 4, steps }));
+    expect(flow?.steps).toEqual(steps);
+    expect(flowFrame(steps, durationOf(steps))).toEqual(flowFrame(steps, 0));
+  }
+  for (const a of glyphs) {
+    for (const b of glyphs) {
+      for (let effect = 57; effect <= effectCount; effect++) {
+        const path = contour(a, b, 0.5, effect);
+        if (/NaN|Infinity|undefined/.test(path)) throw Error(`${a}/${b}/${effect}`);
+      }
+    }
+  }
+});
+
+it('exports explicit hold coordinates and a reduced-motion fallback for the main mark', () => {
+  for (const steps of Object.values(presets)) {
+    const svg = productSvg('clear', undefined, true, steps);
+    expect(svg).toContain('prefers-reduced-motion');
+    expect(svg).toContain(`dur="${durationOf(steps)}ms"`);
+    const times = svg.match(/keyTimes="([^"]+)"/)?.[1].split(';').map(Number);
+    expect(times?.[0]).toBe(0);
+    expect(times?.at(-1)).toBe(1);
+    expect(times?.every((time, i) => !i || time > times[i - 1])).toBe(true);
+    expect(svg.match(/values="([^"]+)"/)?.[1].split(';')).toHaveLength(times?.length ?? 0);
+  }
+});
+
+it('turns through a horizontal pose instead of flattening two opposing arrows', () => {
+  const left = contour('left', 'left', 0, 1);
+  for (const effect of [1, 18, 19, 24, 25]) {
+    expect(contour('up', 'down', 0.5, effect)).toBe(left);
   }
 });

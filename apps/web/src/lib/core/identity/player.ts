@@ -1,4 +1,4 @@
-import { type Flow, flowFrame } from './flow';
+import { type Flow, flowFrame, presets, type Step } from './flow';
 import {
   frame,
   holdMs,
@@ -44,7 +44,7 @@ function createPlayer() {
     if (slot === lastSlot) return schedule();
     lastSlot = slot;
     const paths = new Map<MarkState, string>();
-    const flows = new Map<Flow, ReturnType<typeof flowFrame>>();
+    const flows = new Map<Step[], ReturnType<typeof flowFrame>>();
     let delay = Infinity;
     for (const path of visible) {
       const item = active.get(path);
@@ -56,9 +56,10 @@ function createPlayer() {
         remove(path);
         continue;
       }
-      if (flow && state === 'loading') {
-        const sample = flows.get(flow) ?? flowFrame(flow.steps, ms);
-        flows.set(flow, sample);
+      if (state === 'loading' || state === 'sync') {
+        const steps = state === 'sync' ? presets.Bubble : (flow?.steps ?? presets.Play);
+        const sample = flows.get(steps) ?? flowFrame(steps, ms);
+        flows.set(steps, sample);
         if (path.getAttribute('d') !== sample.path)
           path.setAttribute('d', sample.path);
         delay = Math.min(delay, Math.max(0, sample.delay));

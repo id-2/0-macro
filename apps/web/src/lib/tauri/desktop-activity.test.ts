@@ -56,7 +56,7 @@ let report: Inputs['report'];
 function mount(user = 'viewer') {
   const [language, setLanguage] = createSignal('ru');
   const [reflections, setReflections] = createSignal(true);
-  const [material, setMaterial] = createSignal<Material>('titanium');
+  const [material, setMaterial] = createSignal<Material>('clear');
   let row!: Parameters<Inputs['subscribeRows']>[0];
   const opened: string[] = [];
   createRoot((dispose) => {
@@ -603,7 +603,7 @@ it('keeps decision priority and never infers the progress of a whole group', () 
   const competing = { ...base, waiting: 1, failed: 1, downloads: 1 };
   expect(widgetStatus(competing, 'error', 'numbers')).toEqual({
     phase: 'decision',
-    material: 'titanium',
+    material: 'clear',
   });
   expect(
     widgetStatus({ ...competing, waiting: 0 }, 'parallel', 'numbers').phase
@@ -623,13 +623,13 @@ it('keeps decision priority and never infers the progress of a whole group', () 
   ).not.toHaveProperty('percent');
   expect(widgetStatus(base, 'thinking', 'numbers')).toEqual({
     phase: 'working',
-    material: 'titanium',
+    material: 'clear',
     agents: 1,
     percent: 0,
   });
   expect(widgetStatus(base, 'thinking', 'status')).toEqual({
     phase: 'working',
-    material: 'titanium',
+    material: 'clear',
   });
   expect(widgetStatus(base, 'thinking', 'off')).toEqual({ phase: 'off' });
 });
@@ -644,7 +644,7 @@ it('shares nothing before opt-in, scopes consent per user, and clears on logout'
   await vi.advanceTimersByTimeAsync(0);
   expect(latest()).toEqual({
     phase: 'working',
-    material: 'titanium',
+    material: 'clear',
     agents: 1,
     startLive: true,
   });
@@ -658,13 +658,13 @@ it('shares nothing before opt-in, scopes consent per user, and clears on logout'
   expect(latest()).toEqual({ phase: 'off' });
   setActivityVisibility('status');
   await vi.advanceTimersByTimeAsync(0);
-  expect(latest()).toEqual({ phase: 'idle', material: 'titanium' });
+  expect(latest()).toEqual({ phase: 'idle', material: 'clear' });
   setViewer('first');
   await vi.advanceTimersByTimeAsync(0);
   expect(activityVisibility()).toBe('numbers');
   expect(send.mock.calls.slice(-2)).toEqual([
     [{ phase: 'off' }],
-    [{ phase: 'idle', material: 'titanium' }],
+    [{ phase: 'idle', material: 'clear' }],
   ]);
   setViewer(undefined);
   await vi.advanceTimersByTimeAsync(0);
@@ -686,7 +686,7 @@ it('coalesces byte samples, interrupts delayed updates on privacy change, and re
     expect(latest()).toEqual({
       phase: 'uploading',
       percent: 1,
-      material: 'titanium',
+      material: 'clear',
     });
     const count = send.mock.calls.length;
     for (let i = 2; i <= 40; i++) upload.sending(i);
@@ -697,13 +697,13 @@ it('coalesces byte samples, interrupts delayed updates on privacy change, and re
     upload.sending(52);
     setActivityVisibility('status');
     await vi.advanceTimersByTimeAsync(2000);
-    expect(latest()).toEqual({ phase: 'uploading', material: 'titanium' });
+    expect(latest()).toEqual({ phase: 'uploading', material: 'clear' });
     hide.mockReturnValue(false);
     document.dispatchEvent(new Event('visibilitychange'));
     await vi.advanceTimersByTimeAsync(0);
     expect(latest()).toEqual({
       phase: 'uploading',
-      material: 'titanium',
+      material: 'clear',
       startLive: true,
     });
     publishSessionTurn('private', 'blocked');

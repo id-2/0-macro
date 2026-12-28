@@ -74,7 +74,7 @@ export function attachFavicon(link: HTMLLinkElement) {
     return badgeOnly(link, ctx);
   const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   let timer: number | undefined;
-  let material: Material = 'titanium';
+  let material: Material = 'clear';
   let state: MarkState = 'intro';
   let start = performance.now();
   let badge: string | undefined;
@@ -91,7 +91,7 @@ export function attachFavicon(link: HTMLLinkElement) {
       (state === 'intro' || state === 'upload' || state === 'download');
     const d = moving ? frame(state, elapsed) : still(state);
     const stroke = state === 'error' ? inkFor(state) : finishes[material].ink;
-    const paper = material === 'titanium' ? tile : finishes[material].sky;
+    const paper = finishes[material].sky;
     const key = d + paper + stroke + (badge ?? '');
     if (key !== previous) {
       previous = key;

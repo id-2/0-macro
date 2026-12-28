@@ -1,4 +1,5 @@
 import { finishes, type Material, surface } from './finish';
+import { durationOf, flowFrame, presets, type Step } from './flow';
 import { initial, pen, sectionFrame, sections } from './motion';
 
 // Keep the section's own pictogram on the seal while the shared R morphs.
@@ -37,10 +38,35 @@ export function isProduct(key: string): key is Product {
 }
 export const products = Object.keys(productSymbols).filter(isProduct);
 
+// Sample only movement. A long hold costs one pose and cannot inflate
+// the SVG. Discrete frames avoid connecting mismatched control points
+// when a join is reordered between neighboring transitions.
+function loopAnimation(steps: Step[]) {
+  const duration = durationOf(steps);
+  const frames: string[] = [];
+  const times: number[] = [];
+  let ms = 0;
+  function add(time: number) {
+    frames.push(flowFrame(steps, time).path);
+    times.push(time / duration);
+  }
+  for (const step of steps) {
+    add(ms);
+    const samples = Math.min(60, Math.ceil(step.move * 40));
+    for (let i = 1; i < samples; i++) {
+      add(ms + 1000 * (step.hold + (step.move * i) / samples));
+    }
+    ms += 1000 * (step.hold + step.move);
+  }
+  add(duration);
+  return `<animate attributeName="d" calcMode="discrete" dur="${duration}ms" keyTimes="${times.join(';')}" values="${frames.join(';')}" repeatCount="indefinite"/>`;
+}
+
 export function productSvg(
   material: Material,
   product?: Product,
-  moving = false
+  moving = false,
+  steps: Step[] = presets.Play
 ) {
   const id = 'rox';
   const color = finishes[material];
@@ -51,7 +77,12 @@ export function productSvg(
     const frames = Array.from({ length: 41 }, (_, i) =>
       sectionFrame(track, i / 40)
     );
-    animation = `<style>.motion{display:none}@media(prefers-reduced-motion:no-preference){.motion{display:inline}.still{display:none}}</style><path class="motion" d="${frames[0]}"><animate attributeName="d" dur="2.8s" values="${frames.join(';')}" repeatCount="indefinite"/></path>`;
+    animation = `<animate attributeName="d" dur="2.8s" values="${frames.join(';')}" repeatCount="indefinite"/>`;
+  } else if (moving) {
+    animation = loopAnimation(steps);
+  }
+  if (animation) {
+    animation = `<style>.motion{display:none}@media(prefers-reduced-motion:no-preference){.motion{display:inline}.still{display:none}}</style><path class="motion" d="${initial}">${animation}</path>`;
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 100 100" fill="none" stroke-linecap="round" stroke-linejoin="round">
  ${surface(id, material)}

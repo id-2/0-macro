@@ -1,10 +1,10 @@
 import { isMaterial } from './finish';
-import { contour, type Glyph, glyph } from './geometry';
+import { contour, effectCount, type Glyph, glyph } from './geometry';
 
-const glyphs = (Object.keys(glyph) as Glyph[]).sort(
+export const glyphs = (Object.keys(glyph) as Glyph[]).sort(
   (a, b) => glyph[a] - glyph[b]
 );
-type Step = { symbol: number; fx: number; hold: number; move: number };
+export type Step = { symbol: number; fx: number; hold: number; move: number };
 
 function validStep(value: unknown): value is Step {
   return (
@@ -19,7 +19,7 @@ function validStep(value: unknown): value is Step {
     typeof value.fx === 'number' &&
     Number.isInteger(value.fx) &&
     value.fx >= 0 &&
-    value.fx < 56 &&
+    value.fx < effectCount &&
     'hold' in value &&
     typeof value.hold === 'number' &&
     value.hold >= 0 &&
@@ -64,10 +64,9 @@ export function readFlow(input: string) {
     hold,
     move,
   }));
-  const material =
-    'material' in value && isMaterial(value.material)
-      ? value.material
-      : undefined;
+  const saved = 'material' in value ? value.material : undefined;
+  const finish = saved === 'titanium' ? 'clear' : saved;
+  const material = isMaterial(finish) ? finish : undefined;
   const reflections =
     'reflections' in value && typeof value.reflections === 'boolean'
       ? value.reflections
@@ -96,3 +95,76 @@ export function flowFrame(steps: Step[], ms: number) {
   }
   return { path: contour('r', 'r', 0, 21), delay: 0 };
 }
+
+type Pose = readonly [Glyph, number, number, number];
+
+// Each pose owns the transition to the next one, including the seam.
+// The atlas uses one-based effects and ms. Saved projects use indices and s.
+function sequence(...poses: Pose[]): Step[] {
+  return poses.map(([name, effect, hold, move]) => ({
+    symbol: glyph[name],
+    fx: effect - 1,
+    hold: hold / 1000,
+    move: move / 1000,
+  }));
+}
+
+export const presets = {
+  Play: sequence(
+    ['r', 21, 280, 390],
+    ['o', 60, 170, 290],
+    ['squircle', 62, 65, 220],
+    ['square', 59, 170, 330],
+    ['x', 57, 170, 325],
+    ['arrow', 57, 190, 260],
+    ['up', 57, 165, 310],
+    ['right', 65, 210, 335],
+    ['play', 60, 230, 300],
+    ['triangle', 21, 115, 375]
+  ),
+  Compass: sequence(
+    ['arrow', 57, 170, 235],
+    ['up', 58, 180, 265],
+    ['right', 57, 170, 250],
+    ['southeast', 66, 140, 290],
+    ['down', 57, 155, 240],
+    ['southwest', 58, 140, 235],
+    ['left', 57, 170, 290],
+    ['northeast', 66, 175, 345]
+  ),
+  Bubble: sequence(
+    ['o', 60, 250, 370],
+    ['squircle', 62, 80, 275],
+    ['square', 71, 170, 340],
+    ['diamond', 64, 130, 365],
+    ['eye', 63, 165, 340],
+    ['oval', 60, 120, 370]
+  ),
+  Sprint: sequence(
+    ['play', 60, 140, 240],
+    ['triangle', 21, 75, 285],
+    ['r', 21, 155, 290],
+    ['o', 22, 120, 255],
+    ['x', 58, 90, 225],
+    ['plus', 69, 80, 250],
+    ['right', 65, 150, 285]
+  ),
+  Ripple: sequence(
+    ['r', 68, 230, 425],
+    ['o', 72, 165, 380],
+    ['eye', 70, 160, 380],
+    ['square', 67, 140, 420],
+    ['plus', 61, 170, 365],
+    ['x', 23, 185, 400]
+  ),
+  Classic: sequence(
+    ['r', 21, 680, 1120],
+    ['o', 22, 480, 1040],
+    ['x', 23, 580, 1180]
+  ),
+};
+
+export function isPreset(key: string): key is keyof typeof presets {
+  return Object.hasOwn(presets, key);
+}
+export const presetNames = Object.keys(presets).filter(isPreset);

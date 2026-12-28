@@ -4,12 +4,16 @@ import { isMaterial, type Material } from './finish';
 import { type Flow, readFlow } from './flow';
 
 export const [markMaterial, setMarkMaterial] = makePersisted(
-  createSignal<Material>('titanium'),
+  createSignal<Material>('clear'),
   {
     name: 'rox-mark-material',
     deserialize(value) {
-      const found: unknown = JSON.parse(value);
-      return isMaterial(found) ? found : 'titanium';
+      try {
+        const found: unknown = JSON.parse(value);
+        return isMaterial(found) ? found : 'clear';
+      } catch {
+        return 'clear';
+      }
     },
   }
 );

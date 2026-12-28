@@ -6,7 +6,7 @@ import {
   Show,
 } from 'solid-js';
 import { finishes, type Material } from '../identity/finish';
-import { loadingFlow, markMaterial } from '../identity/material';
+import { loadingFlow, markMaterial, reflections } from '../identity/material';
 import { inkFor, type MarkState, pen, still } from '../identity/motion';
 import { animateMark } from '../identity/player';
 import { MarkSurface } from './MarkSurface';
@@ -58,7 +58,8 @@ export function RoxMark(props: MarkProps) {
   return (
     <Show
       when={
-        material() !== 'titanium' ||
+        material() !== 'clear' ||
+        (sculpted() && reflections()) ||
         props.monochrome ||
         state() !== 'idle' ||
         fraction() !== undefined

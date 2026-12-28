@@ -20,7 +20,6 @@ export function MarkSurface(props: {
     if (
       !host ||
       props.small ||
-      props.material === 'titanium' ||
       props.still ||
       !reflections()
     )
