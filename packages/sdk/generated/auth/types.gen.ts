@@ -1625,6 +1625,34 @@ export type GithubPullRequestUser = {
     login?: string | null;
 };
 
+/**
+ * The part of the owner's settings the app itself applies. Plugins and skills
+ * are applied by the servers that own them, Home by its own layouts.
+ */
+export type GlobalDefaults = {
+    /**
+     * Model, or release channel, new chats with Rox start on for people
+     * without a default of their own.
+     */
+    chatModel?: string | null;
+    /**
+     * Theme of dark mode for people who have not picked one.
+     */
+    darkTheme?: string | null;
+    /**
+     * Navigation ids left out of the menu.
+     */
+    hiddenSpaces: Array<string>;
+    /**
+     * Theme of light mode for people who have not picked one.
+     */
+    lightTheme?: string | null;
+    /**
+     * Themes the picker leaves out.
+     */
+    unavailableThemes: Array<string>;
+};
+
 export type GmailLinkStatusResponse = {
     /**
      * Whether the user must reauthenticate their Gmail link.
@@ -4929,6 +4957,30 @@ export type SetGithubPullRequestStateResponses = {
 };
 
 export type SetGithubPullRequestStateResponse2 = SetGithubPullRequestStateResponses[keyof SetGithubPullRequestStateResponses];
+
+export type GetGlobalDefaultsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/global-defaults';
+};
+
+export type GetGlobalDefaultsErrors = {
+    /**
+     * Not signed in
+     */
+    401: unknown;
+    /**
+     * The settings couldn't be read
+     */
+    500: unknown;
+};
+
+export type GetGlobalDefaultsResponses = {
+    200: GlobalDefaults;
+};
+
+export type GetGlobalDefaultsResponse = GetGlobalDefaultsResponses[keyof GetGlobalDefaultsResponses];
 
 export type ListGtmInviteLinksData = {
     body?: never;

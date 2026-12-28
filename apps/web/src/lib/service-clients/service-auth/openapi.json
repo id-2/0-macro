@@ -1972,6 +1972,31 @@
         }
       }
     },
+    "/global-defaults": {
+      "get": {
+        "tags": ["crate::api::global_defaults"],
+        "summary": "What the platform owner set for everyone.",
+        "operationId": "get_global_defaults",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GlobalDefaults"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "500": {
+            "description": "The settings couldn't be read"
+          }
+        }
+      }
+    },
     "/gtm-invite/links": {
       "get": {
         "tags": ["gtm_invite"],
@@ -12390,6 +12415,39 @@
           "login": {
             "type": ["string", "null"],
             "description": "The user's GitHub login, when known."
+          }
+        }
+      },
+      "GlobalDefaults": {
+        "type": "object",
+        "description": "The part of the owner's settings the app itself applies. Plugins and skills\nare applied by the servers that own them, Home by its own layouts.",
+        "required": ["hiddenSpaces", "unavailableThemes"],
+        "properties": {
+          "chatModel": {
+            "type": ["string", "null"],
+            "description": "Model, or release channel, new chats with Rox start on for people\nwithout a default of their own."
+          },
+          "darkTheme": {
+            "type": ["string", "null"],
+            "description": "Theme of dark mode for people who have not picked one."
+          },
+          "hiddenSpaces": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Navigation ids left out of the menu."
+          },
+          "lightTheme": {
+            "type": ["string", "null"],
+            "description": "Theme of light mode for people who have not picked one."
+          },
+          "unavailableThemes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Themes the picker leaves out."
           }
         }
       },
