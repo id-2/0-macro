@@ -21,9 +21,9 @@ import { ExternalChatEntry } from '../external-chat/external-chat-entry';
 import { providerIdentity } from '../external-chat/providers/identity';
 import { MessengerPage } from '../messenger-bots/messenger-page';
 import { ExternalPage } from './external-page';
-import { ExternalPageHeader } from './views/mobile/external-page-header';
 import { ExternalView } from './external-view';
 import { ExternalViewSkeleton } from './external-view-skeleton';
+import { ExternalPageHeader } from './views/mobile/external-page-header';
 
 function DisabledExternalRoute() {
   const navigate = useNavigate();

@@ -175,8 +175,6 @@ export default {
   keyboardShortcutsThisView: 'This view',
   keyboardShortcutsEverywhere: 'Everywhere',
   untitledConversation: 'Untitled conversation',
-  collapseNamed: 'Collapse {{name}}',
-  expandNamed: 'Expand {{name}}',
   untitledChat: 'Untitled chat',
   documentation: 'Documentation',
   continueInSplit: 'Continue editing in split',
