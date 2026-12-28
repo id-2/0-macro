@@ -11,6 +11,7 @@ import {
   $createParagraphNode,
   $createTextNode,
   $getRoot,
+  COMMAND_PRIORITY_EDITOR,
   createEditor,
   type LexicalEditor,
 } from 'lexical';
@@ -19,6 +20,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
+  moveLink: vi.fn(),
   moveThread: vi.fn(),
   pushUpdate: vi.fn(),
 }));
@@ -29,7 +31,7 @@ vi.mock('@core/util/fetchWithToken', async (importOriginal) => {
     fetchWithToken: async (url: string, init?: RequestInit) => {
       const path = new URL(url).pathname;
       try {
-        if (path.includes('/objects/')) return okAsync({ object: null });
+        if (path.includes('/objects/')) return okAsync(await mocks.moveLink());
         const thread = path.match(
           /\/messages\/document\/from\/threads\/(.+)\/move$/
         );
@@ -59,12 +61,14 @@ vi.mock('@app/features/block-md/queries/markdown-document', () => ({
   },
 }));
 
+import { hasAutomaticReloadHolds } from '@core/util/reloadForNewerBuild';
 import { queryClient } from '@queries/client';
 import {
   getMessageTimelineQueryKey,
   type MessageTimelineData,
 } from '@queries/messages/timeline';
 import { moveBlockToDocument } from './block-move';
+import { BLOCK_MOVE_COMMAND } from './block-move-command';
 
 const time = '2026-12-01T00:00:00Z';
 const threadState = (root_id: string) => ({
@@ -83,6 +87,14 @@ const root = (rootId: string, markId: string | null) => ({
       mark_id: markId,
       marked_text: `text of ${markId}`,
     },
+  },
+});
+
+const blockRoot = (rootId: string, blockId: string) => ({
+  state: {
+    root_id: rootId,
+    updated_at: time,
+    anchor: { type: 'markdown_block', block_id: blockId },
   },
 });
 
@@ -175,6 +187,7 @@ const cachedState = (id: string) => {
 beforeEach(() => {
   vi.resetAllMocks();
   queryClient.clear();
+  mocks.moveLink.mockResolvedValue({ object: null });
   mocks.pushUpdate.mockResolvedValue(true);
   mocks.moveThread.mockImplementation(async (rootId: string) =>
     threadState(rootId)
@@ -203,6 +216,57 @@ describe('moving a block with discussions', () => {
     // The old document drops it at once and the new one reads it.
     expect(cachedState('from')?.deleted_at).toBe(time);
     expect(queryClient.getQueryState(timeline('to'))?.isInvalidated).toBe(true);
+  });
+
+  it('moves a discussion on the whole block', async () => {
+    mocks.list.mockResolvedValue({
+      items: [blockRoot('mine', 'block-0'), blockRoot('other', 'block-1')],
+    });
+    cacheTimeline('from', 'mine');
+
+    const outcome = await moveFirst(documentWith('mark-a', 'mark-b'));
+
+    expect(outcome).toBe('moved');
+    expect(mocks.moveThread).toHaveBeenCalledExactlyOnceWith('mine', {
+      document_id: 'to',
+      block_id: 'block-0',
+    });
+    expect(cachedState('from')?.deleted_at).toBe(time);
+  });
+
+  it.each([
+    { accepted: true, end: 'without the block', blocks: 1 },
+    { accepted: false, end: 'with the block back', blocks: 2 },
+  ])('settles $end, after its discussions', async ({ accepted, blocks }) => {
+    mocks.list.mockResolvedValue({ items: [root('mine', 'mark-a')] });
+    mocks.pushUpdate.mockResolvedValue(accepted);
+    const editor = documentWith('mark-a', 'mark-b');
+    const seen: [string, number, number][] = [];
+    editor.registerCommand(
+      BLOCK_MOVE_COMMAND,
+      (phase) => {
+        const moved = mocks.moveThread.mock.calls.length;
+        seen.push([phase, $getRoot().getChildrenSize(), moved]);
+        return false;
+      },
+      COMMAND_PRIORITY_EDITOR
+    );
+
+    await moveFirst(editor);
+
+    expect(seen).toEqual([
+      ['started', 2, 0],
+      ['settled', blocks, 1],
+    ]);
+  });
+
+  it('leaves a discussion on a block that comes back alone', async () => {
+    mocks.list.mockResolvedValue({ items: [blockRoot('mine', 'block-0')] });
+    mocks.pushUpdate.mockResolvedValue(false);
+
+    expect(await moveFirst(documentWith('mark-a'))).toBe('failed');
+
+    expect(mocks.moveThread).not.toHaveBeenCalled();
   });
 
   it('leaves a discussion that also marks text outside the block', async () => {
@@ -254,5 +318,50 @@ describe('moving a block with discussions', () => {
 
     expect(mocks.moveThread).toHaveBeenCalledTimes(2);
     expect(cachedState('from')?.deleted_at).toBeUndefined();
+  });
+});
+
+describe('finishing a move', () => {
+  beforeEach(() => mocks.list.mockResolvedValue({ items: [] }));
+
+  const leavingAsks = () => {
+    const leave = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(leave);
+    return leave.defaultPrevented;
+  };
+
+  it.each([true, false])(
+    'keeps the page while the block is in no document (accepted: %s)',
+    async (accepted) => {
+      const during: boolean[] = [];
+      mocks.pushUpdate.mockImplementation(async () => {
+        during.push(leavingAsks(), hasAutomaticReloadHolds());
+        return accepted;
+      });
+
+      await moveFirst(documentWith('mark-a', 'mark-b'));
+
+      expect(during).toEqual([true, true]);
+      expect(leavingAsks()).toBe(false);
+      expect(hasAutomaticReloadHolds()).toBe(false);
+    }
+  );
+
+  it('repeats a permanent link update that failed once', async () => {
+    mocks.moveLink.mockRejectedValueOnce(new Error('offline'));
+
+    expect(await moveFirst(documentWith('mark-a', 'mark-b'))).toBe('moved');
+
+    expect(mocks.moveLink).toHaveBeenCalledTimes(2);
+  });
+
+  it('says a permanent link stayed after the second failure', async () => {
+    mocks.moveLink.mockRejectedValue(new Error('offline'));
+
+    expect(await moveFirst(documentWith('mark-a', 'mark-b'))).toBe(
+      'link-failed'
+    );
+
+    expect(mocks.moveLink).toHaveBeenCalledTimes(2);
   });
 });

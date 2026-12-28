@@ -38,6 +38,21 @@ use crate::{
     },
 };
 
+#[cfg(test)]
+mod test;
+
+/// Refuses a guess unless it matches. A missing code and a wrong one get the
+/// same answer: a sign-in-only request emails a code only to an address with
+/// an account, so "no code" would say the address has none.
+fn refuse_unless_matched(check: PasswordlessCodeCheck) -> Result<(), (StatusCode, &'static str)> {
+    match check {
+        PasswordlessCodeCheck::Matches => Ok(()),
+        PasswordlessCodeCheck::NoCode | PasswordlessCodeCheck::Wrong => {
+            Err((StatusCode::UNAUTHORIZED, "invalid code"))
+        }
+    }
+}
+
 #[derive(serde::Deserialize)]
 pub struct Params {
     pub code: String,
@@ -245,28 +260,24 @@ pub async fn handler(
         source: "passwordless_callback".to_owned(),
         properties: std::collections::BTreeMap::new(),
     };
-    match ctx
+    let check = ctx
         .rox_cache_client
         .check_passwordless_login_code(email.address(), &code)
         .await
-    {
-        Ok(PasswordlessCodeCheck::Matches) => {}
-        Ok(PasswordlessCodeCheck::NoCode) => {
-            owner_reporting::capture_signin(&ctx.db, attempt_event(Some("no_code".to_owned())));
-            return Err((StatusCode::UNAUTHORIZED, "no passwordless login found").into_response());
-        }
-        Ok(PasswordlessCodeCheck::Wrong) => {
-            owner_reporting::capture_signin(
-                &ctx.db,
-                attempt_event(Some("invalid_code".to_owned())),
-            );
-            return Err((StatusCode::UNAUTHORIZED, "invalid code").into_response());
-        }
-        Err(e) => {
+        .map_err(|e| {
             tracing::error!(error=?e, "unable to check passwordless login code");
-            return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
-        }
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        })?;
+    // The caller gets one answer for both; the owner's report tells them apart.
+    let refusal = match check {
+        PasswordlessCodeCheck::Matches => None,
+        PasswordlessCodeCheck::NoCode => Some("no_code"),
+        PasswordlessCodeCheck::Wrong => Some("invalid_code"),
+    };
+    if let Some(reason) = refusal {
+        owner_reporting::capture_signin(&ctx.db, attempt_event(Some(reason.to_owned())));
     }
+    refuse_unless_matched(check).map_err(IntoResponse::into_response)?;
 
     let passwordless_response = ctx
         .auth_client

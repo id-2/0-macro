@@ -213,6 +213,7 @@ async fn privacy_http_preserves_records_and_enforces_mailbox_and_role_boundaries
                 "enabled": false,
                 "mailbox_email": initial["mailbox_email"],
                 "mailbox_link_id": link,
+                "shared_link_ids": [],
             })
         )
     );
@@ -224,6 +225,7 @@ async fn privacy_http_preserves_records_and_enforces_mailbox_and_role_boundaries
                 "enabled": false,
                 "mailbox_email": null,
                 "mailbox_link_id": null,
+                "shared_link_ids": [],
             })
         )
     );
@@ -274,6 +276,7 @@ async fn privacy_http_preserves_records_and_enforces_mailbox_and_role_boundaries
             "enabled": true,
             "mailbox_email": initial["mailbox_email"],
             "mailbox_link_id": link,
+            "shared_link_ids": [link],
         })
     );
     domain_lock.rollback().await?;

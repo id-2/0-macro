@@ -3,6 +3,7 @@ use entity_access_core::ports::EntityAccessService;
 use model_error_response::ErrorResponse;
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
+    rox_authorization_inbound::NotAccountManager,
     rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::UserOrInternal,
 };
@@ -40,7 +41,7 @@ pub async fn handler<
     Auth: RoxAuthorizationService,
 >(
     State(state): State<TeamRouterState<T, Eas, Auth>>,
-    authorization: RoxAuthorizationExtractor<Auth, UserOrInternal>,
+    authorization: RoxAuthorizationExtractor<Auth, NotAccountManager<UserOrInternal>>,
     Path(TeamInvitePathParam { team_invite_id }): Path<TeamInvitePathParam>,
 ) -> Result<(), crate::axum_router::TeamHttpError<JoinTeamError>> {
     state

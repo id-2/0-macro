@@ -25,6 +25,7 @@ import {
   type ToolName,
 } from '@service-cognition/generated/tools/tool';
 import { createMemo, ErrorBoundary, type JSX, Show, Suspense } from 'solid-js';
+import { match } from 'ts-pattern';
 import { isToolActive, ToolCard } from '../../ui';
 import type { ToolCallCommon, ToolCallContext } from './shared';
 
@@ -79,10 +80,26 @@ export function RoxToolCall(props: {
   };
   const error = () => props.detail.error ?? responseError(response());
   const failure = () => props.common.status === 'failed' || error() != null;
+  const running = () => isToolActive(props.common.status);
+  // Until a delegation's arguments parse, its row still says what it is
+  // starting, the way it will once they do.
+  const streamingTitle = () => {
+    if (!running()) return undefined;
+    return match(props.common.label)
+      .with(
+        'Delegate',
+        () =>
+          extractPartialTitle(props.detail.input) ??
+          t('agentSession.startingSubagent')
+      )
+      .with('StopRun', () => t('agentSession.stoppingSubagent'))
+      .with('MessageRun', () => t('agentSession.messagingSubagent'))
+      .otherwise(() => undefined);
+  };
 
   const fallback = () => (
     <ToolCard
-      title={props.common.label}
+      title={streamingTitle() ?? props.common.label}
       subtitle={subtitle()}
       status={props.common.status}
       trailing={
@@ -102,7 +119,6 @@ export function RoxToolCall(props: {
   const canRenderFailure = () =>
     (props.common.status === 'completed' || props.common.status === 'failed') &&
     failure();
-  const running = () => isToolActive(props.common.status);
   const showsResult = () => !running() && !props.common.stopped && !failure();
 
   return (
@@ -161,10 +177,10 @@ function resultSummary(response: ToolResponse | undefined): string | undefined {
         ? data.additional_matches.length
         : 0;
     const count = data.results.length + additional;
-    return `${count} ${count === 1 ? 'result' : 'results'}`;
+    return t('agentSession.resultCount', { count });
   }
   if ('items' in data && Array.isArray(data.items)) {
-    return `${data.items.length} ${data.items.length === 1 ? 'item' : 'items'}`;
+    return t('agentSession.items', { count: data.items.length });
   }
   return undefined;
 }
@@ -177,6 +193,25 @@ function responseError(response: ToolResponse | undefined): string | undefined {
     return 'message' in data && typeof data.message === 'string'
       ? data.message || t('agentSession.toolFailed')
       : t('agentSession.toolFailed');
+  }
+  return undefined;
+}
+
+/** Pull a partial `title` out of streaming `Delegate` arguments before full schema parse succeeds. */
+function extractPartialTitle(input: unknown): string | undefined {
+  if (input && typeof input === 'object' && 'title' in input) {
+    const raw = (input as { title?: unknown }).title;
+    if (typeof raw === 'string') {
+      const cleaned = raw.replace(/\s+/g, ' ').trim();
+      if (cleaned.length > 0) return cleaned.slice(0, 48);
+    }
+  }
+  if (typeof input === 'string') {
+    const match = /"title"\s*:\s*"([^"\\]{2,48})/.exec(input);
+    if (match?.[1]) {
+      const cleaned = match[1].replace(/\s+/g, ' ').trim();
+      if (cleaned.length > 0) return cleaned;
+    }
   }
   return undefined;
 }

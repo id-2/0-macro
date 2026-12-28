@@ -26,7 +26,6 @@ use hosted_runtimes_outbound::pg::{PgComputerRepo, PgReleaseChannels};
 use hosted_runtimes_outbound::runtime_release_catalog::S3RuntimeReleaseCatalog;
 use rox_authorization_core::ports::RoxAuthorizationService;
 use rox_authorization_inbound::RoxAuthorizationState;
-use service_urls::EmailServiceUrl;
 use sqlx::PgPool;
 use team_agents_core::agent_admin::AgentAdmin;
 use team_agents_core::proxy_admin::ProxyAdmin;
@@ -44,6 +43,12 @@ use crate::browser_proxies::agent_computers;
 use crate::computers::Operator;
 use crate::config::Config;
 
+/// Internal RPC clients used by operator control-plane areas.
+pub(crate) struct RpcClients {
+    pub auth: authentication_service_rpc::client::AuthRpcClient,
+    pub email: email_service_rpc::client::EmailRpcClient,
+}
+
 /// `/internal/admin`, `/internal/release-channels*`, and
 /// `/internal/runtime-updates*` when `operator` is present.
 pub(crate) async fn router<Auth: RoxAuthorizationService, Access: EntityAccessService>(
@@ -53,6 +58,7 @@ pub(crate) async fn router<Auth: RoxAuthorizationService, Access: EntityAccessSe
     proxies: Arc<BrowserProxies>,
     access: Arc<Access>,
     authorization_state: RoxAuthorizationState<Auth>,
+    rpc: RpcClients,
 ) -> anyhow::Result<Router> {
     let catalog = S3RuntimeReleaseCatalog::from_client(
         rox_aws_config::s3_client().await,
@@ -76,19 +82,12 @@ pub(crate) async fn router<Auth: RoxAuthorizationService, Access: EntityAccessSe
                 repository: PgTeamAgentsRepo::new(pool.clone()),
                 computers: agent_computers(pool),
                 invites: AuthAgentInvites::new(&config.authentication_service_secret_key, access)?,
-                removals: AuthAgentRemovals::new(&config.authentication_service_secret_key)?,
-                mail: EmailServiceMailReader::new(
-                    &EmailServiceUrl::new()?,
-                    config.internal_api_key.clone(),
-                )
-                .map_err(|report| anyhow::anyhow!("{report}"))?,
+                removals: AuthAgentRemovals(rpc.auth),
+                mail: EmailServiceMailReader::new(rpc.email.clone()),
                 pool: proxies,
                 operations: operator.clone(),
             })
-            .with_mail(EmailServiceMail::new(
-                EmailServiceUrl::new()?.as_str(),
-                &config.internal_api_key,
-            )?)
+            .with_mail(EmailServiceMail::new(rpc.email))
             .with_images(ImageAdmin::new(
                 PgComputerRepo::new(pool.clone()),
                 SystemClock,

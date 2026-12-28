@@ -44,6 +44,8 @@ pub mod session;
 pub mod session_task;
 /// Session link, channel, and team sharing.
 pub mod sharing;
+/// Work a session's agent delegates to hidden child sessions.
+pub mod subagent_runs;
 pub mod updates;
 
 pub mod credentials;
@@ -76,6 +78,9 @@ pub mod notifications;
 
 /// Carries session list-field changes to viewers.
 pub mod session_list_realtime;
+
+/// Non-blocking per-session ordered delivery for [`ports::AgentSessionRealtime`].
+pub mod async_realtime;
 
 /// In-memory port implementations for tests.
 #[cfg(any(test, feature = "test-utils"))]

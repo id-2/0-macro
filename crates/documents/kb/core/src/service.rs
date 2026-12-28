@@ -143,20 +143,35 @@ impl<R: KbRepository, B, E, X: KbRoutineRunner> KbServiceImpl<R, B, E, X> {
 
     /// Evaluate `trigger` rules against one record, start the routines of every rule that
     /// matched it, and report whether any action changed the record.
+    ///
+    /// The caller has already saved the record, so a rule that fails is logged: failing the
+    /// request would make the caller save the record again.
     async fn evaluate_trigger(
         &self,
         user_id: &str,
         document_id: &str,
         trigger: KbSmartRuleTrigger,
-    ) -> Result<bool, KbError> {
-        let outcome = self
+    ) -> bool {
+        let outcome = match self
             .repo
             .evaluate_triggered_smart_rules(user_id, document_id, trigger)
-            .await?;
+            .await
+        {
+            Ok(outcome) => outcome,
+            Err(error) => {
+                tracing::error!(
+                    record_id = %document_id,
+                    trigger = trigger.as_str(),
+                    error = ?error,
+                    "kb smart rules failed on a saved record"
+                );
+                return false;
+            }
+        };
         for rule in &outcome.matched_rules {
             self.start_rule_routines(rule).await;
         }
-        Ok(outcome.modified)
+        outcome.modified
     }
 }
 
@@ -477,7 +492,7 @@ where
 
         if self
             .evaluate_trigger(user_id, &summary.id, KbSmartRuleTrigger::OnImport)
-            .await?
+            .await
             && let Ok(refreshed) = self.repo.get_record(user_id, &summary.id).await
         {
             summary = summary_from_detail(refreshed);
@@ -612,7 +627,7 @@ where
 
         if self
             .evaluate_trigger(user_id, &document_id, KbSmartRuleTrigger::OnTag)
-            .await?
+            .await
             && let Ok(refreshed) = self.repo.get_record(user_id, &document_id).await
         {
             tags = refreshed.tags;

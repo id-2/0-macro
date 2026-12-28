@@ -1,5 +1,5 @@
-import { setInterfaceLanguage } from '@app/lib/i18n';
 import { webcrypto } from 'node:crypto';
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import {
   cleanup,
   fireEvent,
@@ -48,6 +48,7 @@ function setup(customTrigger = false, onConnect?: () => void) {
     jobs: [],
     limits: importLimits,
     sourceBinding: { kind: 'unbound' },
+    importEnabled: true,
     nextCursor: undefined,
   });
   const [error, setError] = createSignal<Error>();
@@ -240,7 +241,7 @@ describe('Slack import dialog', () => {
         }) as HTMLButtonElement
       ).disabled
     ).toBe(true);
-    fireEvent.click(screen.getByLabelText(/I confirm this archive/));
+    fireEvent.click(screen.getByLabelText(/This export belongs to my team/));
     fireEvent.click(screen.getByLabelText('Include message history'));
     fireEvent.click(
       screen.getByRole('button', { name: 'Import selected channels (1)' })
@@ -301,7 +302,7 @@ describe('Slack import dialog', () => {
     const created = deferred<ReturnType<typeof importReceipt>>();
     view.fake.commands.create.mockReturnValue(created.promise);
     await view.choose();
-    fireEvent.click(screen.getByLabelText(/I confirm this archive/));
+    fireEvent.click(screen.getByLabelText(/This export belongs to my team/));
     expect(
       (
         screen.getByRole('button', {
@@ -374,10 +375,12 @@ describe('Slack import dialog', () => {
     expect(view.fake.archive.discover).toHaveBeenCalledOnce();
   });
 
-  it('cancels an unconfirmed review without creating or cancelling a server job', async () => {
+  it('closes an unconfirmed review without creating or cancelling a server job', async () => {
     const view = setup();
     await view.choose();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel import' }));
+    // Nothing has started yet, so there is no import to cancel.
+    expect(screen.queryByRole('button', { name: 'Cancel import' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Close$/ }));
     await waitFor(() =>
       expect(view.fake.archive.dispose).toHaveBeenCalledOnce()
     );
@@ -458,7 +461,7 @@ describe('Slack import dialog', () => {
     });
     await view.choose();
     fireEvent.click(screen.getByLabelText('Select all visible conversations'));
-    fireEvent.click(screen.getByLabelText(/I confirm this archive/));
+    fireEvent.click(screen.getByLabelText(/This export belongs to my team/));
     fireEvent.click(
       screen.getByRole('button', { name: 'Import selected channels (1)' })
     );
@@ -487,7 +490,7 @@ describe('Slack import dialog', () => {
     );
     expect(view.createArchive).not.toHaveBeenCalled();
     expect(screen.getByText('general')).toBeTruthy();
-    expect(screen.getByText(/With message history/)).toBeTruthy();
+    expect(screen.getByText(/With history ·/)).toBeTruthy();
   });
 
   it('shows actionable errors for historical cancellation and supports history pagination', async () => {
@@ -506,5 +509,21 @@ describe('Slack import dialog', () => {
     expect(view.inputs().before?.()).toBe('cursor');
     fireEvent.click(screen.getByRole('button', { name: 'Newest imports' }));
     expect(view.inputs().before?.()).toBeUndefined();
+  });
+
+  it('says up front that imports are off and offers no archive upload', async () => {
+    const view = setup(false, () => {});
+    view.setPage((page) => ({ ...page, importEnabled: false }));
+    await screen.findByText(/turned off on this server/);
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Import with history',
+        }) as HTMLButtonElement
+      ).disabled
+    ).toBe(true);
+    expect(
+      screen.getByRole('button', { name: 'Import channels without history' })
+    ).toBeTruthy();
   });
 });

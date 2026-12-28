@@ -105,7 +105,11 @@ export type AgentApps =
       scope: 'selected';
       /** The apps, in the order the agent's author picked them. */
       servers: {
-        /** Pipedream app slug, e.g. `linear`. */
+        /**
+         * The integration's id, e.g. `linear` or `google` (one grant for
+         * Drive, Docs and Sheets): a catalog app's `slug`, never one of its
+         * products.
+         */
         appSlug: string;
         /** Display name, e.g. `Linear`. */
         name: string;
@@ -438,6 +442,7 @@ export class Agent extends RoxEntity<AgentRecord> {
    * Turn a skill on or off for a personal bot, from its next reply. A program
    * may only turn one off: turning it on throws and waits for the owner.
    *
+   * @write
    * @mcp-exclude A built-in skill has no id-only reference an MCP call can pass.
    */
   async setSkill(

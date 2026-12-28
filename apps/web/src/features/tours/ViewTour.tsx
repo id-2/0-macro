@@ -48,7 +48,7 @@ export function ViewTour(props: ViewTourProps) {
  * build. Tours being on by default does not turn it on.
  */
 const isLocalTesting = () =>
-  enableInAppTours.override === true &&
+  import.meta.env.VITE_ENABLE_IN_APP_TOURS === 'true' &&
   import.meta.env.DEV &&
   ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
 

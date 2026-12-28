@@ -63,7 +63,7 @@ SUPPORT_LINK = re.compile(
     re.IGNORECASE,
 )
 WORKSPACE_LINK = re.compile(
-    r"https?://([a-z0-9-]+\.)?macro\.com/app/(?!tasks?/|agent/)[a-z-]+/[A-Za-z0-9-]+", re.IGNORECASE
+    r"https?://([a-z0-9-]+\.)?rox\.one/app/(?!tasks?/|agent/)[a-z-]+/[A-Za-z0-9-]+", re.IGNORECASE
 )
 MENTION = re.compile(r"(?<![\w`/.@])@([A-Za-z0-9][A-Za-z0-9-]*)(?![\w/.-])")
 ALLOWED_MENTIONS = frozenset({"mention", "mentions", "coderabbitai", "dependabot", "github-actions", "copilot", "claude", "cursor"})

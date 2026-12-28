@@ -6,6 +6,7 @@ use axum::{
     response::{IntoResponse, Json, Response},
 };
 use email_api_client_core::models::EmailApiError;
+use email_core::inbox_link_completion::LinkCompletionToken;
 use email_core::mailbox::initialization::InitializationError;
 use enterprise::domain::MemberAccess;
 use shared_types::response::ErrorResponse;
@@ -125,6 +126,7 @@ fn connection_error_status(error: &ConnectionError) -> StatusCode {
         | ConnectionError::InvalidAttemptProvider
         | ConnectionError::AttemptOwnerMismatch
         | ConnectionError::AttemptAuthenticationIncomplete
+        | ConnectionError::AttemptCompletionMismatch
         | ConnectionError::LoginEmailUnavailable
         | ConnectionError::Parse(_) => StatusCode::BAD_REQUEST,
         ConnectionError::ProviderError(EmailApiError::RateLimited { .. }) => {
@@ -313,6 +315,10 @@ pub struct InitParams {
     /// for the email recorded on the in_progress_user_link row instead of the JWT email.
     /// Without it, init returns or creates the account's first-party Rox link.
     link_id: Option<Uuid>,
+    /// The token the link's provider callback returned to the browser that
+    /// consented (its `token` query parameter). Required with `link_id`: anyone
+    /// can be sent a consent URL, so only the consenting browser may finish it.
+    completion_token: Option<LinkCompletionToken>,
     /// When set, a connect that collides with a mailbox already connected by another
     /// macro user promotes it to a shared inbox instead of returning a 409 conflict.
     #[serde(default)]
@@ -326,6 +332,7 @@ pub struct InitParams {
     path = "/email/init",
     params(
         ("link_id" = Option<Uuid>, Query, description = "**OPTIONAL**. The in_progress_user_link id from a /link/gmail flow."),
+        ("completion_token" = Option<String>, Query, description = "Required with `link_id`. The `token` the link's provider callback returned to the browser that consented."),
         ("force_share" = Option<bool>, Query, description = "**OPTIONAL**. Confirms promoting a mailbox already connected by another user into a shared inbox."),
     ),
     operation_id = "init_user",
@@ -391,6 +398,7 @@ pub(crate) async fn handler(
             .fusion_user_id
             .clone(),
         attempt: query.link_id,
+        completion: query.completion_token.clone(),
         force_share: query.force_share,
     };
     let outcome = ctx
@@ -429,6 +437,9 @@ impl From<ConnectionError> for InitError {
             ConnectionError::AttemptAuthenticationIncomplete => {
                 InitErrorKind::BadRequest("link has not completed authentication yet".into())
             }
+            ConnectionError::AttemptCompletionMismatch => InitErrorKind::BadRequest(
+                "the link was not completed in this browser; connect again".into(),
+            ),
             ConnectionError::LoginEmailUnavailable => {
                 InitErrorKind::BadRequest("Failed to extract email".into())
             }

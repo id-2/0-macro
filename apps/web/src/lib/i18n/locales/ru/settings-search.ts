@@ -72,4 +72,5 @@ export default {
   getTheMobileApp: 'Установить мобильное приложение',
   versionAndBuild: 'Версия и сборка',
   appUpdates: 'Обновления приложения',
+  pastAccess: 'Прошлый доступ и действия',
 };

@@ -1,4 +1,5 @@
 import { ProjectAttachment } from '@app/features/projects/project-attachment';
+import { t } from '@app/lib/i18n';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import type { EntityData } from '@entity';
 import {
@@ -105,7 +106,7 @@ export function ChannelAttachmentEntitySection(props: { channelId: string }) {
   return (
     <>
       <Show when={projectAttachments().length > 0}>
-        <AttachmentSection label="Projects">
+        <AttachmentSection label={t('channelView.projects')}>
           <div class="flex flex-wrap gap-2 p-4">
             <For each={projectAttachments()}>
               {(id) => <ProjectAttachment id={id} />}
@@ -128,9 +129,9 @@ export function ChannelAttachmentEntitySection(props: { channelId: string }) {
       <Show
         when={!attachmentsQuery.isPending && !soupPending()}
         fallback={
-          <AttachmentSection label="Documents">
+          <AttachmentSection label={t('channelView.documents')}>
             <Skeleton.List
-              label="Loading documents"
+              label={t('channelView.loadingDocuments')}
               variant="entity"
               count={4}
             />

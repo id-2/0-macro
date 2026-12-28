@@ -32,9 +32,11 @@ import { useShareModal } from '@core/component/TopBar/shareModal';
 import { UnavailableFileMenu } from '@core/component/views/shared/unavailable-file-menu';
 import type { FileDownloadController } from '@core/util/createFileDownload';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { buildEntityData } from '@entity';
 import IconShared from '@icon/share.svg';
 import Download from '@icon/system/regular/download.svg';
 import { useItemRawName } from '@queries/preview';
+import { useLiveDocumentMetadata } from '@queries/storage/document-metadata';
 import type { AccessLevel } from '@service-storage/generated/schemas/accessLevel';
 import type { DocumentMetadata } from '@service-storage/generated/schemas/documentMetadata';
 import { Show } from 'solid-js';
@@ -77,7 +79,7 @@ export function FileSplitHeader(props: {
     liveName() ??
     props.documentMetadata.documentName ??
     props.fallbackName ??
-    'Untitled';
+    t('common.untitled');
   const permissions = () => getPermissions(props.userAccessLevel);
   const canEdit = () => hasPermissions(permissions(), Permissions.CAN_EDIT);
   const targetType = () =>
@@ -96,6 +98,19 @@ export function FileSplitHeader(props: {
     owner: props.documentMetadata.owner,
   }));
 
+  // Built from the metadata, so the menu knows the folder the file is in even
+  // when Quick Access hasn't loaded it, and learns of a move.
+  const metadata = useLiveDocumentMetadata(() => props.documentMetadata);
+  const menuEntity = () =>
+    buildEntityData({
+      id: documentId(),
+      name: name(),
+      blockName: props.blockType,
+      ownerId: props.documentMetadata.owner,
+      projectId: metadata().projectId ?? undefined,
+      appearance: props.documentMetadata.appearance,
+    });
+
   const chatEntity = () => ({
     type: 'document' as const,
     id: documentId(),
@@ -111,7 +126,7 @@ export function FileSplitHeader(props: {
     },
     {
       group: 'sharing',
-      label: 'Share',
+      label: () => t('entityActions.share'),
       icon: IconShared,
       action: openShare,
       focusTarget: getShareDrawerRecipientInput,
@@ -129,7 +144,7 @@ export function FileSplitHeader(props: {
         ? [
             {
               group: 'file' as const,
-              label: 'Download',
+              label: t('entityActions.download'),
               icon: Download,
               action: () => fireAndForget(download.start(), 'file-download'),
             },
@@ -191,6 +206,7 @@ export function FileSplitHeader(props: {
           ops={ops()}
           tools={tools}
           entityKind={props.blockType}
+          entity={menuEntity()}
           permissions={permissions()}
           onDuplicate={
             props.onDuplicate
@@ -229,7 +245,7 @@ export function UnloadedFileSplitHeader(props: {
               ? (props.fileType ?? props.blockType)
               : props.blockType
           }
-          name={liveName() ?? props.fallbackName ?? 'Untitled'}
+          name={liveName() ?? props.fallbackName ?? t('common.untitled')}
           lockRename
         />
       </SplitHeaderLeft>

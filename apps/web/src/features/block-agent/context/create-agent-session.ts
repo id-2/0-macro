@@ -1,5 +1,6 @@
 import { isPersonalBotSession } from '@app/features/agents-view/core/agent-kind';
 import { t } from '@app/lib/i18n';
+import { trackDesktopPlan } from '@app/lib/tauri/desktop-activity-plans';
 import { useFlow, usePending } from '@app/observability/flow';
 import { createCompanyLogoCompletions } from '../state/company-logo-completions';
 /**
@@ -15,6 +16,7 @@ import { createCompanyLogoCompletions } from '../state/company-logo-completions'
 import {
   AgentSession,
   AgentSessionAccessDenied,
+  AgentSessionNotFound,
   type AgentSessionRecord,
   type IssueResult,
 } from '@core/agent-session/AgentSession';
@@ -25,6 +27,7 @@ import {
   retainRecentlyViewed,
 } from '@core/agent-session/recently-viewed';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { isDesktopPlatform } from '@core/util/platform';
 import type { AgentSessionRenamedEvent } from '@queries/agent-session/realtime-protocol';
 import {
   subscribeAgentSessionRenamed,
@@ -72,6 +75,8 @@ export type AgentSessionHandle = {
   loadFailed: Accessor<boolean>;
   /** The load failed because the viewer is not a participant (401/403). */
   accessDenied: Accessor<boolean>;
+  /** The load failed because the session no longer exists (404). */
+  notFound: Accessor<boolean>;
   /** Re-runs a failed load. */
   retry: () => void;
   /**
@@ -172,6 +177,11 @@ export function createAgentSession(
     };
   };
   const [metadata, setMetadata] = createSignal<SessionMetadata>();
+  if (isDesktopPlatform()) {
+    trackDesktopPlan(options.userId, sessionId, () =>
+      metadata()?.turn === 'running' ? list.at(-1) : undefined
+    );
+  }
 
   // A whole new view of the conversation: what a load reports, and what every
   // rebase reports while something is speculated.
@@ -409,8 +419,8 @@ export function createAgentSession(
 
   /**
    * The row of a session held open since an earlier view, read again. A
-   * refusal ends the reopen as a denied load would have; a newer rename or
-   * update wins over this read.
+   * refusal or a session that is gone ends the reopen as that load would
+   * have; a newer rename or update wins over this read.
    */
   async function revalidateRow(session: AgentSession): Promise<void> {
     const run = ++updateRefresh;
@@ -421,6 +431,10 @@ export function createAgentSession(
       if (row.error === 'denied') {
         forgetRecentlyViewed(session.id);
         setSettleFailure(new AgentSessionAccessDenied(session.id));
+      }
+      if (row.error === 'missing') {
+        forgetRecentlyViewed(session.id);
+        setSettleFailure(new AgentSessionNotFound(session.id));
       }
       return;
     }
@@ -452,6 +466,7 @@ export function createAgentSession(
     messages: () => list,
     loadFailed: () => failure() !== undefined,
     accessDenied: () => failure() instanceof AgentSessionAccessDenied,
+    notFound: () => failure() instanceof AgentSessionNotFound,
     retry: () => fireAndForget(refetch(), 'agent-session'),
     issue: (action) => {
       const current = live();

@@ -7,7 +7,8 @@
 
 import { interfaceLanguage } from '@app/lib/i18n';
 import type { InputAttachmentData } from '@channel/Input/types';
-import { type Accessor, createSignal, Show } from 'solid-js';
+import { type Accessor, createMemo, createSignal, Show } from 'solid-js';
+import { matchRequest } from './core/request-routing';
 import {
   RequestOptionChips,
   RequestOptionsPanel,
@@ -35,6 +36,8 @@ export function createComposerRequestOptions(config: {
   const draft = createRequestOptionsDraft(config.key);
   const [open, setOpen] = createSignal(false);
 
+  const matches = createMemo(() => matchRequest(config.draft()));
+
   /** What Send delivers for a prompt; the preview shows the same result. */
   const compile = (prompt: string, attachments: InputAttachmentData[]) =>
     compileRequestOptions(draft.options(), {
@@ -58,6 +61,7 @@ export function createComposerRequestOptions(config: {
     trigger: () => (
       <RequestOptionsTrigger
         open={open()}
+        suggested={matches().length > 0}
         active={hasRequestOptions(draft.options())}
         disabled={config.disabled()}
         onToggle={() => setOpen((shown) => !shown)}
@@ -75,6 +79,9 @@ export function createComposerRequestOptions(config: {
         }
       >
         <RequestOptionsPanel
+          matches={matches()}
+          draft={config.draft()}
+          scope={config.key()}
           options={draft.options()}
           onChange={draft.update}
           request={compile(config.draft().trim(), config.attachments())}

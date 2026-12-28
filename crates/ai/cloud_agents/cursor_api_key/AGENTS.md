@@ -7,7 +7,7 @@ encryption through `rox_kms` (`src/cipher.rs`: `DirectCipher` under purpose
 
 ## Checks
 
-- `cargo test -p cursor_api_key`
+- `just rust-test -p cursor_api_key`
 
 ## Gotchas
 

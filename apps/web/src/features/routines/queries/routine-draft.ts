@@ -1,4 +1,5 @@
 import { t } from '@app/lib/i18n';
+import { appsByIntegration } from '@core/connectors/integration-id';
 import {
   buildCron,
   deriveRoutineName,
@@ -44,7 +45,7 @@ import { getCronTrigger } from './triggers';
 
 /** The apps a program requires, stored beside its steps. */
 function programApps(task: RoutineTask): ScheduleDraft['apps'] {
-  return 'steps' in task ? (task.mcp_servers ?? []) : [];
+  return 'steps' in task ? appsByIntegration(task.mcp_servers ?? []) : [];
 }
 
 /** The sub-routines a program defines, kept as stored. */

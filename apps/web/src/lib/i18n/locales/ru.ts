@@ -15,13 +15,17 @@ import agentNavigation from './ru/agent-navigation';
 import agentNotificationSettings from './ru/agent-notification-settings';
 import agentObjectAccess from './ru/agent-object-access';
 import agentOrigin from './ru/agent-origin';
+import agentPermissions from './ru/agent-permissions';
+import agentPermissionsChat from './ru/agent-permissions-chat';
 import agentRequests from './ru/agent-requests';
 import agentScreen from './ru/agent-screen';
 import agentSession from './ru/agent-session';
+import agentSessionLoad from './ru/agent-session-load';
 import agentSetup from './ru/agent-setup';
 import agentToolWording from './ru/agent-tool-wording';
 import agentUi from './ru/agent-ui';
 import agentWork from './ru/agent-work';
+import agentsView from './ru/agents-view';
 import aiStudio from './ru/ai-studio';
 import aiToolRows from './ru/ai-tool-rows';
 import aiUsage from './ru/ai-usage';
@@ -44,6 +48,7 @@ import channelLabels from './ru/channel-labels';
 import channelNotificationStacks from './ru/channel-notification-stacks';
 import channelSections from './ru/channel-sections';
 import channelUi from './ru/channel-ui';
+import channelView from './ru/channel-view';
 import channelsUi from './ru/channels-ui';
 import codexConnection from './ru/codex-connection';
 import commandMenu from './ru/command-menu';
@@ -174,6 +179,7 @@ export default {
   agentUi,
   aiStudio,
   channelUi,
+  channelView,
   routinesUi,
   routineCatalog,
   connectorImport,
@@ -196,11 +202,15 @@ export default {
   agentNavigation,
   agentNotificationSettings,
   agentRequests,
+  agentSessionLoad,
+  agentsView,
   agentScreen,
   agentSession,
   agentToolWording,
   agentInteractions,
   agentChip,
+  agentPermissions,
+  agentPermissionsChat,
   agentOrigin,
   agentSetup,
   agentWork,

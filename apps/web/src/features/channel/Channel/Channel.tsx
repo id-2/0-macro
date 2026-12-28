@@ -40,7 +40,6 @@ import { useMessageBotMentionUsers } from '@channel/use-channel-bot-mention-user
 import { useChannelParticipants } from '@channel/use-channel-participants';
 import { channelMentionPeople } from '@channel/use-message-participants';
 import { FloatRegionOrInline } from '@components/app/mobile/float-regions/FloatRegion';
-import { FloatRegions } from '@components/app/mobile/float-regions/float-region-state';
 import { SwipableRowProvider } from '@components/app/mobile/SwipableRow';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import { useSplitPanel } from '@components/app/split-layout/layoutUtils';
@@ -99,7 +98,6 @@ import {
 } from '@rox-one/lexical-core';
 import { Telemetry } from '@rox-one/observability';
 import { ChannelTypeEnum } from '@service-storage/client';
-import { Skeleton } from '@ui';
 import { tourTarget } from '@ui/components/Tour';
 import { cn } from '@ui/utils/classname';
 import {
@@ -142,7 +140,7 @@ import { CHANNEL_TOUR } from '../tour';
 import { isUnifiedInputMode } from '../unified-input-mode';
 import { ActiveCallMessage } from './ActiveCallMessage';
 import { ChannelDropZone } from './ChannelDropZone';
-import { ChannelLoading } from './ChannelLoading';
+import { ChannelComposerSkeleton, ChannelLoading } from './ChannelLoading';
 import { ChannelFindField } from './channel-find-field';
 import { createChannelDragState } from './create-channel-drag-state';
 import { createChannelFindBar } from './create-channel-find-bar';
@@ -163,6 +161,7 @@ import { DirectMessageEmptyState } from './DirectMessageEmptyState';
 import { buildChannelMessageListMeta } from './message-list-meta';
 import { replyTargetStorage } from './reply-target-storage';
 import { ScrollToBottomOverlay } from './ScrollToBottomOverlay';
+import { channelScrollInsets } from './scroll-insets';
 import {
   ThreadList,
   type ThreadListNavigation,
@@ -249,23 +248,20 @@ function channelReplyTargetStorage(
 export function Channel(props: ChannelProps) {
   // Read once: a channel doesn't change between being a panel and not.
   const callPanel = props.callPanel;
+  const composerClass = callPanel
+    ? 'px-(--message-padding-x) touch:px-(--message-padding-x)'
+    : undefined;
   // The panel has one composer however wide it is, always bound to a thread.
   const usesUnifiedInput = () => !!callPanel || isUnifiedInputMode();
   const userId = useUserId();
   const splitPanel = useSplitPanel();
   const channelCall = useStartChannelCall(() => props.channelId);
 
-  // Full-frame mobile/tablet: the thread list spans the whole screen and messages
-  // scroll behind the floating header islands (top) and the floating
-  // input + dock (bottom). contentOffsetTop already includes the safe area.
   const threadListScrollInsets = () =>
-    isTouchDevice()
-      ? {
-          start: splitPanel?.contentOffsetTop() ?? 0,
-          // '4' here is a magic offset so that the ThreadRail correctly hits the the curved edge of the floating input. Not idea, but low impact and it works.
-          end: FloatRegions.hostHeight() - 4,
-        }
-      : { start: 0, end: 0 };
+    channelScrollInsets({
+      topInset: () => splitPanel?.contentOffsetTop() ?? 0,
+      inCallPanel: Boolean(callPanel),
+    });
 
   const sendMessageMutation = useSendMessageMutation();
   const patchMessageMutation = usePatchMessageMutation();
@@ -352,8 +348,8 @@ export function Channel(props: ChannelProps) {
         if (loadAroundMessageId === restoreAroundMessageId) {
           setRestoreLost(true);
         } else {
-          toast.alert('Message no longer available', {
-            subtext: 'Showing the latest messages instead.',
+          toast.alert(t('channelView.messageUnavailable'), {
+            subtext: t('channelView.showingLatest'),
           });
         }
         clearStaleRestoredChannelData(props.channelId);
@@ -1010,7 +1006,7 @@ export function Channel(props: ChannelProps) {
     >
       <EntityLoadGate
         result={messagesLoadResult}
-        loadingFallback={<ChannelLoading />}
+        loadingFallback={<ChannelLoading composerClass={composerClass} />}
         loadErrorTitle="Unable to load this channel"
         onRetry={() => fireAndForget(messagesQuery.refetch(), 'channel')}
         unauthorized={
@@ -1022,7 +1018,7 @@ export function Channel(props: ChannelProps) {
           />
         }
       >
-        <Suspense fallback={<ChannelLoading />}>
+        <Suspense fallback={<ChannelLoading composerClass={composerClass} />}>
           <deleteConfirmation.ConfirmationDialog />
           <StaticMarkdownContext host="channel">
             <SearchHighlightTermsProvider
@@ -1400,6 +1396,7 @@ export function Channel(props: ChannelProps) {
                                 <ScrollToBottomOverlay
                                   scrollState={threadListScrollState}
                                   onScrollToBottom={goToLatest}
+                                  bottomInset={threadListScrollInsets().end}
                                 />
                               </Show>
                             </Show>
@@ -1409,11 +1406,7 @@ export function Channel(props: ChannelProps) {
                     </div>
                     <Suspense
                       fallback={
-                        <div class="px-3 pb-3">
-                          <Skeleton.Root label="Loading composer">
-                            <Skeleton.Box radius="xl" class="h-24 w-full" />
-                          </Skeleton.Root>
-                        </div>
+                        <ChannelComposerSkeleton class={composerClass} />
                       }
                     >
                       <Dynamic
@@ -1448,11 +1441,7 @@ export function Channel(props: ChannelProps) {
                           </Show>
                         </Show>
                         <ChannelInputContainer
-                          class={
-                            callPanel
-                              ? 'px-(--message-padding-x) touch:px-(--message-padding-x)'
-                              : undefined
-                          }
+                          class={composerClass}
                           ref={(el) => {
                             attachInputRef(el);
                             composerTarget(el);

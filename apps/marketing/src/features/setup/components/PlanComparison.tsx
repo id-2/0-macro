@@ -34,11 +34,10 @@ export function PlanComparison(props: {
         Join your workspace as a Guest for free, with no credit card needed.
         Connect {freeValue('emailAccounts').toLowerCase()} email accounts, use{' '}
         {freeValue('models')}, and keep up to {freeValue('storage')} of files.
-        Emails you send include a “Sent with Rox” footer.
       </p>
       <p class="mt-5">
-        Pro removes the email watermark and account limit, unlocks every AI
-        model, and gives you more storage and team features.
+        Pro removes the account limit, unlocks every AI model, and gives you
+        more storage and team features.
       </p>
 
       <div class="mt-10">

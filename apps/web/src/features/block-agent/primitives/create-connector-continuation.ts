@@ -42,11 +42,11 @@ export function createConnectorContinuation(deps: {
         return;
       }
       await deps.resume(app);
-    } catch {
+    } catch (error) {
       if (!disposed)
         deps.notify(
           connectFailureMessage(
-            appConnectorKey(app.appSlug),
+            { error, key: appConnectorKey(app.appSlug), name: app.name },
             t('agentSession.connectorFailed', { app: app.name })
           )
         );

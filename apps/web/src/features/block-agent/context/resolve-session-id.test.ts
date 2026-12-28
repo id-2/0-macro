@@ -26,6 +26,17 @@ const takeWarm = vi.hoisted(() =>
   vi.fn<() => { id?: string; claim: WarmClaim }>()
 );
 const replenishWarm = vi.hoisted(() => vi.fn<(userId: string) => void>());
+vi.mock('@core/constant/featureFlags', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@core/constant/featureFlags')>();
+  return {
+    ...actual,
+    // The first prompt rides on the create (enable-first-prompt-on-create on).
+    isFeatureEnabled: (flag: Parameters<typeof actual.isFeatureEnabled>[0]) =>
+      flag === actual.enableFirstPromptOnCreate ||
+      actual.isFeatureEnabled(flag),
+  };
+});
 vi.mock('@queries/agent-session/warm', () => ({
   takeWarmAgentSession: takeWarm,
   replenishWarmAgentSession: replenishWarm,
@@ -86,11 +97,16 @@ vi.mock('@core/agent-session/AgentSession', () => ({
       let requestId: string | undefined;
       let outcome: { kind: string; message?: string } = { kind: 'pending' };
       let listener: (() => void) | undefined;
+      let requestedModel: string | undefined;
+      // The runtime reports a model once it has accepted the change to it.
+      const accept = () => {
+        outcome = { kind: 'accepted' };
+        create.confirmedModel = requestedModel ?? create.confirmedModel;
+      };
       create.notify = () => listener?.();
       create.confirm = (error) => {
-        outcome = error
-          ? { kind: 'rejected', message: error }
-          : { kind: 'accepted' };
+        if (error) outcome = { kind: 'rejected', message: error };
+        else accept();
         listener?.();
       };
       return {
@@ -101,7 +117,10 @@ vi.mock('@core/agent-session/AgentSession', () => ({
           const result = await create.control(id, action);
           if (!result.isErr()) {
             requestId = result.value.actionId;
-            outcome = { kind: create.autoConfirm ? 'accepted' : 'pending' };
+            requestedModel =
+              action.type === 'setModel' ? action.model : undefined;
+            outcome = { kind: 'pending' };
+            if (create.autoConfirm) accept();
           }
           return result;
         },
@@ -283,6 +302,7 @@ describe('an id whose create is in flight', () => {
   // A model chosen before the session exists is sent at creation, which starts
   // the runtime on it, so the first prompt goes out without a model change.
   it('creates the session on the chosen model', async () => {
+    create.confirmedModel = 'model-2';
     create.control.mockResolvedValue({
       isErr: () => false,
       value: { actionId: 'action-1', status: 'accepted' },
@@ -318,6 +338,7 @@ describe('an id whose create is in flight', () => {
   // Context a surface supplies for the agent rides on the session as its
   // instructions, so the composer and the sent bubble hold only the user's text.
   it('creates the session with hidden instructions and its model, leaving the draft visible', async () => {
+    create.confirmedModel = 'model-2';
     create.control.mockResolvedValue({
       isErr: () => false,
       value: { actionId: 'action-1', status: 'accepted' },

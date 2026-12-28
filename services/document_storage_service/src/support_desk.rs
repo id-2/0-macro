@@ -16,7 +16,7 @@ use support_desk_inbound::axum_router::SupportRouterState;
 use support_desk_outbound::{pg_support_repo::PgSupportRepo, presence::LastOnlinePresence};
 use tokio_util::sync::CancellationToken;
 
-/// How often new workspaces are given their support channel.
+/// How often newcomers are given their support channel.
 const PROVISION_INTERVAL: Duration = Duration::from_secs(60);
 
 pub(crate) type SupportPresence = LastOnlinePresence<RedisLastOnlineRepo>;
@@ -67,7 +67,7 @@ pub(crate) fn creates_channels(config: &Config) -> bool {
     config.support_channels_enabled.value() == Some("true")
 }
 
-/// Keep giving workspaces their support channel until shutdown.
+/// Keep giving workspaces, and people without one, their channel until shutdown.
 pub(crate) async fn provision_channels(desk: DssSupportDesk, cancellation: CancellationToken) {
     let mut interval = tokio::time::interval(PROVISION_INTERVAL);
     interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);

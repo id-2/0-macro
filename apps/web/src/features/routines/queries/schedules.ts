@@ -601,6 +601,17 @@ export function useConfirmSponsorshipMutation(
           );
           await invalidateSchedules();
         },
+        // Refused when the routine changed after the page showed its terms:
+        // show the current ones to agree to.
+        onError: (_error, { scheduleId }) => {
+          fireAndForget(
+            queryClient.invalidateQueries({
+              queryKey: scheduledActionKeys.sponsorship({ scheduleId })
+                .queryKey,
+            }),
+            'routines'
+          );
+        },
       },
       callbacks
     ),

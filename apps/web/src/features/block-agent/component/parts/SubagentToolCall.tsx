@@ -105,14 +105,22 @@ export function SubagentToolCall(props: {
       .filter(Boolean)
       .join(' · ') || undefined;
   // Delegated work can run for minutes, so the row always says where it is.
+  // A background subagent's call completes at once; with no report back yet
+  // it is not done, only started.
+  const settledTrailing = () => {
+    const result = props.detail.result;
+    if (result) return resultSummary(result) || t('agentSession.done');
+    return props.detail.background
+      ? t('agentSession.inBackground')
+      : t('agentSession.done');
+  };
   const trailing = () =>
     props.common.trailing ??
     (props.detail.result?.error != null
       ? undefined
       : working()
         ? t('agentSession.running')
-        : (props.detail.result && resultSummary(props.detail.result)) ||
-          t('agentSession.done'));
+        : settledTrailing());
   const hasBody = () =>
     props.detail.prompt != null ||
     props.detail.children.length > 0 ||

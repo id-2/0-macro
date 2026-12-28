@@ -13,21 +13,19 @@
 }
 
 .downloads-app-icon {
-  display: grid;
-  place-items: center;
+  display: block;
   width: 88px;
   height: 88px;
   margin-bottom: 32px;
-  border: 1px solid #ffffff1c;
-  border-radius: 22px;
-  background: linear-gradient(145deg, #292929, #111);
-  box-shadow: inset 0 1px 1px #ffffff12;
+  border-radius: 21.5%;
+  background: #eaf5fe;
+  box-shadow: 0 3px 8px rgb(23 47 67 / 16%);
 }
 
 .downloads-app-icon img {
+  display: block;
   width: 100%;
   height: 100%;
-  border-radius: inherit;
 }
 
 .downloads-header h1 {
@@ -192,11 +190,6 @@
     width: 76px;
     height: 76px;
     margin-bottom: 28px;
-    border-radius: 19px;
-  }
-  .downloads-app-icon svg {
-    width: 38px;
-    height: 38px;
   }
 }
 

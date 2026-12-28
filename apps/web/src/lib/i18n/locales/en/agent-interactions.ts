@@ -23,8 +23,6 @@ export default {
   skip: 'Skip',
   oldBooking:
     'Booking links are now confirmed in conversation. Dismiss this older request and ask the agent to summarize the details.',
-  noLongerWaiting: 'The agent is no longer waiting on that request',
-  notSent: "Couldn't send your answer",
   waitingEditor: 'Waiting for an editor to answer.',
   cannotAnswer: 'This client cannot answer a {{type}} field',
   required: 'Required',
