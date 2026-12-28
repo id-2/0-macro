@@ -10,7 +10,8 @@ export default {
   loading: 'Loading the bot',
   loadFailed: "Couldn't load this bot.",
   missing: 'This bot is not here',
-  missingDescription: 'It was deleted, or it is not one of your bots.',
+  missingDescription:
+    'It was deleted, isn’t yours, or is an agent without this page: its settings are in Settings, under Agents.',
   partLoadFailed: "Couldn't load this.",
   saveFailed: "Couldn't save. Try again.",
   save: 'Save',

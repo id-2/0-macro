@@ -37,6 +37,7 @@ fn message_with_thread(reply_count: i64, preview: Vec<Message>) -> MessageListIt
         resolved: false,
         deleted_at: None,
         anchor: None,
+        detached_text: None,
     };
     MessageListItem {
         message,

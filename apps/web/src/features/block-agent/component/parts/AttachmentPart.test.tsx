@@ -6,11 +6,15 @@
  * that opens the file.
  */
 
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { staticFileIdEndpoint } from '@core/constant/servers';
 import type { MessagePart } from '@service-agent-fold/generated/types';
 import { fireEvent, render } from '@solidjs/testing-library';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { AttachmentPart, attachmentMedium } from './AttachmentPart';
+
+// These assert the English copy.
+beforeAll(() => setInterfaceLanguage('en'));
 
 vi.mock('@channel/Media/MediaImage', () => ({
   MediaImage: {
