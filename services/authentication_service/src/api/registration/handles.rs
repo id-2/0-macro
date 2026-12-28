@@ -42,7 +42,7 @@ pub struct ReserveHandleResponse {
     pub handle: String,
     /// First-party mailbox address (`<handle>@rox.one`).
     pub address: String,
-    /// Public profile URL (`https://rox.one/<handle>`).
+    /// Public profile URL (`https://rox.one/@<handle>`).
     pub profile_url: String,
     /// Reservation id tied to the registration attempt.
     pub reservation_id: Uuid,
@@ -194,7 +194,7 @@ pub async fn handler(
 
     throttle_reservation(&ctx, &headers, &cookies).await?;
 
-    let handle = MailboxHandle::parse_normalized(&request.handle).map_err(|_| {
+    let handle = MailboxHandle::parse_claim(&request.handle).map_err(|_| {
         handle_error_response(
             StatusCode::BAD_REQUEST,
             "handle_invalid_or_reserved",

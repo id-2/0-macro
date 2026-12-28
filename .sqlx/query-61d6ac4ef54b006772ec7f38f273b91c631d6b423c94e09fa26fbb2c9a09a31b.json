@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT u.id\n        FROM rox_user u\n        LEFT JOIN handles h ON h.normalized = $2\n        WHERE u.id = $1 AND (\n            (h.normalized IS NULL AND u.mailbox_handle_claimed_at IS NOT NULL\n             AND lower(u.username) = $2)\n            OR (h.state = 'active' AND h.owner_kind = 'account' AND EXISTS (\n                SELECT 1 FROM account_user_links l\n                WHERE l.account_id = h.account_id AND l.rox_user_id = u.id\n            ))\n        )\n        FOR UPDATE OF u\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "61d6ac4ef54b006772ec7f38f273b91c631d6b423c94e09fa26fbb2c9a09a31b"
+}

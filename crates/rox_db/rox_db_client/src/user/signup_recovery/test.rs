@@ -605,3 +605,35 @@ async fn orphan_cleanup_lock_serializes_concurrent_callers_and_releases_on_drop(
         .expect("lock available after drop detaches the session");
     fourth.release().await;
 }
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn rekey_cannot_introduce_a_protected_handle(pool: PgPool) {
+    let email = "retry-protected@example.org";
+    let old_id = Uuid::now_v7();
+    let new_id = Uuid::now_v7();
+    let profile = create_user(
+        &pool,
+        &old_id.to_string(),
+        email,
+        email,
+        false,
+        "cus_retry_protected",
+        None,
+        None,
+        HashSet::new(),
+        false,
+    )
+    .await
+    .unwrap();
+    assert!(
+        rekey_unconfirmed_signup(
+            &pool, &old_id, &new_id, " STATS ", email, &profile, true, false,
+        )
+        .await
+        .unwrap()
+    );
+    let user = crate::rox_user::get_rox_user(&pool, &new_id.to_string())
+        .await
+        .unwrap();
+    assert_eq!(user.username, email);
+}

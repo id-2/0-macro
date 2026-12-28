@@ -253,13 +253,13 @@ pub async fn rekey_unconfirmed_signup(
         r#"
         UPDATE rox_user
         SET id = $2,
-            username = $3
+            username = CASE WHEN mailbox_handle_claimed_at IS NULL THEN $3 ELSE username END
         WHERE id = $1
           AND NOT signup_confirmed
         "#,
         old_rox_user_id,
         new_rox_user_id,
-        username,
+        crate::rox_user::signup_username(username, email),
     )
     .execute(&mut *transaction)
     .await?;

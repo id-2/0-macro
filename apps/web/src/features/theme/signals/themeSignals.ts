@@ -77,7 +77,7 @@ setUserThemes(
 );
 
 export const [currentThemeId, setCurrentThemeId] = makePersisted(
-  createSignal<string>(DEFAULT_DARK_THEME),
+  createSignal<string>(DEFAULT_LIGHT_THEME),
   { name: 'macro-selected-theme' }
 );
 
@@ -95,7 +95,7 @@ export const [themeColorTokens, setThemeColorTokens] =
 
 /** Intrinsic mode of the currently rendered theme. */
 export const [liveThemeMode, setLiveThemeMode] = createSignal<'light' | 'dark'>(
-  'dark'
+  'light'
 );
 
 /** Shared concrete colors for integrations which cannot inherit CSS tokens. */
@@ -104,9 +104,8 @@ export const resolvedThemeColors = createRoot(() =>
 );
 
 /** Icons outside the app follow committed colors, not transient previews. */
-export const [committedThemeAccent, setCommittedThemeAccent] = createSignal(
-  'oklch(0.7 0.12 250deg)'
-);
+export const [committedThemeAccent, setCommittedThemeAccent] =
+  createSignal('#216B9C');
 
 // Per-mode theme preferences, persisted to localStorage. The active one is
 // applied by systemThemeEffect / resolveActiveThemeId (themeUtils.ts): the light
@@ -152,31 +151,10 @@ export const darkModeTheme = () =>
  *  live — see resolveActiveThemeId / systemThemeEffect in themeUtils. */
 export type ThemeMode = 'light' | 'dark' | 'system';
 
-/** Fallback for the initial themeMode, migrating the pre-"Active theme" setting
- *  (`macro-theme-should-match-system`) so returning users keep their appearance:
- *  auto-detect on → 'system'; auto-detect off (a pinned theme) → the fixed
- *  light/dark mode matching the previously-selected theme. Only used until the
- *  new `macro-theme-mode` key is written. */
-function initialThemeMode(): ThemeMode {
-  if (typeof localStorage === 'undefined') {
-    return 'system';
-  }
-  const legacy = localStorage.getItem('macro-theme-should-match-system');
-  // New/already-migrated users, and anyone who had auto-detect on: follow the OS.
-  if (legacy !== 'false') {
-    return 'system';
-  }
-  // Auto-detect was off: pin to the mode matching the previously-selected theme
-  // based on the explicit mode stored by V3.
-  const pinned = themes().find((theme) => theme.id === currentThemeId());
-  if (!pinned) {
-    return 'system';
-  }
-  return pinned.mode;
-}
-
+// index.html migrates legacy settings once, before either first paint or hydration.
+// Explicit choices after migration continue to use the existing storage contract.
 export const [themeMode, setThemeMode] = makePersisted(
-  createSignal<ThemeMode>(initialThemeMode()),
+  createSignal<ThemeMode>('light'),
   { name: 'macro-theme-mode' }
 );
 

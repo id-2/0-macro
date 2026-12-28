@@ -1,7 +1,7 @@
 //! Unified handle registry for accounts and Teams (RX-03).
 //!
 //! Enforces one global case-insensitive namespace shared across personal
-//! `@rox.one` handles, public `rox.one/<handle>` profiles, and `Team` handles,
+//! `@rox.one` handles, public `rox.one/@<handle>` profiles, and `Team` handles,
 //! with 15-minute registration reservations, permanent retirement of used
 //! handles, and no silent suffixing on conflicts.
 
@@ -11,6 +11,37 @@ use chrono::{DateTime, Duration, Utc};
 use rox_user_id::handle::MailboxHandle;
 use sqlx::{PgConnection, PgPool, Row};
 use uuid::Uuid;
+
+/// Check ownership before writing a legacy claim marker or issuing a new mailbox.
+/// An existing registry row wins over the legacy marker. Hold the user row until
+/// the caller finishes, so a concurrent re-key cannot transfer that evidence.
+pub async fn owns_protected_handle_in_tx(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    handle: &MailboxHandle,
+) -> Result<bool, sqlx::Error> {
+    Ok(sqlx::query_scalar!(
+        r#"
+        SELECT u.id
+        FROM rox_user u
+        LEFT JOIN handles h ON h.normalized = $2
+        WHERE u.id = $1 AND (
+            (h.normalized IS NULL AND u.mailbox_handle_claimed_at IS NOT NULL
+             AND lower(u.username) = $2)
+            OR (h.state = 'active' AND h.owner_kind = 'account' AND EXISTS (
+                SELECT 1 FROM account_user_links l
+                WHERE l.account_id = h.account_id AND l.rox_user_id = u.id
+            ))
+        )
+        FOR UPDATE OF u
+        "#,
+        user_id,
+        handle.as_str(),
+    )
+    .fetch_optional(conn)
+    .await?
+    .is_some())
+}
 
 /// Default registration reservation TTL: 15 minutes.
 pub const DEFAULT_RESERVATION_TTL_SECS: i64 = 15 * 60;
@@ -208,7 +239,7 @@ pub async fn reserve_handle(
     reservation_id: Uuid,
     ttl: Duration,
 ) -> Result<HandleReservation, HandleError> {
-    let handle = MailboxHandle::parse_normalized(normalized_handle)
+    let handle = MailboxHandle::parse_claim(normalized_handle)
         .map_err(|_| HandleError::InvalidOrReserved)?;
     let ttl_secs = ttl.num_seconds().max(1) as f64;
 
@@ -308,7 +339,7 @@ pub async fn extend_reservation(
     reservation_id: Uuid,
     ttl: Duration,
 ) -> Result<HandleReservation, HandleError> {
-    let handle = MailboxHandle::parse_normalized(normalized_handle)
+    let handle = MailboxHandle::parse_claim(normalized_handle)
         .map_err(|_| HandleError::InvalidOrReserved)?;
     let ttl_secs = ttl.num_seconds().max(1) as f64;
 
@@ -377,28 +408,53 @@ pub async fn claim_handle_for_account_in_tx(
         return Err(HandleError::HandleChangeDisabled);
     }
 
-    let legacy_conflict = sqlx::query_scalar::<_, bool>(
-        r#"
-        SELECT EXISTS(
-            SELECT 1
-            FROM rox_user mu
-            WHERE lower(mu.username) = $1
-              AND NOT EXISTS (
-                  SELECT 1
-                  FROM account_user_links l
-                  WHERE l.rox_user_id = mu.id
-                    AND l.account_id = $2
-              )
+    // Reconcile an already claimed legacy mailbox only for its linked account.
+    // This indexed lookup keeps SSO recovery separate from normal admission.
+    if handle.reserved_for_claim() {
+        let owns_legacy_mailbox = sqlx::query_scalar::<_, bool>(
+            r#"
+            SELECT EXISTS(
+                SELECT 1
+                FROM account_user_links l
+                JOIN rox_user mu ON mu.id = l.rox_user_id
+                WHERE l.account_id = $2
+                  AND lower(mu.username) = $1
+                  AND mu.mailbox_handle_claimed_at IS NOT NULL
+            )
+            "#,
         )
-        "#,
-    )
-    .bind(handle.as_str())
-    .bind(account_id)
-    .fetch_one(&mut *conn)
-    .await?;
+        .bind(handle.as_str())
+        .bind(account_id)
+        .fetch_one(&mut *conn)
+        .await?;
 
-    if legacy_conflict {
-        return Err(HandleError::AlreadyTaken);
+        if !owns_legacy_mailbox {
+            return Err(HandleError::InvalidOrReserved);
+        }
+    } else {
+        let legacy_conflict = sqlx::query_scalar::<_, bool>(
+            r#"
+            SELECT EXISTS(
+                SELECT 1
+                FROM rox_user mu
+                WHERE lower(mu.username) = $1
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM account_user_links l
+                      WHERE l.rox_user_id = mu.id
+                        AND l.account_id = $2
+                  )
+            )
+            "#,
+        )
+        .bind(handle.as_str())
+        .bind(account_id)
+        .fetch_one(&mut *conn)
+        .await?;
+
+        if legacy_conflict {
+            return Err(HandleError::AlreadyTaken);
+        }
     }
 
     if let Some(reservation_id) = reservation_id_opt {
@@ -538,6 +594,10 @@ pub async fn claim_handle_for_team_in_tx(
             return Ok(existing);
         }
         return Err(HandleError::HandleChangeDisabled);
+    }
+
+    if handle.reserved_for_claim() {
+        return Err(HandleError::InvalidOrReserved);
     }
 
     let legacy_taken = sqlx::query_scalar::<_, bool>(
@@ -691,8 +751,8 @@ impl HandleRegistryEngine {
         ttl: Duration,
         now: DateTime<Utc>,
     ) -> Result<HandleReservation, HandleError> {
-        let handle = MailboxHandle::parse_normalized(raw_handle)
-            .map_err(|_| HandleError::InvalidOrReserved)?;
+        let handle =
+            MailboxHandle::parse_claim(raw_handle).map_err(|_| HandleError::InvalidOrReserved)?;
         let normalized = handle.into_string();
         let ttl = Duration::seconds(ttl.num_seconds().max(1));
         let expires_at = now + ttl;
@@ -756,8 +816,8 @@ impl HandleRegistryEngine {
         ttl: Duration,
         now: DateTime<Utc>,
     ) -> Result<HandleReservation, HandleError> {
-        let handle = MailboxHandle::parse_normalized(raw_handle)
-            .map_err(|_| HandleError::InvalidOrReserved)?;
+        let handle =
+            MailboxHandle::parse_claim(raw_handle).map_err(|_| HandleError::InvalidOrReserved)?;
         let normalized = handle.into_string();
         let ttl = Duration::seconds(ttl.num_seconds().max(1));
 
@@ -794,6 +854,7 @@ impl HandleRegistryEngine {
     ) -> Result<HandleRecord, HandleError> {
         let handle = MailboxHandle::parse_normalized(raw_handle)
             .map_err(|_| HandleError::InvalidOrReserved)?;
+        let blocked = handle.reserved_for_claim();
         let normalized = handle.into_string();
 
         if let Some(current_active) = self.active_by_account.get(&account_id) {
@@ -801,6 +862,9 @@ impl HandleRegistryEngine {
                 return Ok(self.records[current_active].clone());
             }
             return Err(HandleError::HandleChangeDisabled);
+        }
+        if blocked {
+            return Err(HandleError::InvalidOrReserved);
         }
 
         if let Some(reservation_id) = reservation_id_opt {
@@ -877,6 +941,7 @@ impl HandleRegistryEngine {
     ) -> Result<HandleRecord, HandleError> {
         let handle = MailboxHandle::parse_normalized(raw_handle)
             .map_err(|_| HandleError::InvalidOrReserved)?;
+        let blocked = handle.reserved_for_claim();
         let normalized = handle.into_string();
 
         if let Some(current_active) = self.active_by_team.get(&team_id) {
@@ -884,6 +949,9 @@ impl HandleRegistryEngine {
                 return Ok(self.records[current_active].clone());
             }
             return Err(HandleError::HandleChangeDisabled);
+        }
+        if blocked {
+            return Err(HandleError::InvalidOrReserved);
         }
 
         match self.records.get_mut(&normalized) {
@@ -1201,6 +1269,10 @@ mod tests {
             "booking-links",
             "delete-account",
             "replace-apps",
+            " Stats ",
+            "changelog",
+            "constructor",
+            "rox.one",
         ] {
             assert!(
                 matches!(

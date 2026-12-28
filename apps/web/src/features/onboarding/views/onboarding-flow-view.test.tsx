@@ -157,9 +157,15 @@ describe('onboarding flow', () => {
     expect(start.hasAttribute('disabled')).toBe(true);
     expect(screen.getByText('@rox.one')).toBeTruthy();
 
-    fireEvent.input(screen.getByLabelText('Имя пользователя'), {
-      target: { value: 'ada' },
-    });
+    const input = screen.getByLabelText('Имя пользователя') as HTMLInputElement;
+    fireEvent.input(input, { target: { value: 'Kate' } });
+    expect(input.value).toBe('Kate');
+    expect(start.hasAttribute('disabled')).toBe(true);
+    fireEvent.input(input, { target: { value: ' STATS ' } });
+    expect(input.value).toBe('stats');
+    expect(start.hasAttribute('disabled')).toBe(true);
+    fireEvent.input(input, { target: { value: ' Ada ' } });
+    expect(input.value).toBe('ada');
     expect(start.hasAttribute('disabled')).toBe(false);
     click('Начать');
 
