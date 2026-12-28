@@ -3,6 +3,7 @@ import type { ConnectedModel } from '@service-auth/generated/schemas/connectedMo
 import { Button, Skeleton } from '@ui';
 import { Match, Show, Switch } from 'solid-js';
 import type { MemberStats } from '../core/team-member-activity';
+import { usageCountedSince } from '../core/team-usage';
 import { UsageFigures, UsagePeriod } from './usage-figures';
 
 const MODEL_NAMES: Record<ConnectedModel, string> = {
@@ -56,7 +57,9 @@ export function TeamMemberDetails(props: {
                     .join(', ') || t('teamMembers.modelsNone')
                 }
               />
-              <UsagePeriod since={stats().since} />
+              <UsagePeriod
+                since={usageCountedSince(stats().since, stats().usage)}
+              />
             </div>
           )}
         </Match>

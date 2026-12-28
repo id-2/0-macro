@@ -10,6 +10,7 @@ export const teamKeys = createQueryKeys('team', {
   detail: (teamId: string) => [teamId],
   presence: (teamId: string) => [teamId],
   usage: (teamId: string) => [teamId],
+  consumption: (teamId: string, from: string, to: string) => [teamId, from, to],
   invites: (teamId: string) => [teamId],
   inviteLink: (teamId: string) => [teamId],
   inviteLinkTeam: (token: string) => [token],

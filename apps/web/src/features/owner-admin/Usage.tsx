@@ -14,6 +14,7 @@ import {
   useOwnerAdmin,
   useOwnerQuery,
 } from './OwnerAdmin';
+import { PeopleSpend } from './PeopleSpend';
 import {
   formatCount,
   formatDateTime,
@@ -279,6 +280,8 @@ export function Usage(props: { search: string; loadBots?: LoadBots }) {
           load={props.loadBots ?? fetchBotsSpend}
         />
       </dl>
+      <PeopleSpend period={period()} />
+      <h3>Отдельные обращения</h3>
       <Show
         when={!result.loading()}
         fallback={<OwnerLoading label="Загружаю расход…" />}

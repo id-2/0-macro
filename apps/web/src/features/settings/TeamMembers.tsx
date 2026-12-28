@@ -92,6 +92,7 @@ import {
   useTeamAgents,
 } from './primitives/team-roster';
 import { InviteToTeamDialog, useTeamViewer } from './Team';
+import { TeamConsumption } from './TeamConsumption';
 import {
   CopyTeamInviteLinkButton,
   TeamInviteLinkSection,
@@ -654,6 +655,9 @@ export function TeamMembers(props: { team: TeamSummary }) {
             onRetry={() => usageQuery.refetch()}
             billing={teamBilling()}
           />
+        </Show>
+        <Show when={isOwner() && currentTeamId()}>
+          {(teamId) => <TeamConsumption teamId={teamId()} />}
         </Show>
         <SettingsSection>
           <Show when={presenceQuery.isError}>

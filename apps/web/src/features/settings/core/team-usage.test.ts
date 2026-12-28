@@ -1,6 +1,6 @@
 import type { MemberUsage } from '@service-auth/generated/schemas/memberUsage';
 import { describe, expect, it } from 'vitest';
-import { teamUsageTotals } from './team-usage';
+import { teamUsageTotals, usageCountedSince } from './team-usage';
 
 const member = (usage: Partial<MemberUsage>): MemberUsage => ({
   userId: 'macro|someone@test.com',
@@ -11,6 +11,23 @@ const member = (usage: Partial<MemberUsage>): MemberUsage => ({
   routineRuns: 5,
   connectedModels: [],
   ...usage,
+});
+
+describe('usageCountedSince', () => {
+  const since = '2026-12-01T00:00:00Z';
+
+  it('starts with the period, or later for someone who joined in it', () => {
+    expect(
+      usageCountedSince(since, { countedSince: '2026-11-01T00:00:00Z' })
+    ).toBe(since);
+    expect(
+      usageCountedSince(since, { countedSince: '2026-12-10T00:00:00Z' })
+    ).toBe('2026-12-10T00:00:00Z');
+  });
+
+  it('is unknown when joining was not recorded', () => {
+    expect(usageCountedSince(since, { countedSince: null })).toBeUndefined();
+  });
 });
 
 describe('teamUsageTotals', () => {

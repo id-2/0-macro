@@ -30,6 +30,8 @@ export default {
   statsLoading: 'Loading statistics',
   statsPeriod:
     'AI usage since {{since}}. Disk space and connected models are as of now.',
+  statsUncounted:
+    'AI usage is not counted: it was not recorded when this person joined. Disk space and connected models are as of now.',
   tokens: 'Tokens',
   tokensDetail: '{{input}} sent, {{output}} received, {{cached}} from cache',
   agentSessions: 'Agent sessions',
@@ -43,7 +45,7 @@ export default {
   modelsPeople: '{{count}} of {{total}}',
   usageTitle: 'Team usage',
   usageDescription:
-    'Members see only their own statistics. Usage by an agent teammate counts towards the person who created it.',
+    'Members see only their own statistics. Usage by an agent teammate counts towards the person who created it. Usage from before someone joined is not included.',
   quota: 'Plan allowance used',
   quotaResets: 'Resets {{date}}',
   quotaUnlimited: 'No limit',

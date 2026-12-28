@@ -3,7 +3,7 @@ import { formatStorageBytes } from '@queries/auth/user-quota';
 import { type JSX, Show } from 'solid-js';
 import type { UsageFigures as Figures } from '../core/team-usage';
 
-const compact = (value: number) =>
+export const compactNumber = (value: number) =>
   new Intl.NumberFormat(formatLocale(), {
     notation: 'compact',
     maximumFractionDigits: 1,
@@ -31,7 +31,7 @@ export function UsageFigure(props: {
   );
 }
 
-function diskText(disk: Figures['disk']) {
+export function diskText(disk: Figures['disk']) {
   if (!disk) return t('teamMembers.diskNone');
   const amounts = {
     used: formatStorageBytes(disk.usedBytes, disk.quotaBytes),
@@ -54,11 +54,13 @@ export function UsageFigures(props: {
       {props.children}
       <UsageFigure
         label={t('teamMembers.tokens')}
-        value={compact(props.figures.inputTokens + props.figures.outputTokens)}
+        value={compactNumber(
+          props.figures.inputTokens + props.figures.outputTokens
+        )}
         detail={t('teamMembers.tokensDetail', {
-          input: compact(props.figures.inputTokens),
-          output: compact(props.figures.outputTokens),
-          cached: compact(props.figures.cachedTokens),
+          input: compactNumber(props.figures.inputTokens),
+          output: compactNumber(props.figures.outputTokens),
+          cached: compactNumber(props.figures.cachedTokens),
         })}
       />
       <UsageFigure
@@ -84,10 +86,13 @@ const dayMonth = (iso: string) =>
     month: 'long',
   }).format(new Date(iso));
 
-export function UsagePeriod(props: { since: string }) {
+/** Without `since` it isn't recorded when the person joined the team. */
+export function UsagePeriod(props: { since: string | undefined }) {
   return (
     <p class="text-xs text-ink-muted">
-      {t('teamMembers.statsPeriod', { since: dayMonth(props.since) })}
+      {props.since
+        ? t('teamMembers.statsPeriod', { since: dayMonth(props.since) })
+        : t('teamMembers.statsUncounted')}
     </p>
   );
 }

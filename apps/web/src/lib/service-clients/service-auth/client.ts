@@ -51,6 +51,7 @@ import type {
   SetGithubPullRequestDraftResponse,
   SetGithubPullRequestStateRequest,
   SetGithubPullRequestStateResponse,
+  TeamConsumption,
   TeamUsage,
   TrialEligibility,
   UserQuota,
@@ -604,6 +605,25 @@ export const authServiceClient = {
     return fetchWithAuth<TeamUsage>(`${authHost}/team/usage`, {
       method: 'GET',
     });
+  },
+  /**
+   * What each person on the caller's own team consumed on the UTC days from
+   * `from` to `to`, both included. For the team's owner only.
+   */
+  async getTeamConsumption(period: { from: string; to: string }) {
+    return fetchWithAuth<TeamConsumption, 'TOO_SLOW'>(
+      `${authHost}/team/consumption?${new URLSearchParams(period)}`,
+      {
+        method: 'GET',
+        errorResponseHandler: async (response) =>
+          response.status === 503
+            ? {
+                code: 'TOO_SLOW',
+                message: 'The period took too long to add up',
+              }
+            : statusError(response.status),
+      }
+    );
   },
   async getUserNames(args: PostGetNamesRequestBody) {
     return (

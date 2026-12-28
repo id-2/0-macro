@@ -29,6 +29,24 @@ function addDisk(
   };
 }
 
+/**
+ * Since when a person's AI usage is counted in a period that starts at
+ * `since`: not before they joined the team. Undefined when it isn't recorded
+ * that they did, so nothing is counted.
+ */
+export function usageCountedSince(
+  since: string,
+  member: Pick<MemberUsage, 'countedSince'>
+): string | undefined {
+  const joined = member.countedSince;
+  if (!joined) return undefined;
+  return new Date(joined) > new Date(since) ? joined : since;
+}
+
+/** Everyone's disk space together. */
+export const totalDisk = (disks: readonly (MemberDisk | null | undefined)[]) =>
+  disks.reduce<MemberDisk | undefined>(addDisk, undefined);
+
 /** What everyone listed used together. */
 export function teamUsageTotals(
   members: readonly MemberUsage[]
