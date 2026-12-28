@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use documents_core::adapters::DocumentAdapters;
 use lexical_client::LexicalClient;
+use sqlx::PgPool;
 use sync_service_client::SyncServiceClient;
 
 use crate::clients::{LexicalDocuments, SyncServiceDocuments};
@@ -12,24 +13,28 @@ use crate::editing_worker_client::ReqwestEditingWorkerClient;
 use crate::lexical_comment_marks::LexicalCommentMarks;
 use crate::markdown_init::LexicalSyncMarkdownInitializer;
 use crate::mention_tracker::LexicalCommsMentionTracker;
+use crate::pg_suggested_edits::PgSuggestedEditRepo;
 
-/// The production document adapters: the lexical and sync service clients
-/// they all go through.
+/// The production document adapters: the lexical and sync service clients and
+/// the database they go through.
 #[derive(Clone)]
 pub struct ClientDocumentAdapters {
     lexical_client: Arc<LexicalClient>,
     sync_service_client: Arc<SyncServiceClient>,
+    pool: PgPool,
 }
 
 impl ClientDocumentAdapters {
-    /// Adapters over these clients.
+    /// Adapters over these clients and the primary pool.
     pub fn new(
         lexical_client: impl Into<Arc<LexicalClient>>,
         sync_service_client: impl Into<Arc<SyncServiceClient>>,
+        pool: PgPool,
     ) -> Self {
         Self {
             lexical_client: lexical_client.into(),
             sync_service_client: sync_service_client.into(),
+            pool,
         }
     }
 }
@@ -42,6 +47,7 @@ impl DocumentAdapters for ClientDocumentAdapters {
     type MentionTracker = LexicalCommsMentionTracker;
     type EditingWorker = ReqwestEditingWorkerClient;
     type CommentMarks = LexicalCommentMarks;
+    type SuggestedEdits = PgSuggestedEditRepo;
 
     fn lexical_documents(&self) -> LexicalDocuments {
         LexicalDocuments::new(self.lexical_client.clone())
@@ -65,5 +71,9 @@ impl DocumentAdapters for ClientDocumentAdapters {
 
     fn comment_marks(&self) -> LexicalCommentMarks {
         LexicalCommentMarks::new(self.lexical_client.clone())
+    }
+
+    fn suggested_edits(&self) -> PgSuggestedEditRepo {
+        PgSuggestedEditRepo::new(self.pool.clone())
     }
 }
