@@ -109,3 +109,25 @@ fn all_generated_frames_fit_the_native_packs() {
         assert_eq!(frame[3], 0);
     }
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn measured_paths_are_independent_and_idle_artwork_is_immutable() {
+    let before = dock("idle", 0).to_vec();
+    let mut seen = BTreeSet::new();
+    for values in [
+        [0, 0, 0],
+        [100, 0, 0],
+        [0, 100, 0],
+        [0, 0, 100],
+        [100, 100, 100],
+    ] {
+        let Some(image) = progress::render(&values) else {
+            panic!("progress rendering failed")
+        };
+        assert!(seen.insert(image));
+    }
+    assert!(progress::render(&[]).is_none());
+    assert!(progress::render(&[1, 2, 3, 4]).is_none());
+    assert_eq!(dock("idle", 0), before);
+}

@@ -8,7 +8,7 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no, interactive-widget=resizes-visual"
     />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="theme-color" content="#141419" />
+    <meta name="theme-color" content="#EAF5FE" />
     <meta name="description" content="Rox AI Workspace" />
     <meta name="rox-bundle-build" content="__ROX_BUNDLE_BUILD__" />
     <link rel="icon" href="/rox-mark.png" type="image/png" />
@@ -29,7 +29,7 @@
     -->
     <style>
       #boot-shell {
-        --bs-page: #141419;
+        --bs-page: #15191E;
         --bs-panel: #121212;
         --bs-ink: oklch(1 0 0);
         --bs-edge: color-mix(in oklch, var(--bs-ink) 8%, transparent);
@@ -103,10 +103,37 @@
   <body>
     <noscript>You need to enable JavaScript to run this app.</noscript>
     <div id="boot-shell" aria-hidden="true">
-      <svg class="bs-mark" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-        <rect width="100" height="100" rx="21.5" fill="#141419" />
-        <path d="M25.1 25.1V74.9M25.1 25.1H61.08C68.71 25.1 74.9 31.29 74.9 38.92S68.71 52.74 61.08 52.74H25.1M52.12 52.74L74.9 74.9" pathLength="1" stroke-dasharray="1 1" fill="none"
-          stroke="#52F2D2" stroke-width="10.2" stroke-linecap="round" stroke-linejoin="round" />
+      <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="bs-mark" viewBox="0 0 100 100" aria-hidden="true">
+        <defs>
+          <linearGradient id="bs-ice" x1="0" y1="0" x2="0" y2="1">
+            <stop stop-color="#FFFFFF"/>
+            <stop offset=".45" stop-color="#EEF7FF"/>
+            <stop offset=".89" stop-color="#D2E9FA"/>
+            <stop offset="1" stop-color="#BEDBF0"/>
+          </linearGradient>
+          <linearGradient id="bs-rim" x1="0" y1="0" x2="0" y2="1">
+            <stop stop-color="#AFC6D9"/>
+            <stop offset=".17" stop-color="#D0E0EE"/>
+            <stop offset=".7" stop-color="#A1BFD5"/>
+            <stop offset="1" stop-color="#7196B2"/>
+          </linearGradient>
+          <linearGradient id="bs-titanium" gradientUnits="userSpaceOnUse" x1="29" y1="16" x2="63" y2="85">
+            <stop stop-color="#425D76"/>
+            <stop offset=".21" stop-color="#849EB3"/>
+            <stop offset=".32" stop-color="#506C82"/>
+            <stop offset=".51" stop-color="#324F68"/>
+            <stop offset=".7" stop-color="#6D889F"/>
+            <stop offset=".81" stop-color="#89A2B5"/>
+            <stop offset="1" stop-color="#435E76"/>
+          </linearGradient>
+          <path pathLength="1" stroke-dasharray="1 1" id="bs-form" fill="none" stroke="inherit" stroke-width="10.2" stroke-linecap="round" stroke-linejoin="round" d="M25.1 25.1V74.9M25.1 25.1H61.08C68.71 25.1 74.9 31.29 74.9 38.92S68.71 52.74 61.08 52.74H25.1M52.12 52.74L74.9 74.9"/>
+        </defs>
+        <rect width="100" height="100" rx="21.5" fill="url(#bs-ice)"/>
+        <rect x=".36" y=".36" width="99.28" height="99.28" rx="21.14" fill="none" stroke="url(#bs-rim)" stroke-width=".72"/>
+        <use xlink:href="#bs-form" y="2.15" stroke="#345978" opacity=".12"/>
+        <use xlink:href="#bs-form" y=".92" stroke="#304F68"/>
+        <use xlink:href="#bs-form" y="-.55" stroke="#FFFFFF"/>
+        <use xlink:href="#bs-form" stroke="url(#bs-titanium)"/>
       </svg>
     </div>
     <script>
@@ -131,7 +158,7 @@
           if (ink) shell.style.setProperty("--bs-ink", ink);
         }
         if (localStorage.getItem("macro:login") !== "true") {
-          shell.style.background = nativeOs ? "#141419" : "#e8eef6";
+          shell.style.background = "#EAF5FE";
         } else {
           shell.insertAdjacentHTML("afterbegin", '<div class="bs-rail"></div><div class="bs-content"></div>');
         }

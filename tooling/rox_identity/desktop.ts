@@ -82,7 +82,64 @@ function tile({ d, error }: Sample) {
 	// Keep the resting pose pixel-identical to the macOS launcher.
 	const svg =
 		d === initial ? master : master.replace(/ d="[^"]+"/, ` d="${d}"`);
-	return Buffer.from(error ? svg.replace("url(#mint)", errorInk) : svg);
+	return Buffer.from(error ? svg.replace("url(#titanium)", errorInk) : svg);
+}
+
+// A sparse mask follows the design's centreline. The desktop never parses
+// SVG or guesses the amount of progress from a frame number or pixel colour.
+async function progressMask() {
+	const path = master.match(/<path [^>]+\/>/)?.[0];
+	if (!path || dockSize !== 256)
+		throw new Error("Expected the 256px Dock grid");
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 100 100">
+        ${path.replace('stroke="inherit"', 'stroke="white"')}</svg>`;
+	const size = dockSize - inset * 2;
+	const alpha = await sharp(Buffer.from(svg))
+		.resize(size)
+		.ensureAlpha()
+		.extractChannel("alpha")
+		.raw()
+		.toBuffer();
+	const mask: number[] = [];
+	for (const [index, coverage] of alpha.entries()) {
+		if (!coverage) continue;
+		const px = index % size;
+		const py = Math.floor(index / size);
+		const x = ((px + 0.5) * 100) / size;
+		const y = ((py + 0.5) * 100) / size;
+		let lane: number;
+		let phase: number;
+		if (x <= 30.2) {
+			lane = 0;
+			phase = (80 - y) / 60;
+		} else if (y > 57.84) {
+			lane = 2;
+			phase = (x + y - 110) / 47;
+		} else {
+			// Two straight runs joined by a semicircle around the counter.
+			lane = 1;
+			const run = 61.08 - 30.2;
+			const radius = 13.82;
+			const length = 2 * run + Math.PI * radius;
+			if (x > 61.08) {
+				phase =
+					(run + radius * (Math.atan2(y - 38.92, x - 61.08) + Math.PI / 2)) /
+					length;
+			} else {
+				phase = (x - 30.2) / length;
+				if (y > 38.92) phase = 1 - phase;
+			}
+		}
+		// Thresholds are exclusive: 0% dims the entire stroke and 100% fills it.
+		mask.push(
+			px + inset,
+			py + inset,
+			lane,
+			Math.min(99, Math.max(0, Math.floor(phase * 100))),
+			coverage,
+		);
+	}
+	return Buffer.from(mask);
 }
 
 const dock: Buffer[] = [];
@@ -139,6 +196,7 @@ function emit(name: string, data: Buffer) {
 }
 if (!check) mkdirSync(out, { recursive: true });
 emit("dock.bin", Buffer.concat(dock));
+emit("progress.bin", await progressMask());
 emit("tray.rgba", Buffer.concat(tray));
 emit("template.rgba", Buffer.concat(template));
 emit(

@@ -452,8 +452,8 @@ function escapeHtml(text: string): string {
 
 // Serve a single response even before external assets become available.
 const LOGO_SVG = `<svg width="36" height="36" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-  <rect width="100" height="100" rx="21.5" fill="#141419"/>
-  <path fill="none" stroke="#52F2D2" stroke-width="10.2" stroke-linecap="round" stroke-linejoin="round" d="M25.1 25.1V74.9M25.1 25.1H61.08C68.71 25.1 74.9 31.29 74.9 38.92S68.71 52.74 61.08 52.74H25.1M52.12 52.74L74.9 74.9"/>
+  <rect width="100" height="100" rx="21.5" fill="#EAF5FE"/>
+  <path fill="none" stroke="#486780" stroke-width="10.2" stroke-linecap="round" stroke-linejoin="round" d="M25.1 25.1V74.9M25.1 25.1H61.08C68.71 25.1 74.9 31.29 74.9 38.92S68.71 52.74 61.08 52.74H25.1M52.12 52.74L74.9 74.9"/>
 </svg>`;
 const FAVICON_DATA_URI = "data:image/svg+xml," + encodeURIComponent(LOGO_SVG);
 
