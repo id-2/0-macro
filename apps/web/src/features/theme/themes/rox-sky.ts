@@ -70,7 +70,8 @@ export const roxSkyTheme = {
     failure: 'var(--color-red)',
     chrome:
       'color-mix(in oklch, var(--color-surface-3) 98%, var(--color-content-0))',
-    'rail-hover': 'color-mix(in oklch, var(--color-surface-2) 40%, transparent)',
+    'rail-hover':
+      'color-mix(in oklch, var(--color-surface-2) 40%, transparent)',
     'rail-pressed':
       'color-mix(in oklch, var(--color-surface-2) 60%, transparent)',
     'rail-active':
