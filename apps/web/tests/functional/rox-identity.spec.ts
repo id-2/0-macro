@@ -17,6 +17,27 @@ async function save(page: Page, name: string) {
   return readFile(await (await event).path(), 'utf8');
 }
 
+test('the app mark repeats all letters without hover or pointer reflections', async ({ page }) => {
+  await page.clock.install();
+  await page.goto(route);
+  const path = page.locator('svg[data-rox-state="idle"] > path[id]').first();
+  await expect(path).toHaveAttribute('d', /^M/);
+  // Cross the first seam before sampling. Separate holds rule out a
+  // highlight moving across an otherwise motionless glyph.
+  const poses = new Set<string | null>();
+  await page.clock.runFor(3800);
+  for (let step = 0; step < 3; step++) {
+    poses.add(await path.getAttribute('d'));
+    await page.clock.runFor(1200);
+  }
+  expect(poses.size).toBe(3);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.runFor(200);
+  const resting = await path.getAttribute('d');
+  await page.clock.runFor(1350);
+  expect(await path.getAttribute('d')).toBe(resting);
+});
+
 test('switches loops, scrubs the closing transition and reopens an edited project', async ({
   page,
 }) => {

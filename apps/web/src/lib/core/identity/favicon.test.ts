@@ -10,7 +10,7 @@ import {
   transitionFrame,
 } from './flow';
 import { contour, effectCount, glyph } from './geometry';
-import { frame, initial, sections } from './motion';
+import { frame, initial, sections, signatureMs, still } from './motion';
 import { animateMark } from './player';
 import { productSvg, products } from './products';
 
@@ -88,7 +88,7 @@ describe('shared mark clock', () => {
     vi.useRealTimers();
   });
 
-  function play(state: 'intro' | 'download' | 'loading') {
+  function play(state: 'idle' | 'intro' | 'download' | 'loading') {
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     const dispose = animateMark(path, state);
     if (dispose) stop.push(dispose);
@@ -136,22 +136,30 @@ describe('shared mark clock', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('retires the opening sequence when motion is reduced, including new mounts', () => {
+  it('keeps the login and idle marks together through the second loop', () => {
     const mark = play('intro');
-    paint(0);
-    expect(pending.size).toBe(0);
-    vi.advanceTimersByTime(420);
-    expect(pending.size).toBe(1);
-    paint(420);
-    expect(mark.getAttribute('d')).not.toBe(initial);
+    const small = play('idle');
+    for (const t of [0, 930, 1500, 2700, 3600, 4530, 5100, 6300, 7200]) {
+      vi.advanceTimersByTime(t - performance.now());
+      paint(t);
+      expect(mark.getAttribute('d')).toBe(frame('idle', t));
+      expect(small.getAttribute('d')).toBe(mark.getAttribute('d'));
+    }
+    expect(frame('idle', signatureMs + 1500)).toBe(contour('o', 'o', 0, 1));
+    expect(frame('intro', signatureMs + 2700)).toBe(contour('x', 'x', 0, 1));
+    expect(frame('idle', signatureMs)).toBe(initial);
     motion.matches = true;
     motion.dispatchEvent(new Event('change'));
     expect(mark.getAttribute('d')).toBe(initial);
-    play('intro');
-    motion.matches = false;
-    motion.dispatchEvent(new Event('change'));
+    const mounted = play('intro');
     expect(pending.size).toBe(0);
     expect(vi.getTimerCount()).toBe(0);
+    motion.matches = false;
+    motion.dispatchEvent(new Event('change'));
+    expect(pending.size).toBe(1);
+    paint(8100);
+    expect(mounted.getAttribute('d')).toBe(mark.getAttribute('d'));
+    expect(mark.getAttribute('d')).not.toBe(initial);
   });
 
   it('distinguishes a failed transfer from the X in the intro and preserves the unread dot', () => {
@@ -162,6 +170,7 @@ describe('shared mark clock', () => {
     const link = document.createElement('link');
     const canvas = document.createElement('canvas');
     let shape = '';
+    let overlay = '';
     let ink = '';
     let fill = '';
     const ctx = {
@@ -173,10 +182,14 @@ describe('shared mark clock', () => {
       roundRect() {},
       arc() {},
       clearRect() {
-        shape = ink = fill = '';
+        shape = overlay = ink = fill = '';
       },
       stroke(path?: Path) {
         if (!path) return;
+        if (shape) {
+          overlay = path.d;
+          return;
+        }
         shape = path.d;
         ink = this.strokeStyle;
       },
@@ -193,9 +206,9 @@ describe('shared mark clock', () => {
     if (!tab) throw new Error('Missing favicon controller');
     stop.push(tab.dispose);
     tab.setBadge('#abcdef');
-    vi.advanceTimersByTime(1200);
+    vi.advanceTimersByTime(2700);
     const letter = shape;
-    expect(ink).toBe('#215982');
+    expect(ink).toBe('#4F91BC');
     expect(letter).not.toBe(initial);
     tab.setMaterial('prism');
     expect(shape).toBe(letter);
@@ -203,14 +216,26 @@ describe('shared mark clock', () => {
     expect(fill).toBe('#abcdef');
     motion.matches = true;
     motion.dispatchEvent(new Event('change'));
-    motion.matches = false;
-    motion.dispatchEvent(new Event('change'));
     expect(shape).toBe(initial);
     expect(vi.getTimerCount()).toBe(0);
+    motion.matches = false;
+    motion.dispatchEvent(new Event('change'));
+    expect(shape).toBe(letter);
+    expect(vi.getTimerCount()).toBe(1);
     tab.setState('error');
-    expect(shape).not.toBe(letter);
+    expect(shape).toBe(letter);
+    expect(overlay).toBe(still('error'));
     expect(ink).toBe('#A33957');
     expect(fill).toBe('#abcdef');
+    tab.setState('idle');
+    hidden = true;
+    document.dispatchEvent(new Event('visibilitychange'));
+    vi.advanceTimersByTime(2400);
+    expect(shape).toBe(contour('o', 'o', 0, 1));
+    expect(overlay).toBe('');
+    expect(fill).toBe('#abcdef');
+    tab.dispose();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 

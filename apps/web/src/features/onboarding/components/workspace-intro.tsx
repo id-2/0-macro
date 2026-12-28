@@ -204,14 +204,7 @@ export function WorkspaceIntro(props: {
           type="button"
           aria-label="Показать вспышку акцента"
           onClick={celebrateAccent}
-          class="workspace-intro-icon base-header-logo relative flex size-20 items-center justify-center overflow-hidden rounded-[22px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
-          style={{
-            color: 'var(--intro-accent)',
-            background:
-              'var(--onboarding-intro-background, linear-gradient(145deg, color-mix(in srgb, var(--intro-accent) 7%, #171717), #090909 65%))',
-            'box-shadow':
-              'var(--onboarding-intro-shadow, inset .5px .5px 1px #ffffff1c, inset -.5px -.5px 1px #0008, 0 1px 1px #131313, 0 4px 10px #0005)',
-          }}
+          class="workspace-intro-icon base-header-logo relative flex size-20 items-center justify-center bg-transparent drop-shadow-[0_5px_10px_rgba(74,125,160,0.12)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
         >
           <RoxMark cover state="intro" class="size-full" />
         </button>
