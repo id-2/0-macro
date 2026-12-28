@@ -24709,6 +24709,20 @@ export const ShareWithChannelResponse = z.object({
   summary: z.string(),
 });
 
+export const SuggestEdit = z.object({
+  documentId: z.string().uuid(),
+  threadId: z.string().uuid(),
+  replacement: z.string(),
+  reason: z.string(),
+});
+
+export const SuggestEditResponse = z.object({
+  documentId: z.string().uuid(),
+  threadId: z.string().uuid(),
+  commentId: z.string().uuid(),
+  originalText: z.string(),
+});
+
 export const UpdateAgentSessionSharing = z
   .object({
     sessionId: z.string().uuid(),
