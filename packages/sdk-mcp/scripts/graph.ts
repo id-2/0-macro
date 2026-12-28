@@ -4,7 +4,7 @@ import { affectedOperations, mergeGraphs } from './graph-merge';
 import { GraphStore } from './graph-store';
 
 const usage =
-  'Expected snapshot STORE [PARENT], verify STORE BEFORE, get|history|test STORE REV OP, rank STORE FILE, check STORE REV [OP], diff STORE BEFORE AFTER, merge STORE BASE LEFT RIGHT, or build STORE';
+  'Expected snapshot STORE [PARENT], verify STORE BEFORE, get|history|test STORE REV OP, rank STORE FILE, stats STORE REV [PREVIOUS], check STORE REV [OP], diff STORE BEFORE AFTER, merge STORE BASE LEFT RIGHT, or build STORE';
 
 async function run() {
   const [command, dir, first, second, third, ...rest] = process.argv.slice(2);
@@ -25,6 +25,8 @@ async function run() {
     );
   }
   if (!first) throw new Error(usage);
+  if (command === 'stats' && third === undefined)
+    return store.stats(first, second);
   if (command === 'rank' && second === undefined) {
     const { rank } = await import('./graph-trials');
     return rank(store, JSON.parse(readFileSync(first, 'utf8')));

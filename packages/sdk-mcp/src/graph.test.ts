@@ -3,6 +3,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -119,6 +120,69 @@ describe('definition merge and impact', () => {
 });
 
 describe('shared definition store', () => {
+  test('measures shared definition payloads between revisions without new objects', ({
+    onTestFinished,
+  }) => {
+    const directory = mkdtempSync(join(tmpdir(), 'sdk-graph-'));
+    onTestFinished(() => rmSync(directory, { recursive: true, force: true }));
+    const store = new GraphStore(directory);
+    const common = { calls: [], routes: [], boundaries: [] };
+    const reused = store.putDefinition({ ...common, source: 'shared λ' });
+    const old = store.putDefinition({ ...common, source: 'old' });
+    const next = store.putDefinition({ ...common, source: 'newer' });
+    const previous = store.commit(
+      {
+        version: 1,
+        operations: { read: 'a' },
+        definitions: { a: reused, b: reused, c: old },
+      },
+      []
+    );
+    const current = store.commit(
+      {
+        version: 1,
+        operations: { read: 'a', alias: 'a' },
+        definitions: { a: reused, b: next, c: next },
+      },
+      [previous]
+    );
+    const objects = join(directory, 'objects');
+    const bytes = (id: string) => readFileSync(join(objects, id)).byteLength;
+    const before = readdirSync(objects).sort();
+    const report = store.stats(current, previous);
+    expect(report).toEqual({
+      current: {
+        revision: current,
+        operations: 2,
+        definitionReferences: 3,
+        uniqueObjects: 2,
+        referenceBytes: bytes(reused) + 2 * bytes(next),
+        uniqueBytes: bytes(reused) + bytes(next),
+      },
+      previous: {
+        revision: previous,
+        operations: 1,
+        definitionReferences: 3,
+        uniqueObjects: 2,
+        referenceBytes: 2 * bytes(reused) + bytes(old),
+        uniqueBytes: bytes(reused) + bytes(old),
+      },
+      shared: { objects: 1, bytes: bytes(reused) },
+      onlyCurrent: { objects: 1, bytes: bytes(next) },
+      onlyPrevious: { objects: 1, bytes: bytes(old) },
+    });
+    expect(store.stats(current)).toEqual({ current: report.current });
+    expect(store.stats(current, current)).toMatchObject({
+      shared: { objects: 2, bytes: bytes(reused) + bytes(next) },
+      onlyCurrent: { objects: 0, bytes: 0 },
+      onlyPrevious: { objects: 0, bytes: 0 },
+    });
+    expect(JSON.stringify(report)).not.toContain('shared λ');
+    expect(readdirSync(objects).sort()).toEqual(before);
+    writeFileSync(join(objects, old), '{}');
+    expect(() => store.stats(current, previous)).toThrow('mismatch');
+  });
+
   test('selects the transitive slice, matches test references, and keeps both parents', ({
     onTestFinished,
   }) => {
