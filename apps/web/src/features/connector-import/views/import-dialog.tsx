@@ -14,6 +14,7 @@ import { SecurityNote } from '../components/security-note';
 import { SlackAccessSummary } from '../components/slack-access-summary';
 import { useConnectorImport } from '../context/connector-import-context';
 import { agentImportHandoff } from '../core/agent-handoff';
+import { servedProviders } from '../core/catalog';
 import type { ImportCategoryConfig, ImportProvider } from '../core/providers';
 
 /** Another way in that does not go through a connector, e.g. a CSV upload. */
@@ -71,6 +72,15 @@ function ImportDialogBody(props: {
 }): JSX.Element {
   const context = useConnectorImport();
   const connections = context.createConnections();
+  const catalog = context.createCatalog();
+  // Only rows the user can act on: Connect on an app the catalog doesn't
+  // serve fails.
+  const providers = () =>
+    servedProviders(
+      props.config.providers,
+      catalog(),
+      connections.importable()
+    );
   const [connecting, setConnecting] = createSignal<string>();
   const [handingOff, setHandingOff] = createSignal(false);
 
@@ -94,10 +104,14 @@ function ImportDialogBody(props: {
         },
         props.container()
       );
-    } catch {
+    } catch (error) {
       toast.failure(
         connectFailureMessage(
-          appConnectorKey(provider.appSlug),
+          {
+            error,
+            key: appConnectorKey(provider.appSlug),
+            name: provider.name,
+          },
           t('connectorImport.connectFailed', { name: provider.name })
         )
       );
@@ -131,7 +145,7 @@ function ImportDialogBody(props: {
           <ActionDialogShell.Header>
             <div class="mb-3 flex items-start justify-between gap-3">
               <LogoStack
-                logos={props.config.providers}
+                logos={providers()}
                 class="[--logo-stack-separator:var(--color-dialog)]"
               />
               <Dialog.CloseButton
@@ -155,7 +169,7 @@ function ImportDialogBody(props: {
             class="rounded-2xl bg-ink/3 px-3 py-1"
             aria-label={props.config.appsLabel}
           >
-            <For each={props.config.providers}>
+            <For each={providers()}>
               {(provider) => (
                 <ProviderRow
                   provider={provider}

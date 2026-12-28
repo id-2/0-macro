@@ -25,8 +25,10 @@ use {
 };
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
+    rox_authorization_inbound::AuthorizationPolicy, rox_authorization_inbound::NotAccountManager,
     rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOrInternal,
+    rox_authorization_inbound::UserOrInternalAuthorization,
 };
 
 #[cfg(test)]
@@ -229,7 +231,9 @@ impl ClaudeModeResponse {
 )]
 pub async fn claude_sign_in_handler<Harnesses, Auth>(
     State(state): State<ClaudeAccessState<Harnesses, Auth>>,
-    caller: RoxAuthorizationExtractor<Auth, UserOrInternal>,
+    // Signing the computer into a Claude account the caller picks outlasts
+    // an account manager's access: only the account holder may.
+    caller: RoxAuthorizationExtractor<Auth, NotAccountManager<UserOrInternal>>,
     Path(path): Path<HarnessPath>,
 ) -> Result<Json<ClaudeSignInStarted>, ComputerRouteError>
 where
@@ -272,7 +276,9 @@ where
 )]
 pub async fn claude_sign_in_complete_handler<Harnesses, Auth>(
     State(state): State<ClaudeAccessState<Harnesses, Auth>>,
-    caller: RoxAuthorizationExtractor<Auth, UserOrInternal>,
+    // Signing the computer into a Claude account the caller picks outlasts
+    // an account manager's access: only the account holder may.
+    caller: RoxAuthorizationExtractor<Auth, NotAccountManager<UserOrInternal>>,
     Path(path): Path<HarnessPath>,
     Json(body): Json<ClaudeSignInComplete>,
 ) -> Result<Json<ClaudeSignedIn>, ComputerRouteError>
@@ -431,12 +437,15 @@ where
 
     /// The computer behind the harness, when the caller has `access` and it
     /// is a Macro computer.
-    async fn authorize_computer(
+    async fn authorize_computer<Policy>(
         &self,
-        caller: RoxAuthorizationExtractor<Auth, UserOrInternal>,
+        caller: RoxAuthorizationExtractor<Auth, Policy>,
         harness_id: HarnessId,
         access: HarnessPermission,
-    ) -> Result<ComputerId, ComputerRouteError> {
+    ) -> Result<ComputerId, ComputerRouteError>
+    where
+        Policy: AuthorizationPolicy<Output = UserOrInternalAuthorization>,
+    {
         if !self
             .rollout
             .enabled(&caller.authorization.user.rox_user_id)
@@ -569,7 +578,9 @@ impl From<HarnessError> for ComputerRouteError {
             HarnessError::BadRequest(message) => Self::BadRequest(message),
             HarnessError::NotFound(message) => Self::NotFound(message),
             HarnessError::Gone(message) => Self::Conflict(message),
-            HarnessError::Unauthorized => Self::Forbidden,
+            HarnessError::Unauthorized
+            | HarnessError::BypassOwnerOnly
+            | HarnessError::BypassNeedsPersonInApp => Self::Forbidden,
             HarnessError::Throttled => Self::ComputerBusy,
             error @ HarnessError::ComputerHarness => Self::Conflict(error.to_string()),
             HarnessError::Repo(error) => Self::Internal(rootcause::report!("{error:?}")),

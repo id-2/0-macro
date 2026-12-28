@@ -430,6 +430,7 @@ impl Harness {
             region: "test".into(),
             access_key: "test".into(),
             secret: "test".into(),
+            endpoint: None,
         })
         .with_event_broker(events.clone());
         Ok(Self {

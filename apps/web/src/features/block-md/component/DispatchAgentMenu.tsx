@@ -294,7 +294,9 @@ export function useDispatchAgentSplitFileActions(): {
   const { executeAction } = useDispatchAgentAction();
 
   const copyAsPrompt: CustomFileOperation = {
-    label: COPY_ACTION.name,
+    get label() {
+      return COPY_ACTION.name;
+    },
     icon: COPY_ACTION.icon,
     copy: true,
     action: () => executeAction(COPY_ACTION),
@@ -334,6 +336,13 @@ export function DispatchAgentButton(
       class="size-3.5!"
     />
   );
+  let label: HTMLSpanElement | undefined;
+  // The action's name shows as a tooltip only while narrow headers hide its
+  // label or the label is cut off.
+  const primaryTooltip = () => ({
+    content: lastUsed().name,
+    measureTarget: props.showPrimaryLabel ? () => label : undefined,
+  });
 
   return (
     <Dropdown open={open()} onOpenChange={setOpen}>
@@ -351,12 +360,16 @@ export function DispatchAgentButton(
             ? { as: ButtonGroup.Button, icon: primaryIcon() }
             : {})}
           onClick={executeLastUsed}
-          tooltip={lastUsed().name}
+          aria-label={lastUsed().name}
+          tooltip={primaryTooltip()}
           class="@max-[600px]/split-header:w-7 @max-[600px]/split-header:p-0"
         >
           <Show when={lastUsed().key !== 'copy'}>{primaryIcon()}</Show>
           <Show when={props.showPrimaryLabel}>
-            <span class="max-w-48 truncate @max-[600px]/split-header:hidden">
+            <span
+              ref={label}
+              class="max-w-36 truncate @max-[600px]/split-header:hidden"
+            >
               {lastUsed().name}
             </span>
           </Show>

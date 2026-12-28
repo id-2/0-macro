@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { MobileDrawer } from '@components/app/mobile/MobileDrawer';
 import { EmojiSelector } from '@core/component/Emoji/EmojiSelector';
 import { recordEmojiUsage } from '@core/component/Emoji/emojiUsage';
@@ -64,7 +65,7 @@ function buildActionItems(
   return [
     {
       id: 'reply',
-      label: 'Reply',
+      label: t('messageActions.reply'),
       icon: ReplyIcon,
       onClick: actions?.onReply,
       getFocusTarget: replyThreadId
@@ -76,31 +77,31 @@ function buildActionItems(
     },
     {
       id: 'copy-message-text',
-      label: 'Copy message text',
+      label: t('channelView.copyMessageText'),
       icon: CopyIcon,
       onClick: actions?.onCopyMessageText,
     },
     {
       id: 'copy-link',
-      label: 'Copy link',
+      label: t('messageActions.copyLink'),
       icon: LinkIcon,
       onClick: actions?.onCopyLink,
     },
     {
       id: 'create-task',
-      label: 'Create task',
+      label: t('channelView.createTask'),
       icon: TaskIcon,
       onClick: actions?.onCreateTask,
     },
     {
       id: 'ask-macro',
-      label: 'Ask Rox',
+      label: t('channelView.askRox'),
       icon: SparkleIcon,
       onClick: actions?.onChat,
     },
     {
       id: 'edit',
-      label: 'Edit',
+      label: t('messageActions.edit'),
       icon: PencilIcon,
       onClick: actions?.onEdit,
       getFocusTarget: messageId
@@ -112,7 +113,7 @@ function buildActionItems(
     },
     {
       id: 'delete',
-      label: 'Delete',
+      label: t('messageActions.delete'),
       icon: TrashIcon,
       onClick: actions?.onDelete,
       destructive: true,
@@ -142,8 +143,8 @@ function EmojiSearchView(props: {
             ref={inputRef}
             value={query()}
             onInput={(e) => setQuery(e.currentTarget.value)}
-            placeholder="Search emojis"
-            aria-label="Search emojis"
+            placeholder={t('channelView.searchEmojis')}
+            aria-label={t('channelView.searchEmojis')}
             class="flex-1 bg-transparent outline-none placeholder:text-ink-placeholder"
           />
         </div>
@@ -227,7 +228,7 @@ export function ActionDrawer() {
       <MobileDrawer.Portal>
         <MobileDrawer.Overlay />
         <MobileDrawer.Content
-          aria-label="Message actions"
+          aria-label={t('channelView.messageActions')}
           class={showEmojiSearch() ? 'h-[80vh]' : undefined}
         >
           {/* Drag handle */}
@@ -249,8 +250,8 @@ export function ActionDrawer() {
                   {(emoji) => (
                     <button
                       type="button"
-                      title={`React ${emoji}`}
-                      aria-label={`React ${emoji}`}
+                      title={t('channelView.reactWith', { emoji })}
+                      aria-label={t('channelView.reactWith', { emoji })}
                       class="size-12 flex items-center justify-center bg-edge rounded-full text-[28px]"
                       onClick={(event) => {
                         recordEmojiUsage(emoji);
@@ -263,8 +264,8 @@ export function ActionDrawer() {
                 </For>
                 <button
                   type="button"
-                  title="More reactions"
-                  aria-label="More reactions"
+                  title={t('channelView.moreReactions')}
+                  aria-label={t('channelView.moreReactions')}
                   class="size-12 bg-edge rounded-full flex items-center justify-center text-ink-muted"
                   onClick={() => setShowEmojiSearch(true)}
                 >

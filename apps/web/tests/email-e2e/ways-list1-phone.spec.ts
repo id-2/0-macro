@@ -64,7 +64,7 @@ for (const provider of PROVIDERS) {
       did('AL-031');
       await expectRows(page, [tagged]);
 
-      await drawer.getByRole('button', { name: 'Clear filters' }).tap();
+      await drawer.getByRole('button', { name: 'Clear all' }).tap();
       did('AL-032');
       await expectRows(page, [work, lunch, tagged]);
       await drawer.getByRole('button', { name: 'Close filters' }).tap();

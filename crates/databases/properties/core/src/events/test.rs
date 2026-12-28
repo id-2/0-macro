@@ -417,6 +417,7 @@ mod access {
 
     fn updated(entity_type: EntityType) -> PropertyTopicEvent {
         PropertyTopicEvent::EntityPropertyUpdated(EntityPropertyUpdatedMetadata {
+            acting_session_id: None,
             entity_property_id: uuid(ENTITY_PROPERTY_ID),
             entity_id: ENTITY_ID.to_owned(),
             entity_type,

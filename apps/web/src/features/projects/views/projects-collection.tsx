@@ -34,13 +34,11 @@ import { projectAgentWriteAllowed } from '@property/agent-assignee/agent-assigne
 import { confirmProjectAgent } from '@property/agent-assignee/confirm-project-agent';
 import { countLiveProjectTasks } from '@property/agent-assignee/project-live-task-count';
 import { PropertyValueIcon } from '@property/component/propertyValue';
-import {
-  PROPERTY_OPTION_IDS,
-  SYSTEM_PROPERTY_IDS,
-} from '@property/identifiers';
+import { SYSTEM_PROPERTY_IDS } from '@property/identifiers';
 import { getEntityValues } from '@property/utils';
 import { localeDateFormat } from '@property/utils/date-format';
 import { formatOptionValue } from '@property/utils/formatting';
+import { isClosedStatus } from '@property/utils/task-status';
 import { agentDisplayName } from '@queries/bots/profiles';
 import { Button, ButtonGroup, Dropdown, Input } from '@ui';
 import {
@@ -76,7 +74,10 @@ import {
   projectTimelineTimed,
   projectTimelineWholeDayEnd,
 } from '../queries/project-timeline';
-import { createProjectRowMenus } from './project-row-menus';
+import {
+  createProjectRowMenus,
+  type ProjectRowMenuHost,
+} from './project-row-menus';
 import {
   ProjectSavedViewActions,
   ProjectSavedViewStatus,
@@ -123,6 +124,7 @@ export function ProjectsCollection(props: {
   onChangeIcon?(project: ProjectRowData['project']): void;
   /** Omit where the host cannot show the project's Share menu. */
   onShare?(id: string): void;
+  favorite?: ProjectRowMenuHost['favorite'];
 }) {
   const context = useProjectsContext();
   const collection = props.collection;
@@ -644,7 +646,10 @@ export function ProjectsCollection(props: {
           when={ready()}
           fallback={
             <Show when={savedViews?.draft.view().kind === 'loading'}>
-              <ProjectRowsSkeleton label={t('tasksView.loadingView')} />
+              <ProjectRowsSkeleton
+                label={t('tasksView.loadingView')}
+                class="px-2 mobile:px-1"
+              />
             </Show>
           }
         >
@@ -674,6 +679,7 @@ export function ProjectsCollection(props: {
                     onCopyId={props.onCopyId}
                     onChangeIcon={props.onChangeIcon}
                     onShare={props.onShare}
+                    favorite={props.favorite}
                     ref={(element) => {
                       grid = element;
                     }}
@@ -782,10 +788,7 @@ export function ProjectsCollection(props: {
                           }
                           title={entity().project.name}
                           deadlineWarning={
-                            statusOptionId(entity()) !==
-                              PROPERTY_OPTION_IDS.STATUS.COMPLETED &&
-                            statusOptionId(entity()) !==
-                              PROPERTY_OPTION_IDS.STATUS.CANCELED
+                            !isClosedStatus(statusOptionId(entity()))
                           }
                           onClick={(event) =>
                             props.onOpen(entity().id, {

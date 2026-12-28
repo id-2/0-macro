@@ -686,7 +686,7 @@ async fn invite_persists_one_audit_and_does_not_reaudit_a_duplicate(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
     migrate_for_test(&pool).await;
-    sqlx::raw_sql(include_str!("../../../fixtures/teams.sql"))
+    sqlx::raw_sql(include_str!("../../fixtures/teams.sql"))
         .execute(&pool)
         .await?;
     let team_repo = TeamRepositoryImpl::new(pool.clone());

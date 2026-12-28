@@ -100,6 +100,16 @@ impl InboxLifecycleRepository for PgMailboxSync {
         reason: DeletionReason,
     ) -> Result<(), InboxLifecycleError> {
         let mut tx = self.begin().await.map_err(failed)?;
+        // Preserve canonical team_user -> email_links -> crm_email_consent lock
+        // order so detaching a delegate serializes cleanly with concurrent
+        // team_user departure for the same member.
+        sqlx::query!(
+            "SELECT team_id FROM team_user WHERE user_id = $1 ORDER BY team_id FOR KEY SHARE",
+            actor.rox_id.as_ref()
+        )
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(failed)?;
         let current = snapshot(&mut tx, expected.link_id).await?;
         if &current != expected {
             return Err(InboxLifecycleError::Changed);
@@ -110,6 +120,16 @@ impl InboxLifecycleRepository for PgMailboxSync {
         let link = current.link_id;
         sqlx::query!("DELETE FROM rox_user_links WHERE link_id = $1 AND primary_rox_id = $2 AND child_rox_id = $3",link,actor.rox_id.as_ref(),current.owner)
             .execute(&mut *tx).await.map_err(failed)?;
+        // If detaching this delegate left any team with zero live delegates on
+        // an enrolled promoted shared inbox, delegate atomic consent withdrawal
+        // + audit recording to the CRM crate inside this transaction.
+        crm_outbound::companies_repo::CompaniesRepositoryImpl::revoke_orphaned_shared_consent_for_detached_link(
+            &mut tx,
+            link,
+            actor.rox_id.as_ref(),
+        )
+        .await
+        .map_err(failed)?;
         // Emit the leaving viewer's refresh outside the link-scoped projection
         // queue, which deliberately stops processing after mailbox removal.
         enqueue(

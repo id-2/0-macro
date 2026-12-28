@@ -219,7 +219,7 @@ async fn rpc_host(
     if method == "tools/call"
         && !matches!(
             params["name"].as_str(),
-            Some("DescribeCodeTools" | "ReadCodeDocs")
+            Some("DescribeCodeTools" | "ReadCodeDocs" | "ShowPermissions" | "ChangePermissions")
         )
         && params["arguments"].get("acting_as").is_none()
     {
@@ -287,6 +287,7 @@ async fn each_harness_gets_only_internal_tools_and_writes_only_its_session() {
                 program_approvals: None,
                 gate: Arc::new(agent_inmem_core::tool_gate::UngatedNativeTools),
                 app_url: "https://rox.one".into(),
+                permissions: None,
             },
         );
         for (host, expected) in [
@@ -509,6 +510,8 @@ async fn each_harness_gets_only_internal_tools_and_writes_only_its_session() {
 
 mod acting_as;
 mod code_mode;
+mod flag_off;
+mod permissions;
 mod trace;
 
 #[test]

@@ -8,8 +8,8 @@ import {
 } from '@core/util/reloadForNewerBuild';
 import RoxLogo from '@icon/rox-logo.svg';
 import { Telemetry } from '@rox-one/observability';
-import { invoke } from '@tauri-apps/api/core';
 import { onCleanup } from 'solid-js';
+import { performBundleUpdate } from './perform-bundle-update';
 import type { BundleUpdateStatus } from './TauriProvider';
 
 /**
@@ -246,7 +246,7 @@ export function useDesktopBundleAutoApply(options: {
     },
     markApplying,
     clearApplying,
-    apply: () => invoke<boolean>('perform_update'),
+    apply: () => performBundleUpdate('auto_apply'),
   });
   const input = (event: Event) => {
     lastInputAt = Date.now();

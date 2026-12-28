@@ -16,9 +16,10 @@ import {
   getTaskAssigneeIds,
   getTaskPriorityOptionId,
   getTaskReferencedEntityIds,
-  getTaskStatusOptionId,
+  getTaskStatus,
 } from '@entity/utils/task-properties';
 import { PROPERTY_OPTION_IDS, SYSTEM_PROPERTY_IDS } from '@property/constants';
+import { sourceTaskStatusId } from '@property/utils/task-status';
 import { z } from 'zod';
 
 export const TASK_VIEWER = '@viewer';
@@ -75,7 +76,8 @@ const statusOption = (
     'select',
     propertyOptionId
   ),
-  predicate: (task) => getTaskStatusOptionId(task) === propertyOptionId,
+  predicate: (task) =>
+    sourceTaskStatusId(getTaskStatus(task)) === propertyOptionId,
 });
 
 const priorityOption = (
@@ -125,6 +127,7 @@ const tagOption = (
   tagFacetOption<TaskEntityWithProperties>(id, context);
 
 export const TASK_STATUS_OPTIONS = [
+  statusOption('backlog', 'Backlog', PROPERTY_OPTION_IDS.STATUS.BACKLOG),
   statusOption(
     'not-started',
     'Not started',
@@ -138,6 +141,7 @@ export const TASK_STATUS_OPTIONS = [
   statusOption('in-review', 'In review', PROPERTY_OPTION_IDS.STATUS.IN_REVIEW),
   statusOption('completed', 'Completed', PROPERTY_OPTION_IDS.STATUS.COMPLETED),
   statusOption('canceled', 'Canceled', PROPERTY_OPTION_IDS.STATUS.CANCELED),
+  statusOption('duplicate', 'Duplicate', PROPERTY_OPTION_IDS.STATUS.DUPLICATE),
 ];
 
 export const TASK_PRIORITY_OPTIONS = [
@@ -148,6 +152,8 @@ export const TASK_PRIORITY_OPTIONS = [
 ];
 
 const FILTER_OPTION_LABELS: Record<string, () => string> = {
+  [PROPERTY_OPTION_IDS.STATUS.BACKLOG]: () =>
+    t('entityActions.taskStatusBacklog'),
   [PROPERTY_OPTION_IDS.STATUS.NOT_STARTED]: () =>
     t('entityActions.taskStatusNotStarted'),
   [PROPERTY_OPTION_IDS.STATUS.IN_PROGRESS]: () =>
@@ -158,6 +164,8 @@ const FILTER_OPTION_LABELS: Record<string, () => string> = {
     t('entityActions.taskStatusCompleted'),
   [PROPERTY_OPTION_IDS.STATUS.CANCELED]: () =>
     t('entityActions.taskStatusCanceled'),
+  [PROPERTY_OPTION_IDS.STATUS.DUPLICATE]: () =>
+    t('entityActions.taskStatusDuplicate'),
   [PROPERTY_OPTION_IDS.PRIORITY.URGENT]: () => t('viewMenus.urgent'),
   [PROPERTY_OPTION_IDS.PRIORITY.HIGH]: () => t('taskProperties.priorityHigh'),
   [PROPERTY_OPTION_IDS.PRIORITY.MEDIUM]: () =>

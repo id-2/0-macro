@@ -36,6 +36,9 @@ describe('formatCompactRelativeTimestamp', () => {
   });
 });
 
+// Intl puts a narrow no-break space before the day period.
+const stamp = (value: string) => formatTimestamp(value).replace(/\u202f/g, ' ');
+
 describe('formatTimestamp system timezone', () => {
   beforeEach(() => {
     setInterfaceLanguage(Language.en);
@@ -56,19 +59,19 @@ describe('formatTimestamp system timezone', () => {
     const sameYear = '2026-07-04T01:00:00Z';
     const oldYear = '2025-01-01T01:00:00Z';
     vi.stubEnv('TZ', 'UTC');
-    expect([today, sameYear, oldYear].map(formatTimestamp)).toEqual([
+    expect([today, sameYear, oldYear].map(stamp)).toEqual([
       '11:00 AM',
       'Jul 4',
       '1/1/25',
     ]);
     vi.stubEnv('TZ', 'America/New_York');
-    expect([today, sameYear, oldYear].map(formatTimestamp)).toEqual([
+    expect([today, sameYear, oldYear].map(stamp)).toEqual([
       '7:00 AM',
       'Jul 3',
       '12/31/24',
     ]);
     vi.stubEnv('TZ', 'UTC');
-    expect([today, sameYear, oldYear].map(formatTimestamp)).toEqual([
+    expect([today, sameYear, oldYear].map(stamp)).toEqual([
       '11:00 AM',
       'Jul 4',
       '1/1/25',
@@ -103,5 +106,32 @@ describe('Russian locale timestamps', () => {
       '1 д'
     );
     expect(formatTimestamp('2026-09-07T11:00:00Z')).toBe('11:00');
+  });
+});
+
+describe('formatTimestamp in the interface language', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    vi.stubEnv('TZ', 'UTC');
+  });
+  afterEach(() => {
+    setInterfaceLanguage('en');
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ['de', ['11:00', '4. Juli', '1.1.25']],
+    ['ja', ['11:00', '7月4日', '25/1/1']],
+  ] as const)('writes row dates in %s', (language, expected) => {
+    setInterfaceLanguage(language);
+    expect(
+      [
+        '2026-09-07T11:00:00Z',
+        '2026-07-04T01:00:00Z',
+        '2025-01-01T01:00:00Z',
+      ].map(stamp)
+    ).toEqual(expected);
   });
 });

@@ -44,6 +44,7 @@ async fn enforced_paid_schedule_requires_owner_session_consent_and_pauses_on_sco
                     ConfirmSponsorshipRequest {
                         ceiling_micro_usd: 2_500_000,
                         ends_at: None,
+                        scope_digest: None,
                     }
                 )
                 .await
@@ -86,6 +87,7 @@ async fn enforced_paid_schedule_requires_owner_session_consent_and_pauses_on_sco
             ConfirmSponsorshipRequest {
                 ceiling_micro_usd: 5_000_000,
                 ends_at: None,
+                scope_digest: None,
             },
         )
         .await
@@ -120,6 +122,24 @@ async fn enforced_paid_schedule_requires_owner_session_consent_and_pauses_on_sco
         Some(SponsorshipPauseReason::ScopeChanged)
     );
 
+    // The terms on a page opened before the change can no longer be agreed to.
+    let stale = service
+        .confirm_sponsorship(
+            owner_receipt(id),
+            Requester::Person,
+            ConfirmSponsorshipRequest {
+                ceiling_micro_usd: 10_000_000,
+                ends_at: None,
+                scope_digest: Some(confirmed.scope_digest.clone()),
+            },
+        )
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        stale.downcast_ref::<ActionPolicyError>(),
+        Some(ActionPolicyError::UpdateConflict)
+    ));
+
     // Re-confirm under immutable terms_version 2, then revoke.
     let reconfirmed = service
         .confirm_sponsorship(
@@ -128,6 +148,7 @@ async fn enforced_paid_schedule_requires_owner_session_consent_and_pauses_on_sco
             ConfirmSponsorshipRequest {
                 ceiling_micro_usd: 10_000_000,
                 ends_at: None,
+                scope_digest: Some(after_scope_change.scope_digest),
             },
         )
         .await

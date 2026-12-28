@@ -10,6 +10,7 @@ import { Button } from '@ui';
 import {
   type Accessor,
   createSignal,
+  createUniqueId,
   type JSX,
   Match,
   Show,
@@ -49,6 +50,16 @@ export type ProjectsListProps = ProjectRowMenuHost & {
 export function ProjectsList(props: ProjectsListProps) {
   const collection = props.collection;
   const list = collection.list;
+  const listId = createUniqueId();
+  /**
+   * A row's element id. The key alone repeats in another split's Projects,
+   * where `aria-activedescendant` would name that split's row.
+   */
+  const rowElementId = (key: string) => `${listId}-${key}`;
+  const focusedRowElementId = () => {
+    const key = list.focus.key();
+    return key ? rowElementId(key) : undefined;
+  };
   const [virtualizer, setVirtualizer] = createSignal<VirtualizerHandle>();
   const [timestampHeaderWidth, setTimestampHeaderWidth] =
     createSignal<number>();
@@ -125,7 +136,7 @@ export function ProjectsList(props: ProjectsListProps) {
         role="grid"
         aria-label={t('tasksView.projects')}
         aria-multiselectable="true"
-        aria-activedescendant={list.focus.key()}
+        aria-activedescendant={focusedRowElementId()}
         tabIndex={0}
         class="soup-list @container/u-list relative flex size-full min-h-0 min-w-0 flex-col overflow-hidden px-2 @min-[640px]/u-list:px-3 mobile:px-1 outline-none"
         style={{
@@ -172,6 +183,7 @@ export function ProjectsList(props: ProjectsListProps) {
                   <Match when={row.kind === 'group-header' ? row : undefined}>
                     {(group) => (
                       <TaskGroupHeader
+                        id={rowElementId(group().id)}
                         row={group()}
                         columnCount={columns().length}
                         groupBy={collection.groupBy()}
@@ -192,7 +204,7 @@ export function ProjectsList(props: ProjectsListProps) {
                     {(item) => (
                       <menus.Menu entity={item().entity} rowId={item().id}>
                         <ProjectRow
-                          rowId={item().id}
+                          id={rowElementId(item().id)}
                           row={item().entity}
                           definitions={props.definitions()}
                           highlighted={list.focus.isFocused(item().id)}
@@ -227,7 +239,7 @@ export function ProjectsList(props: ProjectsListProps) {
                   </Match>
                   <Match when={row.kind === 'load-more' ? row : undefined}>
                     {(more) => (
-                      <div role="row" id={more().id}>
+                      <div role="row" id={rowElementId(more().id)}>
                         <div
                           role="gridcell"
                           aria-colspan={columns().length}

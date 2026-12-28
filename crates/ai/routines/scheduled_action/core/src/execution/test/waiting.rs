@@ -725,6 +725,7 @@ async fn a_sponsored_run_goes_on_only_under_the_terms_it_started_with() {
         let terms = || ConfirmSponsorshipRequest {
             ceiling_micro_usd: 5_000_000,
             ends_at: None,
+            scope_digest: None,
         };
         gate.confirm_sponsorship(&action, owner, terms())
             .await

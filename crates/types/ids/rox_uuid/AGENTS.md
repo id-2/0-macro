@@ -10,4 +10,4 @@ Provides UUID generation and short UUID conversion used by shared models and ser
 
 ## Checks
 
-- `cargo test -p rox_uuid`
+- `just rust-test -p rox_uuid`

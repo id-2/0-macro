@@ -35,7 +35,8 @@ import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+// TypeScript 7 has no compiler API under its own name.
+import ts from 'typescript6';
 
 const REGISTRY_IN_SRC = 'lib/core/constant/featureFlags.ts';
 const REGISTRY_PATH = `apps/web/src/${REGISTRY_IN_SRC}`;

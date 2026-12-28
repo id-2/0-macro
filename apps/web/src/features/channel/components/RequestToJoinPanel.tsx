@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { formatDate } from '@core/util/date';
 import { Button } from '@ui';
 import { Match, Switch } from 'solid-js';
@@ -14,35 +15,33 @@ export function RequestToJoinPanel(props: {
     <div class="mt-6 flex flex-col items-center gap-3 text-sm text-ink-muted">
       <Switch>
         <Match when={props.view.kind === 'ask'}>
-          <p>Members of this channel will be asked to let you in.</p>
+          <p>{t('channelView.membersWillBeAsked')}</p>
           <Button
             variant="primary"
             size="sm"
             disabled={props.busy}
             onClick={props.onAsk}
           >
-            Ask to join
+            {t('channelView.askToJoin')}
           </Button>
         </Match>
         <Match when={props.view.kind === 'pending'}>
-          <p>
-            Request sent. You'll get access as soon as a channel member approves
-            it.
-          </p>
+          <p>{t('channelView.requestSent')}</p>
           <Button
             variant="ghost"
             size="sm"
             disabled={props.busy}
             onClick={props.onWithdraw}
           >
-            Withdraw request
+            {t('channelView.withdrawRequest')}
           </Button>
         </Match>
         <Match when={props.view.kind === 'denied' ? props.view : undefined}>
           {(view) => (
             <p>
-              Your request was denied. You can ask again after{' '}
-              {formatDate(view().retryAfter, { showTime: true })}.
+              {t('channelView.requestDenied', {
+                date: formatDate(view().retryAfter, { showTime: true }),
+              })}
             </p>
           )}
         </Match>
@@ -50,11 +49,12 @@ export function RequestToJoinPanel(props: {
           {(view) => (
             <>
               <p>
-                You can ask again after{' '}
-                {formatDate(view().retryAfter, { showTime: true })}.
+                {t('channelView.askAgainAfter', {
+                  date: formatDate(view().retryAfter, { showTime: true }),
+                })}
               </p>
               <Button variant="primary" size="sm" disabled>
-                Ask to join
+                {t('channelView.askToJoin')}
               </Button>
             </>
           )}

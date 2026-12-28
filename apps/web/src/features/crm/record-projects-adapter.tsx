@@ -38,15 +38,26 @@ function crmProjectComposerDraft(scope: CrmRecordScope): ProjectComposerDraft {
  * mentions it (for a company, also any of its contacts). Projects open in
  * their own route, since Customers nests only documents, emails and calls.
  */
-export function CrmRecordProjects(props: { scope: CrmRecordScope }) {
+export function CrmRecordProjects(props: {
+  scope: CrmRecordScope;
+  onFailure?: () => void;
+}) {
   return (
     <Show when={props.scope} keyed>
-      {(scope) => <RecordProjectsBody scope={scope} />}
+      {(scope) => (
+        <RecordProjectsBody
+          scope={scope}
+          onFailure={() => props.onFailure?.()}
+        />
+      )}
     </Show>
   );
 }
 
-function RecordProjectsBody(props: { scope: CrmRecordScope }) {
+function RecordProjectsBody(props: {
+  scope: CrmRecordScope;
+  onFailure: () => void;
+}) {
   const layout = useSplitLayout();
   const [search, setSearch] = createSignal('');
   let listElement: HTMLDivElement | undefined;
@@ -73,6 +84,7 @@ function RecordProjectsBody(props: { scope: CrmRecordScope }) {
     >
       <CrmRecordProjectsList
         crmRecord={{ type: props.scope.type, id: props.scope.id }}
+        onFailure={props.onFailure}
         search={{ value: search, onChange: setSearch }}
         onOpen={(id, metadata) =>
           openProject(layout, id, { newSplit: metadata?.newSplit })
@@ -84,7 +96,13 @@ function RecordProjectsBody(props: { scope: CrmRecordScope }) {
           <CrmListSkeleton label={t('crmExtra.loadingProjects')} />
         }
         errorContent={(retry) => (
-          <CrmListError title={t('crmExtra.projectsFailed')} onRetry={retry} />
+          <CrmListError
+            title={t('crmExtra.projectsFailed')}
+            onRetry={() => {
+              props.onFailure();
+              return retry();
+            }}
+          />
         )}
         emptyContent={
           search().trim() ? (

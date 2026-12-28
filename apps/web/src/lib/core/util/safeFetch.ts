@@ -381,6 +381,7 @@ export async function safeFetch<
           contentType.includes('application/pdf') ||
           contentType.includes('text/markdown') ||
           contentType.startsWith('audio/') ||
+          contentType.startsWith('video/') ||
           contentType.startsWith('image/') ||
           contentType.includes('text/calendar') ||
           contentType.includes('message/rfc822')

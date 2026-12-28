@@ -144,3 +144,72 @@ async fn a_personal_bots_review_is_decided_by_its_owner_in_person() {
         }
     }
 }
+
+/// An account manager's credential authenticates as the person, but another
+/// account's agent holds it: it can't decide the person's review.
+#[test]
+fn an_account_manager_cannot_decide_a_review() {
+    let manager = rox_authorization_core::models::RoxUserAuthentication {
+        origin: rox_authorization_core::models::CredentialOrigin::AccountManager(
+            rox_authorization_core::models::AccountManagerCredential {
+                grant_id: Uuid::from_u128(0xA11),
+                manager_user_id: rox_user_id::user_id::RoxUserIdStr::try_from_email(
+                    "agent@example.com",
+                )
+                .unwrap(),
+                via: rox_authorization_core::models::AccountManagerVia::LegacyKey,
+                scopes: rox_authorization_core::models::ScopeSet::ALL,
+            },
+        ),
+        agent_id: None,
+        agent_via: None,
+        routine_id: None,
+        artifact_id: None,
+        rox_user_id: rox_user_id::user_id::RoxUserIdStr::try_from_email("owner@example.com")
+            .unwrap(),
+        user_context: Default::default(),
+    };
+
+    for body in [
+        br#"{"action":"edit"}"#.as_slice(),
+        br#"{"action":"submit","revision":1,"items":[]}"#.as_slice(),
+        br#"{"action":"dismiss","revision":1,"items":[]}"#.as_slice(),
+    ] {
+        let response = decode_user_decision(manager.attribution(), &HeaderMap::new(), body)
+            .err()
+            .unwrap()
+            .into_response();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    }
+}
+
+/// CRM deletes only for the person's own session, so only that session's
+/// card decision can approve a CRM deletion; their API key or token can't.
+#[test]
+fn only_the_persons_own_session_decides_as_their_card() {
+    let credential = |origin| rox_authorization_core::models::RoxUserAuthentication {
+        origin,
+        agent_id: None,
+        agent_via: None,
+        routine_id: None,
+        artifact_id: None,
+        rox_user_id: rox_user_id::user_id::RoxUserIdStr::try_from_email("owner@example.com")
+            .unwrap(),
+        user_context: Default::default(),
+    };
+    use rox_authorization_core::models::CredentialOrigin;
+    assert_eq!(
+        card_caller(&credential(CredentialOrigin::Session)),
+        CardCaller::PersonSession
+    );
+    for origin in [
+        CredentialOrigin::UserApiKey,
+        CredentialOrigin::RoxApiJwt,
+        CredentialOrigin::ScopedMacroApiJwt,
+    ] {
+        assert_eq!(
+            card_caller(&credential(origin)),
+            CardCaller::OtherCredential
+        );
+    }
+}

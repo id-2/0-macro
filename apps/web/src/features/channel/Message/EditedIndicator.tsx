@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { isBotSenderId } from '@queries/messages/message-sender';
 import { cn } from '@ui';
 import { Show } from 'solid-js';
@@ -17,7 +18,7 @@ export function EditedIndicator(props: EditedIndicatorProps) {
       when={message().edited_at != null && !isBotSenderId(message().sender_id)}
     >
       <span class={cn('text-xs text-ink-extra-muted', props.class)}>
-        (edited)
+        {t('channelView.edited')}
       </span>
     </Show>
   );

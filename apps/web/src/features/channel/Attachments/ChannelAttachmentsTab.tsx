@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { Skeleton } from '@ui';
 import { For, Suspense } from 'solid-js';
 import { ChannelAttachmentEntitySection } from './ChannelAttachmentEntitySection';
@@ -12,7 +13,7 @@ export function ChannelAttachmentsTab(props: { channelId: string }) {
         <Suspense
           fallback={
             <Skeleton.Root
-              label="Loading media"
+              label={t('channelView.loadingMedia')}
               class="grid grid-cols-4 gap-1 p-2"
             >
               <For each={MEDIA_TILES}>
@@ -26,7 +27,7 @@ export function ChannelAttachmentsTab(props: { channelId: string }) {
         <Suspense
           fallback={
             <Skeleton.List
-              label="Loading documents"
+              label={t('channelView.loadingDocuments')}
               variant="entity"
               count={4}
             />

@@ -1,5 +1,3 @@
-import type { DirectoryChannel } from '@queries/channel/directory-core';
-import { directoryChannel } from '@queries/channel/tests/directory-channel';
 import {
   cleanup,
   fireEvent,
@@ -18,18 +16,16 @@ import {
 const track = vi.hoisted(() => vi.fn());
 vi.mock('@app/lib/analytics', () => ({ analytics: { track } }));
 
-// The app's channel list and split router, as the dialog's support link reads them.
-const channelList = vi.hoisted(() => ({
-  channels: [] as DirectoryChannel[],
+// The person's support channel and the split router, as the dialog's support
+// link reads them.
+const support = vi.hoisted(() => ({
+  channelId: undefined as string | undefined,
 }));
-vi.mock('@core/context/channels', () => ({
-  useChannelDirectory: () => ({
-    channels: () => channelList.channels,
-    complete: () => true,
+vi.mock('@app/features/support-desk/primitives/support-access', () => ({
+  useSupportViewer: () => () => ({
+    isOperator: false,
+    channelId: support.channelId,
   }),
-}));
-vi.mock('@core/context/user', () => ({
-  useUserId: () => () => 'macro|ada@acme.test',
 }));
 const openWithSplit = vi.hoisted(() => vi.fn());
 vi.mock('@components/app/split-layout/layout', () => ({
@@ -83,7 +79,7 @@ const pause = vi.fn();
 beforeEach(() => {
   localStorage.clear();
   useDevice(DESKTOP);
-  channelList.channels = [];
+  support.channelId = undefined;
   openWithSplit.mockClear();
   track.mockClear();
   play.mockClear();
@@ -241,20 +237,7 @@ describe('shelf after a video ends', () => {
 
 describe('support link under the video', () => {
   it("opens the person's support channel and closes the dialog", async () => {
-    channelList.channels = [
-      directoryChannel('general', {
-        name: 'general',
-        ownerId: 'macro|ada@acme.test',
-      }),
-      directoryChannel('someone-elses-support', {
-        name: 'Rox Support x grace',
-        ownerId: 'macro|grace@acme.test',
-      }),
-      directoryChannel('support-ada', {
-        name: 'Rox Support x ada',
-        ownerId: 'macro|ada@acme.test',
-      }),
-    ];
+    support.channelId = 'support-ada';
     render(() => <TutorialPill tutorial="crm" />);
     fireEvent.click(
       screen.getByRole('button', { name: /Как работать с Rox CRM/ })
@@ -279,42 +262,7 @@ describe('support link under the video', () => {
     await waitFor(() => expect(dialogClosed()).toBe(true));
   });
 
-  it("opens a Rox team member's most recently active support channel", async () => {
-    // A Rox team member is in customers' support channels but owns none.
-    channelList.channels = [
-      directoryChannel('older-support', {
-        name: 'Macro Support x grace',
-        ownerId: 'macro|grace@acme.test',
-        updatedAt: '2026-11-01T10:00:00Z',
-      }),
-      directoryChannel('recent-support', {
-        name: 'Rox Support x lin',
-        ownerId: 'macro|lin@acme.test',
-        updatedAt: '2026-11-04T10:00:00Z',
-      }),
-    ];
-    render(() => <TutorialRow tutorial="mail" />);
-    fireEvent.click(row()!);
-    await screen.findByRole('dialog');
-
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: 'Напишите нам в канале поддержки →',
-      })
-    );
-    expect(openWithSplit).toHaveBeenCalledWith(
-      { type: 'channel', id: 'recent-support' },
-      { activate: true }
-    );
-  });
-
-  it('leaves the lip out when the person is in no support channel', async () => {
-    channelList.channels = [
-      directoryChannel('general', {
-        name: 'general',
-        ownerId: 'macro|ada@acme.test',
-      }),
-    ];
+  it('leaves the lip out when the person has no support channel', async () => {
     render(() => <TutorialRow tutorial="mail" />);
     fireEvent.click(row()!);
     await screen.findByRole('dialog');

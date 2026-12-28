@@ -2,13 +2,15 @@ import type { GanttCreation } from '@app/components/gantt/create-gantt-creation'
 import { Gantt } from '@app/components/gantt/gantt';
 import { deriveGanttRange } from '@app/components/gantt/gantt-date';
 import { useContentScale } from '@app/components/view-shell';
+import { useCalendarPreferences } from '@app/features/calendar/utils/preferences';
 import type { SoupLoadMoreRow } from '@app/features/soup';
 import { t } from '@app/lib/i18n';
 import { useInfiniteScrollSentinel } from '@app/lib/primitives/infinite-scroll-sentinel';
+import { TaskStatusIcon } from '@core/component/TaskStatusIcon';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
   getPropertyOptionLabel,
-  getTaskStatusOptionId,
+  getTaskStatus,
   type TaskEntityWithProperties,
 } from '@entity';
 import CalendarIcon from '@icon/system/regular/calendar-blank.svg';
@@ -17,8 +19,9 @@ import ProjectIcon from '@icon/system/regular/cube.svg';
 import { AssigneeAvatar } from '@property/agent-assignee/AgentPortrait';
 import { PropertyValueIcon } from '@property/component/propertyValue';
 import { PropertyEmptyIcon } from '@property/extractors/PropertyEmpty';
+import { useTaskStatusLookup } from '@property/hooks/useTaskStatus';
 import { systemOptionLabel } from '@property/utils/system-labels';
-import { Button, cn, Layer } from '@ui';
+import { Button, cn, Layer, TruncatedCellText } from '@ui';
 import { Skeleton } from '@ui/components/Skeleton';
 import type { ComponentProps } from 'solid-js';
 import {
@@ -33,7 +36,7 @@ import {
 import {
   EMPTY_GROUP_PROPERTY_IDS,
   isNoDateGroup,
-  STATUS_GROUP_HEADER_TINTS,
+  statusGroupHeaderTint,
 } from '../components/task-list/TaskGroupHeader';
 import { taskGanttDates } from '../queries/task-gantt';
 import type { TasksDataSource } from '../queries/use-tasks-query';
@@ -108,6 +111,8 @@ export function TaskGanttView(props: {
   ) => JSX.Element;
   ref?: (element: HTMLDivElement) => void;
 }) {
+  const statusOf = useTaskStatusLookup(() => props.groupBy === 'status');
+  const [calendar] = useCalendarPreferences();
   const { scaled } = useContentScale();
   const dates = createMemo(() =>
     (props.source.boardRows ?? props.source.items)().flatMap((row) =>
@@ -173,8 +178,9 @@ export function TaskGanttView(props: {
           <Gantt.Root
             range={range()}
             labelWidth={0}
-            rowHeight={scaled(40)}
             hours={props.startDates}
+            clock={calendar.timeFormat}
+            rowHeight={scaled(40)}
           >
             <Gantt.SidebarToggle />
             <Gantt.Controls>
@@ -239,23 +245,24 @@ export function TaskGanttView(props: {
                                     <button
                                       type="button"
                                       class="flex h-7 w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-md px-2 text-left text-xs outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
-                                      title={item().entity.name}
                                       onClick={(event) =>
                                         props.onOpen(item().entity, event)
                                       }
                                     >
-                                      <PropertyValueIcon
-                                        optionId={
-                                          getTaskStatusOptionId(
-                                            item().entity
-                                          ) ?? ''
-                                        }
-                                        class="size-3.5 shrink-0"
-                                      />
+                                      <Show when={getTaskStatus(item().entity)}>
+                                        {(status) => (
+                                          <TaskStatusIcon
+                                            decorative
+                                            status={status()}
+                                            class="size-3.5 shrink-0"
+                                          />
+                                        )}
+                                      </Show>
                                       <span class="min-w-0 flex-1 leading-3.5">
-                                        <span class="block truncate">
-                                          {item().entity.name}
-                                        </span>
+                                        <TruncatedCellText
+                                          class="block"
+                                          text={item().entity.name}
+                                        />
                                         <Gantt.DateHint
                                           {...taskGanttDates(
                                             item().entity,
@@ -276,11 +283,11 @@ export function TaskGanttView(props: {
                         >
                           {(group) => (
                             <Gantt.GroupHeader
-                              class={
-                                props.groupBy === 'status'
-                                  ? STATUS_GROUP_HEADER_TINTS[group().groupId]
-                                  : undefined
-                              }
+                              {...(props.groupBy === 'status'
+                                ? statusGroupHeaderTint(
+                                    statusOf(group().groupId)
+                                  )
+                                : {})}
                             >
                               <button
                                 type="button"
@@ -329,6 +336,7 @@ export function TaskGanttView(props: {
                                   >
                                     <PropertyValueIcon
                                       optionId={group().groupId}
+                                      status={statusOf(group().groupId)}
                                       class="size-3.5 shrink-0"
                                     />
                                   </Match>
@@ -358,7 +366,12 @@ export function TaskGanttView(props: {
                                     fallback={
                                       props.groupBy === 'status' ||
                                       props.groupBy === 'priority'
-                                        ? (systemOptionLabel(group().groupId) ??
+                                        ? (systemOptionLabel(
+                                            group().groupId,
+                                            getPropertyOptionLabel(
+                                              group().groupId
+                                            )
+                                          ) ??
                                           getPropertyOptionLabel(
                                             group().groupId
                                           ) ??

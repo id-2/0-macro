@@ -40,6 +40,10 @@ fn runtime(lifecycle: ServiceLifecycle) -> SchedulingRuntime {
         initiatives: Arc::new(|_, _| unreachable!("no test brings proposals")),
         result_chats: Arc::default(),
         ready: tokio::sync::watch::channel(true).1,
+        routine_service: in_process::LateBoundRoutineToolContext::new()
+            .tool_context()
+            .service
+            .expect("late-bound routine service"),
         lifecycle,
     }
 }

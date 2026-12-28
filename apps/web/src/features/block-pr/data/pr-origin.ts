@@ -74,7 +74,7 @@ const SESSION_LINKS: readonly [PrOriginTool, RegExp][] = [
   ['jules', /https:\/\/jules\.google\.com\/[^\s)\]"'>]+/i],
   [
     'macro',
-    /https:\/\/(?:rox\.one|(?:[\w-]+\.)?macro\.com)\/app\/agent\/[\w-]+/i,
+    /https:\/\/(?:[\w-]+\.)?(?:rox\.one|macro\.com)\/app\/agent\/[\w-]+/i,
   ],
 ];
 
