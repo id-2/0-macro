@@ -111,11 +111,12 @@ Opening a document with unsent entries logs their number and the age of the olde
 `openAccountCopy` keys the snapshot, the log and the tab channel by account and
 document. The engine no longer opens a channel on its own. A connection takes only
 tokens of the account whose edits it sends, an editor opens the copy of its
-connection's account rather than of whoever is signed in by then, and each account has its own gateway
-transport, whose routes callers of one document share. A tab left open stays
-disconnected, with its edits stored, until its own account is back. A page that
-does not know its account settles on the first one a token names, and its unsent
-edits count as having no owner on the next page load.
+connection's account rather than of whoever is signed in by then, and each account
+has its own gateway transport, whose routes callers of one document share. A tab
+left open stays disconnected, with its edits stored, until its own account is
+back. On a page still loading its user, Markdown and spreadsheets take the account
+their token names. Other editors keep that session's unsent edits without an owner,
+and the next page load asks about them.
 
 Entries stored before have no owner. They are neither sent nor deleted. The
 account that can edit the document is asked, once per page load, whether they are
@@ -131,8 +132,12 @@ Edits deleted before this fix are not recovered. On a device that already lost
 some, later edits to that document still wait on the server for the lost ones,
 because the server acknowledges an update whose dependencies it lacks.
 
-Still open: after edit access is lowered to comment, refused edits stay stored and
-hold back comments from that browser until access returns.
+Still open:
+
+- After edit access is lowered to comment, refused edits stay stored and hold back
+  comments from that browser until access returns.
+- When someone else signs in from another tab while a document stays open, what they
+  type in that open document still counts as the first account's, except on a canvas.
 
 ## How it was found
 
@@ -145,8 +150,9 @@ alive for longer than 7 days.
 `late-delivery.test.ts` reopens a document 6, 8 and 400 days after an offline edit
 and checks that this edit and the next one reach the server. `account-copy.test.ts`
 opens one document under two accounts, and with edits that have no owner.
-`helpers.test.ts` refuses another account's token and shared gateway routes. `canvas-session.test.ts` opens a
-canvas with an unsent edit and no snapshot, with the server accepting and refusing.
+`helpers.test.ts` refuses another account's token and shared gateway routes.
+`canvas-session.test.ts` opens a canvas with an unsent edit and no snapshot, with
+the server accepting and refusing.
 `createWALSyncSource` takes its store, so no caller gets one keyed by document alone.
 
 ## Prior art

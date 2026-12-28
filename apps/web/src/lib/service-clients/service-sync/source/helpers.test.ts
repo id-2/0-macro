@@ -12,6 +12,15 @@ import { createRoot } from 'solid-js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  openSocket: () => ({
+    connectionState: 0,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    startHeartbeat: () => {},
+    reconnectIfDisconnected: () => {},
+    send: () => true,
+    close: () => {},
+  }),
   viaGateway: false,
   attach: vi.fn(),
   socket: vi.fn<(resolver: UrlResolver) => object>(() => ({})),
@@ -23,15 +32,7 @@ vi.mock('@rox-one/collaboration/sync-service/router', () => ({
   SyncRouterTransport: class {
     attach = (documentId: string) => {
       mocks.attach(this, documentId);
-      return {
-        connectionState: 0,
-        addEventListener: () => {},
-        removeEventListener: () => {},
-        startHeartbeat: () => {},
-        reconnectIfDisconnected: () => {},
-        send: () => true,
-        close: () => {},
-      };
+      return mocks.openSocket();
     };
   },
 }));
@@ -194,6 +195,10 @@ describe('a connection sends the edits of one account', () => {
 });
 
 describe('a document source names the account it sends for', () => {
+  beforeEach(() => {
+    mocks.socket.mockImplementationOnce(mocks.openSocket);
+  });
+
   const accountOf = (token: string | undefined) =>
     createRoot((dispose) => {
       const { account } = createSyncServiceSource('doc', token);
