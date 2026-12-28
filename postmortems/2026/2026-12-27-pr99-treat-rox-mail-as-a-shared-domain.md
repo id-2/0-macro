@@ -1,14 +1,18 @@
 ---
-pr: 0
+pr: 99
 title: "fix(teams): treat Rox mail addresses as a shared domain again"
 date: 2026-12-27
 area: "teams"
+crates:
+  - "generic_email_domains"
+  - "teams_core"
+  - "onboarding_core"
 paths:
   - "crates/email/generic_email_domains/src/lib.rs"
   - "crates/accounts/teams/core/src/model/test.rs"
   - "crates/accounts/onboarding/core/src/service/test.rs"
 severity: user-facing
-source: review
+source: written
 ---
 
 ## Symptom
