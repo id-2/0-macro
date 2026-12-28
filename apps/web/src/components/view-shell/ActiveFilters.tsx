@@ -63,7 +63,7 @@ export function ActiveFilters(props: {
         <ul ref={list} class="contents">
           <Key each={props.filters} by="id">
             {(filter) => (
-              <li class="flex h-6 min-w-0 max-w-full items-center rounded-full border border-edge-muted pl-2.5">
+              <li class="flex h-6 min-w-0 max-w-full items-center rounded-full border border-edge-button bg-control pl-2.5">
                 <span class="truncate">
                   {filter().values.length
                     ? t('tasksProjects.optionWithValue', {

@@ -37,20 +37,9 @@ export const useContentScale = createSharedRoot(() => {
     createSignal<ContentScale>(DEFAULT_CONTENT_SCALE),
     {
       storages: {
-        restore: () => {
-          try {
-            return parseContentScale(localStorage.getItem(STORAGE_KEY));
-          } catch {
-            return undefined;
-          }
-        },
-        write: (value) => {
-          try {
-            localStorage.setItem(STORAGE_KEY, String(value));
-          } catch {
-            // Unavailable storage only loses the choice across reloads.
-          }
-        },
+        // An unavailable storage only loses the choice across reloads.
+        restore: () => parseContentScale(localStorage.getItem(STORAGE_KEY)),
+        write: (value) => localStorage.setItem(STORAGE_KEY, String(value)),
       },
     }
   );
