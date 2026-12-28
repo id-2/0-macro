@@ -31,9 +31,7 @@
 .downloads-header h1 {
   margin: 0 0 14px;
   font:
-    calc(315 + var(--cream-slab-weight-increase, 0)) clamp(30px, 4vw, 40px) / 1.12 "Roboto Slab Variable",
-    display,
-    serif;
+    var(--site-heading-weight) clamp(30px, 4vw, 40px) / 1.12 var(--site-heading-font);
   letter-spacing: -0.035em;
   text-wrap: balance;
 }
@@ -51,11 +49,6 @@
   gap: 12px;
 }
 
-/* Preserve the shared primary button's ink over the legacy anchor reset. */
-.downloads-installers .site-nav-start {
-  color: #000;
-}
-
 /* Wide enough for the longest label, "Download for Mac (Apple silicon)". */
 .downloads-installers .site-nav-start,
 .downloads-installers .site-nav-demo {
@@ -65,9 +58,6 @@
 }
 
 .downloads-installers {
-  --nav-ink: #fff;
-  --nav-muted: #b8b8bd;
-  --nav-surface: rgb(18 18 20 / 78%);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -132,9 +122,7 @@
 .downloads-mobile h2 {
   margin: 0;
   font:
-    calc(315 + var(--cream-slab-weight-increase, 0)) 24px / 1.2 "Roboto Slab Variable",
-    display,
-    serif;
+    var(--site-heading-weight) 24px / 1.2 var(--site-heading-font);
   letter-spacing: -0.02em;
 }
 

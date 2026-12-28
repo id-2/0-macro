@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en" data-public-site data-theme-light="false">
-  <head><link rel="preload" href="/fonts/roboto-slab-variable.woff2" as="font" type="font/woff2" crossorigin /><link rel="preload" href="/fonts/inter-variable.woff2" as="font" type="font/woff2" crossorigin /><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>Rox — One unified interface for all your work.</title>
+<html lang="en" data-public-site data-palette="cream" data-theme-light="true">
+  <head><link rel="preload" href="/fonts/inter-cyrillic-variable.woff2" as="font" type="font/woff2" crossorigin /><link rel="preload" href="/fonts/inter-variable.woff2" as="font" type="font/woff2" crossorigin /><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>Rox — One unified interface for all your work.</title>
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link id="favicon" rel="icon" href="/rox-mark.png" type="image/png" />
-    <meta name="theme-color" content="#000000" />
-    <style>html,body{margin:0;background:#000;color:#fff}html[data-palette=cream],html[data-palette=cream] body{background:#f3efe8;color:#1d1c1a}html[data-homepage]{color-scheme:dark}html[data-homepage][data-theme-light=true]{color-scheme:light}html[data-homepage],html[data-homepage] body{background:light-dark(#f3efe8,#000000);color:light-dark(#1d1c1a,#fff)}</style>
+    <meta name="theme-color" content="#ffffff" />
+    <style>html,body{margin:0;background:#000;color:#fff}html[data-palette=cream],html[data-palette=cream] body{background:#ffffff;color:#0b0f14}html[data-homepage]{color-scheme:dark}html[data-homepage][data-theme-light=true]{color-scheme:light}html[data-homepage],html[data-homepage] body{background:light-dark(#ffffff,#000000);color:light-dark(#0b0f14,#fff)}</style>
     <script>
       // First-paint palette. Keep in sync with src/features/setup/sitePalette.ts.
       (function () {
@@ -16,13 +16,13 @@
             theme = null;
           }
         }
-        var light = theme === 'cream';
+        var light = theme !== 'dark';
         var root = document.documentElement;
         root.dataset.themeLight = String(light);
         root.style.colorScheme = light ? 'light' : 'dark';
         if (location.pathname === '/') root.setAttribute('data-homepage', '');
-        if (light) root.dataset.palette = 'cream';
-        document.querySelector('meta[name="theme-color"]').content = light ? '#f3efe8' : '#000000';
+        if (!light) delete root.dataset.palette;
+        document.querySelector('meta[name="theme-color"]').content = light ? '#ffffff' : '#000000';
       })();
     </script>
 </head>

@@ -11,7 +11,8 @@ import { pageOutlineLabels } from './page-outline-labels';
 import './page-outline.css';
 
 /** A shared reading column with section links, separate from the site navigation. */
-export function PageOutline(props: ParentProps) {
+export function PageOutline(props: ParentProps<{ label?: string }>) {
+  const label = () => props.label ?? 'On this page';
   const navigate = useNavigate();
   let content!: HTMLDivElement;
   const [headings, setHeadings] = createSignal<HTMLHeadingElement[]>([]);
@@ -73,8 +74,8 @@ export function PageOutline(props: ParentProps) {
         {props.children}
       </div>
       <Show when={headings().length}>
-        <nav class="page-outline" aria-label="On this page">
-          <p>On this page</p>
+        <nav class="page-outline" aria-label={label()}>
+          <p>{label()}</p>
           <For each={headings()}>
             {(heading) => (
               <a

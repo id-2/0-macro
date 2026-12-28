@@ -104,10 +104,7 @@ export function RouteDocuments() {
           screens={phoneScreens['documents']}
           product="Docs"
         />
-        <section
-          id="documents-comparison"
-          aria-label="Compare Rox and Notion"
-        >
+        <section id="documents-comparison" aria-label="Compare Rox and Notion">
           <FeatureComparisons
             title="Compare Workspaces"
             comparisons={documentComparisons}
@@ -115,7 +112,7 @@ export function RouteDocuments() {
         </section>
         <div>
           <FeaturePageFaq
-            guide={{ href: '/documents#guide', label: 'documents' }}
+            guide={{ href: '/docs/product/docs', label: 'documents' }}
             id="documents-faq-title"
             title="Questions about Rox Docs"
             items={documentsFaq}

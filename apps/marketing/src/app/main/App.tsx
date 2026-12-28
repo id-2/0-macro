@@ -11,7 +11,6 @@ import {
   Suspense,
 } from 'solid-js';
 import { isServer } from 'solid-js/web';
-import { Homepage } from '../../features/setup/Homepage';
 import {
   applyPalette,
   preferredPalette,
@@ -19,19 +18,18 @@ import {
 import '../../styles/dark-theme.css';
 import '../../styles/body-headings.css';
 import '../../features/setup/cream-preview.css';
+import '../../styles/site-tokens.css';
+import '../../features/marketing/components/site-cta.css';
 import { DemoMentionMenu } from '../../features/marketing/components/DemoMentionMenu';
-import { PageVignette } from '../../features/marketing/components/PageVignette';
+import { SiteFooter } from '../../features/marketing/components/SiteFooter';
+import { SiteHeader } from '../../features/marketing/components/SiteHeader';
+import { HomePage } from '../../features/marketing/views/HomePage';
 import { applyTheme } from '../../lib/theme/utils/themeUtils';
-import { BaseHeader } from '../components/base/BaseHeader';
 import { DialogTheme } from '../components/dialogs/DialogTheme';
 import { UtilWrap } from '../components/utils/UtilWrap';
 import { analytics } from '../utils/utilAnalytic';
 
 import { utilFaviconEffect } from '../utils/utilFavicon';
-
-function RouteHomepage() {
-  return <Homepage embedded />;
-}
 
 const RouteReplaceApps = lazy(
   () => import('../../features/marketing/views/ReplaceAppsPage')
@@ -167,6 +165,7 @@ export function preloadProductRoute(pathname: string) {
   ]);
   // Every package has a page of its own.
   if (pathname.startsWith('/plugins/')) return RoutePlugins.preload();
+  if (/^\/docs(?:\/|$)/.test(pathname)) return DocumentationPage.preload();
   return routes.get(pathname.replace(/\/$/, ''))?.preload();
 }
 
@@ -223,7 +222,14 @@ const RootLayout: ParentComponent = (props) => {
     }
   });
   let scrollRef!: HTMLDivElement;
-  const [headerCtaActive, setHeaderCtaActive] = createSignal(false);
+  const [scrolled, setScrolled] = createSignal(false);
+  // The retired phone signup paths only forward to the app.
+  const hasChrome = () =>
+    !['/mobile-signup', '/mobile-signup-sent'].includes(
+      location.pathname.replace(/\/$/, '')
+    );
+  // These pages lay themselves out across the whole width.
+  const isFullWidth = () => /^\/(?:docs(?:\/.*)?)?$/.test(location.pathname);
 
   // Lets the shared CTA handler navigate client-side (mobile email capture is
   // a site route now), which it can't do on its own outside the Router.
@@ -253,9 +259,7 @@ const RootLayout: ParentComponent = (props) => {
   onMount(() => {
     if (!scrollRef) return;
     const handleScroll = () => {
-      setHeaderCtaActive(
-        scrollRef.scrollTop >= HEADER_CTA_ACTIVE_SCROLL_THRESHOLD
-      );
+      setScrolled(scrollRef.scrollTop > 8);
     };
 
     handleScroll();
@@ -272,13 +276,11 @@ const RootLayout: ParentComponent = (props) => {
           <>
             <div
               id="app-scroll-root"
-              classList={{ 'macro-homepage': location.pathname === '/' }}
               ref={scrollRef}
               style={{
                 'overscroll-behavior': 'none',
                 'box-sizing': 'border-box',
                 'scrollbar-width': 'none',
-                'justify-items': 'center',
                 'overflow-y': 'scroll',
                 'overflow-x': 'hidden',
                 // Viewport units are NOT scaled by the html `zoom` (--site-scale), so
@@ -286,31 +288,29 @@ const RootLayout: ParentComponent = (props) => {
                 // grid content off to the right. Divide by the zoom to land exactly
                 // on the real viewport.
                 height: 'calc(100dvh / var(--site-scale, 1))',
-                display: location.pathname === '/' ? 'block' : 'grid',
+                // The footer rests at the bottom of a short page.
+                display: 'grid',
+                'grid-template-columns': 'minmax(0, 1fr)',
+                'grid-template-rows': '1fr auto',
                 width: 'calc(100vw / var(--site-scale, 1))',
               }}
             >
-              {/* The retired phone signup paths only forward to the app. */}
-              <Show
-                when={
-                  !['/mobile-signup', '/mobile-signup-sent'].includes(
-                    location.pathname.replace(/\/$/, '')
-                  )
-                }
-              >
-                <BaseHeader
+              <Show when={hasChrome()}>
+                <SiteHeader
                   currentPath={location.pathname}
-                  ctaActive={headerCtaActive()}
+                  scrolled={scrolled()}
                 />
               </Show>
               <Show
-                when={location.pathname === '/'}
+                when={isFullWidth()}
                 fallback={<UtilWrap>{props.children}</UtilWrap>}
               >
-                <Suspense>{props.children}</Suspense>
+                <Suspense fallback={<div />}>{props.children}</Suspense>
+              </Show>
+              <Show when={hasChrome()}>
+                <SiteFooter />
               </Show>
             </div>
-            <PageVignette />
             <DialogTheme />
           </>
         }
@@ -320,8 +320,6 @@ const RootLayout: ParentComponent = (props) => {
     </>
   );
 };
-
-const HEADER_CTA_ACTIVE_SCROLL_THRESHOLD = 250;
 
 export const App: Component<{
   /** Request path for build-time prerendering (ignored in the browser). */ url?: string;
@@ -333,7 +331,7 @@ export const App: Component<{
 
   return (
     <Router root={RootLayout} url={props.url}>
-      <Route path="/" component={RouteHomepage} />
+      <Route path="/" component={HomePage} />
       <Route path="/replace-apps" component={RouteReplaceApps} />
       <Route path="/docs" component={DocumentationPage} />
       <Route path="/docs/*" component={DocumentationPage} />

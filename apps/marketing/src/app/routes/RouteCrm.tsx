@@ -129,7 +129,7 @@ export function RouteCrm() {
       <FeaturePhoneScreens screens={phoneScreens['crm']} product="CRM" />
       <CrmComparison />
       <FeaturePageFaq
-        guide={{ href: '/crm#guide', label: 'CRM' }}
+        guide={{ href: '/docs/product/crm', label: 'CRM' }}
         id="crm-faq-title"
         title="Questions about Rox CRM"
         items={faqItems}

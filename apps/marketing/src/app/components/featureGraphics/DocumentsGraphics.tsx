@@ -4848,7 +4848,7 @@ function _FaqSection() {
           style={{
             'font-family': 'display',
             'font-size': mobile() ? '34px' : '42px',
-            'font-weight': 'calc(315 + var(--cream-slab-weight-increase, 0))',
+            'font-weight': 'var(--site-heading-weight)',
             'letter-spacing': '-0.018em',
             'line-height': 1.1,
             margin: 0,

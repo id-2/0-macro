@@ -11,7 +11,7 @@ export function TeamSetup(props: { children: JSX.Element }) {
       <header class="flex w-full flex-col items-center text-center">
         <h1
           tabindex="-1"
-          class="whitespace-nowrap font-[Roboto_Slab_Variable] text-[clamp(1.75rem,8vw,3rem)] font-[315] leading-[1.12] tracking-tight outline-none"
+          class="whitespace-nowrap font-[family-name:var(--site-heading-font)] text-[clamp(1.75rem,8vw,3rem)] font-normal leading-[1.12] tracking-tight outline-none"
         >
           Built for teams.
         </h1>

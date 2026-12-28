@@ -25,7 +25,7 @@ const tasksFaq = [
         Open the Projects tab in Tasks to group work with a shared description,
         discussion, and assignees. A task belongs to one project at a time.
         Deleting a project keeps its tasks. See{' '}
-        <a href="/tasks#guide-projects">project setup</a>.
+        <a href="/docs/product/projects">project setup</a>.
       </>
     ),
   },
@@ -141,7 +141,7 @@ export function RouteTasks() {
         <FeaturePhoneScreens screens={phoneScreens['tasks']} product="Tasks" />
         <TasksComparison />
         <FeaturePageFaq
-          guide={{ href: '/tasks#guide', label: 'tasks' }}
+          guide={{ href: '/docs/product/tasks', label: 'tasks' }}
           id="tasks-faq-title"
           title="Questions about Rox Tasks"
           items={tasksFaq}
