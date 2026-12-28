@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 99
 title: "fix(usage): open AI costs and prices to the staff list only"
 date: 2026-12-28
 area: billing
@@ -7,8 +7,8 @@ crates:
   - ai_usage_core
   - agent_harness_service
 paths:
-  - crates/billing/ai_usage/core/src/service.rs
-  - services/agent_harness_service/src/lib.rs
+  - "crates/billing/ai_usage/core/src/service.rs"
+  - "services/agent_harness_service/src/lib.rs"
 severity: user-facing
 source: written
 ---

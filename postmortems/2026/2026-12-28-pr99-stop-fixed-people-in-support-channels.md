@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 99
 title: "fix(auth): stop making a support channel with fixed people at sign-up"
 date: 2026-12-28
 area: auth
@@ -7,9 +7,9 @@ crates:
   - authentication_service
   - rox_db_client
 paths:
-  - services/authentication_service/src/api/webhooks/user/create_user_webhook.rs
-  - services/authentication_service/src/service/provisioning.rs
-  - crates/rox_db/rox_db_client/src/user/account.rs
+  - "services/authentication_service/src/api/webhooks/user/create_user_webhook.rs"
+  - "services/authentication_service/src/service/provisioning.rs"
+  - "crates/rox_db/rox_db_client/src/user/account.rs"
 severity: user-facing
 source: written
 ---

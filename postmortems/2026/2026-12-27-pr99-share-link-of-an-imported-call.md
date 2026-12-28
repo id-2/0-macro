@@ -1,8 +1,10 @@
 ---
-pr: 0
+pr: 99
 title: "fix(call): share an imported call by link"
 date: 2026-12-27
 area: calls
+crates:
+  - "call_outbound"
 paths:
   - "crates/comms/call/outbound/src/pg_call_repo.rs"
   - "crates/comms/call/outbound/src/pg_call_repo/test.rs"

@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 99
 title: "fix(kb): keep documents when a watched local folder is unavailable"
 date: 2026-12-27
 area: "kb"
@@ -15,7 +15,7 @@ source: written
 
 # fix(kb): keep documents when a watched local folder is unavailable
 
-[#0](https://github.com/rox-one/rox/pull/0).
+[#99](https://github.com/rox-one/rox/pull/99).
 
 ## Symptom
 
