@@ -100,7 +100,8 @@ capacity forecast»). Диапазон миграций владельца в э
 ### Закрытие записи и её фоновая работа
 
 С момента закрытия ни одна задача по расписанию, по событию или из ожидания для
-этой записи не запускается. Отзыв ключей, удаление расписаний и удаление сессий
+этой записи не запускается, как и пробный запуск, ежедневные предложения личного
+бота и ночной подбор подсказок. Отзыв ключей, удаление расписаний и удаление сессий
 агентов идут следом и отмечаются в `account_erasure_receipt` строками
 `closure_inference_keys`, `closure_scheduled_actions` и
 `closure_agent_sessions`. Неудавшийся шаг получает `failed`; сервис
@@ -170,8 +171,9 @@ FusionAuth, как и раньше, сразу завершает работу �
 
 Проверяются на точном SHA выпуска:
 
-1. `cargo test -p authentication_service` и
-   `cargo test -p scheduled_action_outbound` на базе со всеми миграциями: тесты
+1. `cargo test -p authentication_service`,
+   `cargo test -p scheduled_action_outbound` и
+   `cargo test -p suggestion_generation_outbound` на базе со всеми миграциями: тесты
    модулей `owner_admins`, `account_lifecycle`, `closure_work` и тесты
    `a_closed_accounts_*` проходят.
 2. До выпуска в рабочей базе есть хотя бы один действующий администратор с

@@ -4,7 +4,7 @@ use rox_db_migrator::ROX_DB_MIGRATIONS;
 use super::*;
 use crate::pg_bot_routines::test::{bots_routine, insert_agent};
 use crate::pg_scheduled_action_repo::test::{
-    USER_A, insert_user, sample_action, test_repo, user_owner,
+    USER_A, give_account, insert_user, sample_action, set_account_status, test_repo, user_owner,
 };
 use scheduled_action_core::ports::ScheduledActionRepo;
 
@@ -279,6 +279,21 @@ async fn a_trial_claims_a_routine_that_only_waits_to_be_tried_out(pool: PgPool) 
         .await
         .unwrap();
     assert!(repo.claim_dry_run(&f.routine, revision).await.is_err());
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_closed_accounts_routine_is_not_tried_out(pool: PgPool) {
+    let f = fixture(pool).await;
+    let account = give_account(&f.pool, USER_A, "active").await;
+    let repo = test_repo(f.pool.clone());
+    let routine = repo.get_action(&f.routine).await.unwrap().unwrap();
+    let revision = routine.configuration_revision;
+
+    set_account_status(&f.pool, account, "closed").await;
+    assert!(repo.claim_dry_run(&f.routine, revision).await.is_err());
+
+    set_account_status(&f.pool, account, "active").await;
+    repo.claim_dry_run(&f.routine, revision).await.unwrap();
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
