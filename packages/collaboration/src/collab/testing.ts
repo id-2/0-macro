@@ -11,7 +11,7 @@ import type { GenericRootSchema, LoroRawUpdate, RawUpdate } from './shared';
 import type { SnapshotStore } from './snapshot-store';
 import type { SyncSourceEvent } from './source';
 import { type LiveSyncSource, SyncSourceStatus } from './source';
-import { hasExpired, type WALEntry, type WALStore, WALSyncer } from './wal';
+import { type WALEntry, type WALStore, WALSyncer } from './wal';
 
 export class MockSnapshotStore<T> implements SnapshotStore<T> {
   private snapshot: T | null = null;
@@ -70,13 +70,6 @@ export class MockWALStore<T> implements WALStore<T> {
 
   public async pruneDelivered(): Promise<void> {
     this.entries = this.entries.filter((e) => !e.delivered);
-  }
-
-  public async pruneExpired(ttlMs: number): Promise<number> {
-    const cutoff = Date.now() - ttlMs;
-    const before = this.entries.length;
-    this.entries = this.entries.filter((e) => !hasExpired(e, cutoff));
-    return before - this.entries.length;
   }
 
   public async count(): Promise<number> {
