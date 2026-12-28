@@ -439,6 +439,7 @@ pub async fn test_api_context(pool: sqlx::Pool<sqlx::Postgres>) -> std::sync::Ar
         documents_outbound::adapters::ClientDocumentAdapters::new(
             test_lexical_client.clone(),
             sync_service_client.clone(),
+            pool.clone(),
         ),
     );
 

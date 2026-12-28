@@ -371,6 +371,7 @@ fn project_workflows_are_available_in_every_host_alongside_folder_and_property_t
         "ReadDiscussion",
         "Comment",
         "CommentOnText",
+        "SuggestEdit",
         "ResolveComment",
         "CreateProject",
         "ReadProject",

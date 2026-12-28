@@ -90,6 +90,9 @@ use documents_outbound::{
     markdown_init::LexicalSyncMarkdownInitializer, mention_tracker::LexicalCommsMentionTracker,
 };
 
+/// The user's session, held by an agent and by a routine.
+const AGENT_JWT: &str = "agent-jwt";
+const ROUTINE_JWT: &str = "routine-jwt";
 const JWT_TOKEN: &str = "valid-jwt";
 const JWT_USER_ID: &str = "macro|jwt-user@example.com";
 const STANDARD_INTERNAL_KEY: &str = "standard-internal-key";
@@ -1047,9 +1050,19 @@ impl RoxAuthorizationService for FakeAuthorizationService {
         jwt: &str,
     ) -> Result<rox_authorization_core::models::ValidatedCredential, Report<RoxAuthorizationError>>
     {
-        self.authorize(jwt)
-            .await
-            .map(rox_authorization_core::models::ValidatedCredential::session)
+        use rox_authorization_core::models::ValidatedCredential;
+        let mut program = ValidatedCredential::session(user_context(JWT_USER_ID));
+        match jwt {
+            AGENT_JWT => {
+                program.identity.agent_id = Some(BotId::TEST_A);
+                Ok(program)
+            }
+            ROUTINE_JWT => {
+                program.identity.routine_id = Some(Uuid::nil());
+                Ok(program)
+            }
+            _ => self.authorize(jwt).await.map(ValidatedCredential::session),
+        }
     }
 
     async fn authorize_internal(
@@ -1392,6 +1405,7 @@ fn test_state(
                 "unused-internal-key".to_string(),
                 "http://localhost/sync".to_string(),
             ),
+            sqlx::PgPool::connect_lazy("postgres://localhost/unused").expect("lazy pool"),
         ),
     };
     (
@@ -2722,4 +2736,55 @@ async fn commenting_on_a_missing_document_answers_like_one_the_caller_cannot_ope
     .await;
     assert_eq!(missing, private);
     assert_eq!(missing.0, StatusCode::FORBIDDEN);
+}
+
+#[cfg(feature = "ai_tools")]
+#[tokio::test]
+async fn only_a_signed_in_person_decides_on_a_suggested_edit() {
+    let (router, ..) = test_router();
+    let request = |caller: &dyn Fn(Builder) -> Builder| {
+        caller(
+            Request::post(format!(
+                "/probe-document/suggested-edits/{}/decision",
+                Uuid::nil()
+            ))
+            .header("content-type", "application/json"),
+        )
+        .body(Body::from(json!({ "decision": "keep" }).to_string()))
+        .unwrap()
+    };
+    let bearer = |token: &'static str| {
+        move |builder: Builder| builder.header("authorization", format!("Bearer {token}"))
+    };
+    let programs: [(&str, &dyn Fn(Builder) -> Builder); 4] = [
+        ("agent", &bearer(AGENT_JWT)),
+        ("routine", &bearer(ROUTINE_JWT)),
+        ("user bot", &with_user_bot),
+        ("account manager", &with_manager_key),
+    ];
+    for (name, caller) in programs {
+        let status = send_status(&router, request(caller)).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{name}");
+    }
+    // A person gets as far as the unknown decision.
+    assert_eq!(
+        send_status(&router, request(&with_jwt)).await,
+        StatusCode::BAD_REQUEST
+    );
+}
+
+#[cfg(feature = "ai_tools")]
+#[tokio::test]
+async fn suggested_edits_of_a_missing_document_answer_like_one_the_caller_cannot_open() {
+    let (missing, private) = missing_and_private(|| {
+        with_jwt(Request::get(format!(
+            "/probe-document/discussions/{}/suggested-edits",
+            Uuid::nil()
+        )))
+        .body(Body::empty())
+        .unwrap()
+    })
+    .await;
+    assert_eq!(missing, private);
+    assert_eq!(missing.0, StatusCode::UNAUTHORIZED);
 }

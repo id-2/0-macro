@@ -548,6 +548,7 @@ pub async fn build_tool_service_context_from_env(
         documents_outbound::adapters::ClientDocumentAdapters::new(
             lexical_client.clone(),
             sync_client.clone(),
+            pool.clone(),
         ),
     )
     .with_presentation_files(

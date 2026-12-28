@@ -4042,6 +4042,7 @@ async fn run_server() -> anyhow::Result<()> {
             adapters: documents_outbound::adapters::ClientDocumentAdapters::new(
                 lexical_client.clone(),
                 sync_service_client.clone(),
+                db.clone(),
             ),
         },
         config: Arc::new(config),
