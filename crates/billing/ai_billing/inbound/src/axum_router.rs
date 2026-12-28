@@ -57,9 +57,6 @@ pub struct PlanCatalogEntry {
     /// Personal storage of the plan, bytes. Absent until the owner sets it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub storage_quota_bytes: Option<i64>,
-    /// The owner's name for the plan. Absent while the built-in one applies.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
     /// The owner's description of the plan. Absent until set.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
@@ -457,7 +454,6 @@ fn plan_catalog(pricing: AiPricing, terms: &PlanTermsByTier) -> PlanCatalogRespo
                     .max_active_routines
                     .unwrap_or(tier.default_max_active_routines()),
                 storage_quota_bytes: terms.storage_quota_bytes,
-                name: terms.name,
                 description: terms.description,
                 benefits: terms.benefits,
             }

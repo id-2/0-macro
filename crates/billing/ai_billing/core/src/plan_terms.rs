@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use super::models::{BillingError, PlanTier, Result};
+use super::models::{PlanTier, Result};
 
 #[cfg(test)]
 mod test;
@@ -11,8 +11,6 @@ mod test;
 /// The owner's changes to one plan. `None` keeps the built-in value.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PlanTerms {
-    /// Display name.
-    pub name: Option<String>,
     /// One sentence about who the plan is for.
     pub description: Option<String>,
     /// What the plan gives, in the owner's words.
@@ -70,7 +68,7 @@ impl FromIterator<(PlanTier, PlanTerms)> for PlanTermsByTier {
 #[async_trait::async_trait]
 pub trait PlanTermsSource: std::fmt::Debug + Send + Sync + 'static {
     /// The current terms of every plan.
-    async fn plan_terms(&self) -> Result<PlanTermsByTier, BillingError>;
+    async fn plan_terms(&self) -> Result<PlanTermsByTier>;
 }
 
 /// Plans exactly as built in, for a composition without the owner's changes.
@@ -79,7 +77,7 @@ pub struct BuiltInPlanTerms;
 
 #[async_trait::async_trait]
 impl PlanTermsSource for BuiltInPlanTerms {
-    async fn plan_terms(&self) -> Result<PlanTermsByTier, BillingError> {
+    async fn plan_terms(&self) -> Result<PlanTermsByTier> {
         Ok(PlanTermsByTier::default())
     }
 }

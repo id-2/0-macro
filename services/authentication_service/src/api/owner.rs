@@ -5,6 +5,7 @@
 mod test;
 
 use agent_correlation_inbound::{CorrelationState, propagate};
+use ai_billing_core::AiPricing;
 use axum::{
     Json, Router,
     extract::{DefaultBodyLimit, FromRequest, FromRequestParts, Path, Query, Request, State},
@@ -59,6 +60,7 @@ struct OwnerState {
     webauthn: WebAuthnConfig,
     anonymous_audit_slots: Mutex<[Instant; ANONYMOUS_AUDIT_LIMIT]>,
     account_quotas_core: Result<Arc<OmniRouteCoreClient>, AccountQuotasReadError>,
+    ai_pricing: Option<AiPricing>,
 }
 
 const CORE_READ_LIVE: &str = "live";
@@ -201,6 +203,7 @@ impl OwnerState {
             webauthn,
             anonymous_audit_slots: Mutex::new([Instant::now(); ANONYMOUS_AUDIT_LIMIT]),
             account_quotas_core: Err(AccountQuotasReadError::NotConfigured),
+            ai_pricing: None,
         }
     }
 
@@ -259,15 +262,14 @@ impl OwnerState {
 }
 
 pub(super) fn router(ctx: &ApiContext, correlation: CorrelationState) -> Router {
-    router_with_state(
-        OwnerState::from_env(
-            ctx.db.clone(),
-            ctx.jwt_args.clone(),
-            AdminSources::clone(&ctx.admin_sources),
-            WebAuthnConfig::from_env(),
-        ),
-        correlation,
-    )
+    let mut state = OwnerState::from_env(
+        ctx.db.clone(),
+        ctx.jwt_args.clone(),
+        AdminSources::clone(&ctx.admin_sources),
+        WebAuthnConfig::from_env(),
+    );
+    state.ai_pricing = Some(ctx.ai_billing_service.pricing());
+    router_with_state(state, correlation)
 }
 
 #[derive(Clone, Copy)]
@@ -1298,7 +1300,11 @@ async fn transact(
         sqlx::query!("SET TRANSACTION READ ONLY")
             .execute(&mut *page)
             .await?;
-        return Ok(domain.read(&mut page, query).await?);
+        let summary = domain.read(&mut page, query).await?;
+        return Ok(match (domain, state.ai_pricing) {
+            (Domain::Plans, Some(pricing)) => owner_plans::with_included_ai(summary, pricing),
+            _ => summary,
+        });
     }
     drop(conn);
     match result {

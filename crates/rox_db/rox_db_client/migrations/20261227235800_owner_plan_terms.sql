@@ -6,7 +6,6 @@
 CREATE TABLE owner_plan_terms (
   tier TEXT PRIMARY KEY CHECK (tier IN ('free', 'premium', 'business', 'max')),
   revision INTEGER NOT NULL DEFAULT 1 CHECK (revision > 0),
-  name TEXT NULL CHECK (char_length(name) BETWEEN 1 AND 40),
   description TEXT NULL CHECK (char_length(description) BETWEEN 1 AND 300),
   benefits TEXT[] NULL CHECK (cardinality(benefits) BETWEEN 1 AND 12),
   sale_closed BOOLEAN NOT NULL DEFAULT FALSE,

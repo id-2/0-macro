@@ -1,4 +1,5 @@
 import { For, type JSX, Show } from 'solid-js';
+import { planName, saleName } from './labels';
 import { OwnerUnknown, useOwnerAdmin } from './OwnerAdmin';
 
 const NUMBER = new Intl.NumberFormat('ru-RU');
@@ -42,6 +43,15 @@ export function formatUsd(value: number): string {
     maximumFractionDigits: digits,
   });
   return `${amount} $`;
+}
+
+/** Decimal units, as quotas are sold: 1 ТБ is 10^12 bytes. */
+export function formatStorage(bytes: number): string {
+  const [size, unit] = bytes >= 1e12 ? [1e12, 'ТБ'] : [1e9, 'ГБ'];
+  const amount = (bytes / size).toLocaleString('ru-RU', {
+    maximumFractionDigits: 2,
+  });
+  return `${amount} ${unit}`;
 }
 
 export function formatDuration(ms: number): string {
@@ -204,7 +214,36 @@ const FIELD_LABELS: Record<string, string> = {
   votes: 'Голоса',
   reactions: 'Реакции',
   scope: 'Охват',
+  sale: 'Продажа',
+  sale_closed: 'Продажа закрыта',
+  benefits: 'Преимущества',
+  monthly_price_cents: 'Цена помесячно',
+  annual_price_per_month_cents: 'Цена при оплате за год, в месяц',
+  max_active_routines: 'Активных автоматизаций, не больше',
+  storage_quota_bytes: 'Хранилище на человека',
 };
+
+/** Fields whose raw value needs its unit or name to be read. */
+const FIELD_FORMATS: Readonly<
+  Record<string, ((value: unknown) => string | undefined) | undefined>
+> = {
+  monthly_price_cents: centsText,
+  annual_price_per_month_cents: centsText,
+  storage_quota_bytes: (value) =>
+    typeof value === 'number' ? formatStorage(value) : undefined,
+  tier: (value) => (typeof value === 'string' ? planName(value) : undefined),
+  sale: (value) => (typeof value === 'string' ? saleName(value) : undefined),
+  benefits: (value) => (Array.isArray(value) ? value.join('; ') : undefined),
+};
+
+function centsText(value: unknown): string | undefined {
+  return typeof value === 'number' ? formatUsd(value / 100) : undefined;
+}
+
+function fieldValue(row: DiffRow, value: unknown): string {
+  const field = row.path.split('.').at(-1) ?? '';
+  return FIELD_FORMATS[field]?.(value) ?? valueText(value);
+}
 
 function fieldLabel(path: string): string {
   if (!path) return 'Значение';
@@ -252,9 +291,9 @@ export function OwnerDiff(props: { before: unknown; after: unknown }) {
                 {(row) => (
                   <tr>
                     <td>{fieldLabel(row.path)}</td>
-                    <td>{valueText(row.before)}</td>
+                    <td>{fieldValue(row, row.before)}</td>
                     <td>
-                      <strong>{valueText(row.after)}</strong>
+                      <strong>{fieldValue(row, row.after)}</strong>
                     </td>
                   </tr>
                 )}

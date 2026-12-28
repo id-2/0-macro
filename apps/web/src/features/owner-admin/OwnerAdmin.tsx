@@ -41,6 +41,7 @@ import { Keys } from './Keys';
 import { Limits } from './Limits';
 import { Monitoring } from './Monitoring';
 import { OwnerOverview } from './Overview';
+import { Plans } from './Plans';
 import { OwnerDiff, OwnerTime } from './present';
 import { Services } from './Services';
 import { SupplyPools } from './SupplyPools';
@@ -56,6 +57,7 @@ import './owner-admin.css';
 export const OWNER_SECTIONS = [
   'overview',
   'supply',
+  'plans',
   'allocations',
   'team_limits',
   'admins',
@@ -78,7 +80,8 @@ export type OwnerSection = (typeof OWNER_SECTIONS)[number];
 const SECTION_LABELS: Record<OwnerSection, string> = {
   overview: 'Обзор',
   supply: 'Источники и пулы',
-  allocations: 'Лимиты и шаблоны тарифов',
+  plans: 'Тарифы',
+  allocations: 'Лимиты моделей',
   team_limits: 'Лимиты команд',
   admins: 'Доступ в эту панель',
   people: 'Люди',
@@ -110,7 +113,7 @@ const OWNER_NAVIGATION: readonly [
   { label: SECTION_LABELS.feed, sections: ['feed'] },
   {
     label: 'Тарифы и лимиты',
-    sections: ['allocations', 'team_limits', 'rules'],
+    sections: ['plans', 'allocations', 'team_limits', 'rules'],
   },
   { label: 'Модели и расход', sections: ['supply', 'spend', 'capacity'] },
   { label: 'Мониторинг', sections: ['services', 'grafana'] },
@@ -1334,6 +1337,9 @@ export function OwnerAdminRoot() {
               </Match>
               <Match when={owner.section() === 'supply'}>
                 <SupplyPools search={search()} />
+              </Match>
+              <Match when={owner.section() === 'plans'}>
+                <Plans />
               </Match>
               <Match when={owner.section() === 'allocations'}>
                 <AllocationsMatrix

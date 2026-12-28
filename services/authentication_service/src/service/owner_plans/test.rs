@@ -39,11 +39,11 @@ async fn the_owner_changes_a_plan_and_returns_it_to_built_in(pool: PgPool) {
     let edit = save(
         "business",
         1,
-        json!({"name": " Team ", "benefits": ["Support", " "], "monthly_price_cents": 12_000}),
+        json!({"description": " For teams ", "benefits": ["Support", " "], "monthly_price_cents": 12_000}),
     );
     change(conn, edit.clone()).await.expect("save");
     let changed = plan(conn, 2).await;
-    assert_eq!(changed["terms"]["name"], "Team");
+    assert_eq!(changed["terms"]["description"], "For teams");
     assert_eq!(changed["terms"]["benefits"], json!(["Support"]));
     assert_eq!(changed["terms"]["revision"], 2);
     assert_eq!(changed["sale"], "price_not_charged_yet");
@@ -75,7 +75,7 @@ async fn impossible_terms_are_refused(pool: PgPool) {
         ("max", json!({"max_active_routines": 0})),
         // Less than everyone already has.
         ("max", json!({"storage_quota_bytes": 999_999_999_999_i64})),
-        ("max", json!({"name": "x".repeat(41)})),
+        ("max", json!({"description": "x".repeat(301)})),
         ("max", json!({"benefits": vec!["x"; 13]})),
         ("max", json!({"included_ai_cents_per_seat": 5})),
         ("gold", json!({"sale_closed": true})),

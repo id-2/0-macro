@@ -1208,9 +1208,7 @@ fn extension_tools_section(tools: &[DraftExtensionTool]) -> Option<String> {
     (!listed.is_empty()).then(|| {
         format!(
             "\n\n{}",
-            EXTENSION_TOOLS
-                .trim()
-                .replace("{tools}", &listed.join("\n"))
+            EXTENSION_TOOLS.trim().replace("{tools}", &listed.join("\n"))
         )
     })
 }

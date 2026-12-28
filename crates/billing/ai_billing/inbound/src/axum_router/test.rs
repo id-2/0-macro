@@ -5,7 +5,7 @@ use super::{
 use ai_billing_core::{
     AUTO_RELOAD_DEFAULT_MINIMUM_CENTS, AUTO_RELOAD_DEFAULT_TARGET_CENTS,
     AUTO_RELOAD_TARGET_MAX_CENTS, AiPricing, AutoReloadThresholds, IncludedAllowanceCents,
-    OverageMarkupPercent, PlanAllowances, PlanTier, SubscriptionScope,
+    OverageMarkupPercent, PlanAllowances, PlanTerms, PlanTermsByTier, PlanTier, SubscriptionScope,
 };
 use axum::extract::{Query, State};
 use rox_uuid::Uuid;
@@ -230,7 +230,7 @@ fn plan_catalog_publishes_the_owners_terms_and_never_an_uncharged_price() {
     let terms: PlanTermsByTier = [(
         PlanTier::Business,
         PlanTerms {
-            name: Some("Team".into()),
+            description: Some("For teams".into()),
             benefits: Some(vec!["Everything".into()]),
             monthly_price_cents: Some(12_000),
             max_active_routines: Some(5),
@@ -246,14 +246,14 @@ fn plan_catalog_publishes_the_owners_terms_and_never_an_uncharged_price() {
     };
     assert_eq!(business.monthly_price_cents, 9_000);
     assert!(!business.purchasable);
-    assert_eq!(business.name.as_deref(), Some("Team"));
+    assert_eq!(business.description.as_deref(), Some("For teams"));
     assert_eq!(business.max_active_routines, 5);
     assert_eq!(business.storage_quota_bytes, Some(2_000_000_000_000));
 
     // A client tells "not set" from a value by the field's presence.
     let untouched = serde_json::to_value(premium).unwrap();
     assert_eq!(untouched["max_active_routines"], 1_000);
-    for absent in ["name", "description", "benefits", "storage_quota_bytes"] {
+    for absent in ["description", "benefits", "storage_quota_bytes"] {
         assert!(untouched.get(absent).is_none(), "{absent}");
     }
 }

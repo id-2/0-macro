@@ -24,7 +24,7 @@ impl PlanTermsSource for PgPlanTerms {
     async fn plan_terms(&self) -> Result<PlanTermsByTier, BillingError> {
         // One row per plan, so the whole table is the answer.
         let rows = sqlx::query!(
-            "SELECT tier, name, description, benefits, sale_closed, monthly_price_cents,
+            "SELECT tier, description, benefits, sale_closed, monthly_price_cents,
                     annual_price_per_month_cents, max_active_routines, storage_quota_bytes
              FROM owner_plan_terms"
         )
@@ -34,7 +34,6 @@ impl PlanTermsSource for PgPlanTerms {
         rows.into_iter()
             .map(|row| {
                 let terms = PlanTerms {
-                    name: row.name,
                     description: row.description,
                     benefits: row.benefits,
                     sale_closed: row.sale_closed,

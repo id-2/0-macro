@@ -1,4 +1,4 @@
-//! The owner's plan constructor: names, benefits, sale, wanted prices and the
+//! The owner's plan constructor: description, benefits, sale, wanted prices and the
 //! quotas a plan gives.
 //!
 //! The payment provider's price and the included AI allowance are startup
@@ -6,7 +6,7 @@
 //! that is not charged yet takes the plan off sale
 //! ([`ai_billing_core::PlanTerms::on_sale`]).
 
-use ai_billing_core::{PlanTerms, PlanTier};
+use ai_billing_core::{AiPricing, PlanTerms, PlanTier};
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -38,8 +38,6 @@ enum PlanCommand {
         tier: PlanTier,
         expected_revision: i32,
         #[serde(default)]
-        name: Option<String>,
-        #[serde(default)]
         description: Option<String>,
         #[serde(default)]
         benefits: Vec<String>,
@@ -57,7 +55,6 @@ enum PlanCommand {
 
 #[derive(Clone, Debug, PartialEq, FromRow)]
 struct Terms {
-    name: Option<String>,
     description: Option<String>,
     benefits: Option<Vec<String>>,
     sale_closed: bool,
@@ -90,7 +87,6 @@ impl Terms {
     fn to_json(&self, revision: i32) -> Value {
         json!({
             "revision": revision,
-            "name": self.name,
             "description": self.description,
             "benefits": self.benefits,
             "sale_closed": self.sale_closed,
@@ -134,7 +130,6 @@ pub(crate) async fn prepare(
     let PlanCommand::SaveTerms {
         tier,
         expected_revision,
-        name,
         description,
         benefits,
         sale_closed,
@@ -154,7 +149,6 @@ pub(crate) async fn prepare(
         .flatten()
         .collect::<Vec<_>>();
     let terms = Terms {
-        name: text(name, 40)?,
         description: text(description, 300)?,
         benefits: (!benefits.is_empty()).then_some(benefits),
         sale_closed,
@@ -167,7 +161,7 @@ pub(crate) async fn prepare(
         return Err(ChangeError::Invalid);
     }
     let row = sqlx::query(
-        "SELECT revision, name, description, benefits, sale_closed, monthly_price_cents,
+        "SELECT revision, description, benefits, sale_closed, monthly_price_cents,
                 annual_price_per_month_cents, max_active_routines, storage_quota_bytes
          FROM owner_plan_terms WHERE tier = $1 FOR UPDATE",
     )
@@ -211,15 +205,14 @@ impl Prepared {
     ) -> Result<Value, ChangeError> {
         let updated = sqlx::query(
             "UPDATE owner_plan_terms
-             SET revision = $2, name = $3, description = $4, benefits = $5, sale_closed = $6,
-                 monthly_price_cents = $7, annual_price_per_month_cents = $8,
-                 max_active_routines = $9, storage_quota_bytes = $10,
-                 updated_by_command_id = $11, updated_at = now()
+             SET revision = $2, description = $3, benefits = $4, sale_closed = $5,
+                 monthly_price_cents = $6, annual_price_per_month_cents = $7,
+                 max_active_routines = $8, storage_quota_bytes = $9,
+                 updated_by_command_id = $10, updated_at = now()
              WHERE tier = $1 AND revision = $2 - 1",
         )
         .bind(self.tier.to_string())
         .bind(self.revision)
-        .bind(&self.terms.name)
         .bind(&self.terms.description)
         .bind(&self.terms.benefits)
         .bind(self.terms.sale_closed)
@@ -251,7 +244,7 @@ pub(crate) fn check(query: &Value) -> Result<(), ChangeError> {
 pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value, ChangeError> {
     check(&query)?;
     let rows = sqlx::query(
-        "SELECT tier, revision, updated_at, name, description, benefits, sale_closed,
+        "SELECT tier, revision, updated_at, description, benefits, sale_closed,
                 monthly_price_cents, annual_price_per_month_cents, max_active_routines,
                 storage_quota_bytes
          FROM owner_plan_terms
@@ -292,6 +285,16 @@ pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value,
         "storage_max_bytes": MAX_STORAGE_BYTES,
         "generated_at": Utc::now(),
     }))
+}
+
+/// Adds the included AI allowance, which lives in startup configuration.
+pub(crate) fn with_included_ai(mut page: Value, pricing: AiPricing) -> Value {
+    for plan in page["plans"].as_array_mut().into_iter().flatten() {
+        if let Ok(tier) = PlanTier::deserialize(&plan["tier"]) {
+            plan["built_in"]["included_ai_cents"] = json!(tier.included_ai_cents_per_seat(pricing));
+        }
+    }
+    page
 }
 
 /// Active people per plan, and how many of them the owner assigned it to.

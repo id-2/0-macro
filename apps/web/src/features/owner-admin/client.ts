@@ -32,6 +32,7 @@ export type OwnerDomain =
   | 'capacity'
   | 'supply'
   | 'allocations'
+  | 'plans'
   | 'team_limits'
   | 'admins'
   | 'feed';

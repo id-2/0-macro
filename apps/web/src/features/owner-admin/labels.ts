@@ -28,6 +28,13 @@ export const planName = labelFrom({
   max: 'Max',
 });
 
+export const saleName = labelFrom({
+  open: 'Продаётся',
+  closed: 'Продажа закрыта вами',
+  price_not_charged_yet: 'Не продаётся: новая цена не заведена',
+  free: 'Бесплатный',
+});
+
 export const windowName = labelFrom({
   '5h': '5 часов',
   '24h': '24 часа',
@@ -109,6 +116,7 @@ const AUDIT_ACTIONS = {
   capacity: 'Мощность',
   supply: 'Источники и пулы',
   allocations: 'Лимиты аккаунтов',
+  plans: 'Тарифы',
   team_limits: 'Лимиты команд',
   admins: 'Доступ в эту панель',
   feed: 'Новостная лента',
