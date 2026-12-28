@@ -160,6 +160,7 @@ import type {
   TeamInviteLinkTokenRequest,
   TeamInvitesResponse,
   TeamMember,
+  TeamUsage,
   TeamWithMembers,
   ToggleAutoJoinDomainResponse,
   ToggleNonAdminInvitesResponse,
@@ -7686,6 +7687,67 @@ export const clearTeamRuntimePresets = async (
     status: res.status,
     headers: res.headers,
   } as clearTeamRuntimePresetsResponse;
+};
+
+/**
+ * @summary What people on the caller's team used in the last 30 days. Admins and the
+owner get the whole team, other members only themselves.
+ */
+export type getTeamUsageResponse200 = {
+  data: TeamUsage;
+  status: 200;
+};
+
+export type getTeamUsageResponse401 = {
+  data: ErrorResponse;
+  status: 401;
+};
+
+export type getTeamUsageResponse403 = {
+  data: ErrorResponse;
+  status: 403;
+};
+
+export type getTeamUsageResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type getTeamUsageResponseSuccess = getTeamUsageResponse200 & {
+  headers: Headers;
+};
+export type getTeamUsageResponseError = (
+  | getTeamUsageResponse401
+  | getTeamUsageResponse403
+  | getTeamUsageResponse500
+) & {
+  headers: Headers;
+};
+
+export type getTeamUsageResponse =
+  | getTeamUsageResponseSuccess
+  | getTeamUsageResponseError;
+
+export const getGetTeamUsageUrl = () => {
+  return `/team/usage`;
+};
+
+export const getTeamUsage = async (
+  options?: RequestInit
+): Promise<getTeamUsageResponse> => {
+  const res = await fetch(getGetTeamUsageUrl(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getTeamUsageResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getTeamUsageResponse;
 };
 
 /**

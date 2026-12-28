@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT member.user_id, seen.seen_at as \"seen_at?\"\n            FROM team_user member\n            JOIN \"User\" person ON person.id = member.user_id\n            LEFT JOIN user_last_seen seen ON seen.user_id = member.user_id\n            WHERE member.team_id = $1\n              AND NOT person.\"isAgent\"\n              AND person.\"deactivatedAt\" IS NULL\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "seen_at?",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "d7f4b9e83b4dc4fa8bfe0fc20b913fd9c74e20bfc277d9ad0be243e815198ede"
+}

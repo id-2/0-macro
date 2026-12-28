@@ -8,6 +8,7 @@
 export * from './batchSendMessageBody';
 export * from './entity';
 export * from './entityType';
+export * from './errorResponse';
 export * from './genericErrorResponse';
 export * from './messageReceipt';
 export * from './sendMessageBody';
@@ -25,6 +26,9 @@ export * from './streamEvents';
 export * from './streamId';
 export * from './streamItem';
 export * from './stringIDResponse';
+export * from './teamMemberPresence';
+export * from './teamMemberPresenceLastSeenAt';
+export * from './teamPresence';
 export * from './toWebsocketMessage';
 export * from './toWebsocketMessageOneOf';
 export * from './toWebsocketMessageOneOfAllOf';
