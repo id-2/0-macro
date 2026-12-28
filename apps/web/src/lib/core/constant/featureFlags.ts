@@ -254,12 +254,12 @@ export const PROD_MODE_ENV = import.meta.env.MODE === 'production';
 /**
  * Entity property columns in databases: live read-only columns projecting a
  * property from an entity referenced by another column on the same table.
- * Blocked: on only in development and local builds until production has been
- * checked.
+ * Blocked: on only in local builds until production has been checked. The site
+ * is a development-mode build, so that mode must not turn it on.
  */
 export const enableEntityPropertyColumns = defineFlag({
   env: 'ENABLE_ENTITY_PROPERTY_COLUMNS',
-  default: DEV_MODE_ENV || LOCAL_ONLY,
+  default: LOCAL_ONLY,
   kind: 'blocked',
 });
 

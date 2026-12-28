@@ -55,7 +55,7 @@ vi.mock('@service-storage/graphql-contacts', () => ({
 vi.mock('@core/constant/featureFlags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@core/constant/featureFlags')>()),
   isFeatureEnabled: (flag: { key?: string }) =>
-    flag.key === 'enable-named-contact-search' && flags.namedContactSearch,
+    flag.key === 'enable-named-contact-search-v2' && flags.namedContactSearch,
 }));
 const VIEWER = 'macro|viewer@example.com';
 const GENERATION = '00000000-0000-4000-8000-000000000001';
