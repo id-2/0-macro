@@ -370,12 +370,53 @@ export function createValueFromSchema<S extends SchemaType>(
   return value as InferType<S>;
 }
 
+/** The ids of node data that is known to be valid, by the tree's schema. */
+const VALID_NODE_IDS = new WeakMap<SchemaType, WeakMap<object, string>>();
+
+/** Frozen data that passed once cannot stop being valid. */
+function validNodeIds(schema: SchemaType): WeakMap<object, string> {
+  const known = VALID_NODE_IDS.get(schema);
+  if (known) return known;
+  const ids = new WeakMap<object, string>();
+  VALID_NODE_IDS.set(schema, ids);
+  return ids;
+}
+
+function isDeeplyFrozen(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return true;
+  return Object.isFrozen(value) && Object.values(value).every(isDeeplyFrozen);
+}
+
 export function validateTree<
   T extends LoroMapSchema<Record<string, SchemaType>>,
 >(schema: LoroTreeSchema<T>, value: unknown): string[] {
   const ids = new Set<string>();
   const seen = new Set<object>();
   const errors: string[] = [];
+  const validIds = validNodeIds(schema);
+  function visitId(id: string) {
+    if (typeof id !== 'string' || !id || ids.has(id))
+      errors.push('Tree IDs must be nonempty and unique');
+    ids.add(id);
+  }
+  function visitData(data: unknown) {
+    const isObject = !!data && typeof data === 'object';
+    const known = isObject ? validIds.get(data) : undefined;
+    if (known !== undefined) {
+      visitId(known);
+      return;
+    }
+
+    const result = validateSchema(schema.nodeSchema, data);
+    if (!data || !result.valid || !isJsonValue(data)) {
+      errors.push(...(result.errors ?? ['Invalid tree node data']));
+      return;
+    }
+    assertSchemaValue(schema.nodeSchema, data);
+    const id = schema.idSelector(data);
+    visitId(id);
+    if (isObject && isDeeplyFrozen(data)) validIds.set(data, id);
+  }
   function visit(nodes: unknown) {
     if (!Array.isArray(nodes)) {
       errors.push('Tree children must be an array');
@@ -402,17 +443,7 @@ export function validateTree<
         continue;
       }
       seen.add(node);
-      const data = node.data;
-      const result = validateSchema(schema.nodeSchema, data);
-      if (!data || !result.valid || !isJsonValue(data))
-        errors.push(...(result.errors ?? ['Invalid tree node data']));
-      else {
-        assertSchemaValue(schema.nodeSchema, data);
-        const id = schema.idSelector(data);
-        if (typeof id !== 'string' || !id || ids.has(id))
-          errors.push('Tree IDs must be nonempty and unique');
-        ids.add(id);
-      }
+      visitData(node.data);
       visit(node.children);
     }
     // Shared empty arrays are ordinary structural sharing, not a cycle.

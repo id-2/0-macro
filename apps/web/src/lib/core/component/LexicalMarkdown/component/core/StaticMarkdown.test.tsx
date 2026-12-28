@@ -435,6 +435,47 @@ describe('saved task lists', () => {
   });
 });
 
+it('renders a code block the editor saved as custom-code', () => {
+  const serializedState = JSON.stringify({
+    root: {
+      type: 'root',
+      version: 1,
+      direction: null,
+      format: '',
+      indent: 0,
+      children: [
+        {
+          type: 'custom-code',
+          version: 2,
+          language: 'mermaid',
+          direction: null,
+          format: '',
+          indent: 0,
+          children: [
+            {
+              type: 'text',
+              version: 1,
+              text: 'graph TD\n  A-->B',
+              format: 0,
+              style: '',
+              mode: 'normal',
+              detail: 0,
+            },
+          ],
+        },
+      ],
+    },
+  });
+  const view = render(() => (
+    <StaticMarkdownContext lazy={false}>
+      <StaticLexical serializedState={serializedState} />
+    </StaticMarkdownContext>
+  ));
+  // jsdom has no `innerText`, which the highlighted code is set with.
+  expect(view.container.querySelector('pre')?.dataset.gutter).toBe('1\n2\n');
+  view.unmount();
+});
+
 describe('saved links a link may not open', () => {
   // Saved Lexical JSON reaches the renderer without the Markdown importer.
   const savedLink = (url: string) =>

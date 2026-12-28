@@ -23,6 +23,7 @@ import {
   useOwnerAdmin,
   useOwnerQuery,
 } from './OwnerAdmin';
+import { OwnerSelect, pairOptions } from './OwnerSelect';
 import { formatDateTime, OwnerSource, OwnerTime } from './present';
 
 const PAGE_SIZE = 100;
@@ -141,22 +142,18 @@ export function Audit() {
         итог. Записи нельзя изменить или удалить.
       </p>
       <div class="owner-form owner-form-grid">
-        <label>
-          Действие
-          <select
-            aria-label="Действие"
-            value={action()}
-            onChange={(event) => {
-              setAction(event.currentTarget.value);
-              restart();
-            }}
-          >
-            <option value="">Все</option>
-            <For each={AUDIT_ACTION_OPTIONS}>
-              {([name, label]) => <option value={name}>{label}</option>}
-            </For>
-          </select>
-        </label>
+        <OwnerSelect
+          label="Действие"
+          options={[
+            { value: '', label: 'Все' },
+            ...pairOptions(AUDIT_ACTION_OPTIONS),
+          ]}
+          value={action()}
+          onChange={(next) => {
+            setAction(next);
+            restart();
+          }}
+        />
         <MomentInput
           label="Начало"
           value={from()}

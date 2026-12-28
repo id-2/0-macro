@@ -7,6 +7,7 @@ import {
   useOwnerAdmin,
   useOwnerQuery,
 } from './OwnerAdmin';
+import { OwnerSelect, pairOptions } from './OwnerSelect';
 import { formatDateTime } from './present';
 
 const REASONS = Object.entries(REASON_LABELS) as [OwnerReason, string][];
@@ -17,23 +18,13 @@ export function ReasonSelect(props: {
   onChange: (next: OwnerReason) => void;
 }) {
   return (
-    <label>
-      Основание, попадёт в журнал
-      <select
-        aria-label="Основание команды"
-        value={props.value}
-        onChange={(event) => {
-          const reason = REASONS.find(
-            ([name]) => name === event.currentTarget.value
-          );
-          if (reason) props.onChange(reason[0]);
-        }}
-      >
-        <For each={REASONS}>
-          {([name, label]) => <option value={name}>{label}</option>}
-        </For>
-      </select>
-    </label>
+    <OwnerSelect
+      label="Основание, попадёт в журнал"
+      name="Основание команды"
+      options={pairOptions(REASONS)}
+      value={props.value}
+      onChange={(reason) => props.onChange(reason)}
+    />
   );
 }
 
@@ -45,18 +36,15 @@ export function PlanSelect(props: {
   onChange: (next: string) => void;
 }) {
   return (
-    <label>
-      Тариф
-      <select
-        aria-label="Тариф"
-        value={props.value}
-        onChange={(event) => props.onChange(event.currentTarget.value)}
-      >
-        <For each={GRANTABLE_PLANS}>
-          {(tier) => <option value={tier}>{planName(tier)}</option>}
-        </For>
-      </select>
-    </label>
+    <OwnerSelect
+      label="Тариф"
+      options={GRANTABLE_PLANS.map((tier) => ({
+        value: tier,
+        label: planName(tier),
+      }))}
+      value={props.value}
+      onChange={(tier) => props.onChange(tier)}
+    />
   );
 }
 
