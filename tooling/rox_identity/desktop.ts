@@ -132,7 +132,7 @@ function array(values: number[]) {
 	const lines = ["   "];
 	for (const n of values) {
 		const item = ` ${n},`;
-		if (lines[lines.length - 1].length + item.length > 100) lines.push("   ");
+		if (lines[lines.length - 1].length + item.length > 99) lines.push("   ");
 		lines[lines.length - 1] += item;
 	}
 	return lines.join("\n");
