@@ -175,7 +175,7 @@ export const ACTIONS: Action[] = [
     get name() {
       return t('slashMenu.heading1');
     },
-    keywords: ['h1', 'title', 'large', 'header'],
+    keywords: ['h1', 'heading', 'title', 'large', 'header'],
     category: ActionCategory.TEXT,
     icon: TextH1,
     shortcut: '#',
@@ -190,7 +190,7 @@ export const ACTIONS: Action[] = [
     get name() {
       return t('slashMenu.heading2');
     },
-    keywords: ['h2', 'title', 'medium', 'header'],
+    keywords: ['h2', 'heading', 'title', 'medium', 'header'],
     category: ActionCategory.TEXT,
     icon: TextH2,
     shortcut: '##',
@@ -205,7 +205,7 @@ export const ACTIONS: Action[] = [
     get name() {
       return t('slashMenu.heading3');
     },
-    keywords: ['h3', 'title', 'medium', 'header'],
+    keywords: ['h3', 'heading', 'title', 'medium', 'header'],
     category: ActionCategory.TEXT,
     icon: TextH3,
     shortcut: '###',
@@ -219,7 +219,7 @@ export const ACTIONS: Action[] = [
     get name() {
       return t('slashMenu.heading4');
     },
-    keywords: ['h4', 'title', 'small', 'header'],
+    keywords: ['h4', 'heading', 'title', 'small', 'header'],
     category: ActionCategory.TEXT,
     icon: TextH4,
     shortcut: '####',
@@ -367,7 +367,7 @@ export const ACTIONS: Action[] = [
     get name() {
       return t('slashMenu.image');
     },
-    keywords: ['picture', 'photo', 'img', 'upload'],
+    keywords: ['image', 'picture', 'photo', 'img', 'upload'],
     category: ActionCategory.MEDIA,
     icon: ImageIcon,
     action: (editor: LexicalEditor) => {

@@ -30,4 +30,8 @@ export default {
   'project-files': 'Файлы',
   'project-time': 'Время',
   projectFallbackName: 'Проект',
+  reopenClosedTab: 'Открыть закрытую вкладку',
+  renameTab: 'Переименовать вкладку',
+  resetTabName: 'Сбросить название вкладки',
+  tabName: 'Название вкладки',
 };

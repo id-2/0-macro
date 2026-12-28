@@ -19,9 +19,10 @@ use super::{
         CreateKbReplicantCommand, CreateKbSmartGroupCommand, CreateKbSmartRuleCommand,
         ExtractedPayload, KbBlobPayload, KbBootstrapResponse, KbClassifyResponse, KbDatabase,
         KbError, KbGroup, KbRecordBlobMeta, KbRecordDetail, KbRecordSummary, KbSearchQuery,
-        KbSearchResult, KbSmartGroup, KbSmartGroupRunResult, KbSmartRule, KbSmartRuleRunResult,
-        KbSmartRuleTrigger, KbTag, KbTagCount, KbTriggeredSmartRules, UpdateKbRecordCommand,
-        UpdateKbRecordTagsCommand, UpdateKbSmartGroupCommand, UpdateKbSmartRuleCommand,
+        KbSearchResult, KbSmartGroup, KbSmartGroupRunResult, KbSmartRule, KbSmartRuleRun,
+        KbSmartRuleRunResult, KbSmartRuleTrigger, KbTag, KbTagCount, KbTriggeredSmartRules,
+        UpdateKbRecordCommand, UpdateKbRecordTagsCommand, UpdateKbSmartGroupCommand,
+        UpdateKbSmartRuleCommand,
     },
 };
 
@@ -336,7 +337,7 @@ pub trait KbRepository: Send + Sync + 'static {
         &self,
         user_id: &str,
         rule_id: Uuid,
-    ) -> impl Future<Output = Result<KbSmartRuleRunResult, KbError>> + Send;
+    ) -> impl Future<Output = Result<KbSmartRuleRun, KbError>> + Send;
 
     /// Whether `user_id` can edit the live database, as Smart Rule changes require.
     fn can_edit_database(
