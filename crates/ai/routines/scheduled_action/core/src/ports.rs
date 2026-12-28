@@ -263,6 +263,16 @@ pub trait ScheduledActionRepo: Send + Sync + 'static {
         async { anyhow::bail!("trial admission unavailable") }
     }
 
+    /// Find an admitted request before repeating mutable quota and event checks.
+    /// A miss still has to be checked again under the admission lock.
+    fn replay_trial(
+        &self,
+        _id: Uuid,
+        _request: crate::dry_run::TrialRequest,
+    ) -> impl Future<Output = Result<Option<Uuid>>> + Send {
+        async { Ok(None) }
+    }
+
     /// Only versioned previews of this action. The service fills in draft content.
     fn find_trial(
         &self,
@@ -512,6 +522,17 @@ pub trait ScheduledActionService: Send + Sync + 'static {
         receipt: EntityAccessReceipt<EditAccessLevel>,
         input: ActionConfigurationUpdate,
         caller: impl Into<RunCaller> + Send,
+    ) -> impl Future<Output = Result<ScheduledAction>> + Send {
+        self.update_action_at_revision(receipt, input, caller, None)
+    }
+
+    /// Check the revision the editor saw on the same snapshot used for the write.
+    fn update_action_at_revision(
+        &self,
+        receipt: EntityAccessReceipt<EditAccessLevel>,
+        input: ActionConfigurationUpdate,
+        caller: impl Into<RunCaller> + Send,
+        expected_revision: Option<i64>,
     ) -> impl Future<Output = Result<ScheduledAction>> + Send;
 
     /// Historical IDs and step kinds only. A missing revision has no inferred map.
@@ -555,6 +576,17 @@ pub trait ScheduledActionService: Send + Sync + 'static {
         receipt: EntityAccessReceipt<EditAccessLevel>,
         enabled: bool,
         caller: impl Into<RunCaller> + Send,
+    ) -> impl Future<Output = Result<ScheduledAction>> + Send {
+        self.set_enabled_at_revision(receipt, enabled, caller, None)
+    }
+
+    /// Check the revision the editor saw on the same snapshot used for the write.
+    fn set_enabled_at_revision(
+        &self,
+        receipt: EntityAccessReceipt<EditAccessLevel>,
+        enabled: bool,
+        caller: impl Into<RunCaller> + Send,
+        expected_revision: Option<i64>,
     ) -> impl Future<Output = Result<ScheduledAction>> + Send;
 
     /// Change the priority and notifications of a personal bot's routine,

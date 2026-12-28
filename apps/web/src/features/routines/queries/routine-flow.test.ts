@@ -7,6 +7,9 @@ vi.mock('@core/util/fetchWithToken', () => ({ fetchWithToken: vi.fn() }));
 vi.mock('@core/constant/servers', () => ({
   SERVER_HOSTS: { 'scheduled-action': 'https://example.test' },
 }));
+vi.mock('@queries/client', () => ({
+  queryClient: { invalidateQueries: vi.fn(async () => {}) },
+}));
 vi.mock('./schedules', () => ({ invalidateSchedules: vi.fn() }));
 
 const scheduleId = '11223344-5566-4777-8000-000000000000';

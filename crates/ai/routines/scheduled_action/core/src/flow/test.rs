@@ -210,3 +210,21 @@ fn legacy_duplicate_titles_keep_their_original_outputs_after_reorder() {
     let saved = map.successor(&task, &next, Some(&order)).unwrap();
     assert_eq!(saved.node_ids, order.node_ids);
 }
+
+#[test]
+fn naming_legacy_outputs_on_pause_keeps_the_layout() {
+    let task = json!({
+        "steps": [
+            {"type":"code","title":"Find","source":"export async function main() { return 1 }"},
+            {"type":"code","title":"Find","source":"export async function main() { return 2 }"}
+        ]
+    });
+    let mut map = FlowBinding::initial(generate_uuid_v7(), 1, &task).unwrap();
+    map.positions.push(point(map.node_ids[1]));
+    let normalized = crate::code_check::named_steps(&task);
+    assert_eq!(normalized["steps"][1]["id"], "find_2");
+    let saved = map.successor(&task, &normalized, None).unwrap();
+    assert_eq!(saved.node_ids, map.node_ids);
+    assert_eq!(saved.positions, map.positions);
+    assert_eq!(saved.revision, 2);
+}

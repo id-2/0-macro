@@ -394,3 +394,32 @@ fn an_addressed_preview_exposes_only_the_action_kind() {
         serde_json::json!({"summary": "send_email"})
     );
 }
+
+#[tokio::test]
+async fn a_lost_receipt_can_be_recovered_after_the_daily_limit_is_spent() {
+    let trials = Arc::new(Trials::default());
+    let service = trying(&trials);
+    let id = created(&service, bots_routine()).await;
+    let action = service.repo.get_action(&id).await.unwrap().unwrap();
+    let request = crate::dry_run::TrialRequest {
+        expected_revision: action.configuration_revision,
+        idempotency_key: Uuid::from_u128(300),
+    };
+    *service.repo.trial_receipt.lock().unwrap() = Some((id, request, RUN));
+    block(&service, id, &[BlockReason::DailyLimit]);
+    let receipt = service
+        .start_trial(owner_receipt(id), request)
+        .await
+        .unwrap();
+    assert_eq!(receipt.run_id, RUN);
+    let fresh = crate::dry_run::TrialRequest {
+        idempotency_key: Uuid::from_u128(301),
+        ..request
+    };
+    assert_policy(
+        service.start_trial(owner_receipt(id), fresh).await,
+        ActionPolicyError::Blocked(vec![BlockReason::DailyLimit]),
+    );
+    assert!(service.executor.trials.lock().unwrap().is_empty());
+    assert!(trials.allowed.lock().unwrap().is_empty());
+}

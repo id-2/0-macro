@@ -3,7 +3,10 @@ import { createEffect, createSignal, on, onCleanup } from 'solid-js';
 import type { FlowTrial, RoutineFlowApi } from '../queries/routine-flow';
 
 export function createFlowTrial(
-  api: Pick<RoutineFlowApi, 'start' | 'trial' | 'stop' | 'usage'>,
+  api: Pick<
+    RoutineFlowApi,
+    'start' | 'trial' | 'stop' | 'usage' | 'invalidateTrial'
+  >,
   source: {
     id: () => string;
     revision: () => number;
@@ -31,37 +34,66 @@ export function createFlowTrial(
     generation++;
   }
   onCleanup(reset);
-  async function refresh() {
+  function updateHistory() {
+    fireAndForget(
+      source.refreshHistory().then(() => undefined),
+      'routines'
+    );
+  }
+  async function readUsage(
+    id: string,
+    runId: string,
+    signal: AbortSignal,
+    attempt = 0
+  ) {
+    const cost = await api.usage(id, runId, signal).catch(() => undefined);
+    if (signal.aborted) return;
+    if (cost) setUsage(cost);
+    // Execution history can commit just after the terminal run status.
+    // Retry only the read, never the paid operation.
+    if ((!cost || cost.partial) && attempt < 2) {
+      timer = setTimeout(() => {
+        if (signal.aborted) return;
+        updateHistory();
+        fireAndForget(readUsage(id, runId, signal, attempt + 1), 'routines');
+      }, attempt === 0 ? 1500 : 4500);
+    }
+  }
+  async function poll() {
     reset();
     controller = new AbortController();
     const { signal } = controller;
-    const generationAtStart = generation,
-      id = source.id(),
-      wasRunning = running();
+    const id = source.id();
+    const previous = trial();
+    const wasRunning = running();
     try {
       const latest = await api.trial(id, pinned, signal);
       if (signal.aborted) return;
+      if (previous?.runId !== latest?.runId) setUsage(undefined);
       setTrial(latest ?? undefined);
       setReady(true);
       setFailed(false);
       if (!latest) return;
       pinned = latest.runId;
       if (running()) {
-        timer = setTimeout(() => fireAndForget(refresh(), 'routines'), 2000);
+        timer = setTimeout(() => fireAndForget(poll(), 'routines'), 2000);
         return;
       }
-      if (wasRunning)
-        fireAndForget(
-          source.refreshHistory().then(() => undefined),
-          'routines'
-        );
-      const cost = await api
-        .usage(id, latest.runId, signal)
-        .catch(() => undefined);
-      if (generationAtStart === generation) setUsage(cost);
+      if (wasRunning || previous?.runId !== latest.runId) {
+        api.invalidateTrial(id);
+        updateHistory();
+      }
+      await readUsage(id, latest.runId, signal);
     } catch {
       if (!signal.aborted) setFailed(true);
     }
+  }
+  async function refresh() {
+    if (busy()) return;
+    // Follow a running or unconfirmed receipt by ID. A manual refresh after a
+    // terminal state may discover a newer trial submitted by another client.
+    if (trial() && !running()) pinned = undefined;
+    await poll();
   }
   createEffect(
     on([source.id, source.revision], () => {
@@ -101,7 +133,7 @@ export function createFlowTrial(
         setReady(false);
         setRetry(false);
       } else if (active) await api.stop(id, active.runId);
-      if (current === generation) await refresh();
+      if (current === generation) await poll();
     } catch {
       if (current === generation) {
         setFailed(true);

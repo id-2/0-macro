@@ -578,6 +578,7 @@ describe('routine execution target autosave', () => {
     await vi.advanceTimersByTimeAsync(300);
     expect(mocks.update).toHaveBeenCalledExactlyOnceWith({
       scheduleId: cron.id,
+      expectedRevision: 1,
       body: expect.objectContaining({
         task: {
           ...(cron.task as object),
@@ -622,6 +623,7 @@ describe('routine execution target autosave', () => {
     expect(selectedTarget()).toEqual({ kind: 'model', model: 'latest' });
     expect(mocks.update).toHaveBeenLastCalledWith({
       scheduleId: cron.id,
+      expectedRevision: 1,
       body: expect.objectContaining({
         task: expect.objectContaining({ agent: null, model: 'latest' }),
       }),
@@ -682,6 +684,7 @@ describe('routine execution target autosave', () => {
     await vi.advanceTimersByTimeAsync(300);
     expect(mocks.update).toHaveBeenCalledWith({
       scheduleId: cron.id,
+      expectedRevision: 1,
       body: expect.objectContaining({
         task: expect.objectContaining({
           agent: { bot_id: agentTarget.agentId },
@@ -843,6 +846,7 @@ describe('routine editor triggers', () => {
     await vi.advanceTimersByTimeAsync(300);
     expect(mocks.update).toHaveBeenCalledWith({
       scheduleId: cron.id,
+      expectedRevision: 2,
       body: expect.objectContaining({ trigger: events.trigger }),
     });
   });
@@ -862,8 +866,36 @@ describe('routine editor triggers', () => {
     await vi.advanceTimersByTimeAsync(300);
     expect(mocks.update).toHaveBeenCalledWith({
       scheduleId: cron.id,
+      expectedRevision: 2,
       body: expect.objectContaining({ trigger: events.trigger }),
     });
+  });
+
+  it('retains a stale draft until the owner reloads', async () => {
+    render(() => <Routine />);
+    mocks.update.mockRejectedValueOnce(
+      new ThrownResultError([{ code: 'CONFLICT', message: 'Stale revision' }])
+    );
+    mocks.changePrompt('Edit made before the board was reordered');
+    await vi.advanceTimersByTimeAsync(300);
+    expect(mocks.update).toHaveBeenCalledExactlyOnceWith({
+      scheduleId: cron.id,
+      expectedRevision: 1,
+      body: expect.anything(),
+    });
+    expect(screen.getByRole('alert').textContent).toContain(
+      'changed elsewhere'
+    );
+    setSchedules([{ ...events, configuration_revision: 2 }]);
+    fireEvent.click(screen.getByRole('button', { name: 'Reload latest' }));
+    mocks.changePrompt('Edit the current version');
+    await vi.advanceTimersByTimeAsync(300);
+    expect(mocks.update).toHaveBeenLastCalledWith({
+      scheduleId: cron.id,
+      expectedRevision: 2,
+      body: expect.objectContaining({ trigger: events.trigger }),
+    });
+    expect(mocks.update).toHaveBeenCalledTimes(2);
   });
 
   it('refreshes clean settings rewritten on the server at the same revision', async () => {
@@ -874,6 +906,7 @@ describe('routine editor triggers', () => {
     await vi.advanceTimersByTimeAsync(300);
     expect(mocks.update).toHaveBeenCalledWith({
       scheduleId: cron.id,
+      expectedRevision: 1,
       body: expect.objectContaining({ name: 'Rewritten elsewhere' }),
     });
   });
@@ -912,6 +945,7 @@ describe('routine editor triggers', () => {
     await vi.advanceTimersByTimeAsync(300);
     expect(mocks.update).toHaveBeenCalledWith({
       scheduleId: 'routine-id',
+      expectedRevision: 1,
       body: expect.objectContaining({
         trigger: events.trigger,
         task: expect.objectContaining({
@@ -930,6 +964,7 @@ describe('routine editor triggers', () => {
     await vi.advanceTimersByTimeAsync(300);
     expect(mocks.update).toHaveBeenCalledExactlyOnceWith({
       scheduleId: 'routine-id',
+      expectedRevision: 1,
       body: {
         name: 'Summary',
         kind: 'Agent',
@@ -997,6 +1032,7 @@ describe('routine editor triggers', () => {
     await vi.advanceTimersByTimeAsync(300);
     expect(mocks.update).toHaveBeenCalledExactlyOnceWith({
       scheduleId: 'routine-id',
+      expectedRevision: 1,
       body: expect.objectContaining({
         task: cron.task,
         run_visibility: 'listed',
@@ -1033,6 +1069,7 @@ describe('routine editor triggers', () => {
     await vi.advanceTimersByTimeAsync(300);
     expect(mocks.update).toHaveBeenCalledExactlyOnceWith({
       scheduleId: 'routine-id',
+      expectedRevision: 1,
       body: expect.objectContaining({
         task: { ...task, dangerously_operate_as_user: true },
       }),
@@ -1053,6 +1090,7 @@ describe('routine editor triggers', () => {
     await vi.advanceTimersByTimeAsync(300);
     expect(mocks.update).toHaveBeenCalledExactlyOnceWith({
       scheduleId: 'routine-id',
+      expectedRevision: 1,
       body: expect.objectContaining({
         task: cron.task,
         description: 'Sum up my day before standup.',
@@ -1139,6 +1177,7 @@ describe('routine editor triggers', () => {
     await vi.advanceTimersByTimeAsync(300);
     expect(mocks.update).toHaveBeenCalledExactlyOnceWith({
       scheduleId: 'routine-id',
+      expectedRevision: 1,
       body: expect.objectContaining({
         trigger: cron.trigger,
         task: expect.objectContaining({ user_prompt: 'Queued during refetch' }),
@@ -1199,6 +1238,7 @@ describe('routine code that needs an update', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(mocks.update).toHaveBeenCalledWith({
       scheduleId: cron.id,
+      expectedRevision: 1,
       body: expect.objectContaining({
         task: expect.objectContaining({
           steps: [
@@ -1213,6 +1253,7 @@ describe('routine code that needs an update', () => {
     });
     expect(mocks.setEnabled).toHaveBeenCalledWith({
       scheduleId: 'routine-id',
+      expectedRevision: 1,
       enabled: true,
     });
     expect(mocks.refetchUpgrades).toHaveBeenCalled();

@@ -250,7 +250,9 @@ impl FlowBinding {
                 return Err(InvalidFlow.into());
             }
             order.node_ids.clone()
-        } else if old == new {
+        } else if old == new || crate::code_check::named_steps(task)["steps"] == next["steps"] {
+            // A normal save (including Pause) can name legacy outputs. Preserve
+            // identity only when the whole normalized sequence still matches.
             self.node_ids.clone()
         } else {
             new.iter()

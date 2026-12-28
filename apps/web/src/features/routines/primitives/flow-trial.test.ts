@@ -14,6 +14,7 @@ const running: FlowTrial = {
 const close: (() => void)[] = [];
 afterEach(() => {
   for (const dispose of close.splice(0)) dispose();
+  vi.useRealTimers();
 });
 function setup() {
   const start = vi.fn<RoutineFlowApi['start']>().mockResolvedValue(running);
@@ -21,15 +22,25 @@ function setup() {
   const trial = vi.fn<RoutineFlowApi['trial']>().mockResolvedValue(null);
   const usage = vi.fn<RoutineFlowApi['usage']>();
   const refreshHistory = vi.fn(async () => {});
+  const invalidateTrial = vi.fn();
   const [revision, setRevision] = createSignal(2);
   const flow = createRoot((dispose) => {
     close.push(dispose);
     return createFlowTrial(
-      { start, stop, trial, usage },
+      { start, stop, trial, usage, invalidateTrial },
       { id: () => 'schedule', revision, allowed: () => true, refreshHistory }
     );
   });
-  return { flow, trial, usage, stop, start, refreshHistory, setRevision };
+  return {
+    flow,
+    trial,
+    usage,
+    stop,
+    start,
+    refreshHistory,
+    invalidateTrial,
+    setRevision,
+  };
 }
 it('coalesces double activation, retries the lost receipt and stops only that run', async () => {
   const { flow, start, stop, trial, usage, refreshHistory } = setup();
@@ -62,4 +73,43 @@ it('does not attach a late receipt to the next revision', async () => {
   await pending;
   expect(flow.trial()).toBeUndefined();
   expect(flow.busy()).toBe(false);
+});
+
+it('refreshes an immediately finished receipt and reads late usage', async () => {
+  const { flow, start, trial, usage, refreshHistory, invalidateTrial } = setup();
+  await vi.waitFor(() => expect(flow.ready()).toBe(true));
+  vi.useFakeTimers();
+  trial.mockResolvedValueOnce({ ...running, status: 'completed' });
+  usage
+    .mockResolvedValueOnce(undefined)
+    .mockResolvedValueOnce({ partial: true, micros: 10 })
+    .mockResolvedValueOnce({ partial: false, micros: 18 });
+  await flow.act('start');
+  expect(trial.mock.lastCall?.[1]).toBe('one');
+  expect(invalidateTrial).toHaveBeenCalledWith('schedule');
+  expect(refreshHistory).toHaveBeenCalledOnce();
+  await vi.advanceTimersByTimeAsync(1500);
+  expect(flow.usage()).toEqual({ partial: true, micros: 10 });
+  await vi.advanceTimersByTimeAsync(4500);
+  expect(flow.usage()).toEqual({ partial: false, micros: 18 });
+  expect(usage).toHaveBeenCalledTimes(3);
+  expect(start).toHaveBeenCalledOnce();
+});
+
+it('does not carry price or retries across a newer trial', async () => {
+  const { flow, trial, usage } = setup();
+  await vi.waitFor(() => expect(flow.ready()).toBe(true));
+  vi.useFakeTimers();
+  trial.mockResolvedValueOnce({ ...running, status: 'failed' });
+  usage.mockResolvedValueOnce({ partial: true, micros: 10 });
+  await flow.act('start');
+  expect(flow.usage()?.micros).toBe(10);
+  trial.mockResolvedValue({ ...running, runId: 'two' });
+  await flow.refresh();
+  expect(trial.mock.lastCall?.[1]).toBeUndefined();
+  expect(flow.trial()?.runId).toBe('two');
+  expect(flow.usage()).toBeUndefined();
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(trial.mock.lastCall?.[1]).toBe('two');
+  expect(usage).toHaveBeenCalledOnce();
 });

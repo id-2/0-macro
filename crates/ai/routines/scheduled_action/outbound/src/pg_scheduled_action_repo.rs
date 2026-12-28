@@ -910,6 +910,15 @@ impl<B: BotFacts + 'static> ScheduledActionRepo for PgScheduledActionRepo<B> {
         trials::admit(&self.pool, id, request, definition, started_at).await
     }
 
+    async fn replay_trial(
+        &self,
+        id: Uuid,
+        request: scheduled_action_core::dry_run::TrialRequest,
+    ) -> Result<Option<Uuid>> {
+        let mut conn = self.pool.acquire().await?;
+        trials::replay(&mut conn, id, request).await
+    }
+
     async fn find_trial(
         &self,
         id: Uuid,

@@ -424,6 +424,16 @@ async fn competing_previews_claim_once_and_never_authorize_the_routine(pool: PgP
         _ => panic!("one start and one replay expected"),
     };
     assert_eq!(replay, token.as_uuid());
+    assert_eq!(
+        repo.replay_trial(f.routine, request).await.unwrap(),
+        Some(replay)
+    );
+    assert!(
+        repo.replay_trial(generate_uuid_v7(), request)
+            .await
+            .unwrap()
+            .is_none()
+    );
     assert_eq!(f.statuses().await.len(), 1);
     let view = repo.find_trial(f.routine, None).await.unwrap().unwrap();
     assert_eq!(view.receipt.run_id, replay);

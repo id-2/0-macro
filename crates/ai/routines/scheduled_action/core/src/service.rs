@@ -1772,13 +1772,17 @@ where
             .collect())
     }
 
-    async fn update_action(
+    async fn update_action_at_revision(
         &self,
         receipt: EntityAccessReceipt<EditAccessLevel>,
         input: ActionConfigurationUpdate,
         caller: impl Into<RunCaller> + Send,
+        expected_revision: Option<i64>,
     ) -> Result<ScheduledAction> {
         let action = self.load_granted(&receipt).await?;
+        if expected_revision.is_some_and(|rev| rev != action.configuration_revision.get()) {
+            return Err(ActionPolicyError::UpdateConflict.into());
+        }
         let actor = self.actor(action.owner_user()?, caller.into()).await?;
         let mut input = input.into_configuration(&action);
         let pick = input.appearance.take();
@@ -1879,13 +1883,20 @@ where
         Ok(appearance)
     }
 
-    async fn set_enabled(
+    async fn set_enabled_at_revision(
         &self,
         receipt: EntityAccessReceipt<EditAccessLevel>,
         enabled: bool,
         caller: impl Into<RunCaller> + Send,
+        expected_revision: Option<i64>,
     ) -> Result<ScheduledAction> {
         let mut action = self.load_granted(&receipt).await?;
+        // Pausing remains available even if another editor changed the program.
+        if enabled
+            && expected_revision.is_some_and(|rev| rev != action.configuration_revision.get())
+        {
+            return Err(ActionPolicyError::UpdateConflict.into());
+        }
         let actor = self.actor(action.owner_user()?, caller.into()).await?;
         if action.enabled == enabled {
             let stopped = action
@@ -2017,12 +2028,20 @@ where
             return Err(ActionPolicyError::UpdateConflict.into());
         }
         bot_binding::check_trial_target(&action)?;
-        // This is a preview, not the owner's activation consent. In particular
-        // it must never lift AwaitingDryRun or allow the actions it drafts.
-        let trial = self.prepare_trial(&action, false).await?;
-        let started = self.executor.execute_trial(action, trial, request).await?;
-        let Some(run_id) = started.run_id else {
-            bail!("missing trial run id");
+        let id = action.id.ok_or(ActionPolicyError::NotFound)?;
+        // An accepted preview can itself consume the last available credit.
+        // Recover its receipt even when a new run would be refused. Admission
+        // checks the key again under the action lock for concurrent requests.
+        let run_id = match self.repo.replay_trial(id, request).await? {
+            Some(run_id) => run_id,
+            None => {
+                // A preview must never grant activation consent.
+                let trial = self.prepare_trial(&action, false).await?;
+                let started = self.executor.execute_trial(action, trial, request).await?;
+                started
+                    .run_id
+                    .ok_or_else(|| anyhow::anyhow!("missing trial run id"))?
+            }
         };
         Ok(crate::dry_run::TrialReceipt {
             run_id,

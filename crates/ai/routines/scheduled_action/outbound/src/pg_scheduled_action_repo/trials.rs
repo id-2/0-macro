@@ -46,6 +46,30 @@ pub(super) async fn claim(
     Ok(token)
 }
 
+pub(super) async fn replay(
+    conn: &mut PgConnection,
+    id: Uuid,
+    request: TrialRequest,
+) -> Result<Option<Uuid>> {
+    let previous = sqlx::query!(
+        r#"
+        SELECT run_id, revision FROM scheduled_action_trial
+        WHERE action_id = $1 AND idempotency_key = $2
+        "#,
+        id,
+        request.idempotency_key,
+    )
+    .fetch_optional(conn)
+    .await?;
+    match previous {
+        Some(row) if row.revision != request.expected_revision.get() => {
+            bail!(ActionPolicyError::UpdateConflict)
+        }
+        Some(row) => Ok(Some(row.run_id)),
+        None => Ok(None),
+    }
+}
+
 pub(super) async fn admit(
     pool: &PgPool,
     id: Uuid,
@@ -66,22 +90,9 @@ pub(super) async fn admit(
     if revision != request.expected_revision.get() {
         bail!(ActionPolicyError::UpdateConflict);
     }
-    if let Some(previous) = sqlx::query!(
-        r#"
-        SELECT run_id, revision FROM scheduled_action_trial
-        WHERE action_id = $1 AND idempotency_key = $2
-        "#,
-        id,
-        request.idempotency_key,
-    )
-    .fetch_optional(&mut *tx)
-    .await?
-    {
-        if previous.revision != revision {
-            bail!(ActionPolicyError::UpdateConflict);
-        }
+    if let Some(run_id) = replay(&mut tx, id, request).await? {
         tx.commit().await?;
-        return Ok(TrialAdmission::Replay(previous.run_id));
+        return Ok(TrialAdmission::Replay(run_id));
     }
 
     let token = claim(&mut tx, &id, request.expected_revision).await?;

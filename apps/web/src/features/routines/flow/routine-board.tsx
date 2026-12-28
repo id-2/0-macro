@@ -26,6 +26,7 @@ export type RoutineBoardProps = {
   chosen?: HistoryRecord;
   onCurrent: () => void;
   onHistory: () => void;
+  onOrdering?: (saving: boolean) => void;
   onStep: (index: number) => void;
   onResult: (record: HistoryRecord) => void;
   refreshHistory: () => Promise<unknown>;
@@ -89,7 +90,10 @@ export default function RoutineBoard(props: RoutineBoardProps) {
       .map((n) => n.label)
       .join(' → ');
     const scheduleId = props.scheduleId;
-    const saved = await board.reorder(ids);
+    props.onOrdering?.(true);
+    const saved = await board.reorder(ids).finally(() => {
+      props.onOrdering?.(false);
+    });
     if (saved && props.scheduleId === scheduleId && !historical()) {
       setLastOrder({
         scheduleId,
@@ -165,7 +169,7 @@ export default function RoutineBoard(props: RoutineBoardProps) {
       (binding()?.positions ?? []).map(({ nodeId, x, y }) => [nodeId, { x, y }])
     )
   );
-  const chosen = () => nodes().find((n) => n.id === selected());
+  const chosen = () => nodes().find((n) => n.id === selected()) ?? nodes()[0];
   const detail = () => {
     const node = chosen();
     const result = node && records()?.get(node.id);
@@ -200,7 +204,12 @@ export default function RoutineBoard(props: RoutineBoardProps) {
             {t('routinesUi.flowCurrent')}
           </Button>
         </Show>
-        <Button size="sm" variant="ghost" onClick={props.onHistory}>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={board.saving()}
+          onClick={props.onHistory}
+        >
           {t('routinesUi.flowHistory')}
         </Button>
         <Button
@@ -405,6 +414,7 @@ export default function RoutineBoard(props: RoutineBoardProps) {
                   <Button
                     size="sm"
                     variant="secondary"
+                    disabled={board.saving()}
                     onClick={() =>
                       props.onStep(nodes().findIndex((n) => n.id === node().id))
                     }

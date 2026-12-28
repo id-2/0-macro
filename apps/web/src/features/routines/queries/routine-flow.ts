@@ -1,7 +1,10 @@
 import { SERVER_HOSTS } from '@core/constant/servers';
 import { fetchWithToken } from '@core/util/fetchWithToken';
+import { fireAndForget } from '@core/util/fireAndForget';
 import { type ObjectLike, throwOnErr } from '@core/util/result';
+import { queryClient } from '@queries/client';
 import { z } from 'zod';
+import { scheduledActionKeys } from './keys';
 import { invalidateSchedules } from './schedules';
 
 const revision = z.number().int().nonnegative();
@@ -101,8 +104,25 @@ function versions(flow: BoundFlow) {
   };
 }
 
+// A receipt can outlive the board that issued the request. Keep the existing
+// list, activation UI and dry-run panel in sync even after switching tabs.
+function invalidateTrial(scheduleId: string) {
+  const keys = [
+    scheduledActionKeys.list,
+    scheduledActionKeys.detail({ scheduleId }),
+    scheduledActionKeys.dryRun({ scheduleId }),
+  ];
+  fireAndForget(
+    Promise.all(
+      keys.map(({ queryKey }) => queryClient.invalidateQueries({ queryKey }))
+    ).then(() => undefined),
+    'routines'
+  );
+}
+
 // All writes are conditional. The order endpoint receives no source or configuration.
 export const routineFlowApi = {
+  invalidateTrial,
   async load(id: string, rev?: number, signal?: AbortSignal) {
     return readBinding(
       await request(
@@ -151,6 +171,7 @@ export const routineFlowApi = {
     );
     if (result.revision !== expectedRevision)
       throw Error('trial_revision_mismatch');
+    invalidateTrial(id);
     return result;
   },
   async trial(id: string, runId?: string, signal?: AbortSignal) {
@@ -170,6 +191,7 @@ export const routineFlowApi = {
   },
   async stop(id: string, runId: string) {
     await request(id, 'trials/stop', 'POST', { runId });
+    invalidateTrial(id);
   },
   async usage(id: string, runId: string, signal?: AbortSignal) {
     const result = usage

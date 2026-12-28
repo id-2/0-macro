@@ -196,6 +196,9 @@ export function RoutineDetailView(props: {
   const hasFlow = () =>
     Boolean(isOwned() && props.flowApi && schedule()?.draft);
   const activeTab = () => (tab() === 'flow' && !hasFlow() ? 'settings' : tab());
+  // Keep the editor on its current snapshot until a permutation has been
+  // saved and the detail query has been refreshed.
+  const [ordering, setOrdering] = createSignal(false);
   let boardHost: HTMLDivElement | undefined;
   function openStep(index: number) {
     const panel = boardHost?.closest('[data-routine-owner]');
@@ -277,6 +280,7 @@ export function RoutineDetailView(props: {
                         : undefined
                     }
                     onCurrent={() => setRunOnBoard(undefined)}
+                    onOrdering={setOrdering}
                     onStep={openStep}
                     onHistory={() => setTab('history')}
                     onResult={(run) => {
@@ -393,11 +397,12 @@ export function RoutineDetailView(props: {
             }
           }
           onChange={setState}
-          disabled={!isOwned() || isRunning() || !state()}
+          disabled={ordering() || !isOwned() || isRunning() || !state()}
           tab={isOwned() ? activeTab() : 'settings'}
           flow={hasFlow() ? flowPanel : undefined}
           showHistory={isOwned()}
           onTab={(value) => {
+            if (ordering()) return;
             setRunOnBoard(undefined);
             setTab(value);
           }}
@@ -422,8 +427,8 @@ export function RoutineDetailView(props: {
                 <Show when={activeTab() !== 'flow'}>
                   <RoutineRunButton
                     enabled={isActive()}
-                    runDisabled={runDisabled()}
-                    activationDisabled={activationDisabled()}
+                    runDisabled={ordering() || runDisabled()}
+                    activationDisabled={ordering() || activationDisabled()}
                     copyDisabled={!prompt()}
                     onRun={runNow}
                     onEnabled={(enabled) => props.source.setEnabled(enabled)}
@@ -511,7 +516,7 @@ export function RoutineDetailView(props: {
                   label={t('routinesUi.enabled')}
                   labelClass="text-sm font-medium text-ink"
                   checked={isActive()}
-                  disabled={activationDisabled()}
+                  disabled={ordering() || activationDisabled()}
                   onChange={(enabled) => props.source.setEnabled(enabled)}
                 />
               </Tooltip>
@@ -617,7 +622,7 @@ export function RoutineDetailView(props: {
               >
                 <RoutineBlockNotice
                   reasons={routine().blockReasons ?? []}
-                  resumeDisabled={activationDisabled()}
+                  resumeDisabled={ordering() || activationDisabled()}
                   onResume={() => props.source.setEnabled(true)}
                 />
               </Show>
@@ -629,7 +634,7 @@ export function RoutineDetailView(props: {
                       required={awaitsDryRun(routine())}
                       enabled={isActive()}
                       DraftLine={props.slots.DraftLine}
-                      disabled={dryRunDisabled()}
+                      disabled={ordering() || dryRunDisabled()}
                       onStart={() => props.source.startDryRun?.()}
                       onOpenRun={(id) =>
                         props.onOpenRun({ type: 'agent', id }, false)
@@ -649,7 +654,7 @@ export function RoutineDetailView(props: {
                   state={plan.state()}
                   outdated={plan.outdated()}
                   run={plan.run()}
-                  disabled={runDisabled()}
+                  disabled={ordering() || runDisabled()}
                   onShowPayment={paymentMissing() ? showPayment : undefined}
                   onReview={plan.review}
                   onConfirm={plan.confirm}

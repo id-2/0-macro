@@ -719,12 +719,20 @@ where
     Ok(Json(action.into()))
 }
 
+/// An older client may omit the version. A current editor sends the revision
+/// from which its draft was made, even if the server has since changed it.
+#[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct ActionWriteQuery {
+    pub expected_revision: Option<i64>,
+}
+
 #[utoipa::path(
     put,
     path = "/scheduled-actions/{id}",
     tag = "scheduled actions",
     operation_id = "update_scheduled_action",
-    params(("id" = String, Path, description = "ID of the scheduled action")),
+    params(("id" = String, Path, description = "ID of the scheduled action"), ActionWriteQuery),
     request_body = ActionConfigurationUpdate,
     responses(
         (status = 200, body = ScheduledActionResponse),
@@ -747,6 +755,7 @@ pub async fn update_action<S, Svc, Auth>(
         rox_authorization_inbound::RoxAuthorizationRejection,
     >,
     headers: axum::http::HeaderMap,
+    Query(query): Query<ActionWriteQuery>,
     body: Result<Json<ActionConfigurationUpdate>, JsonRejection>,
 ) -> Result<impl IntoResponse, ScheduledActionApiError>
 where
@@ -757,10 +766,11 @@ where
     let Json(req) = body.map_err(ScheduledActionApiError::InvalidRequest)?;
     let updated = state
         .service
-        .update_action(
+        .update_action_at_revision(
             entity_access_receipt,
             req,
             caller(user.as_ref().ok().map(|user| &user.authorization), &headers),
+            query.expected_revision,
         )
         .await?;
     Ok(Json(ScheduledActionResponse::from(updated)))
@@ -845,7 +855,7 @@ where
     path = "/scheduled-actions/{id}/enabled",
     tag = "scheduled actions",
     operation_id = "set_scheduled_action_enabled",
-    params(("id" = String, Path, description = "ID of the scheduled action")),
+    params(("id" = String, Path, description = "ID of the scheduled action"), ActionWriteQuery),
     request_body = SetScheduledActionEnabled,
     responses(
         (status = 200, body = ScheduledActionResponse),
@@ -869,6 +879,7 @@ pub async fn set_action_enabled<S, Svc, Auth>(
         rox_authorization_inbound::RoxAuthorizationRejection,
     >,
     headers: axum::http::HeaderMap,
+    Query(query): Query<ActionWriteQuery>,
     body: Result<Json<SetScheduledActionEnabled>, JsonRejection>,
 ) -> Result<impl IntoResponse, ScheduledActionApiError>
 where
@@ -884,7 +895,12 @@ where
         .await?;
     let set = state
         .service
-        .set_enabled(entity_access_receipt, req.enabled, caller)
+        .set_enabled_at_revision(
+            entity_access_receipt,
+            req.enabled,
+            caller,
+            query.expected_revision,
+        )
         .await;
     match set {
         Ok(action) => Ok(Json(ScheduledActionResponse::from(action))),
