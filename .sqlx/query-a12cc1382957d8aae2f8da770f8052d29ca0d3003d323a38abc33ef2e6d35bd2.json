@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH page AS MATERIALIZED (\n             SELECT id FROM accounts WHERE id > $1 ORDER BY id LIMIT $2\n         ), queued AS (\n             INSERT INTO owner_supply_allocation_outbox (account_id, pool_id)\n             SELECT DISTINCT page.id, p.pool_id\n             FROM page\n             CROSS JOIN LATERAL owner_effective_entitlement(page.id, statement_timestamp()) e\n             JOIN owner_pool_allocation_presets p ON p.tier = e.plan_tier\n             WHERE NOT EXISTS (\n                 SELECT 1 FROM owner_supply_allocation_outbox q\n                 WHERE q.account_id = page.id AND q.pool_id = p.pool_id\n             )\n             ORDER BY page.id, p.pool_id\n             ON CONFLICT (account_id, pool_id) DO NOTHING\n             RETURNING 1\n         )\n         SELECT (SELECT id FROM page ORDER BY id DESC LIMIT 1) AS last,\n                (SELECT count(*) FROM page) AS \"accounts!\",\n                (SELECT count(*) FROM queued) AS \"queued!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "last",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "accounts!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "queued!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "a12cc1382957d8aae2f8da770f8052d29ca0d3003d323a38abc33ef2e6d35bd2"
+}

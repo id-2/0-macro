@@ -1,4 +1,5 @@
 import { TextShimmer } from '@app/features/block-agent/ui';
+import { t } from '@app/lib/i18n';
 import { Key } from '@solid-primitives/keyed';
 
 /**
@@ -20,7 +21,10 @@ export type ActivityRowView = {
  */
 export function ActivityRows(props: { rows: readonly ActivityRowView[] }) {
   return (
-    <ul class="my-1 flex min-w-0 flex-col gap-0.5" aria-label="Steps">
+    <ul
+      class="my-1 flex min-w-0 flex-col gap-0.5"
+      aria-label={t('agentSession.steps')}
+    >
       {/* Rows can arrive as new objects with every paint. Keyed by step, a
           row updates in place and its shimmer runs on. */}
       <Key each={props.rows} by="id">

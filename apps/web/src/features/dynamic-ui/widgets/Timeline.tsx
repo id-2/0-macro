@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { ItemPreview } from '@core/component/ItemPreview';
 import { cn } from '@ui';
 import { For, Show } from 'solid-js';
@@ -135,7 +136,11 @@ export function Timeline(props: TimelineProps) {
 
       <Show
         when={events().length > 0}
-        fallback={<span class={cn('text-xs', TEXT.secondary)}>No events.</span>}
+        fallback={
+          <span class={cn('text-xs', TEXT.secondary)}>
+            {t('agentInteractions.noEvents')}
+          </span>
+        }
       >
         <ol class="flex w-full flex-col gap-0">
           <For each={events()}>

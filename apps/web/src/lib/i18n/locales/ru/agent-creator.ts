@@ -1,4 +1,6 @@
 export default {
+  cancel: 'Отмена',
+  close: 'Закрыть',
   title: 'Пригласить агента',
   newAgent: 'Новый агент',
   description:
@@ -79,6 +81,4 @@ export default {
   teamFailed: 'Не удалось загрузить данные команды.',
   notAllowed:
     'Приглашать агентов могут только владельцы и администраторы команды.',
-  cancel: 'Отмена',
-  close: 'Закрыть',
 };

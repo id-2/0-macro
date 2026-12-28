@@ -1,9 +1,10 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type {
   FoldedMessage,
   MessagePart,
   Segment,
 } from '@service-agent-fold/generated/types';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   openReply,
   openRun,
@@ -11,6 +12,9 @@ import {
   replyToTurn,
   segmentRows,
 } from './live-reply';
+
+// These assert the English copy.
+beforeAll(() => setInterfaceLanguage('en'));
 
 function reply(
   turn: number,
