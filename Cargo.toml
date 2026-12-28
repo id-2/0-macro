@@ -23,6 +23,9 @@ members = [
   "crates/accounts/gtm_invite/core",
   "crates/accounts/gtm_invite/inbound",
   "crates/accounts/gtm_invite/outbound",
+  "crates/accounts/home_layouts/core",
+  "crates/accounts/home_layouts/inbound",
+  "crates/accounts/home_layouts/outbound",
   "crates/accounts/last_online_tracker/core",
   "crates/accounts/last_online_tracker/inbound",
   "crates/accounts/last_online_tracker/outbound",
@@ -1354,6 +1357,9 @@ harnessd_protocol = { path = "crates/ai/teammates/harnessd_protocol" }
 harnesses_core = { path = "crates/ai/cloud_agents/harnesses/core", default-features = false }
 harnesses_inbound = { path = "crates/ai/cloud_agents/harnesses/inbound", default-features = false }
 harnesses_outbound = { path = "crates/ai/cloud_agents/harnesses/outbound", default-features = false }
+home_layouts_core = { path = "crates/accounts/home_layouts/core", default-features = false }
+home_layouts_inbound = { path = "crates/accounts/home_layouts/inbound", default-features = false }
+home_layouts_outbound = { path = "crates/accounts/home_layouts/outbound", default-features = false }
 hosted_runtimes_core = { path = "crates/ai/teammates/hosted_runtimes/core", default-features = false }
 hosted_runtimes_inbound = { path = "crates/ai/teammates/hosted_runtimes/inbound", default-features = false }
 hosted_runtimes_outbound = { path = "crates/ai/teammates/hosted_runtimes/outbound", default-features = false }

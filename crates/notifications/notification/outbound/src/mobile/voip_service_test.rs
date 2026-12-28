@@ -67,6 +67,19 @@ impl NotificationRepository for MockRepo {
         unreachable!("this service does not publish notifications")
     }
 
+    async fn get_languages<'a>(
+        &self,
+        _: &[rox_user_id::user_id::RoxUserIdStr<'a>],
+    ) -> Result<
+        std::collections::HashMap<
+            rox_user_id::user_id::RoxUserIdStr<'static>,
+            model_user::Language,
+        >,
+        Report,
+    > {
+        unimplemented!()
+    }
+
     async fn get_device_endpoints<'a>(
         &self,
         _: &[RoxUserIdStr<'a>],

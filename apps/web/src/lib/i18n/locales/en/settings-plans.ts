@@ -35,6 +35,8 @@ export default {
   pricesNote: 'Prices are in US dollars. Taxes, if any, are added at checkout.',
   offerFailed:
     "We couldn't check whether you get the free month of Pro. Nothing was charged. Check again, or choose another plan.",
+  noBilling:
+    'Payment isn’t set up for this account yet, so a paid plan can’t be bought. Nothing was charged. Contact support to set it up.',
   highest: "You're on our highest plan.",
   ownerOnly: "Only the team owner can change the team's plan.",
   teamLoading: "Plans appear once your team's details load.",
@@ -75,6 +77,7 @@ export default {
   reasonChecking: 'Checking whether you get the free month…',
   reasonUnknown: 'Pro becomes available once we confirm your terms.',
   reasonUnavailable: "This plan can't be bought right now.",
+  reasonNoBilling: 'Payment isn’t set up for this account.',
   wholeTeam: 'Upgrades your whole team: one seat for each member.',
   prorated: 'Prorated for the rest of this period.',
   endsTeamTrial:

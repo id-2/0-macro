@@ -22,6 +22,9 @@ export type BillingInput = {
   /** Undefined until the server confirms eligibility; never advertise a trial then. */
   trialEligible?: boolean;
   existingSubscription?: boolean;
+  /** False when the account has no billing customer, so checkout would refuse
+   * it; undefined from a server that does not say. */
+  billingAvailable?: boolean;
   /** The subscription is still in its Pro trial; its first seat above Pro
    * ends it. */
   trialing?: boolean;

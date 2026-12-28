@@ -65,6 +65,7 @@ import emailViews from './ru/email-views';
 import entityActions from './ru/entity-actions';
 import entityIcons from './ru/entity-icons';
 import externalChat from './ru/external-chat';
+import externalConversation from './ru/external-conversation';
 import feed from './ru/feed';
 import feedCategories from './ru/feed-categories';
 import githubConnect from './ru/github-connect';
@@ -85,6 +86,7 @@ import myBots from './ru/my-bots';
 import nav from './ru/nav';
 import notificationText from './ru/notification-text';
 import notificationsInbox from './ru/notifications-inbox';
+import onboardingPlans from './ru/onboarding-plans';
 import passwords from './ru/passwords';
 import planRaise from './ru/plan-raise';
 import prPage from './ru/pr-page';
@@ -172,6 +174,7 @@ export default {
   connectorImport,
   channelsUi,
   externalChat,
+  externalConversation,
   feed,
   feedCategories,
   changesView,
@@ -251,6 +254,7 @@ export default {
   settingsNavigation,
   settingsNotifications,
   settingsPaywall,
+  onboardingPlans,
   settingsPlans,
   settingsRelay,
   settingsRoxMailbox,

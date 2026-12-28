@@ -4140,6 +4140,9 @@ dependencies = [
  "harnesses_core",
  "harnesses_outbound",
  "hmac 0.12.1",
+ "home_layouts_core",
+ "home_layouts_inbound",
+ "home_layouts_outbound",
  "hosted_runtimes_core",
  "hosted_runtimes_inbound",
  "hosted_runtimes_outbound",
@@ -15653,6 +15656,55 @@ dependencies = [
 ]
 
 [[package]]
+name = "home_layouts_core"
+version = "0.1.0"
+dependencies = [
+ "entity_access_core",
+ "rootcause",
+ "rox_user_id",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.18",
+ "tokio",
+ "tracing",
+ "utoipa",
+ "uuid",
+ "workspace-hack",
+]
+
+[[package]]
+name = "home_layouts_inbound"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "entity_access_core",
+ "entity_access_inbound",
+ "home_layouts_core",
+ "model_error_response",
+ "rox_authorization_core",
+ "rox_authorization_inbound",
+ "thiserror 2.0.18",
+ "tracing",
+ "utoipa",
+ "workspace-hack",
+]
+
+[[package]]
+name = "home_layouts_outbound"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "home_layouts_core",
+ "rox_db_migrator",
+ "rox_user_id",
+ "sqlx",
+ "thiserror 2.0.18",
+ "tracing",
+ "uuid",
+ "workspace-hack",
+]
+
+[[package]]
 name = "hosted_runtimes_cli"
 version = "0.1.0"
 dependencies = [
@@ -19352,6 +19404,7 @@ dependencies = [
  "invite_email",
  "mention_utils",
  "model_owner",
+ "model_user",
  "notification_core",
  "paste",
  "rootcause",
@@ -19698,6 +19751,7 @@ dependencies = [
  "hex",
  "hmac 0.12.1",
  "itertools 0.14.0",
+ "model_user",
  "notification_state",
  "opentelemetry",
  "opentelemetry_sdk",
@@ -19836,6 +19890,7 @@ dependencies = [
  "futures",
  "hmac 0.12.1",
  "last_online_tracker_core",
+ "model_user",
  "notification_core",
  "notification_inbound",
  "notification_state",

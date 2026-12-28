@@ -5,6 +5,7 @@ mod agent_session_settings;
 mod android;
 mod channel_settings;
 mod ios_navigation;
+mod localized_titles;
 mod mobile_push_preference;
 mod status_updates;
 
@@ -39,6 +40,7 @@ use crate::service::{
 };
 use chrono::Utc;
 use entity_kind::{Entity, EntityType};
+use model_user::Language;
 use rootcause::{Report, report};
 use rox_user_id::cowlike::CowLike;
 use rox_user_id::user_id::RoxUserIdStr;
@@ -120,6 +122,7 @@ struct MockRepository {
         HashMap<(Uuid, RoxUserIdStr<'static>), AgentSessionNotificationSettings>,
     section_settings:
         HashMap<RoxUserIdStr<'static>, BTreeMap<ChannelSection, SectionNotificationSettings>>,
+    languages: HashMap<RoxUserIdStr<'static>, Option<Language>>,
     device_endpoints: HashMap<RoxUserIdStr<'static>, Vec<DeviceEndpoint>>,
     created_notifications: Mutex<Vec<Uuid>>,
     stored_collapse_keys: Mutex<Vec<(Uuid, Option<String>)>>,
@@ -148,6 +151,7 @@ impl MockRepository {
             channel_settings: HashMap::new(),
             agent_session_settings: HashMap::new(),
             section_settings: HashMap::new(),
+            languages: HashMap::new(),
             device_endpoints: HashMap::new(),
             created_notifications: Mutex::new(Vec::new()),
             stored_collapse_keys: Mutex::new(Vec::new()),
@@ -262,6 +266,12 @@ impl MockRepository {
     ) -> Self {
         self.agent_session_settings
             .insert((session_id, user_id), settings);
+        self
+    }
+
+    /// The language `user_id` reads; `None` makes reading it fail.
+    fn with_language(mut self, user_id: RoxUserIdStr<'static>, language: Option<Language>) -> Self {
+        self.languages.insert(user_id, language);
         self
     }
 
@@ -433,6 +443,21 @@ impl NotificationRepository for MockRepository {
         _user_ids: &[RoxUserIdStr<'a>],
     ) -> Result<(), Report> {
         Ok(())
+    }
+
+    async fn get_languages<'a>(
+        &self,
+        user_ids: &[RoxUserIdStr<'a>],
+    ) -> Result<HashMap<RoxUserIdStr<'static>, Language>, Report> {
+        let known = |user: &RoxUserIdStr<'static>| user_ids.contains(user);
+        self.languages
+            .iter()
+            .filter(|(user, _)| known(user))
+            .map(|(user, language)| match language {
+                Some(language) => Ok((user.clone(), *language)),
+                None => Err(report!("languages are unreadable")),
+            })
+            .collect()
     }
 
     async fn get_device_endpoints<'a>(
@@ -781,6 +806,13 @@ impl NotificationRepository for std::sync::Arc<MockRepository> {
         user_ids: &[RoxUserIdStr<'a>],
     ) -> Result<(), Report> {
         (**self).update_sent_status(notification_id, user_ids).await
+    }
+
+    async fn get_languages<'a>(
+        &self,
+        user_ids: &[RoxUserIdStr<'a>],
+    ) -> Result<HashMap<RoxUserIdStr<'static>, Language>, Report> {
+        (**self).get_languages(user_ids).await
     }
 
     async fn get_device_endpoints<'a>(
@@ -2480,6 +2512,7 @@ async fn test_egress_ios_attempts_all_endpoints_even_if_some_fail() {
                     UserApnsEndpoints {
                         android_endpoints: Vec::new(),
                         endpoints: vec![endpoint1.to_string(), endpoint2.to_string()],
+                        title: None,
                         digest_state: None,
                     },
                 ),
@@ -2488,6 +2521,7 @@ async fn test_egress_ios_attempts_all_endpoints_even_if_some_fail() {
                     UserApnsEndpoints {
                         android_endpoints: Vec::new(),
                         endpoints: vec![endpoint3.to_string(), endpoint4.to_string()],
+                        title: None,
                         digest_state: None,
                     },
                 ),
@@ -2575,6 +2609,7 @@ async fn test_egress_removes_unavailable_push_endpoints() {
                     UserApnsEndpoints {
                         android_endpoints: Vec::new(),
                         endpoints: vec![healthy.to_string(), disabled.to_string()],
+                        title: None,
                         digest_state: None,
                     },
                 ),
@@ -2583,6 +2618,7 @@ async fn test_egress_removes_unavailable_push_endpoints() {
                     UserApnsEndpoints {
                         android_endpoints: Vec::new(),
                         endpoints: vec![flaky.to_string()],
+                        title: None,
                         digest_state: None,
                     },
                 ),
@@ -3010,6 +3046,7 @@ async fn test_poll_and_deliver_deletes_message_when_all_ios_failures() {
                         "arn:endpoint/device1".to_string(),
                         "arn:endpoint/device2".to_string(),
                     ],
+                    title: None,
                     digest_state: None,
                 },
             )]),

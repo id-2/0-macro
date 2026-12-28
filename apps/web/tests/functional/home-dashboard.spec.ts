@@ -1,13 +1,29 @@
 import { expect, type Page, test } from '@playwright/test';
+import type { ApplicableHomeLayouts } from '../../src/lib/service-clients/service-auth/generated/schemas';
 
 const FIXTURE = '/tests/functional/home-dashboard/index.html';
 
-async function openHome(page: Page, width = 1280) {
+async function openHome(
+  page: Page,
+  width = 1280,
+  server: ApplicableHomeLayouts = { canEditTeam: false }
+) {
   await page.setViewportSize({ width, height: 900 });
   await page.addInitScript(() => {
     localStorage.setItem('interface-language-v1', 'ru');
   });
   await page.route('https://**', (route) => route.abort());
+  await page.route('**/home-layout', (route) => {
+    const request = route.request();
+    if (request.method() === 'GET') return route.fulfill({ json: server });
+    const owner = request.url().includes('/team/') ? 'team' : 'personal';
+    if (request.method() === 'DELETE') {
+      server[owner] = undefined;
+      return route.fulfill({ status: 204 });
+    }
+    server[owner] = request.postDataJSON();
+    return route.fulfill({ json: server[owner] });
+  });
   await page.goto(FIXTURE);
   await expect(page.getByTestId('home-bento-view')).toBeVisible();
 }
@@ -41,6 +57,8 @@ test('moves a widget from the keyboard, keeps focus on it and saves', async ({
 
   await page.getByRole('button', { name: 'Готово' }).click();
   await expect(customize(page)).toBeFocused();
+  // A browser that has never seen the arrangement gets it from the server.
+  await page.evaluate(() => localStorage.clear());
   await page.reload();
   await expect
     .poll(async () => (await order(page)).slice(0, 3))
@@ -75,6 +93,27 @@ test('changes a width and drops the change on cancel', async ({ page }) => {
   await page.getByRole('button', { name: 'Отмена' }).click();
   await expect.poll(width).toBe(before);
   await expect(customize(page)).toBeFocused();
+});
+
+test('sets the team layout and goes on following it', async ({ page }) => {
+  const server: ApplicableHomeLayouts = { canEditTeam: true };
+  await openHome(page, 1280, server);
+  await customize(page).click();
+  await expect(page.getByText('Сейчас у вас стандартная')).toBeVisible();
+  await page
+    .getByRole('checkbox', { name: 'Мои задачи' })
+    .first()
+    .press('Space');
+  await page
+    .getByRole('button', { name: 'Сделать раскладкой команды' })
+    .click();
+  await expect(page.getByText('Сейчас у вас раскладка команды')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Готово' }).click();
+  await expect(customize(page)).toBeVisible();
+  await expect(page.getByTestId('bento-slot-my-tasks')).toHaveCount(0);
+  expect(server.team).toBeDefined();
+  expect(server.personal).toBeUndefined();
 });
 
 test('explains an indicator on keyboard focus', async ({ page }) => {
