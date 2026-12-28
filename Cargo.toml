@@ -1043,6 +1043,10 @@ tracing-opentelemetry = "0.33.0"
 tracing-subscriber = { version = "0.3.22", features = ["env-filter", "json"] }
 tracing-tree = "0.4.0"
 tui-input = { version = "0.14.0", default-features = false }
+# Parsers of `cargo x code-graph`. They read source text; nothing is compiled.
+tree-sitter = "0.26.13"
+tree-sitter-rust = "0.24.2"
+tree-sitter-typescript = "0.23.2"
 # Pin the official upstream revision used by the browser cache. Cache writes use
 # deferred transactions so browser WASM does not initialize Turso's temp database.
 turso_core = { git = "https://github.com/tursodatabase/turso", rev = "79163249538197d01dec5ea7f65519454ed792e2", default-features = false }
@@ -1838,6 +1842,19 @@ sqlx-postgres = { path = "vendor/sqlx-postgres" }
 # Prevents PoolInner::num_idle underflow that wedges the maintenance task in a
 # CPU spin; see vendor/sqlx-core/README-MACRO.md.
 sqlx-core = { path = "vendor/sqlx-core" }
+
+# `cargo x code-graph` parses the whole repository; at -O0 that takes minutes.
+[profile.dev.package.tree-sitter]
+opt-level = 3
+
+[profile.dev.package.tree-sitter-rust]
+opt-level = 3
+
+[profile.dev.package.tree-sitter-typescript]
+opt-level = 3
+
+[profile.dev.package.xtask_code_graph]
+opt-level = 2
 
 # cache-turso's storage tests load thousands of rows into the embedded SQL engine
 # to assert VM step budgets. Unoptimized, the engine made them the slowest tests
