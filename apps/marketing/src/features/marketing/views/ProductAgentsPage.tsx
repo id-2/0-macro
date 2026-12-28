@@ -1,5 +1,6 @@
 import ArrowUpRight from '@icon/system/regular/arrow-up-right.svg';
 import CaretDown from '@icon/system/regular/caret-down.svg';
+import { Show } from 'solid-js';
 import { setPageSeo } from '../../../app/utils/utilSeo';
 import { AgentMcpSetup } from '../components/agents/AgentMcpSetup';
 import { FeaturePageFaq, FeaturePageSection } from '../components/FeaturePage';
@@ -7,6 +8,7 @@ import { HomepageClosing } from '../components/HomepageClosing';
 import { ProductHero, ProductPage } from '../components/product/ProductPage';
 import './agents-page.css';
 import { FeaturePhoneScreens } from '../components/FeatureScreenshot';
+import { OPEN } from '../core/availability';
 import { featureScreens, phoneScreens } from '../core/feature-screens';
 
 const agentsFaq = [
@@ -18,12 +20,18 @@ const agentsFaq = [
     q: 'Can I use my existing AI client?',
     a: (
       <>
-        Yes. Connect an MCP-compatible client to your Rox account so it can work
-        with your workspace. Follow the{' '}
-        <a href="/docs/AI/mcp/overview">MCP setup guide</a>. Running a local
-        agent inside Rox is a separate feature; check the{' '}
-        <a href="/docs/AI/bring-your-own">local agent guide</a> for
-        availability.
+        {OPEN.mcp ? (
+          <>
+            Yes. Connect an MCP-compatible client to your Rox account so it can
+            work with your workspace. Follow the{' '}
+            <a href="/docs/AI/mcp/overview">MCP setup guide</a>.
+          </>
+        ) : (
+          'Not yet. Connecting an MCP-compatible client to your Rox account is coming soon. Agents inside Rox already work with your workspace.'
+        )}{' '}
+        Running a local agent inside Rox is a separate feature
+        {OPEN.roxd ? '' : ' that is not open yet'}; see the{' '}
+        <a href="/docs/AI/bring-your-own">local agent guide</a>.
       </>
     ),
   },
@@ -47,7 +55,7 @@ const agentsFaq = [
   },
   {
     q: 'Can agents work while I’m away?',
-    a: 'Hosted agents can continue after you close the app and scheduled routines can run recurring work. Local agents need their computer and runtime to stay online.',
+    a: `Hosted agents can continue after you close the app and scheduled routines can run recurring work.${OPEN.roxd ? ' Local agents need their computer and runtime to stay online.' : ''}`,
   },
   {
     q: 'How much agent usage is included?',
@@ -74,7 +82,7 @@ export function RouteAgents() {
         <ProductHero
           product="Agents"
           title="Agents with omniscient context."
-          description="Agents work inside your workspace with shared team memory, live editing tools, and your choice of models or external agents."
+          description={`Agents work inside your workspace with shared team memory, live editing tools, and your choice of models${OPEN.mcp || OPEN.roxd ? ' or external agents' : ''}.`}
           cta="agents_hero_get_started"
           tutorial="agents"
         />
@@ -100,46 +108,62 @@ export function RouteAgents() {
       <FeaturePageSection
         id="existing-agents"
         title="Bring your own agents."
-        description="Point Claude Code, Codex, or any MCP client at your workspace or run agents on your own machine with macrod. Your team’s memory and Rox’s tools work with all the latest models from every provider so you’re never locked into one."
+        description={`${
+          OPEN.mcp
+            ? 'Point Claude Code, Codex, or any MCP client at your workspace.'
+            : 'Run Cursor cloud agents from Rox. Connecting Claude Code, Codex, and other MCP clients is coming soon.'
+        } ${
+          OPEN.roxd
+            ? 'Run agents on your own machine with RoxD.'
+            : 'Running agents on your own machine is coming soon.'
+        }`}
         screen={featureScreens['existing-agents']}
       >
-        <div class="agents-connections">
-          <div class="agents-connection-paths">
-            <div class="agents-connection-path">
-              <h3>Your agent inside Rox</h3>
-              <p>
-                Bring Claude Code, OpenCode, OpenClaw, or Hermes into your
-                workspace. Connect through macrod and keep your agent running on
-                your machine.
-              </p>
-              <a class="agents-setup-link" href="/docs/AI/bring-your-own">
-                Connect your agent <ArrowUpRight aria-hidden="true" />
-              </a>
+        <Show when={OPEN.mcp || OPEN.roxd}>
+          <div class="agents-connections">
+            <div class="agents-connection-paths">
+              <Show when={OPEN.roxd}>
+                <div class="agents-connection-path">
+                  <h3>Your agent inside Rox</h3>
+                  <p>
+                    Bring Claude Code, OpenCode, OpenClaw, or Hermes into your
+                    workspace. Connect through RoxD and keep your agent running
+                    on your machine.
+                  </p>
+                  <a class="agents-setup-link" href="/docs/AI/bring-your-own">
+                    Connect your agent <ArrowUpRight aria-hidden="true" />
+                  </a>
+                </div>
+              </Show>
+              <Show when={OPEN.mcp}>
+                <div class="agents-connection-path">
+                  <h3>Rox inside your agent</h3>
+                  <p>
+                    Use Rox from Claude, ChatGPT, Cursor, or another MCP client.
+                    Search your workspace and work with its documents and tasks
+                    from there.
+                  </p>
+                  <a class="agents-setup-link" href="/docs/AI/mcp/overview">
+                    Connect with MCP <ArrowUpRight aria-hidden="true" />
+                  </a>
+                </div>
+              </Show>
             </div>
-            <div class="agents-connection-path">
-              <h3>Rox inside your agent</h3>
-              <p>
-                Use Rox from Claude, ChatGPT, Cursor, or another MCP client.
-                Search your workspace and work with its documents and tasks from
-                there.
-              </p>
-              <a class="agents-setup-link" href="/docs/AI/mcp/overview">
-                Connect with MCP <ArrowUpRight aria-hidden="true" />
-              </a>
-            </div>
+            <Show when={OPEN.mcp}>
+              <details class="agents-mcp-disclosure">
+                <summary>
+                  MCP connection commands <CaretDown aria-hidden="true" />
+                </summary>
+                <div
+                  class="agents-mcp-content workspace-demo portal-scope"
+                  data-theme="dark"
+                >
+                  <AgentMcpSetup />
+                </div>
+              </details>
+            </Show>
           </div>
-          <details class="agents-mcp-disclosure">
-            <summary>
-              MCP connection commands <CaretDown aria-hidden="true" />
-            </summary>
-            <div
-              class="agents-mcp-content workspace-demo portal-scope"
-              data-theme="dark"
-            >
-              <AgentMcpSetup />
-            </div>
-          </details>
-        </div>
+        </Show>
       </FeaturePageSection>
       <FeaturePhoneScreens screens={phoneScreens['agents']} product="Agents" />
       <FeaturePageFaq

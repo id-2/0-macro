@@ -1,3 +1,4 @@
+import { OPEN } from '../../features/marketing/core/availability';
 import {
   FeaturePageFaq,
   FeaturePageSection,
@@ -117,7 +118,7 @@ export function RouteTasks() {
         <FeaturePageSection
           id="task-agents"
           title="Assign tasks to Rox Agents like teammates."
-          description="Assign a task to Rox Agents just like a teammate and follow its live session. Claude Code, Codex, and Cursor can search, create, and update your tasks straight from your editor over MCP."
+          description={`Assign a task to Rox Agents just like a teammate and follow its live session.${OPEN.mcp ? ' Claude Code, Codex, and Cursor can search, create, and update your tasks straight from your editor over MCP.' : ''}`}
           screen={featureScreens['task-agents']}
         />
         <FeaturePageSection

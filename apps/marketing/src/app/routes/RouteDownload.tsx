@@ -5,9 +5,11 @@ import { Tabs } from '@ui/components/Tabs';
 import { createSignal, For, type JSX, onMount, Show } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { FeaturePage } from '../../features/marketing/components/FeaturePage';
+import { OPEN } from '../../features/marketing/core/availability';
 import {
   DESKTOP_DOWNLOAD_URLS,
   DESKTOP_PLATFORM_DETAILS,
+  DESKTOP_PLATFORMS,
   DESKTOP_RELEASE_URL,
   type DesktopInstaller,
   type DesktopPlatform,
@@ -15,7 +17,6 @@ import {
   detectVisitorPlatform,
   installerLabel,
   installerPlatform,
-  intelMacPublished,
   MAC_CHIP_HINT,
   type MacArchitecture,
   PHONE_PLATFORM_DETAILS,
@@ -36,10 +37,13 @@ import './RouteDownload.css';
 // (apps/web/src/lib/design), copied because the two apps share no package.
 const STORE_QR_CODES = { ios: AppStoreQr, android: PlayStoreQr };
 
-const STORE_TABS = PHONE_PLATFORMS.map((platform) => ({
-  value: platform,
-  label: PHONE_PLATFORM_DETAILS[platform].device,
-}));
+const storeTabs = () =>
+  PHONE_PLATFORMS.filter((platform) => OPEN.phoneApps.includes(platform)).map(
+    (platform) => ({
+      value: platform,
+      label: PHONE_PLATFORM_DETAILS[platform].device,
+    })
+  );
 
 /** Undefined until the browser answers; `unknown` once it can't say. */
 type ChipAnswer = MacArchitecture | 'unknown' | undefined;
@@ -49,15 +53,101 @@ async function loadMacArchitecture(set: (answer: ChipAnswer) => void) {
   set((await readMacArchitecture(browser.userAgentData)) ?? 'unknown');
 }
 
+/** How a list of systems reads in a sentence: "macOS and Linux". */
+const listed = (names: string[]) =>
+  new Intl.ListFormat('en', { type: 'conjunction' }).format(names);
+
 export function RouteDownload() {
+  return (
+    <Show
+      when={OPEN.installers.length || OPEN.phoneApps.length}
+      fallback={<BrowserOnly />}
+    >
+      <PublishedApps />
+    </Show>
+  );
+}
+
+const PLANNED_APPS = ['macOS', 'Linux', 'iPhone', 'Android'];
+
+/** The page while no app is published: Rox in the browser, the apps to come. */
+function BrowserOnly() {
+  setPageSeo({
+    title: 'Rox в браузере',
+    description:
+      'Rox работает в браузере без установки. Приложения для компьютера и телефона появятся позже.',
+    path: '/download',
+  });
+  return (
+    <FeaturePage>
+      <div class="downloads-page" lang="ru">
+        <header class="downloads-header">
+          <AppIcon />
+          <h1>Rox в браузере</h1>
+          <p>Устанавливать ничего не нужно: войдите и работайте.</p>
+        </header>
+        <div class="downloads-action">
+          <a class="site-nav-start downloads-open" href="/app" target="_self">
+            Открыть Rox
+          </a>
+        </div>
+        <section class="downloads-planned" aria-labelledby="planned">
+          <h2 id="planned">Приложения появятся позже</h2>
+          <ul>
+            <For each={PLANNED_APPS}>
+              {(name) => (
+                <li>
+                  {name}
+                  <span>Скоро</span>
+                </li>
+              )}
+            </For>
+          </ul>
+        </section>
+      </div>
+    </FeaturePage>
+  );
+}
+
+function AppIcon() {
+  return (
+    <img
+      class="downloads-app-icon"
+      src="/rox-intro.svg?v=311d42b2e31e"
+      alt=""
+      width="88"
+      height="88"
+    />
+  );
+}
+
+/** For visitors whose system has no published app. */
+function OpenInBrowser() {
+  return (
+    <a class="site-nav-start downloads-open" href="/app" target="_self">
+      Open Rox in your browser
+    </a>
+  );
+}
+
+function PublishedApps() {
+  const installers = publishedInstallers();
+  // The Intel Mac installer is offered once it is published.
+  const intel = installers.includes('macos-intel');
+  const systems = listed(
+    DESKTOP_PLATFORMS.filter(
+      (platform) =>
+        installers.includes(platform) || (platform === 'macos' && intel)
+    ).map((platform) => DESKTOP_PLATFORM_DETAILS[platform].label)
+  );
   setPageSeo({
     title: 'Download Rox Alpha',
-    description: 'Download the Rox alpha desktop app for macOS and Linux.',
+    description: systems
+      ? `Download the Rox alpha desktop app for ${systems}.`
+      : 'Get Rox on your phone.',
     path: '/download',
   });
 
-  // The Intel Mac installer is offered once the edge links to it.
-  const intel = intelMacPublished();
   const [visitor, setVisitor] = createSignal<VisitorPlatform>();
   const [phone, setPhone] = createSignal<PhonePlatform>();
   const [chip, setChip] = createSignal<ChipAnswer>();
@@ -76,45 +166,56 @@ export function RouteDownload() {
     <FeaturePage>
       <div class="downloads-page">
         <header class="downloads-header">
-          <img
-            class="downloads-app-icon"
-            src="/rox-intro.svg?v=311d42b2e31e"
-            alt=""
-            width="88"
-            height="88"
-          />
+          <AppIcon />
           {/* Phones get the mobile apps, never the desktop installers. */}
           <h1>
             Download Rox
             <span class="downloads-desktop-only"> Alpha</span>
           </h1>
-          <p class="downloads-desktop-only">Available for macOS and Linux</p>
-          <p class="downloads-phone-only">Get Rox on your phone.</p>
+          <p class="downloads-desktop-only">
+            {systems ? `Available for ${systems}` : 'Get Rox on your phone.'}
+          </p>
+          <p class="downloads-phone-only">
+            {OPEN.phoneApps.length
+              ? 'Get Rox on your phone.'
+              : 'Rox works in your phone’s browser.'}
+          </p>
         </header>
 
-        <ul
-          class="downloads-installers downloads-phone-only"
-          aria-label="Mobile apps"
-        >
-          <For each={phonePlatformOrder(phone())}>
-            {(platform, index) => (
-              <li>
-                <a
-                  class={index() === 0 ? 'site-nav-start' : 'site-nav-demo'}
-                  href={PHONE_PLATFORM_DETAILS[platform].url}
-                >
-                  Download for {PHONE_PLATFORM_DETAILS[platform].label}
-                </a>
-                <span>{PHONE_PLATFORM_DETAILS[platform].store}</span>
-              </li>
-            )}
-          </For>
-        </ul>
+        <Show when={!OPEN.phoneApps.includes(phone() ?? 'ios')}>
+          <p class="downloads-phone-only downloads-browser">
+            <OpenInBrowser />
+          </p>
+        </Show>
+        <Show when={OPEN.phoneApps.length}>
+          <ul
+            class="downloads-installers downloads-phone-only"
+            aria-label="Mobile apps"
+          >
+            <For each={phonePlatformOrder(phone())}>
+              {(platform, index) => (
+                <li>
+                  <a
+                    class={index() === 0 ? 'site-nav-start' : 'site-nav-demo'}
+                    href={PHONE_PLATFORM_DETAILS[platform].url}
+                  >
+                    Download for {PHONE_PLATFORM_DETAILS[platform].label}
+                  </a>
+                  <span>{PHONE_PLATFORM_DETAILS[platform].store}</span>
+                </li>
+              )}
+            </For>
+          </ul>
+        </Show>
 
         <div class="downloads-action downloads-desktop-only">
           <Show
             when={installerPlatform(visitor())}
-            fallback={<AnyInstaller visitor={visitor()} intel={intel} />}
+            fallback={
+              <Show when={installers.length} fallback={<OpenInBrowser />}>
+                <AnyInstaller visitor={visitor()} intel={intel} />
+              </Show>
+            }
           >
             {(platform) => (
               <VisitorInstaller
@@ -126,14 +227,18 @@ export function RouteDownload() {
           </Show>
         </div>
 
-        <p class="downloads-release downloads-desktop-only">
-          <a href={DESKTOP_RELEASE_URL} target="_blank" rel="noreferrer">
-            All releases
-            <ArrowUpRight aria-hidden="true" />
-          </a>
-        </p>
+        <Show when={installers.length}>
+          <p class="downloads-release downloads-desktop-only">
+            <a href={DESKTOP_RELEASE_URL} target="_blank" rel="noreferrer">
+              All releases
+              <ArrowUpRight aria-hidden="true" />
+            </a>
+          </p>
+        </Show>
 
-        <MobileQrCodes initial={phone()} />
+        <Show when={OPEN.phoneApps.length}>
+          <MobileQrCodes initial={phone()} />
+        </Show>
       </div>
     </FeaturePage>
   );
@@ -185,9 +290,7 @@ function VisitorInstaller(props: {
       props.intel
     );
   const others = () =>
-    publishedInstallers(props.intel).filter(
-      (installer) => installer !== primary()
-    );
+    publishedInstallers().filter((installer) => installer !== primary());
   const label = (installer: DesktopInstaller) =>
     installerLabel(installer, props.intel, onMac());
 
@@ -201,22 +304,24 @@ function VisitorInstaller(props: {
           <span>{DESKTOP_PLATFORM_DETAILS[primary()].requirement}</span>
         </li>
       </ul>
-      <p class="downloads-alternatives">
-        Also available for{' '}
-        <For each={others()}>
-          {(installer, index) => (
-            <>
-              <Show when={index() > 0}> · </Show>
-              <InstallerLink
-                platform={installer}
-                aria-label={`Download for ${label(installer)}`}
-              >
-                {label(installer)}
-              </InstallerLink>
-            </>
-          )}
-        </For>
-      </p>
+      <Show when={others().length}>
+        <p class="downloads-alternatives">
+          Also available for{' '}
+          <For each={others()}>
+            {(installer, index) => (
+              <>
+                <Show when={index() > 0}> · </Show>
+                <InstallerLink
+                  platform={installer}
+                  aria-label={`Download for ${label(installer)}`}
+                >
+                  {label(installer)}
+                </InstallerLink>
+              </>
+            )}
+          </For>
+        </p>
+      </Show>
       <Show when={onMac() && props.intel && props.chip === 'unknown'}>
         <p class="downloads-alternatives">{MAC_CHIP_HINT}</p>
       </Show>
@@ -236,7 +341,7 @@ function AnyInstaller(props: {
   return (
     <>
       <ul class="downloads-installers" aria-label="Desktop installers">
-        <For each={publishedInstallers(props.intel)}>
+        <For each={publishedInstallers()}>
           {(platform) => (
             <li>
               <InstallerLink platform={platform} class="site-nav-demo">
@@ -277,7 +382,10 @@ function AnyInstaller(props: {
  */
 function MobileQrCodes(props: { initial: PhonePlatform | undefined }) {
   const [chosen, setChosen] = createSignal<PhonePlatform>();
-  const store = () => chosen() ?? props.initial ?? 'ios';
+  const store = () => {
+    const wanted = chosen() ?? props.initial ?? 'ios';
+    return OPEN.phoneApps.includes(wanted) ? wanted : storeTabs()[0].value;
+  };
   const details = () => PHONE_PLATFORM_DETAILS[store()];
 
   return (
@@ -289,7 +397,7 @@ function MobileQrCodes(props: { initial: PhonePlatform | undefined }) {
       <p>Scan the code to get Rox on your phone.</p>
       <Tabs
         aria-label="Phone"
-        list={STORE_TABS}
+        list={storeTabs()}
         value={store()}
         onChange={(value) =>
           setChosen(PHONE_PLATFORMS.find((platform) => platform === value))

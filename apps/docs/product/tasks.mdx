@@ -10,7 +10,7 @@ Watch a 1:57 walkthrough of Rox Tasks.
 
 <video src="https://rox.one/video/tutorials/tasks.mp4" poster="https://rox.one/video/tutorials/tasks-poster.jpg" controls playsInline preload="metadata" className="w-full aspect-video rounded-xl" />
 
-Rox Tasks start lightweight enough for a single user but scale easily onto a team, where tasks you create are auto-shared with members. They're @mentionable anywhere in Rox as live, up-to-date pills, sync bidirectionally with GitHub PRs to move status automatically, and are fully accessible to AI clients via Rox's MCP server.
+Rox Tasks start lightweight enough for a single user but scale easily onto a team, where tasks you create are auto-shared with members. They're @mentionable anywhere in Rox as live, up-to-date pills, sync bidirectionally with GitHub PRs to move status automatically, and are fully accessible to agents.
 
 <GuideGraphic kind="tasks" label="A conversation becomes a task with an assignee and linked context." />
 
@@ -63,6 +63,10 @@ When you're on a team, a new task is shared with its members unless you turn tha
 Rox tasks integrate with GitHub: as you create, review, and merge branches, the task automatically moves to "In Progress," "In Review," or "Completed," and the task records which pull request is associated with it. See [GitHub integration](/integrations/github) for setup and details.
 
 ### MCP setup
+
+<Soon of="mcp">
+  Rox's public MCP server isn't open yet, so other AI clients can't connect to it for now.
+</Soon>
 
 Rox's MCP server lets AI clients like Claude Code, Codex, and Cursor work with your tasks directly. Connect once by going to **Settings → MCP server** (authorize with your Rox account — MCP access is included on every plan, Free included). You can use the MCP server to spin up a task, triage your list, or move something to "In Review" without leaving your editor. Any changes made will show up live in Rox.
 
