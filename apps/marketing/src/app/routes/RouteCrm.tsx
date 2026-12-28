@@ -1,3 +1,4 @@
+import { OPEN } from '../../features/marketing/core/availability';
 import { CrmComparison } from '../../features/marketing/components/crm/CrmComparison';
 import {
   FeaturePageFaq,
@@ -39,8 +40,15 @@ const faqItems = [
       <>
         Agents can read accessible customer emails, calls, chats, files, and
         tasks to draft follow-ups and identify next steps. They can also update
-        CRM fields. See <a href="/agents">Rox Agents</a> or{' '}
-        <a href="/docs/AI/mcp/overview">connect an AI client through MCP</a>.
+        CRM fields. See <a href="/agents">Rox Agents</a>
+        {OPEN.mcp ? (
+          <>
+            {' '}
+            or{' '}
+            <a href="/docs/AI/mcp/overview">connect an AI client through MCP</a>
+          </>
+        ) : null}
+        .
       </>
     ),
   },
@@ -123,7 +131,7 @@ export function RouteCrm() {
       <FeaturePageSection
         id="crm-agents"
         title="Rox Agents can do everything you can."
-        description="Our MCP support is just as important to us as the user interface. Ask your agent to update a deal, draft a follow-up from the customer’s Rox Mail and Rox Calls, or set up Rox Routines that move deals to the right stage after every call."
+        description="Agents work with the same records and fields as your team. Ask your agent to update a deal, draft a follow-up from the customer’s Rox Mail and Rox Calls, or set up Rox Routines that move deals to the right stage after every call."
         screen={featureScreens['crm-agents']}
       />
       <FeaturePhoneScreens screens={phoneScreens['crm']} product="CRM" />

@@ -33,8 +33,8 @@ links, assets and prerendered pages); `bun run check:docs-redirects`.
 - CRM merge guidance keeps company history on the kept company and person history on
   the kept person once record Activity reaches customers (until then the page leaves
   merge history out); viewing a record does not grant access to private properties.
-- Keep Security brief: no certification Rox does not hold itself, a link to
-  `https://security.rox.one`, and the reporting and self-hosting contacts.
+- Keep Security brief: no certification Rox does not hold itself, and its contacts.
+- What is not open yet (`apps/marketing/seo/availability.json`) gets `<Soon of="mcp">`.
 
 ## Style
 

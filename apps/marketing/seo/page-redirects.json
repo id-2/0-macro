@@ -717,5 +717,15 @@
 	"/posts/gmail-rate-limits": "/",
 	"/posts/graphql-cache": "/",
 	"/posts/mfs-sharing": "/",
-	"/posts/why-macro-is-open-source": "/"
+	"/posts/why-macro-is-open-source": "/",
+	"/registry": "/sdk",
+	"/media": "/",
+	"/developers": "/sdk",
+	"/developers/api": "/sdk",
+	"/developers/platform": "/sdk",
+	"/developers/sdk": "/sdk",
+	"/docs/switch-to-rox": "/docs/switch-to-macro",
+	"/docs/switch-to-rox.md": "/docs/switch-to-macro.md",
+	"/downloads": "/download",
+	"/posts/why-rox-is-open-source": "/"
 }

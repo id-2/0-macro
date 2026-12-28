@@ -18,16 +18,16 @@ vi.mock('../utils/utilAnalytic', () => ({
   analytics: { trackPosthog: vi.fn() },
 }));
 
-const intel = vi.hoisted(() => ({ published: false }));
-vi.mock(
-  '../../features/marketing/core/desktopDownloads',
-  async (importOriginal) => ({
-    ...(await importOriginal<
-      typeof import('../../features/marketing/core/desktopDownloads')
-    >()),
-    intelMacPublished: () => intel.published,
-  })
-);
+const { open, publish } = vi.hoisted(() => {
+  const open = { installers: [] as string[], phoneApps: [] as string[] };
+  const publish = (installers: string[], phoneApps = ['ios', 'android']) =>
+    Object.assign(open, { installers, phoneApps });
+  return { open, publish };
+});
+vi.mock('../../features/marketing/core/availability', () => ({ OPEN: open }));
+
+const MAC_AND_LINUX = ['/download/mac', '/download/linux'];
+const WITH_INTEL = [...MAC_AND_LINUX, '/download/mac-intel'];
 
 const HINT = 'Not sure? Apple menu → About This Mac shows your chip.';
 
@@ -47,6 +47,7 @@ function downloadLinks(list = 'Desktop installers') {
 }
 
 beforeEach(() => {
+  publish(MAC_AND_LINUX);
   vi.stubGlobal(
     'IntersectionObserver',
     class {
@@ -67,7 +68,6 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  intel.published = false;
   Reflect.deleteProperty(navigator, 'userAgentData');
   vi.clearAllMocks();
   vi.restoreAllMocks();
@@ -78,6 +78,35 @@ const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)';
 const LINUX = 'Mozilla/5.0 (X11; Linux x86_64)';
 
 describe('RouteDownload', () => {
+  it('opens Rox in the browser while no app is published', () => {
+    publish([], []);
+    visitWith(MAC);
+    expect(
+      screen.getByRole('link', { name: 'Открыть Rox' }).getAttribute('href')
+    ).toBe('/app');
+    expect(screen.getAllByText('Скоро')).toHaveLength(4);
+    expect(document.querySelector('a[href*="/download/"]')).toBeNull();
+    expect(document.querySelector('a[href*="apple.com"]')).toBeNull();
+  });
+
+  it('offers a published Mac app and the browser to everyone else', () => {
+    publish(['/download/mac'], []);
+    visitWith(MAC);
+    expect(downloadLinks()).toEqual([['Download for macOS', '/download/mac']]);
+    expect(screen.queryByText(/Also available for/)).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Mobile app' })).toBeNull();
+    expect(screen.getByText('Available for macOS')).toBeTruthy();
+    cleanup();
+
+    visitWith(LINUX);
+    expect(downloadLinks()).toEqual([['Download for macOS', '/download/mac']]);
+    expect(
+      screen
+        .getByRole('link', { name: 'Use Rox in your browser' })
+        .getAttribute('href')
+    ).toBe('/app');
+  });
+
   it('offers only the visitor installer, with the other as a link', () => {
     visitWith(MAC);
     expect(downloadLinks()).toEqual([['Download for macOS', '/download/mac']]);
@@ -172,7 +201,7 @@ describe('RouteDownload', () => {
       });
     }
 
-    it('get no Intel installer until the edge links to one', () => {
+    it('get no Intel installer until one is published', () => {
       visitWith(MAC);
       expect(downloadLinks()).toEqual([
         ['Download for macOS', '/download/mac'],
@@ -182,7 +211,7 @@ describe('RouteDownload', () => {
     });
 
     it('lead with Apple silicon, Intel as a link, and a hint when the browser cannot tell', async () => {
-      intel.published = true;
+      publish(WITH_INTEL);
       visitWith(MAC);
       expect(downloadLinks()).toEqual([
         ['Download for Apple silicon', '/download/mac'],
@@ -194,7 +223,7 @@ describe('RouteDownload', () => {
     });
 
     it('lead with Intel when Chromium reports an Intel Mac', async () => {
-      intel.published = true;
+      publish(WITH_INTEL);
       reportChip('x86');
       visitWith(MAC);
       await vi.waitFor(() => {
@@ -214,7 +243,7 @@ describe('RouteDownload', () => {
     });
 
     it('are named as Macs for other computers, without the chip hint', () => {
-      intel.published = true;
+      publish(WITH_INTEL);
       visitWith(LINUX);
       expect(
         screen.getByRole('link', { name: 'Download for Mac (Intel)' })
@@ -231,7 +260,7 @@ describe('RouteDownload', () => {
     });
 
     it('record Intel downloads as macos-intel', () => {
-      intel.published = true;
+      publish(WITH_INTEL);
       visitWith(MAC);
       const link = screen.getByRole('link', { name: 'Download for Intel' });
       link.addEventListener('click', (event) => event.preventDefault());

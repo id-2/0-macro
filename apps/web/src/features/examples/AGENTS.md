@@ -9,8 +9,9 @@ materials and links to the app section where a person does the same thing.
 
 - Owns: the catalog, its categories, and the examples' texts.
 - Not here: reusable templates that create projects or tasks →
-  `../project-templates`, `../task-templates`; the daily brief → Home; mail
-  digests → `../email-view`. Examples show and link to these, never rebuild them.
+  `../project-templates`, `../task-templates`; the daily brief →
+  `../daily-brief`; mail digests → `../email-view`. Examples show and link to
+  these, never rebuild them.
 
 ## Gotchas
 
@@ -23,7 +24,8 @@ materials and links to the app section where a person does the same thing.
 - Texts are fictional: roles instead of names, no real companies, customers, or
   addresses.
 - `EXAMPLE_SECTION_PATHS` must name real app routes; `section-paths.test.tsx`
-  checks them against the route table.
+  checks them against the route table. A page inside a section goes in
+  `EXAMPLE_SECTION_SEARCH`, by the section's own search namespace.
 
 ## Checks
 

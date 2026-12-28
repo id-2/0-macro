@@ -19,6 +19,7 @@ import './product-feature-section.css';
 import './product-page-preview.css';
 import './demo-glass.css';
 import { PageOutline } from '../../documentation/components/PageOutline';
+import { OPEN } from '../core/availability';
 import type { FeatureScreen } from '../core/feature-screens';
 import type { TutorialVideoId } from '../core/tutorial-videos';
 import { FeatureDemoArt, type FeatureDemoComposition } from './FeatureDemoArt';
@@ -259,10 +260,16 @@ export function FeaturePageFaq(props: {
       </Show>
       {props.children}
       <p class="feature-page-reading-links">
-        Read our <a href="/privacy">Privacy Policy</a> or visit the{' '}
-        <a href="https://security.rox.one" target="_blank" rel="noreferrer">
-          Trust Center
-        </a>
+        Read our <a href="/privacy">Privacy Policy</a> or visit{' '}
+        <Show
+          when={OPEN.trustCenter}
+          fallback={<a href="/docs/security">Security</a>}
+        >
+          the{' '}
+          <a href="https://security.rox.one" target="_blank" rel="noreferrer">
+            Trust Center
+          </a>
+        </Show>
         .
       </p>
     </section>

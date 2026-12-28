@@ -21,7 +21,7 @@ export function sectionLabel(section: ExampleSection): string {
     .with('projects', () => t('tasksView.projects'))
     .with('drive', () => t('nav.drive'))
     .with('kb', () => t('nav.kb'))
-    .with('home', () => t('nav.home'))
+    .with('brief', () => t('dailyBrief.tab'))
     .with('mail', () => t('nav.email'))
     .with('agents', () => t('nav.agents'))
     .exhaustive();

@@ -3,7 +3,10 @@ import path from 'node:path';
 import ts from 'typescript6';
 import type { SearchPage } from '../src/features/documentation/core/page-search';
 import { FEATURE_PAGES } from '../src/features/marketing/core/navigation';
-import { PRODUCT_GROUPS } from '../src/features/marketing/core/site-links';
+import {
+  DOWNLOAD_LINK,
+  PRODUCT_GROUPS,
+} from '../src/features/marketing/core/site-links';
 import { workspaceFeatures } from '../src/features/marketing/core/workspace-features';
 
 const root = path.resolve(import.meta.dirname, '../src');
@@ -76,7 +79,12 @@ const otherPages = [
     'Сайт',
     'features/marketing/views/ReplaceAppsPage.tsx',
   ],
-  ['/download', 'Скачать Rox', 'Сайт', 'app/routes/RouteDownload.tsx'],
+  [
+    DOWNLOAD_LINK.href,
+    DOWNLOAD_LINK.title,
+    'Сайт',
+    'app/routes/RouteDownload.tsx',
+  ],
   ['/demo', 'Попробовать Rox', 'Сайт', 'app/routes/RouteDemo.tsx'],
   ['/tour', 'Обзор продукта', 'Сайт', 'features/marketing/views/SalesPage.tsx'],
   ['/sdk', 'Rox SDK', 'Разработчикам', 'features/marketing/views/SdkPage.tsx'],

@@ -35,11 +35,13 @@ it('opens one menu at a time and returns focus on Escape', () => {
   fireEvent.click(products);
   const links = PRODUCT_GROUPS.flatMap((group) => group.items);
   for (const item of links)
-    expect(
-      screen
-        .getByRole('link', { name: `${item.title} ${item.description}` })
-        .getAttribute('href')
-    ).toBe(item.href);
+    if (item.href)
+      expect(
+        screen
+          .getByRole('link', { name: `${item.title} ${item.description}` })
+          .getAttribute('href')
+      ).toBe(item.href);
+    else expect(screen.getByText(item.title).closest('a')).toBeNull();
 
   fireEvent.click(resources);
   expect(products.getAttribute('aria-expanded')).toBe('false');

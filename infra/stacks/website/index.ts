@@ -4,7 +4,7 @@ import * as pulumi from '@pulumi/pulumi';
 import * as fs from 'fs';
 import * as path from 'path';
 import { hasItems } from '../../packages/utils';
-import { compactEdgeRedirects } from './edge-redirects';
+import { compactEdgeRedirects, openInstallerRedirects } from './edge-redirects';
 
 const config = new pulumi.Config();
 const BASE_NAME = pulumi.getProject();
@@ -139,34 +139,29 @@ export const macroOidcBucketWebsiteEndpoint: string = config.require(
   'oidcBucketWebsiteEndpoint'
 );
 
+const readSeo = (name: string) =>
+  JSON.parse(
+    fs.readFileSync(
+      path.resolve(__dirname, '../../../apps/marketing/seo', name),
+      'utf-8'
+    )
+  );
+
 const wwwRedirectCode = fs
   .readFileSync('./wwwRedirect/handler.js', 'utf-8')
   .replace('__COOKIE_PREFIX__', stack === 'prod' ? '' : 'dev-')
   .replace(
     '__DOWNLOAD_REDIRECTS__',
-    fs.readFileSync(
-      path.resolve(
-        __dirname,
-        '../../../apps/marketing/seo/download-redirects.json'
-      ),
-      'utf-8'
+    JSON.stringify(
+      openInstallerRedirects(
+        readSeo('download-redirects.json'),
+        readSeo('availability.json').installers
+      )
     )
   )
   .replace(
     '__PAGE_REDIRECTS__',
-    JSON.stringify(
-      compactEdgeRedirects(
-        JSON.parse(
-          fs.readFileSync(
-            path.resolve(
-              __dirname,
-              '../../../apps/marketing/seo/page-redirects.json'
-            ),
-            'utf-8'
-          )
-        )
-      )
-    )
+    JSON.stringify(compactEdgeRedirects(readSeo('page-redirects.json')))
   );
 
 const wwwRedirectFn = new aws.cloudfront.Function(
