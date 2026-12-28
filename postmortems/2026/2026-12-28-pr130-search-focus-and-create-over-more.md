@@ -1,5 +1,5 @@
 ---
-pr: NN
+pr: 130
 title: "fix(web): focus Search on a direct link and close More under the create window"
 date: 2026-12-28
 area: "search"
@@ -13,6 +13,8 @@ source: written
 ---
 
 # fix(web): focus Search on a direct link and close More under the create window
+
+[#130](https://github.com/rox-one/rox/pull/130).
 
 ## Symptom
 
