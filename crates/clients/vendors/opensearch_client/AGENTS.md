@@ -28,9 +28,8 @@ to `crates/search/search_service` and `services/search_processing_service`.
 - `DocumentQueryBuilder::email_attachment`: `Some(true)` filters `is_email_attachment` on `true`, `Some(false)` `must_not`s `true` (never filters `false`, so pre-field parents match); relies on `search_processing_service`'s attachment backfill.
 - Email terms: addresses and domains form their own group, syntax is escaped,
   and searches past `MAX_TERM_CLAUSES` use the compact form to stay under the
-  1,024-clause limit. `own_domains` words skip segments. An
-  excluded term is a `must_not` of exactly the query
-  the term would run.
+  1,024-clause limit. `own_domains` words skip `.parts`. An excluded term
+  `must_not`s the query it would run.
 - Channel `links` use the `pattern` analyzer: keep the 2 KB cap and the `_` →
   U+FF3F rewrite (`channels::link_for_index`). Changing `content_text` needs a
   new index version and a full reindex.
