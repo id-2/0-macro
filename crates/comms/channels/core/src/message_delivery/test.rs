@@ -438,6 +438,7 @@ async fn thread_updates_stay_off_the_channel_side_effect_path() {
                 created_at: Utc::now(),
                 updated_at: Utc::now(),
                 deleted_at: None,
+                detached_text: None,
             },
         }))
         .await
