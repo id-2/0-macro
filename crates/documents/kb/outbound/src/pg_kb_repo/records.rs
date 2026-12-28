@@ -133,7 +133,7 @@ impl PgKbRepo {
                     (db_row.id, db_row.root_project_id, InboxState::Inbox)
                 }
                 (None, None) => {
-                    let default_db = ensure_default_inbox_tx(&mut tx, user_id).await?;
+                    let (default_db, _) = ensure_default_inbox_tx(&mut tx, user_id).await?;
                     (default_db.id, default_db.root_project_id, InboxState::Inbox)
                 }
             };

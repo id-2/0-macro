@@ -643,6 +643,7 @@ impl ApiContext {
             self.db.clone(),
             self.document_storage_rpc_client.clone(),
             self.channel_service.clone(),
+            self.event_broker.clone(),
         )
     }
 
