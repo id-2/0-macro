@@ -59,9 +59,23 @@ const MODELS = {
  */
 export type AiEditMode = 'supervised' | 'fast';
 
+/** Why no model answered; mirrors `ModelFailureCode` in the worker. */
+const FAILURE_REASONS = ['ai_timeout', 'ai_busy', 'ai_unavailable'] as const;
+export type AiEditFailureReason = (typeof FAILURE_REASONS)[number];
+
+function failureReason(body: string): AiEditFailureReason | undefined {
+  try {
+    const { code } = JSON.parse(body) as { code?: unknown };
+    return FAILURE_REASONS.find((reason) => reason === code);
+  } catch {
+    // A proxy's own error page, not the worker's answer.
+    return undefined;
+  }
+}
+
 export type AiEditResult =
   | { kind: 'ok' }
-  | { kind: 'failed' }
+  | { kind: 'failed'; reason?: AiEditFailureReason }
   | { kind: 'usage-limit'; error: AiUsageLimitError }
   | { kind: 'cancelled' }
   /** The worker stopped to ask for something only the user can supply. No
@@ -160,7 +174,9 @@ export async function requestAiEdit(args: {
         message,
         stack: new Error(message).stack,
       });
-      return { kind: 'failed' };
+      const reason = failureReason(body);
+      if (reason) span.setAttr('edit.model_failure', reason);
+      return { kind: 'failed', reason };
     }
     const { ops, clarification } = (await res.json()) as {
       ops: DocumentOp[];
