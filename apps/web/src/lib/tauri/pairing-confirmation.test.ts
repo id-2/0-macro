@@ -23,6 +23,7 @@ function status(
 async function setup(snapshot: MacrodStatus) {
   const seen = { approved: [] as string[], stops: 0, failures: 0 };
   let refuse = false;
+  let signedIn: string | undefined = 'user-1';
   let emit: (next: MacrodStatus) => void = () => {};
   const { pairing, dispose } = createRoot((dispose) => ({
     dispose,
@@ -35,6 +36,8 @@ async function setup(snapshot: MacrodStatus) {
       stop: async () => {
         seen.stops += 1;
       },
+      shownUserId: () => 'user-1',
+      fetchUserId: async () => signedIn,
       approve: async (code) => {
         if (refuse) throw new Error('offline');
         seen.approved.push(code);
@@ -53,6 +56,9 @@ async function setup(snapshot: MacrodStatus) {
     emit: (next: MacrodStatus) => emit(next),
     setRefuse: (value: boolean) => {
       refuse = value;
+    },
+    setSignedIn: (value: string | undefined) => {
+      signedIn = value;
     },
   };
 }
@@ -99,6 +105,21 @@ describe('createPairingConfirmation', () => {
 
     expect(seen).toMatchObject({ approved: [], stops: 1 });
     expect(pairing.code()).toBeUndefined();
+    dispose();
+  });
+
+  it('approves nothing when another account signed in meanwhile', async () => {
+    const { pairing, seen, setSignedIn, dispose } = await setup(
+      status('pairing', 'ABCD-1234')
+    );
+
+    for (const other of ['user-2', undefined]) {
+      setSignedIn(other);
+      await pairing.connect();
+    }
+
+    expect(seen).toMatchObject({ approved: [], failures: 2 });
+    expect(pairing.pending()).toBe(false);
     dispose();
   });
 

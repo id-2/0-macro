@@ -29,7 +29,7 @@ export default {
   stepAgentDone: '@{{handle}} is ready',
   pairTitle: 'Connect this computer to your account?',
   pairBody:
-    'Your agents will run on this computer and use its files, under {{email}}. Connect only if this is your computer.',
+    'Your agents will run on this computer and use its files, under {{account}}. Connect only if this is your computer.',
   pairCode: 'Pairing code: {{code}}',
   pairConfirm: 'Connect',
   pairDecline: 'Don’t connect',

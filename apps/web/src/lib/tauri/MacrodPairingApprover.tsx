@@ -1,8 +1,9 @@
 import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
-import { useEmail, useUserId } from '@core/context/user';
-import { getShownEmailFor } from '@core/user';
+import { useUserId } from '@core/context/user';
+import { useSignedInAccountLabel } from '@core/user/signed-in-account';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { fetchUserInfo } from '@queries/auth/user-info';
 import { useApproveOwnHarnessPairingMutation } from '@queries/harnesses/harnesses';
 import { ConfirmDialog } from '@ui';
 import { macrodStatus, macrodStop, onMacrodStatus } from './macrod';
@@ -20,18 +21,20 @@ const SURFACE = 'macrod-pairing-approver';
 export function MacrodPairingApprover() {
   const approve = useApproveOwnHarnessPairingMutation();
   const userId = useUserId();
-  const userEmail = useEmail();
+  const account = useSignedInAccountLabel();
   const pairing = createPairingConfirmation({
     status: macrodStatus,
     onStatus: onMacrodStatus,
     stop: macrodStop,
+    shownUserId: userId,
+    fetchUserId: async () => (await fetchUserInfo({ fresh: true })).id,
     approve: (code) => approve.mutateAsync(code),
     onApproveFailed: () => toast.failure(t('localRuntime.pairFailed')),
   });
 
   return (
     <ConfirmDialog
-      open={pairing.code() !== undefined}
+      open={pairing.code() !== undefined && userId() !== undefined}
       onOpenChange={(open) => {
         if (!open) fireAndForget(pairing.decline(), SURFACE);
       }}
@@ -39,9 +42,7 @@ export function MacrodPairingApprover() {
       body={
         <>
           <p>
-            {t('localRuntime.pairBody', {
-              email: getShownEmailFor(userId(), userEmail()) ?? '',
-            })}
+            {t('localRuntime.pairBody', { account: account() })}
           </p>
           <p class="mt-2">
             {t('localRuntime.pairCode', { code: pairing.code() ?? '' })}

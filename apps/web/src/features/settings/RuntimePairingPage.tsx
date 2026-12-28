@@ -5,6 +5,7 @@ import {
 import { useBundledRuntime } from '@app/features/local-runtime/queries/bundled-runtime';
 import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
+import { useSignedInAccountLabel } from '@core/user/signed-in-account';
 import { fireAndForget } from '@core/util/fireAndForget';
 import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
 import {
@@ -80,6 +81,7 @@ export function RuntimePairingPage(props: {
   const pairingFormShown = () =>
     machineSetupRoute(bundled(), otherMachine()) === 'install';
 
+  const account = useSignedInAccountLabel();
   const pairingQuery = useHarnessPairingQuery(committedCode);
   const approveMutation = useApproveHarnessPairingMutation();
   const currentTeamQuery = useCurrentTeamQuery();
@@ -203,6 +205,11 @@ export function RuntimePairingPage(props: {
                     </div>
                     <p class="text-xs text-ink-muted">
                       {t('settingsMachines.confirmCode')}
+                    </p>
+                    <p class="text-xs text-ink-muted">
+                      {t('settingsMachines.approveAccount', {
+                        account: account(),
+                      })}
                     </p>
                   </div>
 

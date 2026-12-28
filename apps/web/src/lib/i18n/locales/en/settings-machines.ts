@@ -80,6 +80,8 @@ export default {
     'Machine connected. roxd will finish pairing automatically.',
   tryAnotherCode: 'Try another code',
   confirmCode: 'Confirm this matches the code roxd printed.',
+  approveAccount:
+    'The computer will be connected to {{account}}. Approve only a code you got from RoxD yourself: whoever sent you someone else\'s code could read what your agents do.',
   requestedName: 'Requested name:',
   host: 'Host:',
   expiresIn: {

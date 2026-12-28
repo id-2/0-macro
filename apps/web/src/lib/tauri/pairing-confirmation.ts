@@ -12,6 +12,10 @@ export type PairingConfirmationCapabilities = {
     callback: (status: MacrodStatus) => void
   ) => Promise<() => void | Promise<void>>;
   stop: () => Promise<unknown>;
+  /** The account the question names. */
+  shownUserId: () => string | undefined;
+  /** The account the server has signed in right now. */
+  fetchUserId: () => Promise<string | undefined>;
   /** Approve the pairing for the signed-in account. */
   approve: (code: string) => Promise<unknown>;
   onApproveFailed: () => void;
@@ -20,7 +24,9 @@ export type PairingConfirmationCapabilities = {
 /**
  * The bundled daemon's open pairing, waiting for the user's answer. Nothing
  * is approved without `connect`; `decline` stops the daemon, which would
- * otherwise keep opening new codes.
+ * otherwise keep opening new codes. The session can change in another window
+ * while the question waits, so the approval first checks that the account is
+ * still the one the user was shown.
  */
 export function createPairingConfirmation(
   caps: PairingConfirmationCapabilities
@@ -52,12 +58,19 @@ export function createPairingConfirmation(
     fireAndForget(stopListening(), SURFACE);
   });
 
+  const approveAs = async (current: string, userId: string) => {
+    if ((await caps.fetchUserId()) !== userId)
+      throw new Error('The signed-in account changed');
+    await caps.approve(current);
+  };
+
   const connect = async () => {
     const current = code();
-    if (!current || answered() === current) return;
+    const userId = caps.shownUserId();
+    if (!current || !userId || answered() === current) return;
     setAnswered(current);
     const result = await ResultAsync.fromPromise(
-      caps.approve(current),
+      approveAs(current, userId),
       (error) => error
     );
     if (result.isOk()) return;

@@ -141,6 +141,10 @@ const harnessMocks = vi.hoisted(() => ({
   navigate: vi.fn(),
 }));
 
+vi.mock('@core/user/signed-in-account', () => ({
+  useSignedInAccountLabel: () => () => 'me@example.com',
+}));
+
 vi.mock('@queries/auth/cursor-api-key', () => ({
   useCursorApiKeyStatusQuery: () => mocks.status,
   useSaveCursorApiKey: () => ({
