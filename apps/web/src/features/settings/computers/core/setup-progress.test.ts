@@ -1,5 +1,18 @@
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import type { ComputerStatus } from '@service-auth/computers';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { boughtComputerProgress } from './purchase-wait';
 import {
   failedSetupStage,
@@ -11,6 +24,9 @@ import {
   setupStages,
   setupStepStartedAt,
 } from './setup-progress';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const computer: ComputerStatus = {
   id: 'computer-1',

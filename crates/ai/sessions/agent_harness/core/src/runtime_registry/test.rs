@@ -342,10 +342,14 @@ async fn a_close_waits_for_its_own_connected_write() {
         id: RuntimeConnectionId::generate(),
         connection: RuntimeConnection::connect(runtime.clone()),
         executor_tx,
-        accepts: RuntimeAccepts {
-            agents_changed: true,
-            executor: ExecutorCapabilities::default(),
+        metadata: RuntimeDialMetadata {
+            accepts: RuntimeAccepts {
+                agents_changed: true,
+                executor: ExecutorCapabilities::default(),
+            },
+            ..RuntimeDialMetadata::default()
         },
+        connected_at: Instant::now(),
     };
     registry
         .connections
@@ -405,10 +409,14 @@ async fn a_dial_that_binds_an_agent_tells_its_runtime_its_agents_changed() {
         id: RuntimeConnectionId::generate(),
         connection: RuntimeConnection::connect(runtime.clone()),
         executor_tx,
-        accepts: RuntimeAccepts {
-            agents_changed: true,
-            executor: ExecutorCapabilities::default(),
+        metadata: RuntimeDialMetadata {
+            accepts: RuntimeAccepts {
+                agents_changed: true,
+                executor: ExecutorCapabilities::default(),
+            },
+            ..RuntimeDialMetadata::default()
         },
+        connected_at: Instant::now(),
     };
 
     record_connected(
@@ -442,7 +450,8 @@ async fn a_runtime_that_does_not_accept_agents_changed_is_never_sent_it() {
         id: RuntimeConnectionId::generate(),
         connection: RuntimeConnection::connect(runtime.clone()),
         executor_tx,
-        accepts: RuntimeAccepts::default(),
+        metadata: RuntimeDialMetadata::default(),
+        connected_at: Instant::now(),
     };
 
     record_connected(
@@ -466,10 +475,14 @@ async fn a_dial_that_binds_nothing_sends_its_runtime_nothing() {
         id: RuntimeConnectionId::generate(),
         connection: RuntimeConnection::connect(runtime.clone()),
         executor_tx,
-        accepts: RuntimeAccepts {
-            agents_changed: true,
-            executor: ExecutorCapabilities::default(),
+        metadata: RuntimeDialMetadata {
+            accepts: RuntimeAccepts {
+                agents_changed: true,
+                executor: ExecutorCapabilities::default(),
+            },
+            ..RuntimeDialMetadata::default()
         },
+        connected_at: Instant::now(),
     };
 
     record_connected(
@@ -660,13 +673,14 @@ async fn dial_recorded(
         id: connection.id(),
         connection,
         executor_tx,
-        accepts: RuntimeAccepts::default(),
+        metadata: RuntimeDialMetadata::default(),
+        connected_at: Instant::now(),
     };
     registry
         .connections
         .insert(HarnessId::TEST_A, listed.clone());
     Arc::clone(presence)
-        .connected(HarnessId::TEST_A, listed.id, listed.accepts)
+        .connected(HarnessId::TEST_A, listed.id, listed.metadata.accepts)
         .await;
     listed
 }
@@ -775,7 +789,8 @@ async fn a_late_renewal_during_a_close_that_waits_for_its_attach_ends_closed() {
         id: connection.id(),
         connection,
         executor_tx,
-        accepts: RuntimeAccepts::default(),
+        metadata: RuntimeDialMetadata::default(),
+        connected_at: Instant::now(),
     };
     registry
         .connections
@@ -787,7 +802,7 @@ async fn a_late_renewal_during_a_close_that_waits_for_its_attach_ends_closed() {
         async move {
             let _ = released.await;
             presence
-                .connected(HarnessId::TEST_A, listed.id, listed.accepts)
+                .connected(HarnessId::TEST_A, listed.id, listed.metadata.accepts)
                 .await;
         }
     });

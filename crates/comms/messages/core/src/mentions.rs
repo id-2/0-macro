@@ -2,6 +2,7 @@
 
 use super::models::SimpleMention;
 use bot_id::{BotId, BotIdStr};
+use entity_access_core::models::EntityType;
 use std::collections::HashSet;
 
 /// Entity type used by message mentions that target a bot.
@@ -101,6 +102,32 @@ impl MessageReferenceKind {
             "automation" => Self::Automation,
             "external_chat" => Self::ExternalChat,
             _ => return None,
+        })
+    }
+
+    /// The kind of item it names, whose access is checked before the message
+    /// shares it. `None` for people, bots, groups, media and automations.
+    pub fn entity_type(self) -> Option<EntityType> {
+        Some(match self {
+            Self::Document => EntityType::Document,
+            Self::Form => EntityType::Form,
+            Self::Channel => EntityType::Channel,
+            Self::EmailThread => EntityType::EmailThread,
+            Self::Call => EntityType::Call,
+            Self::CalendarEvent => EntityType::CalendarEvent,
+            Self::Chat => EntityType::Chat,
+            Self::AgentSession => EntityType::AgentSession,
+            Self::Project => EntityType::Project,
+            Self::CrmCompany => EntityType::CrmCompany,
+            Self::CrmContact => EntityType::CrmContact,
+            Self::ExternalChat => EntityType::ExternalChat,
+            Self::User
+            | Self::Bot
+            | Self::StaticImage
+            | Self::StaticVideo
+            | Self::StaticAudio
+            | Self::Group
+            | Self::Automation => return None,
         })
     }
 }

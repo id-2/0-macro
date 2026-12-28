@@ -39,7 +39,11 @@ const RESERVED_NAMES: &[&str] = &[
     "Rox Support",
     "Rox Security",
     // The product's older name, which people may still take for it.
+    "Macro",
     "Macro AI",
+    "Macro Coder",
+    "Macro System",
+    "macro-new",
     "Macro Agent",
     "Macro Coding Agent",
     "Macro Team",

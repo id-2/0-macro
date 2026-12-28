@@ -3275,6 +3275,16 @@
               }
             }
           },
+          "429": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "500": {
             "description": "",
             "content": {
@@ -4477,7 +4487,7 @@
       },
       "post": {
         "tags": ["system_status"],
-        "summary": "Sets the status every user sees and pushes it to every open app. Macro\nstaff only.",
+        "summary": "Sets the status every user sees and pushes it to every open app. Macro\nstaff only, and never through an account manager's key: the banner\nreaches every user.",
         "description": "Authenticate with a Macro session, or from a script with a personal API\nkey (Settings → API keys) in the `x-macro-user-api-key` header. The body\nis the new status:\n\n- `{\"status\": \"operational\"}` clears the banner. It takes no message.\n- `{\"status\": \"degraded\", \"message\": \"Search is slow to update.\"}`\n- `{\"status\": \"major_outage\", \"message\": \"Macro is unavailable. We're on it.\"}`\n\nMessages are trimmed and must be 1–500 characters. Every call is kept in\nthe history, even when it repeats the current status.",
         "operationId": "set_system_status",
         "requestBody": {
@@ -4756,7 +4766,7 @@
       },
       "patch": {
         "tags": ["teams::inbound::axum_router::patch_team"],
-        "summary": "Updates a team.",
+        "summary": "Updates a team. Changing members' roles (`user_role_updates`) is refused\nto an account manager's credential: promoting someone to admin outlasts\nthe manager's revocation. Its other fields stay open to it.",
         "operationId": "patch_team",
         "requestBody": {
           "content": {
@@ -6486,7 +6496,7 @@
     "/team/non-admin-invites/toggle": {
       "post": {
         "tags": ["teams::inbound::axum_router::toggle_non_admin_invites"],
-        "summary": "Toggles whether non-admin members may invite users to the team. Teams\nstart with this on (any member can invite); turning it off restricts\ninviting to team admins and owners. Requires the caller to be an Admin\nor Owner of the team.",
+        "summary": "Toggles whether non-admin members may invite users to the team. Teams\nstart with this on (any member can invite); turning it off restricts\ninviting to team admins and owners. Requires the caller to be an Admin\nor Owner of the team, and refuses an account manager: letting every\nmember invite outsiders outlasts its access.",
         "operationId": "toggle_team_non_admin_invites",
         "responses": {
           "200": {
@@ -6677,55 +6687,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/team/usage": {
-      "get": {
-        "tags": ["team"],
-        "summary": "What people on the caller's team used in the last 30 days. Admins and the\nowner get the whole team, other members only themselves.",
-        "operationId": "get_team_usage",
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TeamUsage"
                 }
               }
             }
@@ -10222,8 +10183,8 @@
       },
       "AccountStatus": {
         "type": "string",
-        "description": "Whether an account is active or deactivated.",
-        "enum": ["active", "deactivated"]
+        "description": "Whether an account is active or deactivated, or doesn't exist yet.",
+        "enum": ["active", "deactivated", "no_account"]
       },
       "AgentApiKey": {
         "type": "object",
@@ -11015,11 +10976,6 @@
             "description": "The last 24 hours in 15-minute steps, oldest first: average CPU and\nhighest memory of each step, absent where the computer has no\nreading (it did not run)."
           }
         }
-      },
-      "ConnectedModel": {
-        "type": "string",
-        "description": "A model account of a person's own that Rox can use.",
-        "enum": ["claude", "codex", "cursor"]
       },
       "CostCurrency": {
         "type": "string",
@@ -12810,89 +12766,6 @@
           }
         }
       },
-      "MemberDisk": {
-        "type": "object",
-        "description": "The disk space of a person's own files.",
-        "required": ["usedBytes", "quotaBytes", "complete"],
-        "properties": {
-          "complete": {
-            "type": "boolean",
-            "description": "Whether `usedBytes` covers every file. When not, they use at least that."
-          },
-          "quotaBytes": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Bytes set aside for them."
-          },
-          "usedBytes": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Bytes counted so far."
-          }
-        }
-      },
-      "MemberUsage": {
-        "type": "object",
-        "description": "What one person has used. AI figures cover the report's period; the rest is\nas of now.",
-        "required": [
-          "userId",
-          "inputTokens",
-          "outputTokens",
-          "cachedTokens",
-          "agentSessions",
-          "routineRuns",
-          "connectedModels"
-        ],
-        "properties": {
-          "agentSessions": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Agent sessions that called a model."
-          },
-          "cachedTokens": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Tokens read from or written to a model's cache."
-          },
-          "connectedModels": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ConnectedModel"
-            },
-            "description": "Model accounts of their own that are connected now."
-          },
-          "disk": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/MemberDisk",
-                "description": "Their disk space, or nothing when none has been set up yet."
-              }
-            ]
-          },
-          "inputTokens": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Tokens sent to models, without those read from or written to a cache."
-          },
-          "outputTokens": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Tokens models answered with."
-          },
-          "routineRuns": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Routine runs that called a model."
-          },
-          "userId": {
-            "type": "string",
-            "description": "The person."
-          }
-        }
-      },
       "MergeGithubPullRequestRequest": {
         "type": "object",
         "description": "A request to merge one pull request on the user's behalf.",
@@ -13007,6 +12880,10 @@
           "referral_code": {
             "type": ["string", "null"],
             "description": "The referral code"
+          },
+          "existing_account_only": {
+            "type": "boolean",
+            "description": "Email a code only if this address already has an account, and never\ncreate one. The answer is the same whether or not it has one."
           }
         }
       },
@@ -15244,34 +15121,6 @@
         "type": "string",
         "description": "Ordered from least to most access top -> bottom",
         "enum": ["member", "admin", "owner"]
-      },
-      "TeamUsage": {
-        "type": "object",
-        "description": "A team's usage, as far as the caller may see it.",
-        "required": ["since", "until", "wholeTeam", "members"],
-        "properties": {
-          "members": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MemberUsage"
-            },
-            "description": "People and what they used, without agents and closed accounts."
-          },
-          "since": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Start of the period AI usage is counted from."
-          },
-          "until": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When this was read, and the period's end."
-          },
-          "wholeTeam": {
-            "type": "boolean",
-            "description": "Whether `members` is the whole team. Otherwise it is the caller alone."
-          }
-        }
       },
       "TeamWithMembers": {
         "type": "object",

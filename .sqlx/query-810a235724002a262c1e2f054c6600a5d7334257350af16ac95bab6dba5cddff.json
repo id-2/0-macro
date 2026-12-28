@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT u.id, CASE\n                    WHEN ru.mailbox_handle_claimed_at IS NOT NULL THEN ru.username\n                    ELSE SPLIT_PART(u.email, '@', 1)\n                END AS \"handle!\", COALESCE(\n                    NULLIF(TRIM(CONCAT_WS(' ', i.first_name, i.last_name)), ''),\n                    NULLIF(TRIM(u.name), ''),\n                    CASE\n                    WHEN ru.mailbox_handle_claimed_at IS NOT NULL THEN ru.username\n                    ELSE SPLIT_PART(u.email, '@', 1)\n                END\n                ) AS \"name!\"\n            FROM \"User\" u\n            JOIN rox_user ru ON ru.id = u.rox_user_id AND ru.signup_confirmed\n            LEFT JOIN rox_user_info i ON i.rox_user_id = ru.id\n            LEFT JOIN account_user_links l ON l.user_profile_id = u.id\n            LEFT JOIN accounts a ON a.id = l.account_id\n            LEFT JOIN enterprise_member_state m ON m.rox_user_id = u.id\n            WHERE NOT u.\"isAgent\"\n              AND u.\"deactivatedAt\" IS NULL\n              AND COALESCE(l.is_primary, u.email = ru.email)\n              AND COALESCE(a.status NOT IN ('closed', 'suspended'), TRUE)\n              AND m.disabled_at IS NULL\n              AND u.id <> ALL($1)\n              AND NOT EXISTS (\n                  SELECT 1 FROM team_user tu\n                  JOIN team t ON t.id = tu.team_id AND t.archived_at IS NULL\n                  WHERE tu.user_id = u.id\n              )\n              AND NOT EXISTS (\n                  SELECT 1 FROM promoted_shared_mailboxes s WHERE s.rox_id = u.id\n              )\n              AND NOT EXISTS (SELECT 1 FROM support_channel sc WHERE sc.user_id = u.id)\n            ORDER BY u.id\n            LIMIT $2\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "handle!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "name!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "810a235724002a262c1e2f054c6600a5d7334257350af16ac95bab6dba5cddff"
+}

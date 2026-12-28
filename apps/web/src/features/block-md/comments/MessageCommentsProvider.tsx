@@ -16,9 +16,11 @@ import {
 } from '@core/component/LexicalMarkdown/context/LexicalWrapperContext';
 import { autoRegister } from '@core/component/LexicalMarkdown/plugins';
 import {
+  COMMENT_ON_BLOCK_COMMAND,
   commentPlugin,
   DELETE_COMMENT_COMMAND,
   MARK_SELECTED_COMMENT_COMMAND,
+  SELECT_BLOCK_COMMENT_COMMAND,
 } from '@core/component/LexicalMarkdown/plugins/comments/commentPlugin';
 import { useParamNavigationCount } from '@core/component/ParamsProvider';
 import { toast } from '@core/component/Toast/Toast';
@@ -36,18 +38,26 @@ import {
   useMessageRootsQuery,
 } from '@queries/messages/document-messages';
 import {
-  type MarkedDiscussion,
+  type PlacedDiscussion,
   returnDiscussionToMark,
 } from '@queries/messages/marked-discussions';
-import { usePatchThreadMutation } from '@queries/messages/mutations';
+import {
+  newMessageId,
+  usePatchThreadMutation,
+} from '@queries/messages/mutations';
 import { hasPostedComment } from '@queries/messages/posted-comment';
 import { onThreadStateUpdated } from '@queries/messages/sync';
 import type { LoroManager } from '@rox-one/collaboration/collab/manager';
-import type { CommentNode } from '@rox-one/lexical-core';
+import {
+  $getId,
+  COLLABORATION_TAG,
+  type CommentNode,
+} from '@rox-one/lexical-core';
 import { Telemetry } from '@rox-one/observability';
 import type { MessageThread } from '@service-storage/messages';
 import {
   $getNodeByKey,
+  COMMAND_PRIORITY_EDITOR,
   COMMAND_PRIORITY_LOW,
   SELECTION_CHANGE_COMMAND,
 } from 'lexical';
@@ -62,7 +72,16 @@ import {
   type VoidComponent,
 } from 'solid-js';
 import { createStore, reconcile } from 'solid-js/store';
+import { BLOCK_MOVE_COMMAND } from '../component/block-move-command';
 import { useMarkdownDocument } from '../context/markdown-document-context';
+import {
+  anchoredBlockIds,
+  blockAnchorOf,
+  blockMarkId,
+  COMMENT_BLOCK_SELECTED_CLASS,
+  isBlockMark,
+  threadsOnRemovedBlocks,
+} from './blockComments';
 import { THREAD_DRAWER_HEIGHT } from './commentLayout';
 import { useDeleteNewComments } from './commentOperations';
 import type { Mark, ThreadStore } from './commentType';
@@ -189,10 +208,86 @@ export const MessageCommentsProvider: VoidComponent<{
   // brings the text back. `settled` once the server answered the detach.
   const detachedMarks = new Map<
     string,
-    { discussion: MarkedDiscussion; settled: Promise<void> }
+    { discussion: PlacedDiscussion; settled: Promise<void> }
   >();
   const isMounted = (markId: string) =>
     Object.values(mountedMarks[markId] ?? {}).some(Boolean);
+  // Blocks this session removed whose discussions still have to be resolved.
+  const removedBlocks = new Set<string>();
+  // Discussions deleted or moved away, which the query may still hold.
+  const goneThreads = new Set<string>();
+  // While a block moves to another document its removal waits for the outcome:
+  // the block comes back when the move fails, and its discussions follow it
+  // when it succeeds.
+  let blocksMoving = 0;
+
+  // Elements of the blocks that whole-block discussions point at, by durable
+  // block id; undefined while the block is not in the document.
+  const [blockElements, setBlockElements] = createStore<
+    Record<string, HTMLElement | undefined>
+  >({});
+  const anchoredBlocks = createMemo(
+    () => anchoredBlockIds(commentThreadsData()),
+    undefined,
+    {
+      equals: (a, b) =>
+        a.length === b.length && a.every((id, i) => id === b[i]),
+    }
+  );
+
+  const blockElement = (blockId: string) => {
+    const key = wrapper.mapping.idToNodeKeyMap.get(blockId);
+    return (key && editor.getElementByKey(key)) || undefined;
+  };
+
+  const refreshBlockElements = (fromThisSession: boolean) => {
+    // A draft follows its block when the block is turned into another type,
+    // and goes with it when anyone deletes the block: there is nothing left
+    // to post it to.
+    for (const mark of untrack(() => Object.values(marks))) {
+      if (!isBlockMark(mark) || mark.existsOnServer) continue;
+      const element = blockElement(mark.block.blockId);
+      if (element === mark.markNodes.block) continue;
+      if (element) setMarks(mark.id, 'markNodes', 'block', element);
+      else if (!blocksMoving) setMarks(mark.id, undefined);
+    }
+    const tracked = untrack(anchoredBlocks);
+    // Let go of blocks nothing points at any more.
+    for (const blockId of Object.keys(blockElements)) {
+      if (!tracked.includes(blockId)) setBlockElements(blockId, undefined);
+    }
+    for (const blockId of tracked) {
+      const element = blockElement(blockId);
+      const previous = blockElements[blockId];
+      if (previous === element) continue;
+      // Only the session that removed a block resolves its discussions; every
+      // other session sees the removal arrive from collaboration.
+      if (element) removedBlocks.delete(blockId);
+      else if (previous && fromThisSession) removedBlocks.add(blockId);
+      setBlockElements(blockId, element);
+    }
+    if (blocksMoving) return;
+    const removed = [...removedBlocks];
+    removedBlocks.clear();
+    if (!canEdit()) return;
+    for (const thread of threadsOnRemovedBlocks(
+      untrack(commentThreadsData),
+      removed
+    )) {
+      if (goneThreads.has(thread.id)) continue;
+      patchThread.mutate({
+        parent: parent(),
+        rootId: thread.id,
+        patch: { resolved: true },
+      });
+    }
+  };
+  createEffect(on(anchoredBlocks, () => refreshBlockElements(false)));
+  autoRegister(
+    editor.registerUpdateListener(({ tags }) =>
+      refreshBlockElements(!tags.has(COLLABORATION_TAG))
+    )
+  );
 
   const updateMarkPresentation = (
     node: CommentNode,
@@ -236,6 +331,8 @@ export const MessageCommentsProvider: VoidComponent<{
     });
 
   const removeThreadPlacement = (state: MessageThread['state']) => {
+    if (state.deleted_at) goneThreads.add(state.root_id);
+    else goneThreads.delete(state.root_id);
     if (!state.deleted_at && state.anchor !== null) return;
     const markIds =
       state.deleted_at && state.anchor?.type === 'markdown'
@@ -248,6 +345,7 @@ export const MessageCommentsProvider: VoidComponent<{
       if (mark?.thread && mark.thread.threadId !== state.root_id) continue;
       removedMarks.delete(markId);
       setMarks(markId, undefined);
+      if (isBlockMark(mark)) continue;
       // Viewers can hide a deleted highlight without writing the document.
       editor.getEditorState().read(() => {
         for (const [key, element] of Object.entries(
@@ -320,7 +418,7 @@ export const MessageCommentsProvider: VoidComponent<{
 
   const deleteNewComments = useDeleteNewComments();
 
-  const detachThread = (discussion: MarkedDiscussion) => {
+  const detachThread = (markId: string, discussion: PlacedDiscussion) => {
     const detach = async () => {
       try {
         await patchThread.mutateAsync({
@@ -333,22 +431,22 @@ export const MessageCommentsProvider: VoidComponent<{
         // applied it, so text that returns places the discussion regardless.
       }
     };
-    detachedMarks.set(discussion.markId, { discussion, settled: detach() });
+    detachedMarks.set(markId, { discussion, settled: detach() });
   };
 
   const detachRemovedThreads = () => {
-    if (!canEdit()) return;
+    if (blocksMoving || !canEdit()) return;
     for (const thread of commentThreadsData()) {
+      if (goneThreads.has(thread.id)) continue;
       const anchor = thread.state.anchor;
       if (anchor?.type !== 'markdown' || !removedMarks.has(anchor.mark_id))
         continue;
       removedMarks.delete(anchor.mark_id);
       // Undo can restore the range before a paged thread has loaded.
       if (isMounted(anchor.mark_id)) continue;
-      detachThread({
+      detachThread(anchor.mark_id, {
         rootId: thread.id,
-        markId: anchor.mark_id,
-        markedText: anchor.marked_text,
+        place: { markId: anchor.mark_id, markedText: anchor.marked_text },
       });
     }
   };
@@ -362,6 +460,7 @@ export const MessageCommentsProvider: VoidComponent<{
     if (detachedMarks.get(markId) !== entry || !isMounted(markId)) return;
     detachedMarks.delete(markId);
     const { discussion } = entry;
+    if (goneThreads.has(discussion.rootId)) return;
     const outcome = await Telemetry.span(
       'document.comment.reattach',
       async (span) => {
@@ -386,11 +485,34 @@ export const MessageCommentsProvider: VoidComponent<{
     }
     // Deleted again while the request ran: its mark had no thread bound yet,
     // so nothing else would take the discussion off the missing text.
-    if (!isMounted(markId)) {
-      removedMarks.delete(markId);
-      detachThread(discussion);
+    if (isMounted(markId)) return;
+    // A moving block takes its discussions along, or comes back with them.
+    if (blocksMoving) {
+      removedMarks.add(markId);
+      return;
     }
+    removedMarks.delete(markId);
+    detachThread(markId, discussion);
   };
+
+  autoRegister(
+    editor.registerCommand(
+      BLOCK_MOVE_COMMAND,
+      (phase) => {
+        // This view may have opened after the move started.
+        blocksMoving = Math.max(
+          0,
+          blocksMoving + (phase === 'started' ? 1 : -1)
+        );
+        if (!blocksMoving) {
+          refreshBlockElements(false);
+          detachRemovedThreads();
+        }
+        return false;
+      },
+      COMMAND_PRIORITY_EDITOR
+    )
+  );
 
   const removeCommentMark = (
     markId: string,
@@ -427,6 +549,7 @@ export const MessageCommentsProvider: VoidComponent<{
     const activeThreadId = activeCommentThreadSignal();
     if (!activeThreadId) {
       deleteNewComments(false);
+      editor.dispatchCommand(SELECT_BLOCK_COMMENT_COMMAND, null);
       return;
     }
 
@@ -442,6 +565,10 @@ export const MessageCommentsProvider: VoidComponent<{
       return;
     }
 
+    if (isBlockMark(untrack(() => marks[markId]))) {
+      editor.dispatchCommand(SELECT_BLOCK_COMMENT_COMMAND, markId);
+      return;
+    }
     editor.dispatchCommand(MARK_SELECTED_COMMENT_COMMAND, [markId]);
   });
 
@@ -474,6 +601,21 @@ export const MessageCommentsProvider: VoidComponent<{
       current != null && threadIds.includes(current) ? current : null
     );
     highlightedCommentThreadsSignal.set(threadIds);
+  });
+
+  // A selected block discussion outlines its block, as a selected mark
+  // highlights its text.
+  createEffect(() => {
+    const elements = commentState.activeMarkIds
+      .map((id) => marks[id])
+      .filter(isBlockMark)
+      .map((mark) => mark.markNodes.block);
+    for (const element of elements)
+      element?.classList.add(COMMENT_BLOCK_SELECTED_CLASS);
+    onCleanup(() => {
+      for (const element of elements)
+        element?.classList.remove(COMMENT_BLOCK_SELECTED_CLASS);
+    });
   });
 
   // Compute visible comment threads from marks
@@ -541,9 +683,35 @@ export const MessageCommentsProvider: VoidComponent<{
     detachRemovedThreads();
 
     const commentThreads = commentThreadsData() ?? [];
+    const blockMarkIds = new Set<string>();
     const mappedAnchors = commentThreads.map((commentThread) => {
       const anchor = commentThread.state.anchor;
       if (commentThread.state.deleted_at) return undefined;
+      const block = blockAnchorOf(commentThread);
+      if (block) {
+        const element = blockElements[block.blockId];
+        if (!element) return undefined;
+        const rootId = commentThread.state.root_id;
+        const id = blockMarkId(block.blockId, rootId);
+        blockMarkIds.add(id);
+        const comments = [commentThread, ...commentThread.thread.preview];
+        return {
+          id,
+          markNodes: { block: element },
+          owner: commentThread.state.user_id,
+          existsOnServer: true,
+          isDraft: false,
+          block: { ...block, rootId },
+          thread: {
+            threadId: rootId,
+            rootId: comments[0].id,
+            anchorId: id,
+            comments,
+            replyCount: commentThread.thread.reply_count,
+            isResolved: commentThread.state.resolved,
+          },
+        } satisfies Mark;
+      }
       if (anchor?.type !== 'markdown') {
         untrack(() => removeThreadPlacement(commentThread.state));
         return undefined;
@@ -573,8 +741,26 @@ export const MessageCommentsProvider: VoidComponent<{
       return highlight;
     });
 
+    // A block discussion leaves the margin with its block or its thread; a
+    // draft stays until it is posted or discarded.
+    // Untracked: the marks set below must not re-run this effect.
+    untrack(() => {
+      for (const mark of Object.values(marks)) {
+        if (
+          isBlockMark(mark) &&
+          mark.existsOnServer &&
+          !blockMarkIds.has(mark.id)
+        )
+          setMarks(mark.id, undefined);
+      }
+    });
+
     for (const anchor of mappedAnchors) {
       if (!anchor) continue;
+      if (isBlockMark(anchor)) {
+        setMarks(anchor.id, anchor);
+        continue;
+      }
       for (const element of Object.values(anchor.markNodes)) {
         element?.classList.remove('draft');
         element?.removeAttribute('data-comment-inactive');
@@ -714,6 +900,51 @@ export const MessageCommentsProvider: VoidComponent<{
       else setMarks(id, undefined);
     },
   });
+
+  autoRegister(
+    editor.registerCommand(
+      COMMENT_ON_BLOCK_COMMAND,
+      (nodeKey) => {
+        const owner = userId();
+        if (!permissions.canComment() || !owner) return false;
+        const node = $getNodeByKey(nodeKey);
+        const blockId = node ? $getId(node) : null;
+        const element = editor.getElementByKey(nodeKey);
+        if (!node || !blockId || !element) return false;
+        // Choosing Comment again on a block keeps the draft already open on
+        // it. A draft being posted is no longer a draft.
+        const open = Object.values(marks).find(
+          (mark) =>
+            isBlockMark(mark) &&
+            mark.block.blockId === blockId &&
+            !mark.existsOnServer &&
+            mark.isDraft
+        );
+        if (open) {
+          editor.dispatchCommand(SELECT_BLOCK_COMMENT_COMMAND, open.id);
+          return true;
+        }
+        deleteNewComments();
+        const rootId = newMessageId();
+        const id = blockMarkId(blockId, rootId);
+        setMarks(id, {
+          id,
+          existsOnServer: false,
+          isDraft: true,
+          owner,
+          markNodes: { block: element },
+          block: { blockId, blockType: node.getType(), rootId },
+        });
+        Telemetry.info('comment.block_draft.created', {
+          'document.id': documentId,
+          'comment.block_type': node.getType(),
+        });
+        editor.dispatchCommand(SELECT_BLOCK_COMMENT_COMMAND, id);
+        return true;
+      },
+      COMMAND_PRIORITY_EDITOR
+    )
+  );
 
   plugins.use(
     commentPlugin({

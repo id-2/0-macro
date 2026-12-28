@@ -7,7 +7,7 @@ and `query-writing`. Operations: [RoxDB runbook](../../../docs/runbooks/roxdb.md
 
 ## Checks
 
-- `cargo test -p rox_db_client` (`SQLX_OFFLINE` unset; local RoxDB from
+- `just rust-test -p rox_db_client` (local RoxDB from
   `just setup_roxdb`).
 - `sqlx migrate add --source crates/rox_db/rox_db_client/migrations <name>`; after
   schema or query changes, `nix develop --command just prepare_db` and commit

@@ -1,6 +1,14 @@
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
-import { expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { SearchFurther } from './search-further';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 it('says the next pages held no match and reads on when pressed', () => {
   const onSearchFurther = vi.fn();

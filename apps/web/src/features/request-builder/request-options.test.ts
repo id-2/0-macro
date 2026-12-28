@@ -3,6 +3,11 @@ import { clearComposerStorage } from '@core/auth/clear-composer-storage';
 import { createRoot, createSignal } from 'solid-js';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  appendRequestCards,
+  beforeLibrary,
+  requestPack,
+} from './core/request-library';
+import {
   compileRequestOptions,
   EMPTY_REQUEST_OPTIONS,
   type RequestOptions,
@@ -101,6 +106,38 @@ function draftFor(initial?: string) {
 
 describe('createRequestOptionsDraft', () => {
   beforeEach(() => localStorage.clear());
+
+  it('keeps undo across reopening, but never overwrites a later manual edit', () => {
+    const key = requestOptionsKey('chat');
+    const first = draftFor(key);
+    const pack = requestPack('W013', 'Classify tickets');
+    if (!pack) throw new Error('No workflow');
+    const instructions = appendRequestCards(
+      'My text',
+      { prompt: pack.prompt[0] },
+      {}
+    );
+    first.draft.update({ instructions, libraryStart: 7 });
+    first.dispose();
+    const second = draftFor(key);
+    second.draft.update({ format: 'json' });
+    const restored = second.draft.options();
+    expect(beforeLibrary(restored.instructions, restored.libraryStart)).toBe(
+      'My text'
+    );
+    second.draft.update({ instructions: instructions + ' edited' });
+    expect(second.draft.options().libraryStart).toBeUndefined();
+    second.dispose();
+  });
+
+  it('can undo a second addition after the first one was edited by hand', () => {
+    const pack = requestPack('W013', 'Classify tickets');
+    if (!pack) throw new Error('No workflow');
+    const edited =
+      appendRequestCards('My text', { prompt: pack.prompt[0] }, {}) + ' edited';
+    const again = appendRequestCards(edited, { metric: pack.metric[0] }, {});
+    expect(beforeLibrary(again, edited.length)).toBe(edited);
+  });
 
   it('keeps each chat’s options under its own key', () => {
     const { draft, setKey, dispose } = draftFor(requestOptionsKey('chat-a'));

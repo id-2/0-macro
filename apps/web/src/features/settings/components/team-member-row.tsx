@@ -1,15 +1,13 @@
-import { formatLocale, t } from '@app/lib/i18n';
+import { t } from '@app/lib/i18n';
 import { AgentTag } from '@core/component/AgentTag';
 import { UserIcon } from '@core/component/UserIcon';
-import ChevronDownIcon from '@icon/system/regular/caret-down.svg';
-import { Button, cn } from '@ui';
-import { createSignal, createUniqueId, type JSX, Show } from 'solid-js';
+import { type JSX, Show } from 'solid-js';
 
 /**
  * Text that may be an email address, which a narrow row wraps before its
  * `@` rather than anywhere in the domain.
  */
-function AddressBreak(props: { text: string }) {
+export function AddressBreak(props: { text: string }) {
   const at = () => props.text.indexOf('@');
   return (
     <Show when={at() > 0} fallback={props.text}>
@@ -18,19 +16,6 @@ function AddressBreak(props: { text: string }) {
       {props.text.slice(at())}
     </Show>
   );
-}
-
-export type MemberPresence = { online: boolean; lastSeenAt?: string | null };
-
-function presenceText(presence: MemberPresence) {
-  if (presence.online) return t('teamMembers.online');
-  if (!presence.lastSeenAt) return t('teamMembers.neverSeen');
-  return t('teamMembers.lastSeen', {
-    when: new Intl.DateTimeFormat(formatLocale(), {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(new Date(presence.lastSeenAt)),
-  });
 }
 
 /**
@@ -46,93 +31,48 @@ export function TeamMemberRow(props: {
   email?: string;
   isCurrentUser: boolean;
   isAgent: boolean;
-  summary: string;
-  /** Left out while unknown. */
-  presence?: MemberPresence;
+  summary: JSX.Element;
   menu?: JSX.Element;
-  /** What the row opens to; built only once it is open. */
-  details?: () => JSX.Element;
 }) {
-  const [open, setOpen] = createSignal(false);
-  const detailsId = createUniqueId();
   return (
-    <div data-team-member={props.userId}>
-      <div class="flex items-center gap-3 px-4 py-4">
-        <div class="shrink-0">
-          <UserIcon id={props.userId} isDeleted={false} size="lg" />
-        </div>
-        <div class="min-w-0 flex-1">
-          <div class="flex min-w-0 items-center gap-1.5">
-            <div
-              data-member-name
-              class="truncate text-sm font-medium text-ink @max-[480px]:whitespace-normal @max-[480px]:break-words"
-            >
-              <AddressBreak text={props.name} />
-              {props.isCurrentUser && (
-                <span class="font-normal text-ink-muted">
-                  {' '}
-                  {t('teamMembers.you')}
-                </span>
-              )}
-            </div>
-            <Show when={props.isAgent}>
-              <AgentTag userId={props.userId} />
-            </Show>
-          </div>
-          <Show when={props.email}>
-            <div
-              data-member-email
-              class="truncate text-xs text-ink-muted @max-[480px]:whitespace-normal @max-[480px]:break-words"
-            >
-              <AddressBreak text={props.email ?? ''} />
-            </div>
-          </Show>
-          <div data-member-summary class="text-xs text-ink-muted">
-            {props.summary}
-          </div>
-          <Show when={props.presence}>
-            {(presence) => (
-              <div
-                data-member-presence
-                class="flex items-center gap-1.5 text-xs text-ink-muted"
-              >
-                <Show when={presence().online}>
-                  <span
-                    class="size-1.5 shrink-0 rounded-full bg-success"
-                    aria-hidden="true"
-                  />
-                </Show>
-                {presenceText(presence())}
-              </div>
-            )}
-          </Show>
-        </div>
-        <Show when={props.details}>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t('teamMembers.detailsFor', { name: props.name })}
-            aria-expanded={open()}
-            aria-controls={open() ? detailsId : undefined}
-            onClick={() => setOpen(!open())}
-          >
-            <ChevronDownIcon
-              class={cn(
-                'size-4 transition-transform motion-reduce:transition-none',
-                open() && 'rotate-180'
-              )}
-            />
-          </Button>
-        </Show>
-        {props.menu}
+    <div
+      data-team-member={props.userId}
+      class="flex items-center gap-3 px-4 py-4"
+    >
+      <div class="shrink-0">
+        <UserIcon id={props.userId} isDeleted={false} size="lg" />
       </div>
-      <Show when={open() && props.details}>
-        {(details) => (
-          <div id={detailsId} class="px-4 pb-4 pl-15 @max-[480px]:pl-4">
-            {details()()}
+      <div class="min-w-0 flex-1">
+        <div class="flex min-w-0 items-center gap-1.5">
+          <div
+            data-member-name
+            class="truncate text-sm font-medium text-ink @max-[480px]:whitespace-normal @max-[480px]:break-words"
+          >
+            <AddressBreak text={props.name} />
+            {props.isCurrentUser && (
+              <span class="font-normal text-ink-muted">
+                {' '}
+                {t('teamMembers.you')}
+              </span>
+            )}
           </div>
-        )}
-      </Show>
+          <Show when={props.isAgent}>
+            <AgentTag userId={props.userId} />
+          </Show>
+        </div>
+        <Show when={props.email}>
+          <div
+            data-member-email
+            class="truncate text-xs text-ink-muted @max-[480px]:whitespace-normal @max-[480px]:break-words"
+          >
+            <AddressBreak text={props.email ?? ''} />
+          </div>
+        </Show>
+        <div data-member-summary class="text-xs text-ink-muted">
+          {props.summary}
+        </div>
+      </div>
+      {props.menu}
     </div>
   );
 }

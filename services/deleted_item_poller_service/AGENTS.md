@@ -18,7 +18,7 @@ others); each publishes purge events through `RoxEventBroker`, then queues delet
 
 ## Checks
 
-- `cargo test -p deleted_item_poller`
+- `just rust-test -p deleted_item_poller`
 
 ## Gotchas
 

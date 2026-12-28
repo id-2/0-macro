@@ -32,8 +32,8 @@ pub mod auto_model;
 /// What a personal bot is told about itself and its owner before each turn.
 pub mod bot_context;
 pub mod engine;
-/// Whether a code-mode turn routes SDK entities and their guidance.
-pub mod entity_routing;
+/// Per-session experimental agent capabilities resolved once at session open.
+pub mod experiments;
 pub mod gemini_replay;
 pub mod mcp;
 pub mod model_access;
@@ -45,6 +45,7 @@ pub mod models;
 pub mod processing;
 pub mod replay;
 pub mod session;
+pub mod session_prompt;
 /// Which of the user's skills a turn loads on its own, and where they sit.
 pub mod skill_routing;
 /// Whether one of Macro's own tools may run in this turn.

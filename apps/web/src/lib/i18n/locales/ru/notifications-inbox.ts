@@ -144,7 +144,6 @@ export default {
   // Filters
   filter: 'Фильтр уведомлений',
   filters: 'Фильтры уведомлений',
-  resetFilters: 'Сбросить фильтры',
   selectAll: 'Выбрать все',
   selectNone: 'Ничего',
   only: 'Только',

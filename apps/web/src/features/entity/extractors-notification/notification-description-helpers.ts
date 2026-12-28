@@ -170,6 +170,9 @@ export function getActionVerb(type: NotificationType): string {
       .with('agent_sign_in_expiry', () => t('notificationText.needsSignIn'))
       .with('computer_setup', () => t('notificationText.finishedSetup'))
       .with('ping', () => t('notificationText.pinged'))
+      .with('account_manager_notice', () =>
+        t('notificationText.accountManagerClaimed')
+      )
       .exhaustive(() => t('notificationText.updated'))
   );
 }
@@ -264,6 +267,9 @@ export function countOfType(type: NotificationType, count: number): string {
     )
     .with('computer_setup', () => t('notificationText.countSetups', { count }))
     .with('ping', () => t('notificationText.countPings', { count }))
+    .with('account_manager_notice', () =>
+      t('notificationText.countAccountManagerNotices', { count })
+    )
     .exhaustive(() => t('notificationText.countNotifications', { count }));
 }
 

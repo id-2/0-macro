@@ -1,7 +1,7 @@
 import { formatLocale, type TranslationKey, t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import type { CrmCompanyEntity } from '@entity';
-import { Button, Dialog, Panel } from '@ui';
+import { Button, Dialog, Panel, TruncatedText } from '@ui';
 import { Skeleton } from '@ui/components/Skeleton';
 import { For, Show } from 'solid-js';
 import { useCrmContext } from '../context/crm-context';
@@ -189,9 +189,7 @@ export function CrmExport(props: {
                             )
                           }
                         />
-                        <span class="truncate" title={columnLabel(column)}>
-                          {columnLabel(column)}
-                        </span>
+                        <TruncatedText text={columnLabel(column)} />
                       </label>
                     )}
                   </For>
@@ -219,9 +217,7 @@ export function CrmExport(props: {
                                 )
                               }
                             />
-                            <span class="truncate" title={column.label}>
-                              {column.label}
-                            </span>
+                            <TruncatedText text={column.label} />
                           </label>
                         )}
                       </For>
@@ -288,11 +284,11 @@ export function CrmExport(props: {
                                 <tr>
                                   <For each={selectedColumns()}>
                                     {(column) => (
-                                      <td
-                                        class="max-w-40 truncate px-2 py-1.5"
-                                        title={String(record[column.id] ?? '')}
-                                      >
-                                        {String(record[column.id] ?? '')}
+                                      <td class="px-2 py-1.5">
+                                        <TruncatedText
+                                          class="block max-w-36"
+                                          text={String(record[column.id] ?? '')}
+                                        />
                                       </td>
                                     )}
                                   </For>
@@ -328,12 +324,10 @@ export function CrmExport(props: {
               </Show>
             </div>
             <div class="flex items-center gap-3 border-t border-edge-muted px-5 py-4">
-              <span
-                class="mr-auto min-w-0 truncate text-xs text-ink-muted"
-                title={filename()}
-              >
-                {filename()}
-              </span>
+              <TruncatedText
+                class="mr-auto min-w-0 text-xs text-ink-muted"
+                text={filename()}
+              />
               <Button variant="ghost" onClick={props.onClose}>
                 {t('crmExtra.cancel')}
               </Button>

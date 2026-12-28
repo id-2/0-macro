@@ -1,5 +1,10 @@
 import { t } from '@app/lib/i18n';
 import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
+import {
   cleanup,
   fireEvent,
   render,
@@ -8,8 +13,20 @@ import {
 } from '@solidjs/testing-library';
 import { Dropdown } from '@ui';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { ModelSelector, SessionModelSelector } from './ModelSelector';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const options = [
   { id: 'gpt-5', name: 'GPT-5', description: null, group: null },

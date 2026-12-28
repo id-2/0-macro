@@ -114,6 +114,13 @@ pub trait TeamAgentManagers: Send + Sync + 'static {
         &self,
         user: &RoxUserIdStr<'_>,
     ) -> impl Future<Output = Result<TeamAgentManager, Self::Err>> + Send;
+
+    /// Every teammate `manager` manages: the agents they created on a team
+    /// they are still on.
+    fn managed_by(
+        &self,
+        manager: &RoxUserIdStr<'_>,
+    ) -> impl Future<Output = Result<Vec<RoxUserIdStr<'static>>, Self::Err>> + Send;
 }
 
 /// Team membership through the teams domain.

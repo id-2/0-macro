@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { Show } from 'solid-js';
 import { InputFlag } from '../Input';
 import type { MessageData } from '../Message';
@@ -18,8 +19,8 @@ export function UnifiedEditInput(props: {
       {(message) => (
         <div data-keep-keyboard class="w-full min-w-0 flex flex-col gap-1">
           <InputFlag
-            label="Editing message"
-            dismissLabel="Cancel edit"
+            label={t('channelView.editingMessage')}
+            dismissLabel={t('channelView.cancelEdit')}
             onActivate={() => props.onNavigateToMessage(message)}
             onDismiss={() => props.messageEditor.cancel(message.id)}
           />

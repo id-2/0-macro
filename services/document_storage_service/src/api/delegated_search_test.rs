@@ -268,6 +268,9 @@ fn state(
         ),
         calendar_search_enabled: false,
         calendar_event_labels: std::sync::Arc::new(NoLabels),
+        thread_summaries: std::sync::Arc::new(
+            email_thread_summary_outbound::PgThreadSummaries::new(pool.clone()),
+        ),
         term_matching_rollout: std::sync::Arc::new(
             search_service_outbound::term_matching::LocalTermMatching,
         ),
@@ -278,6 +281,7 @@ fn state(
             crm: UnusedCrmSearch,
             db: readonly_pool::ReadOnlyPool(pool.clone()),
             opensearch_client: index,
+            window_indexes: Default::default(),
             agent_session_search_metadata: std::sync::Arc::new(NoSessions),
             people_names: std::sync::Arc::new(NoPeople),
             calendar_event_labels: std::sync::Arc::new(NoLabels),

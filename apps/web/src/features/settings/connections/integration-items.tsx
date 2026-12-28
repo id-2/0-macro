@@ -4,7 +4,6 @@ import { toast } from '@core/component/Toast/Toast';
 import { ConnectorIcon } from '@core/connectors/ConnectorIcon';
 import { createConnectAction } from '@core/connectors/connect-action';
 import { ENABLE_EMAIL } from '@core/constant/featureFlags';
-import { BetaBadge } from '@core/email-link/BetaBadge';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { openExternalUrl } from '@core/util/url';
 import ClaudeIcon from '@icon/claude-color.svg';
@@ -46,13 +45,17 @@ import {
   type EmailConnectionState,
   emailConnectionState,
 } from './email-connection-state';
+import { useFeaturedOffer } from './featured-offer';
 import { ImportAction } from './import-action';
-import type {
-  IntegrationItem,
-  IntegrationRowHandle,
-  IntegrationStatus,
+import {
+  type IntegrationItem,
+  type IntegrationKind,
+  type IntegrationRowHandle,
+  type IntegrationStatus,
+  surfaceKinds,
 } from './integrations-list';
 import {
+  type Capability,
   type CapabilityStatus,
   type ConnectionsModel,
   CURATED_AI,
@@ -60,6 +63,7 @@ import {
   capabilityFor,
 } from './model';
 import { providerIcon } from './provider-meta';
+import { RowNotices } from './row-notices';
 import { useConnectionsView } from './view-state';
 
 export type IntegrationItemHosts = {
@@ -178,8 +182,8 @@ function emailItem(options: {
   return {
     id: details.id,
     name: details.name,
-    badge: provider === 'GMAIL' ? undefined : <BetaBadge />,
-    kind: 'native',
+    // Macro syncs mail itself.
+    source: 'macro',
     icon: details.icon,
     get accounts() {
       return (
@@ -328,6 +332,10 @@ export function useGithubItem(
   const remove = useRemoveConnectorMutation();
   const capability = () => capabilityFor(model(), 'github');
   const status = () => agentToolStatus(model, 'github', known);
+  const offer = useFeaturedOffer('github');
+  // Before connecting, the catalog decides whether GitHub can be connected.
+  const notHeld = () => status() === 'available';
+  const connectable = () => !notHeld() || offer().connectable;
   const { connect, busy } = createConnectAction({
     key: () => GITHUB_CONNECTOR_KEY,
     name: () => 'GitHub',
@@ -357,16 +365,27 @@ export function useGithubItem(
       <>
         <Switch
           fallback={
-            <Show when={status() === 'available'}>
-              <ConnectAction
-                label={t('settingsIntegrations.connect')}
-                ariaLabel={t('settingsIntegrations.connectNamed', {
-                  name: 'GitHub',
-                })}
-                onClick={row.openDetails}
-                loading={busy()}
-              />
-            </Show>
+            <ConnectionRowActions
+              primary={
+                <Show when={status() === 'available' && connectable()}>
+                  <ConnectAction
+                    label={t('settingsIntegrations.connect')}
+                    ariaLabel={t('settingsIntegrations.connectNamed', {
+                      name: 'GitHub',
+                    })}
+                    onClick={row.openDetails}
+                    loading={busy()}
+                  />
+                </Show>
+              }
+              items={[
+                {
+                  label: t('common.settings'),
+                  icon: 'settings',
+                  onSelect: () => view.openProvider('github'),
+                },
+              ]}
+            />
           }
         >
           <Match
@@ -376,6 +395,16 @@ export function useGithubItem(
             }
           >
             <ConnectionRowActions
+              primary={
+                <ConnectAction
+                  label={t('settingsIntegrations.manage')}
+                  variant="neutral"
+                  ariaLabel={t('settingsIntegrations.manageNamed', {
+                    name: 'GitHub',
+                  })}
+                  onClick={() => view.openProvider('github')}
+                />
+              }
               items={[
                 ...(link.linked()
                   ? [
@@ -386,11 +415,6 @@ export function useGithubItem(
                       },
                     ]
                   : []),
-                {
-                  label: t('settingsIntegrations.agentTools'),
-                  icon: 'settings',
-                  onSelect: () => view.openProvider('github'),
-                },
                 {
                   label: t('settingsIntegrations.disconnectConfirm'),
                   icon: 'disconnect',
@@ -403,7 +427,7 @@ export function useGithubItem(
           </Match>
           <Match when={capability()?.status === 'action-required'}>
             {/* Disconnect stays here: reconnecting as a different GitHub
-                account is refused until the dead link is removed. */}
+              account is refused until the dead link is removed. */}
             <ConnectionRowActions
               primary={
                 <ConnectAction
@@ -416,6 +440,11 @@ export function useGithubItem(
                 />
               }
               items={[
+                {
+                  label: t('common.settings'),
+                  icon: 'settings',
+                  onSelect: () => view.openProvider('github'),
+                },
                 {
                   label: t('settingsIntegrations.disconnectConfirm'),
                   icon: 'disconnect',
@@ -438,6 +467,11 @@ export function useGithubItem(
   return {
     id: 'github',
     name: 'GitHub',
+    // The held connection's source, else the catalog's; the account link
+    // is Macro's own where the catalog has no word on it.
+    get source() {
+      return capability()?.source ?? offer().source ?? 'macro';
+    },
     kind: 'native',
     icon: () => providerIcon('github'),
     get accounts() {
@@ -457,16 +491,26 @@ export function useGithubItem(
       return connectionFacts({ kind: 'github', username: link.username() });
     },
     get onConnect() {
-      return status() === 'available' ? startConnect : undefined;
+      return notHeld() && connectable() ? startConnect : undefined;
     },
     get status() {
       return status();
     },
     get statusLabel() {
+      if (notHeld()) return offer().statusLabel;
       return capability()?.status === 'action-required'
         ? t('settingsIntegrations.statusReconnectRequired')
         : undefined;
     },
+    get muted() {
+      return !connectable();
+    },
+    notices: (
+      <RowNotices
+        notices={notHeld() ? offer().notices : (capability()?.notices ?? [])}
+        app="GitHub"
+      />
+    ),
     Actions,
   };
 }
@@ -536,6 +580,27 @@ function agentProviderCategories(
   return [subject, t('settingsIntegrations.categoryAgentTools')];
 }
 
+/**
+ * A featured app's row name and badges. A held connection is that
+ * provider's own: its name (a provider such as "Notion API" is not the
+ * "Notion" Macro features) and what it offers. Otherwise Macro's featured
+ * row.
+ */
+export function agentProviderDisplay(
+  provider: Exclude<CuratedAiProvider, 'github'>,
+  held: Capability | undefined
+): { name: string; kind: IntegrationKind[] } {
+  const featured: { name: string; kind: IntegrationKind[] } = {
+    name: CURATED_AI[provider].title,
+    kind: ['mcp'],
+  };
+  if (!held) return featured;
+  return {
+    name: held.account || featured.name,
+    kind: surfaceKinds(held.surfaces),
+  };
+}
+
 /** Slack, Linear and Notion: agent tools with Macro's importer beside them. */
 export function useAgentProviderItem(
   model: Accessor<ConnectionsModel>,
@@ -543,8 +608,14 @@ export function useAgentProviderItem(
   known: Accessor<boolean>
 ): IntegrationItem {
   const view = useConnectionsView();
-  const name = CURATED_AI[provider].title;
+  const display = () =>
+    agentProviderDisplay(provider, capabilityFor(model(), provider));
+  const name = () => display().name;
   const status = () => agentToolStatus(model, provider, known);
+  const offer = useFeaturedOffer(provider);
+  // Before connecting, the catalog decides whether the app can be connected.
+  const notHeld = () => status() === 'available';
+  const connectable = () => !notHeld() || offer().connectable;
   // Before connecting, Import connects first; after, the connection must
   // provide what the import reads.
   const importOffered = () =>
@@ -553,12 +624,12 @@ export function useAgentProviderItem(
 
   function Actions() {
     return (
-      <Show when={known()}>
+      <Show when={known() && connectable()}>
         <Show
           when={provider === 'slack'}
           fallback={
             <Show when={importOffered()}>
-              <ImportAction appSlug={provider} name={name} />
+              <ImportAction appSlug={provider} name={name()} />
             </Show>
           }
         >
@@ -573,8 +644,8 @@ export function useAgentProviderItem(
           variant={status() === 'available' ? 'connect' : 'neutral'}
           ariaLabel={
             status() === 'available'
-              ? t('settingsIntegrations.connectNamed', { name })
-              : t('settingsIntegrations.manageNamed', { name })
+              ? t('settingsIntegrations.connectNamed', { name: name() })
+              : t('settingsIntegrations.manageNamed', { name: name() })
           }
           onClick={() => view.openProvider(provider)}
         />
@@ -584,8 +655,12 @@ export function useAgentProviderItem(
 
   return {
     id: provider,
-    name,
-    kind: 'mcp',
+    get name() {
+      return name();
+    },
+    get kind() {
+      return display().kind;
+    },
     icon: () => providerIcon(provider),
     get description() {
       return CURATED_AI[provider].outcome;
@@ -594,10 +669,31 @@ export function useAgentProviderItem(
       return agentProviderCategories(provider);
     },
     get facts() {
-      return connectionFacts({ kind: 'app', name });
+      return connectionFacts({ kind: 'app', name: name() });
     },
     get status() {
       return status();
+    },
+    get statusLabel() {
+      return notHeld() ? offer().statusLabel : undefined;
+    },
+    get muted() {
+      return !connectable();
+    },
+    notices: (
+      <RowNotices
+        notices={
+          notHeld()
+            ? offer().notices
+            : (capabilityFor(model(), provider)?.notices ?? [])
+        }
+        app={name()}
+      />
+    ),
+    // The held connection's source; before connecting, the catalog's word
+    // on who connecting it would go through.
+    get source() {
+      return capabilityFor(model(), provider)?.source ?? offer().source;
     },
     Actions,
   };
@@ -605,6 +701,10 @@ export function useAgentProviderItem(
 
 export function useGranolaItem(): IntegrationItem {
   const granola = createGranolaConnection();
+  const offer = useFeaturedOffer(GRANOLA_APP_SLUG);
+  // Before connecting, the catalog decides whether Granola can be connected.
+  const notHeld = () => granola.status() === 'available';
+  const connectable = () => !notHeld() || offer().connectable;
   const startConnect = () =>
     fireAndForget(granola.connect(), 'granola-settings');
 
@@ -651,7 +751,7 @@ export function useGranolaItem(): IntegrationItem {
               loading={granola.connecting()}
             />
           </Match>
-          <Match when={granola.status() === 'available'}>
+          <Match when={notHeld() && connectable()}>
             <ConnectAction
               label={t('settingsIntegrations.connect')}
               ariaLabel={t('settingsIntegrations.connectNamed', {
@@ -684,6 +784,9 @@ export function useGranolaItem(): IntegrationItem {
     get description() {
       return t('settingsIntegrations.granolaDescription');
     },
+    get source() {
+      return granola.source() ?? offer().source;
+    },
     get categories() {
       return [t('settingsIntegrations.categoryMeetings')];
     },
@@ -691,7 +794,7 @@ export function useGranolaItem(): IntegrationItem {
       return connectionFacts({ kind: 'granola' });
     },
     get onConnect() {
-      return granola.status() === 'available' ? startConnect : undefined;
+      return notHeld() && connectable() ? startConnect : undefined;
     },
     get status(): IntegrationStatus {
       return match(granola.status())
@@ -702,8 +805,15 @@ export function useGranolaItem(): IntegrationItem {
         .with(undefined, () => 'unknown' as const)
         .exhaustive();
     },
+    get muted() {
+      return !connectable();
+    },
+    notices: (
+      <RowNotices notices={notHeld() ? offer().notices : []} app="Granola" />
+    ),
     get statusLabel() {
       return match(granola.status())
+        .with('available', () => offer().statusLabel)
         .with('disabled', () => t('settingsIntegrations.statusPaused'))
         .with('needs-reauth', () =>
           t('settingsIntegrations.statusReconnectRequired')
@@ -727,6 +837,8 @@ export function aiAppItems(hosts: IntegrationItemHosts): IntegrationItem[] {
       get name() {
         return t('settingsIntegrations.macroMcpName');
       },
+      // Macro's own MCP server.
+      source: 'macro',
       target: 'Claude Code, Codex, and ChatGPT',
       kind: 'mcp',
       icon: () => <ClaudeIcon />,
@@ -757,6 +869,8 @@ export function aiAppItems(hosts: IntegrationItemHosts): IntegrationItem[] {
       get name() {
         return t('settingsIntegrations.localAgentsName');
       },
+      // Paired with Macro itself.
+      source: 'macro',
       target: 'Coding agents on your computer',
       kind: 'native',
       icon: () => <DesktopIcon />,

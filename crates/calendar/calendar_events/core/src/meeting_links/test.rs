@@ -34,6 +34,7 @@ fn sample_event() -> CalendarEvent {
         organizer_name: None,
         creator_email: None,
         creator_name: None,
+        color_id: None,
         conference_url: None,
         conference_provider: None,
         sequence: 0,
@@ -341,7 +342,9 @@ async fn the_meeting_is_minted_as_the_requester_and_written_into_the_draft() {
     assert_eq!(written.location.as_deref(), Some(URL));
     assert_eq!(
         written.description.as_deref(),
-        Some(format!("<p>Agenda</p>\n<p>Join Rox call: <a href=\"{URL}\">{URL}</a></p>").as_str())
+        Some(
+            format!("<p>Agenda</p>\n<p>Join Rox call: <a href=\"{URL}\">{URL}</a></p>").as_str()
+        )
     );
     assert_eq!(written.conference, None);
     assert!(links.cancelled.lock().unwrap().is_empty());
@@ -541,7 +544,9 @@ async fn switching_replaces_the_conference_with_a_call_in_one_write() {
     assert_eq!(patch.location.as_deref(), Some("Room 4"));
     assert_eq!(
         patch.description.as_deref(),
-        Some(format!("<p>Agenda</p>\n<p>Join Rox call: <a href=\"{URL}\">{URL}</a></p>").as_str())
+        Some(
+            format!("<p>Agenda</p>\n<p>Join Rox call: <a href=\"{URL}\">{URL}</a></p>").as_str()
+        )
     );
     assert!(links.cancelled.lock().unwrap().is_empty());
 }

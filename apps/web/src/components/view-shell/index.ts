@@ -12,6 +12,7 @@ export {
 } from './collapsed-sections';
 export {
   type ListControlOption,
+  ListFilterClearItem,
   ListFilterDropdown,
   type ListFilterDropdownProps,
   type ListFilterGroup,
@@ -24,6 +25,15 @@ export {
   ViewLayoutDropdown,
   type ViewLayoutDropdownProps,
 } from './ListDropdowns';
+export {
+  type ListViewColumnItem,
+  type ListViewColumns,
+  ListViewMenu,
+  type ListViewMenuProps,
+  type ListViewSelection,
+  type ListViewSwitch,
+  SelectionRow,
+} from './ListViewMenu';
 export { MobileFilterDrawer } from './MobileFilterDrawer';
 export { useContentScale } from './primitives/content-scale';
 export { SearchBar, type SearchBarProps } from './SearchBar';

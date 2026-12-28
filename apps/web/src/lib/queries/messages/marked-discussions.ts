@@ -9,12 +9,13 @@ import {
 import { applyThreadState } from './sync';
 import { invalidateMessageTimeline } from './timeline';
 
-/** A discussion on marked text, as the server knows it. */
-export type MarkedDiscussion = {
-  rootId: string;
-  markId: string;
-  markedText?: string | null;
-};
+/** What a discussion is on: marked text, or a whole block. */
+export type DiscussionPlace =
+  | { markId: string; markedText?: string | null }
+  | { blockId: string };
+
+/** A discussion on a document's text or block, as the server knows it. */
+export type PlacedDiscussion = { rootId: string; place: DiscussionPlace };
 
 const documentParent = (id: string): MessageParent => ({
   type: 'document',
@@ -22,16 +23,15 @@ const documentParent = (id: string): MessageParent => ({
 });
 
 /**
- * The live discussions on these marks. Read from the server: the open
- * document may still be loading its comments.
+ * The live discussions on these marks and blocks. Read from the server: the
+ * open document may still be loading its comments.
  */
-export async function fetchDiscussionsOnMarks(
+export async function fetchDiscussionsOn(
   documentId: string,
-  markIds: ReadonlySet<string>,
+  on: { markIds: ReadonlySet<string>; blockIds: ReadonlySet<string> },
   span: TraceContext
-): Promise<MarkedDiscussion[]> {
-  const found: MarkedDiscussion[] = [];
-  if (markIds.size === 0) return found;
+): Promise<PlacedDiscussion[]> {
+  const found: PlacedDiscussion[] = [];
   let cursor: MessageCursor | null | undefined;
   do {
     const selection = {
@@ -43,13 +43,14 @@ export async function fetchDiscussionsOnMarks(
       entityMessagesClient.list(documentParent(documentId), selection)
     );
     for (const { state } of page.items) {
-      if (state.anchor?.type !== 'markdown' || state.deleted_at) continue;
-      if (!markIds.has(state.anchor.mark_id)) continue;
-      found.push({
-        rootId: state.root_id,
-        markId: state.anchor.mark_id,
-        markedText: state.anchor.marked_text,
-      });
+      const { anchor, root_id: rootId } = state;
+      if (!anchor || state.deleted_at) continue;
+      if (anchor.type === 'markdown' && on.markIds.has(anchor.mark_id)) {
+        const { mark_id: markId, marked_text: markedText } = anchor;
+        found.push({ rootId, place: { markId, markedText } });
+      }
+      if (anchor.type === 'markdown_block' && on.blockIds.has(anchor.block_id))
+        found.push({ rootId, place: { blockId: anchor.block_id } });
     }
     cursor = page.next_cursor;
   } while (cursor);
@@ -57,26 +58,27 @@ export async function fetchDiscussionsOnMarks(
 }
 
 async function placeDiscussion(
-  { rootId, markId, markedText }: MarkedDiscussion,
+  { rootId, place }: PlacedDiscussion,
   documentId: string,
   toDocumentId: string,
   span: TraceContext
 ): Promise<void> {
   const from = documentParent(documentId);
-  const place = () =>
+  const move = () =>
     span.run(() =>
       entityMessagesClient.moveThread(from, rootId, {
         document_id: toDocumentId,
-        mark_id: markId,
-        marked_text: markedText,
+        ...('blockId' in place
+          ? { block_id: place.blockId }
+          : { mark_id: place.markId, marked_text: place.markedText }),
       })
     );
   // Repeating a move is safe, and its answer may have been lost.
   let state: ThreadState;
   try {
-    state = await place();
+    state = await move();
   } catch {
-    state = await place();
+    state = await move();
   }
   applyThreadState(
     from,
@@ -91,7 +93,7 @@ async function placeDiscussion(
  * document no longer has it: it was deleted, or moved away with its text.
  */
 export async function returnDiscussionToMark(
-  discussion: MarkedDiscussion,
+  discussion: PlacedDiscussion,
   documentId: string,
   span: TraceContext
 ): Promise<'placed' | 'gone' | 'failed'> {
@@ -104,12 +106,12 @@ export async function returnDiscussionToMark(
 }
 
 /**
- * Put discussions on their marks in another document, or back on them in the
+ * Put discussions on their place in another document, or back on it in the
  * same one: taking marked text out of a document detaches its discussion.
  * False when any of them could not be placed; those stay where they were.
  */
 export async function placeDiscussions(
-  discussions: MarkedDiscussion[],
+  discussions: PlacedDiscussion[],
   documentId: string,
   toDocumentId: string,
   span: TraceContext

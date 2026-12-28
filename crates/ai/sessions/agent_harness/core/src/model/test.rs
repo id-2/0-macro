@@ -277,14 +277,19 @@ fn a_silent_turn_is_told_by_how_it_stopped() {
 }
 
 #[test]
-fn a_resident_answers_anyone_while_its_owner_keeps_access() {
+fn a_resident_answers_only_people_who_may_use_its_runtime_while_its_owner_keeps_access() {
     let resident = |agent_owner_may_use, actor_may_use| RuntimeAccessFacts {
         runtime_name: "box".to_owned(),
         resident: true,
         agent_owner_may_use,
         actor_may_use,
     };
-    assert!(resident(true, Some(false)).may_run());
+    assert!(resident(true, Some(true)).may_run());
+    assert!(
+        !resident(true, Some(false)).may_run(),
+        "a person without access to the machine is refused"
+    );
+    // A turn nobody prompted runs on its owner's access.
     assert!(resident(true, None).may_run());
     assert!(!resident(false, Some(true)).may_run());
     assert!(!resident(false, None).may_run());
@@ -422,6 +427,39 @@ fn a_session_slug_resolves_its_runtime_and_a_blank_one_is_an_error() {
     );
 }
 
+/// Session sharing decides "runs on a machine" without this crate; it must
+/// agree with the harness on every bot and slug.
+#[test]
+fn session_sharing_agrees_on_which_sessions_run_on_a_machine() {
+    let persona = BotId::new_from_uuid(Uuid::from_u128(0xa6e17));
+    let bots = [
+        persona,
+        bot_id::ROX_CODER_BOT_ID,
+        CURSOR_BOT_ID,
+        CODEX_BOT_ID,
+        bot_id::ROX_NEW_BOT_ID,
+    ];
+    let slugs = [
+        "cursor",
+        "codex-cloud",
+        "in-memory",
+        "macro-inmem",
+        "roxd",
+        "opencode",
+        "",
+    ];
+    for bot in bots {
+        for slug in slugs {
+            let harness = AgentKind::for_session(bot, slug).unwrap_or(AgentKind::External);
+            assert_eq!(
+                agent_session_core::sharing::runs_on_machine(bot, slug),
+                harness == AgentKind::External,
+                "{bot} {slug:?}"
+            );
+        }
+    }
+}
+
 /// A sandbox holds the session token and no provider key: opencode's one
 /// provider is pointed at the egress's Anthropic gateway with the token as
 /// its API key, whatever image the sandbox was built from.
@@ -451,9 +489,9 @@ fn the_sandbox_reaches_anthropic_only_through_the_egress_gateway() {
         env.keys().map(String::as_str).collect::<Vec<_>>(),
         [
             ANTHROPIC_API_KEY_VARIABLE,
+            OPENCODE_CONFIG_VARIABLE,
             EGRESS_URL_VARIABLE,
             SESSION_TOKEN_VARIABLE,
-            OPENCODE_CONFIG_VARIABLE,
         ]
     );
 }

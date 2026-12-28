@@ -19,6 +19,7 @@ uuid = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]
-connectors_outbound = { workspace = true, features = ["rox_env_var", "providers", "test-fakes"], default-features = true }
+integration_catalog = { workspace = true, features = ["test-fakes"] }
+integrations_core = { workspace = true }
 tokio = { workspace = true }
 rox_db_migrator = { workspace = true }
