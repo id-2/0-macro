@@ -169,7 +169,9 @@ def audit(root, ledger, target_config):
         key = token(row["id"])
         job = _read(root / f"job-{key}.json")
         validate_job(job, ledger.policy, key)
-        require(fingerprint(job) == row["request"]
+        require(fingerprint(job) == row["request"] and job["order"] == row["order_id"]
+                and job["session_id"] == row["session"]
+                and all(job[k] == row[k] for k in ("owner", "sha", "revision", "release_id", "deadline"))
                 and fingerprint([VERIFIER, target_config, job["scenarios"]]) == row["suite"], "Wrong order")
         receipt, proof = ledger.evidence(row)
         total += 1
@@ -182,7 +184,7 @@ def audit(root, ledger, target_config):
             ledger.check_price(row, data["cost"])
             priced += 1
         else:
-            require(row["price"] is None, "Unbound price")
+            require(ledger.recorded_price(row) is None, "Unbound price")
     last_event = db.execute("SELECT coalesce(max(sequence),0) FROM events").fetchone()[0]
     return {"tenant": ledger.policy["tenant"], "attempts": total, "pending": pending,
             "metered": priced, "proofs": proofs, "last_event": last_event}

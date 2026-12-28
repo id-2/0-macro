@@ -3019,6 +3019,43 @@ if os.access(sys.argv[-1], os.W_OK) or os.access(os.path.dirname(sys.argv[-1]), 
                         self.control / "cost-first.json", self.qa.__file__], check=True,
                        user=worker.pw_uid, group=worker.pw_gid, extra_groups=[], cwd="/")
 
+    def test_recovery_rejects_shifted_order_and_replayed_meter_amount(self):
+        import sqlite3
+        from contextlib import closing
+
+        with patch.object(self.qa.qa_probe, "_get", side_effect=self.get):
+            first = self.invoke("run", "first")["attempts"][0]
+        self.save("cost-first", {"receipt_digest": first["digest"], "cost": self.cost})
+        priced = self.invoke("price", "first")
+        with closing(sqlite3.connect(self.control / "outcomes.sqlite3")) as db:
+            with db:
+                db.execute("UPDATE attempts SET order_id='other'")
+            self.invoke("audit", code=2)
+            self.invoke("report", "first", code=2)
+            with db:
+                cost = {**priced["attempts"][0]["cost"], "known_micros": 1, "total_micros": 1}
+                db.execute("UPDATE attempts SET order_id='order',price=?", (json.dumps(cost),))
+            self.invoke("report", "first", code=2)
+            self.invoke("price", "first", code=2)
+            self.invoke("audit", code=2)
+
+    def test_corrupted_reservation_cannot_be_reclaimed(self):
+        from contextlib import closing
+
+        config = json.loads((self.control / "release.json").read_text())
+        suite = self.qa.fingerprint([self.qa.VERIFIER, config, self.job["scenarios"]])
+        with closing(self.qa.Ledger(self.control / "outcomes.sqlite3", self.policy)) as ledger:
+            self.assertTrue(ledger.claim(self.job, suite))
+            with ledger.db:
+                ledger.db.execute("UPDATE attempts SET status='deferred', started=NULL")
+            self.invoke("audit", code=2)
+            with patch.object(release, "verify") as verify:
+                self.invoke("run", "first", code=2)
+                verify.assert_not_called()
+            with ledger.db:
+                ledger.db.execute("DROP INDEX billed_session")
+            self.invoke("status", code=2)
+
     def test_missing_or_damaged_ledger_never_restarts_intake(self):
         db = self.control / "outcomes.sqlite3"
         self.invoke("status")

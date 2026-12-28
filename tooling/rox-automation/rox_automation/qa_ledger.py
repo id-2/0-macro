@@ -41,6 +41,8 @@ class Ledger:
                 self._create()
             tables = {row[0] for row in self.db.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
             require({"identity", "attempts", "usage", "incidents", "events"} <= tables, "Incomplete ledger")
+            require(any(index["name"] == "billed_session" and index["unique"] and index["partial"]
+                        for index in self.db.execute("PRAGMA index_list(attempts)")), "Missing session constraint")
             row = self.db.execute("SELECT tenant,evaluator_uid,worker_uid FROM identity WHERE singleton=1").fetchone()
             require(row and dict(row) == {k: policy[k] for k in row.keys()}, "Ledger identity mismatch")
         except (sqlite3.Error, ValueError):
@@ -124,6 +126,7 @@ class Ledger:
             row = self.db.execute("SELECT * FROM attempts WHERE id=?", (key,)).fetchone()
             if row:
                 require(row["request"] == digest and row["suite"] == suite, "Attempt conflict")
+                self.evidence(row)
                 if row["status"] != "deferred":
                     return False
             else:
@@ -205,14 +208,21 @@ class Ledger:
 
     def evidence(self, row):
         if row["status"] != "done":
-            require(row["receipt"] is None and row["proof"] is None, "Unfinished assessment")
+            history = [event[0] for event in self.db.execute(
+                "SELECT kind FROM events WHERE attempt=? ORDER BY sequence", (row["id"],))]
+            started = row["status"] == "running"
+            require((row["started"] is not None) == started
+                    and history == (["queued", "started"] if started else ["queued"])
+                    and row["receipt"] is None and row["proof"] is None, "Inconsistent reservation")
             return None, None
         receipt = json.loads(row["receipt"] or "null")
         proof = json.loads(row["proof"] or "null")
         event = self.db.execute("SELECT details FROM events WHERE attempt=? AND kind='evaluated'",
                                 (row["id"],)).fetchone()
+        fields = ("revision", "owner", "sha", "release_id", "suite", "trace", "request", "started", "deadline")
         require(isinstance(receipt, dict) and event and receipt.get("attempt") == row["id"]
-                and receipt.get("trace") == row["trace"]
+                and receipt.get("order") == row["order_id"] and receipt.get("tenant") == self.policy["tenant"]
+                and all(receipt.get(k) == row[k] for k in fields)
                 and json.loads(event["details"])["digest"] == fingerprint(receipt), "Invalid receipt")
         self._validate_proof(receipt, proof)
         return receipt, proof
@@ -222,11 +232,23 @@ class Ledger:
         require(proof is not None, "No static verification for this attempt")
         return proof
 
+    def recorded_price(self, row):
+        event = self.db.execute(
+            "SELECT details FROM events WHERE attempt=? AND kind='priced' ORDER BY sequence DESC LIMIT 1",
+            (row["id"],)).fetchone()
+        if not event:
+            require(row["price"] is None and row["price_hash"] is None, "Missing pricing event")
+            return None
+        details = json.loads(event["details"])
+        require(row["status"] == "done" and details["digest"] == row["price_hash"]
+                and encoded(details["assessment"]) == row["price"], "Inconsistent pricing event")
+        return details["assessment"]
+
     def check_price(self, row, cost):
         assessment = assess_cost(cost, row["session"])
         calls = {fingerprint(cid) for cid in assessment.pop("call_ids")}
         recorded = {r[0] for r in self.db.execute("SELECT call_hash FROM usage WHERE attempt=?", (row["id"],))}
-        require(assessment == json.loads(row["price"] or "null") and calls == recorded, "Invalid price")
+        require(assessment == self.recorded_price(row) and calls == recorded, "Invalid price")
 
     def price(self, attempt, receipt_digest, cost):
         """A separately metered export is sealed against this exact assessment."""
@@ -236,9 +258,10 @@ class Ledger:
             require(receipt is not None and fingerprint(receipt) == receipt_digest,
                     "Cost does not match receipt")
             digest = fingerprint(cost)
+            current = self.recorded_price(row)
             if row["price_hash"] == digest:
+                self.check_price(row, cost)
                 return
-            current = json.loads(row["price"]) if row["price"] else None
             require(not current or not current["complete"], "Final cost already recorded")
             assessment = assess_cost(cost, row["session"])
             calls = {fingerprint(cid) for cid in assessment.pop("call_ids")}
@@ -280,7 +303,7 @@ class Ledger:
             known = 0
             complete = True
             for row in rows:
-                price = json.loads(row["price"]) if row["price"] else None
+                price = self.recorded_price(row)
                 receipt, _ = self.evidence(row)
                 known += price["known_micros"] if price else 0
                 complete = complete and bool(price and price["complete"])
