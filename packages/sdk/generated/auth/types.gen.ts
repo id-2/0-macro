@@ -584,6 +584,11 @@ export type ComputerUsage = {
 };
 
 /**
+ * A model account of a person's own that Rox can use.
+ */
+export type ConnectedModel = 'claude' | 'codex' | 'cursor';
+
+/**
  * The currency of every amount.
  */
 export type CostCurrency = 'usd';
@@ -1900,6 +1905,60 @@ export type LinkShare = 'PUBLIC' | 'TEAM';
 
 export type LookupRequest = {
     email: string;
+};
+
+/**
+ * The disk space of a person's own files.
+ */
+export type MemberDisk = {
+    /**
+     * Whether `usedBytes` covers every file. When not, they use at least that.
+     */
+    complete: boolean;
+    /**
+     * Bytes set aside for them.
+     */
+    quotaBytes: number;
+    /**
+     * Bytes counted so far.
+     */
+    usedBytes: number;
+};
+
+/**
+ * What one person has used. AI figures cover the report's period; the rest is
+ * as of now.
+ */
+export type MemberUsage = {
+    /**
+     * Agent sessions that called a model.
+     */
+    agentSessions: number;
+    /**
+     * Tokens read from or written to a model's cache.
+     */
+    cachedTokens: number;
+    /**
+     * Model accounts of their own that are connected now.
+     */
+    connectedModels: Array<ConnectedModel>;
+    disk?: null | MemberDisk;
+    /**
+     * Tokens sent to models, without those read from or written to a cache.
+     */
+    inputTokens: number;
+    /**
+     * Tokens models answered with.
+     */
+    outputTokens: number;
+    /**
+     * Routine runs that called a model.
+     */
+    routineRuns: number;
+    /**
+     * The person.
+     */
+    userId: string;
 };
 
 /**
@@ -3625,6 +3684,28 @@ export type TeamPlan = 'idea' | 'pre_seed' | 'seed' | 'series_a' | 'growth';
  * Ordered from least to most access top -> bottom
  */
 export type TeamRole = 'member' | 'admin' | 'owner';
+
+/**
+ * A team's usage, as far as the caller may see it.
+ */
+export type TeamUsage = {
+    /**
+     * People and what they used, without agents and closed accounts.
+     */
+    members: Array<MemberUsage>;
+    /**
+     * Start of the period AI usage is counted from.
+     */
+    since: string;
+    /**
+     * When this was read, and the period's end.
+     */
+    until: string;
+    /**
+     * Whether `members` is the whole team. Otherwise it is the caller alone.
+     */
+    wholeTeam: boolean;
+};
 
 /**
  * A team with its members
@@ -6770,6 +6851,27 @@ export type SetTeamRuntimePresetsResponses = {
 };
 
 export type SetTeamRuntimePresetsResponse = SetTeamRuntimePresetsResponses[keyof SetTeamRuntimePresetsResponses];
+
+export type GetTeamUsageData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/team/usage';
+};
+
+export type GetTeamUsageErrors = {
+    401: ErrorResponse;
+    403: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type GetTeamUsageError = GetTeamUsageErrors[keyof GetTeamUsageErrors];
+
+export type GetTeamUsageResponses = {
+    200: TeamUsage;
+};
+
+export type GetTeamUsageResponse = GetTeamUsageResponses[keyof GetTeamUsageResponses];
 
 export type GetUserTeamsData = {
     body?: never;

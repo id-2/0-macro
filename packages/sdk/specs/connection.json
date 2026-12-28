@@ -183,6 +183,45 @@
         ]
       }
     },
+    "/team/presence": {
+      "get": {
+        "tags": ["last_online_tracker_inbound::axum_router"],
+        "summary": "Who on the caller's team is online, and when the others were last seen.",
+        "operationId": "get_team_presence",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamPresence"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/track/{entity_type}/{entity_id}": {
       "get": {
         "tags": ["entities"],
@@ -318,6 +357,17 @@
           "form",
           "external_chat"
         ]
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "description": "A plain old json error response for use with axum.\nyup, thats it.",
+        "required": ["message"],
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "Message to explain failure"
+          }
+        }
       },
       "GenericErrorResponse": {
         "type": "object",
@@ -512,6 +562,45 @@
         "properties": {
           "id": {
             "type": "string"
+          }
+        }
+      },
+      "TeamMemberPresence": {
+        "type": "object",
+        "description": "One team member's presence.",
+        "required": ["userId", "online"],
+        "properties": {
+          "lastSeenAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When a signed-in client of theirs was last connected. This is not the\ntime of a login. Absent when none has been recorded."
+          },
+          "online": {
+            "type": "boolean",
+            "description": "Whether a signed-in client of theirs is connected now."
+          },
+          "userId": {
+            "type": "string",
+            "description": "The member."
+          }
+        }
+      },
+      "TeamPresence": {
+        "type": "object",
+        "description": "The presence of a team's people. Agents are left out.",
+        "required": ["checkedAt", "members"],
+        "properties": {
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When this was read."
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamMemberPresence"
+            },
+            "description": "Every person on the team, in no particular order."
           }
         }
       },
