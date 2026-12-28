@@ -16,6 +16,7 @@ paths:
   - "crates/clients/vendors/fusionauth/src/identity_provider/link.rs"
   - "crates/clients/vendors/fusionauth/src/identity_provider/lookup.rs"
   - "crates/clients/vendors/fusionauth/src/microsoft.rs"
+  - "crates/clients/vendors/fusionauth/src/microsoft/oauth.rs"
   - "crates/clients/vendors/fusionauth/src/microsoft/runtime.rs"
   - "crates/clients/vendors/fusionauth/src/oauth.rs"
   - "crates/clients/vendors/fusionauth/src/oauth/test.rs"

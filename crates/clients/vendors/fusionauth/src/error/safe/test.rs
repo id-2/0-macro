@@ -11,6 +11,7 @@ use crate::google::oauth::{
     decode_google_id_token, exchange_code_for_tokens, refresh_google_token,
 };
 use crate::identity_provider::{IdentityProviderLink, LinkUserRequest};
+use crate::microsoft::oauth::fetch_microsoft_signing_keys;
 use crate::{FusionAuthClient, UnauthedClient};
 
 /// Made up for this test. Every body below carries it, as FusionAuth's own
@@ -271,4 +272,23 @@ fn only_codes_with_a_known_shape_are_kept() {
         assert_eq!(error_codes(nothing), "", "{nothing}");
     }
     assert!(!is_oauth_code(&"a".repeat(200)));
+}
+
+#[tokio::test]
+async fn a_malformed_microsoft_key_set_is_not_quoted() {
+    let server = MockServer::start().await;
+    Mock::given(any())
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!(TOKEN)))
+        .mount(&server)
+        .await;
+
+    let Err(error) =
+        fetch_microsoft_signing_keys(&UnauthedClient::new(), &server.uri(), "tenant").await
+    else {
+        panic!("a malformed answer is an error");
+    };
+
+    let error = format!("{error:?}");
+    assert!(error.contains("failed to parse Microsoft"), "{error}");
+    assert!(!error.contains(TOKEN), "{error}");
 }
