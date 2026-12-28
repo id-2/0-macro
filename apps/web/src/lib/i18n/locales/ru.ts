@@ -150,6 +150,7 @@ import settingsTags from './ru/settings-tags';
 import settingsTasks from './ru/settings-tasks';
 import settingsTeam from './ru/settings-team';
 import settingsUsage from './ru/settings-usage';
+import signIn from './ru/sign-in';
 import skills from './ru/skills';
 import splitMenu from './ru/split-menu';
 import subRoutines from './ru/sub-routines';
@@ -326,6 +327,7 @@ export default {
   settingsNativeApp,
   settingsNav,
   settingsTasks,
+  signIn,
   skills,
   splitMenu,
   subRoutines,

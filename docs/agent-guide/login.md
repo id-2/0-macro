@@ -2,7 +2,10 @@
 
 ## Flow
 
-1. Navigate to `/app`. Unauthenticated sessions land on `/app/welcome`.
+1. Navigate to `/app`. Unauthenticated sessions land on `/app/welcome`. On any
+   other page, a signed-out visitor gets `Log in` / `Sign up` and an expired
+   session goes to `/app/login`; both come back to that page after sign-in
+   (`?redirect=`).
 2. Click the button named `Continue with email` in the a11y tree. (One click sometimes only
    focuses it — if no form appears in the next snapshot, click again.)
 3. `fill` the textbox labeled `you@company.com` with the email, click `Continue`.

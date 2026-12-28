@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { LoginButton } from '@core/component/TopBar/LoginButton';
 import { Surface } from '@ui';
 
@@ -7,7 +8,7 @@ export default function Banner() {
       <Surface>
         <div class="flex md:flex-row flex-col justify-baseline items-center gap-2 md:gap-6 p-2 text-ink text-center whitespace-nowrap">
           <span class="text-sm text-ink-muted px-2">
-            Create an account to get started.
+            {t('signIn.bannerPrompt')}
           </span>
           <LoginButton />
         </div>
