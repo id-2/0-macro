@@ -27,6 +27,15 @@ export async function initializeDocumentSync(
 }
 
 /** The live transport; it fetches a fresh permission token on each connect. */
-export function connectDocumentSync(documentId: string): AiConnection {
-  return createSyncServiceSource(documentId, undefined);
+export function connectDocumentSync(
+  documentId: string,
+  account: string | undefined
+): AiConnection {
+  return createSyncServiceSource(
+    documentId,
+    undefined,
+    undefined,
+    undefined,
+    account
+  );
 }

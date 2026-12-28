@@ -13,6 +13,7 @@ import {
  * ensures the surface first; access then derives from project access.
  */
 export function createProductionProjectDescriptionSession(projectId: string) {
+  const account = cachedUserId();
   const transport: ProjectDescriptionTransport<string> = {
     authorize: async (surfaceId, signal) => {
       await throwOnErr(() =>
@@ -24,9 +25,12 @@ export function createProductionProjectDescriptionSession(projectId: string) {
       return token;
     },
     connect: (surfaceId, token) =>
-      createCollabSurfaceSource(surfaceId, token, () =>
-        getCollabSurfaceToken(surfaceId)
+      createCollabSurfaceSource(
+        surfaceId,
+        token,
+        () => getCollabSurfaceToken(surfaceId),
+        account
       ),
   };
-  return createProjectDescriptionSession(projectId, transport, cachedUserId());
+  return createProjectDescriptionSession(projectId, transport, account);
 }

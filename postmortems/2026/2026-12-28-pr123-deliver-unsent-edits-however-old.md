@@ -43,6 +43,13 @@ paths:
   - "packages/collaboration/src/collab/testing.ts"
   - "packages/collaboration/src/collab/wal.test.ts"
   - "packages/collaboration/src/collab/wal.ts"
+  - "apps/web/src/features/block-ai/ai-block.tsx"
+  - "apps/web/src/features/block-ai/queries/ai-sync.ts"
+  - "apps/web/src/features/block-fig/fig-block.tsx"
+  - "apps/web/src/features/block-fig/queries/fig-sync.ts"
+  - "apps/web/src/features/block-form/queries/form-layout-collaboration.ts"
+  - "apps/web/src/features/block-psd/psd-block.tsx"
+  - "apps/web/src/features/block-psd/queries/psd-sync.ts"
 severity: user-facing
 source: written
 ---
@@ -83,13 +90,16 @@ server acknowledges them; delivered ones are still pruned after a snapshot.
 Opening a document with unsent entries logs their number and the age of the oldest.
 
 `openAccountCopy` keys the snapshot, the log and the tab channel by account and
-document. The engine no longer opens a channel on its own. A page connects only
-with tokens of the account it was opened under, so a tab left open stays
-disconnected, with its edits stored, until its own account is back.
+document. The engine no longer opens a channel on its own. A connection takes only
+tokens of the account whose edits it sends, and each account has its own gateway
+transport, whose routes callers of one document share. A tab left open stays
+disconnected, with its edits stored, until its own account is back. A page that
+does not know its account settles on the first one a token names, and its unsent
+edits count as having no owner on the next page load.
 
 Entries stored before have no owner. They are neither sent nor deleted. The
-person who can edit the document is asked, once per page load, whether they are
-theirs; a yes moves them to that account. Snapshots stored before are ignored, so
+account that can edit the document is asked, once per page load, whether they are
+its own; a yes moves them to that account. Snapshots stored before are ignored, so
 a document opens from the server once after the update. On mobile it must be
 opened online once before it opens offline.
 
@@ -115,7 +125,7 @@ alive for longer than 7 days.
 `late-delivery.test.ts` reopens a document 6, 8 and 400 days after an offline edit
 and checks that this edit and the next one reach the server. `account-copy.test.ts`
 opens one document under two accounts, and with edits that have no owner.
-`helpers.test.ts` refuses another account's token. `canvas-session.test.ts` opens a
+`helpers.test.ts` refuses another account's token and shared gateway routes. `canvas-session.test.ts` opens a
 canvas with an unsent edit and no snapshot, with the server accepting and refusing.
 `createWALSyncSource` takes its store, so no caller gets one keyed by document alone.
 

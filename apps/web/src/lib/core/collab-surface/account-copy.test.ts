@@ -32,6 +32,14 @@ describe('offering unsent edits without an owner', () => {
     expect(await ownEdits('declined')).toEqual([]);
   });
 
+  it('asks each account that signs in on the page', async () => {
+    await storeUnowned('switched');
+    const ask = vi.fn<AskIfOwn>(async () => false);
+    await offerUnownedEdits('switched', 'me', ask);
+    await offerUnownedEdits('switched', 'them', ask);
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+
   it('gives them to the account on a yes', async () => {
     await storeUnowned('accepted');
     await offerUnownedEdits('accepted', 'me', async () => true);

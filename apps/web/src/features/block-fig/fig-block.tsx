@@ -64,8 +64,8 @@ import { createFontSource } from './queries/font-source';
 import { openFigEngine, prepareFigEngine } from './queries/prepare-engine';
 import { FigHeader } from './views/fig-header';
 import { FigViewer } from './views/fig-viewer';
-import { useMacroComments } from './views/rox-comments';
 import { MobileFigHeader } from './views/mobile/fig-header';
+import { useMacroComments } from './views/rox-comments';
 
 /**
  * ⌘K on a design opens the command menu, which then offers the design
@@ -265,7 +265,7 @@ function DesignSession(props: {
     displayName,
     exists: () => designSyncExists(props.documentId),
     initialize: (snapshot) => initializeDesignSync(props.documentId, snapshot),
-    connect: () => connectDesignSync(props.documentId),
+    connect: (account) => connectDesignSync(props.documentId, account),
   });
   const ready = () => {
     const state = session.state();

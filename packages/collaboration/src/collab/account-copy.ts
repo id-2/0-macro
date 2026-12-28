@@ -6,13 +6,17 @@ import {
   BrowserWALStore,
   LORO_WAL_DB_NAME,
   moveUndelivered,
+  scopesStartingWith,
   type WALEntry,
 } from './wal';
+
+const PAGE = crypto.randomUUID();
 
 /**
  * Names one account's copy of a document in the browser's local stores. The
  * server credits an update to whoever sends it, so people who share a browser
- * must not send, or build on, each other's unsent edits.
+ * must not send, or build on, each other's unsent edits. A page that does not
+ * know its account shares its copy with no other page.
  *
  * Rows stored before copies had an owner are under the plain document id.
  */
@@ -20,7 +24,9 @@ export function accountScope(
   account: string | undefined,
   documentId: string
 ): string {
-  return JSON.stringify([account || null, documentId]);
+  return JSON.stringify(
+    account ? [account, documentId] : [null, documentId, PAGE]
+  );
 }
 
 /** One account's saved copy of a document in this browser. */
@@ -45,13 +51,17 @@ export function openAccountCopy(
 }
 
 /**
- * Where edits without a known owner are: stored before copies had one, or in a
- * session that did not know who was signed in.
+ * Where edits without a known owner are: stored before copies had one, or by an
+ * earlier page that did not know who was signed in.
  */
-const unownedScopes = (documentId: string) => [
-  documentId,
-  accountScope(undefined, documentId),
-];
+async function unownedScopes(documentId: string): Promise<string[]> {
+  const unknown = await scopesStartingWith(
+    LORO_WAL_DB_NAME,
+    `${JSON.stringify([null, documentId]).slice(0, -1)},`
+  );
+  const own = accountScope(undefined, documentId);
+  return [documentId, ...unknown.filter((scope) => scope !== own)];
+}
 
 /**
  * The document's unsent edits without a known owner, oldest first. Nobody can
@@ -62,7 +72,7 @@ export async function findUnownedEdits(
   documentId: string
 ): Promise<WALEntry<RawUpdate>[]> {
   const stored = await Promise.all(
-    unownedScopes(documentId).map((scope) =>
+    (await unownedScopes(documentId)).map((scope) =>
       new BrowserWALStore<RawUpdate>(LORO_WAL_DB_NAME, scope).getAll()
     )
   );
@@ -83,7 +93,7 @@ export async function takeUnownedEdits(
 ): Promise<number> {
   const scope = accountScope(account, documentId);
   const taken: RawUpdate[] = [];
-  for (const from of unownedScopes(documentId))
+  for (const from of await unownedScopes(documentId))
     taken.push(
       ...(await moveUndelivered<RawUpdate>(LORO_WAL_DB_NAME, from, scope))
     );

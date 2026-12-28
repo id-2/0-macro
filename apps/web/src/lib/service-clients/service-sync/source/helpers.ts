@@ -46,33 +46,27 @@ function tokenAccount(token: string): string | undefined {
 /**
  * The server credits every edit on a connection to its token's account, and a
  * token goes to whoever the browser's cookies name now. Someone else may have
- * signed in from another tab since this page opened, so a page connects only
- * with tokens of its own account: its unsent edits stay stored for their
- * author.
+ * signed in since the edits were made, so a connection takes only tokens of
+ * `account`, whose edits it sends; others stay stored for their author. When
+ * the account is unknown, the first token to name one settles it.
  */
-function isForeign(token: string, account: string | undefined): boolean {
-  const holder = tokenAccount(token);
-  return (
-    account !== undefined &&
-    holder !== undefined &&
-    holder.toLowerCase() !== account.toLowerCase()
-  );
-}
-
-/** Keeps a connection on one account: the one the page is open under. */
 function keepAccount<T extends string | undefined>(
   initialToken: string | undefined,
   getToken: () => Promise<T>,
   account: string | undefined
 ): { initialToken: string | undefined; getToken: () => Promise<T> } {
+  let owner = account?.toLowerCase();
+  const isOwn = (token: string) => {
+    const holder = tokenAccount(token)?.toLowerCase();
+    owner ??= holder;
+    return holder === undefined || holder === owner;
+  };
   return {
     initialToken:
-      initialToken && isForeign(initialToken, account)
-        ? undefined
-        : initialToken,
+      initialToken && isOwn(initialToken) ? initialToken : undefined,
     getToken: async () => {
       const token = await getToken();
-      if (token && isForeign(token, account))
+      if (token && !isOwn(token))
         throw new Error('The browser is signed in to another account');
       return token;
     },
@@ -84,15 +78,17 @@ function keepAccount<T extends string | undefined>(
  * initial connect, then calls `getToken` for a fresh token on every reconnect.
  *
  * `documentId` is the sync-service session key — a document id or a collab
- * surface id; the transport is identical.
+ * surface id; the transport is identical. `account` is the one whose edits the
+ * connection sends.
  */
 export function createTokenRefreshingSocket(
   documentId: string,
   initialToken: string | undefined,
   getToken: GetToken,
+  account: string | undefined,
   traceparent?: () => string | undefined
 ): SyncWebsocket {
-  const own = keepAccount(initialToken, getToken, cachedUserId());
+  const own = keepAccount(initialToken, getToken, account);
   const connectUrl = (token: string) => {
     const url = `${SYNC_SERVICE_WS_URL}/${documentId}/connect?token=${token}`;
     // Browsers can't set websocket headers, so the trace context rides a
@@ -137,7 +133,8 @@ export function createSyncServiceSocket(
   documentId: string,
   initialToken: string | undefined,
   authorization?: DocumentSyncAuthorization,
-  parentSpan?: Span
+  parentSpan?: Span,
+  account = cachedUserId()
 ): SyncWebsocket {
   return createTokenRefreshingSocket(
     documentId,
@@ -154,14 +151,20 @@ export function createSyncServiceSocket(
         }
         return response.value.token;
       }),
+    account,
     () => parentSpan?.traceparent()
   );
 }
 
-let routerTransport: SyncRouterTransport | undefined;
-function syncRouterTransport(): SyncRouterTransport {
-  routerTransport ??= new SyncRouterTransport(resolveSyncRouterWsUrl);
-  return routerTransport;
+// Callers of one document on a transport share its route, and so its token, so
+// each account has a transport of its own.
+const routerTransports = new Map<string | undefined, SyncRouterTransport>();
+function syncRouterTransport(account: string | undefined): SyncRouterTransport {
+  const open = routerTransports.get(account);
+  if (open) return open;
+  const transport = new SyncRouterTransport(resolveSyncRouterWsUrl);
+  routerTransports.set(account, transport);
+  return transport;
 }
 
 async function refreshPermissionToken(documentId: string): Promise<string> {
@@ -176,25 +179,32 @@ async function refreshPermissionToken(documentId: string): Promise<string> {
 function attachToRouter(
   documentId: string,
   token: string | undefined,
-  authorization: DocumentSyncAuthorization | undefined
+  authorization: DocumentSyncAuthorization | undefined,
+  account: string | undefined
 ): SyncSocket {
   const own = keepAccount(
     authorization ? undefined : token,
     authorization?.getToken ?? (() => refreshPermissionToken(documentId)),
-    cachedUserId()
+    account
   );
-  return syncRouterTransport().attach(
+  return syncRouterTransport(account).attach(
     documentId,
     own.initialToken,
     own.getToken
   );
 }
 
+/**
+ * Live sync source for a document. Without `authorization`, which refuses every
+ * other session, a caller that connects later than it opened its local copy
+ * passes the copy's `account`.
+ */
 export const createSyncServiceSource = (
   documentId: string,
   token: string | undefined,
   authorization?: DocumentSyncAuthorization,
-  parentSpan?: Span
+  parentSpan?: Span,
+  account = cachedUserId()
 ): {
   source: LiveSyncSource;
   doInitialSync: () => ResultAsync<InitialSync, SyncError>;
@@ -202,8 +212,14 @@ export const createSyncServiceSource = (
   // Pick a transport for this source's lifetime. Later flag changes apply to
   // newly created sources without interrupting an editor's active sync session.
   const ws: SyncSocket = isFeatureEnabled(syncViaGateway)
-    ? attachToRouter(documentId, token, authorization)
-    : createSyncServiceSocket(documentId, token, authorization, parentSpan);
+    ? attachToRouter(documentId, token, authorization, account)
+    : createSyncServiceSocket(
+        documentId,
+        token,
+        authorization,
+        parentSpan,
+        account
+      );
   const state = createWebsocketStateSignal(ws);
   const source = new SyncServiceSource(ws, documentId, {
     status: () => mapToSyncStatus(state()),
@@ -220,12 +236,18 @@ export const createSyncServiceSource = (
 export const createCollabSurfaceSource = (
   surfaceId: string,
   initialToken: string,
-  getToken: GetToken
+  getToken: GetToken,
+  account: string | undefined
 ): {
   source: LiveSyncSource;
   doInitialSync: () => ResultAsync<InitialSync, TimeoutError>;
 } => {
-  const ws = createTokenRefreshingSocket(surfaceId, initialToken, getToken);
+  const ws = createTokenRefreshingSocket(
+    surfaceId,
+    initialToken,
+    getToken,
+    account
+  );
   const state = createWebsocketStateSignal(ws);
   const source = new SyncServiceSource(ws, surfaceId, {
     status: () => mapToSyncStatus(state()),

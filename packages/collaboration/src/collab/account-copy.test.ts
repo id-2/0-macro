@@ -111,9 +111,11 @@ describe('unsent edits without an owner', () => {
     expect(await findUnownedEdits('old')).toHaveLength(1);
   });
 
-  it('include those of a session that did not know who was signed in', async () => {
+  it('include those of an earlier page that did not know who was signed in', async () => {
     const server = sharedDocument();
-    await editOffline(server, openAccountCopy('unknown', undefined), 'unowned');
+    const earlierPage = JSON.stringify([null, 'unknown', 'earlier page']);
+    await editOffline(server, unownedStores(earlierPage), 'unowned');
+    await editOffline(server, openAccountCopy('unknown', undefined), 'current');
     expect(await findUnownedEdits('unknown')).toHaveLength(1);
     expect(await takeUnownedEdits('unknown', 'owner')).toBe(1);
     await openOnline(server, 'unknown', 'owner');

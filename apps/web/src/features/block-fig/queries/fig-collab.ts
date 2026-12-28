@@ -85,7 +85,8 @@ export interface DesignCollabOptions {
   /** Stores the first snapshot. Rejects when it could not be stored. */
   initialize: (snapshot: Uint8Array) => Promise<void>;
   /** Opens the live transport. Called once, after the design exists. */
-  connect: () => DesignConnection;
+  /** Opens a connection that sends only `account`'s edits. */
+  connect: (account: string | undefined) => DesignConnection;
   persistence?: {
     snapshots: SnapshotStore<Uint8Array>;
     wal: WALStore<Uint8Array>;
@@ -291,7 +292,7 @@ export function createDesignCollabSession(
     if (cached && designFormat(manager.doc) !== undefined) await start();
     else if (!(await options.exists()) && !(await seed())) return;
     if (disposed) return;
-    const opened = runWithOwner(owner, () => options.connect());
+    const opened = runWithOwner(owner, () => options.connect(options.userId));
     if (!opened) return;
     setConnection(opened);
     opened.source.listen((event) => {

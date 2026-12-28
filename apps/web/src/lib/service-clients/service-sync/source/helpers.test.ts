@@ -12,10 +12,28 @@ import { createRoot } from 'solid-js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  viaGateway: false,
+  attach: vi.fn(),
   socket: vi.fn<(resolver: UrlResolver) => object>(() => ({})),
 }));
 vi.mock('@rox-one/collaboration/sync-service/socket', () => ({
   createSyncSocket: mocks.socket,
+}));
+vi.mock('@rox-one/collaboration/sync-service/router', () => ({
+  SyncRouterTransport: class {
+    attach = (documentId: string) => {
+      mocks.attach(this, documentId);
+      return {
+        connectionState: 0,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        startHeartbeat: () => {},
+        reconnectIfDisconnected: () => {},
+        send: () => true,
+        close: () => {},
+      };
+    };
+  },
 }));
 vi.mock('@core/constant/servers', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@core/constant/servers')>()),
@@ -23,7 +41,7 @@ vi.mock('@core/constant/servers', async (importOriginal) => ({
 }));
 vi.mock('@core/constant/featureFlags', () => ({
   syncViaGateway: { key: 'sync-via-gateway', override: undefined },
-  isFeatureEnabled: () => false,
+  isFeatureEnabled: () => mocks.viaGateway,
 }));
 vi.mock('../websocket-url', () => ({
   resolveSyncRouterWsUrl: () => 'ws://dss.test/sync/ws',
@@ -32,6 +50,7 @@ vi.mock('@service-storage/client', () => ({ storageServiceClient: {} }));
 
 import {
   createSyncServiceSocket,
+  createSyncServiceSource,
   createTokenRefreshingSocket,
 } from './helpers';
 
@@ -56,6 +75,7 @@ function resolveUrl() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.viaGateway = false;
   queryClient.clear();
 });
 
@@ -83,7 +103,7 @@ describe('deferred document authorization', () => {
       .mockRejectedValueOnce(new Error('Offline'))
       .mockResolvedValueOnce('fresh-token')
       .mockResolvedValueOnce(undefined);
-    createTokenRefreshingSocket('doc', undefined, getToken);
+    createTokenRefreshingSocket('doc', undefined, getToken, 'me');
     await expect(resolveUrl()).rejects.toThrow('Offline');
     expect(new URL(await resolveUrl()).searchParams.get('token')).toBe(
       'fresh-token'
@@ -110,7 +130,7 @@ describe('deferred document authorization', () => {
     const getToken = vi
       .fn<() => Promise<string | undefined>>()
       .mockResolvedValue(undefined);
-    createTokenRefreshingSocket('doc', 'initial-token', getToken);
+    createTokenRefreshingSocket('doc', 'initial-token', getToken, 'me');
     expect(new URL(await resolveUrl()).searchParams.get('token')).toBe(
       'initial-token'
     );
@@ -122,28 +142,43 @@ describe('deferred document authorization', () => {
   });
 });
 
-describe('a page connects only as the account it is open under', () => {
+describe('a connection sends the edits of one account', () => {
   it('stays disconnected while the browser is signed in to someone else, and returns with its own account', async () => {
-    signIn('owner@example.com');
     const mine = tokenFor('Owner@example.com');
     const getToken = vi
       .fn<() => Promise<string | undefined>>()
       .mockResolvedValueOnce(tokenFor('other@example.com'))
       .mockResolvedValueOnce(mine);
-    createTokenRefreshingSocket('doc', undefined, getToken);
-    // The page may learn of the new sign-in; its editor still holds the
-    // first account's edits.
+    // The page already shows the new sign-in; the editor opened before it.
     signIn('other@example.com');
+    createTokenRefreshingSocket(
+      'doc',
+      undefined,
+      getToken,
+      'owner@example.com'
+    );
     await expect(resolveUrl()).rejects.toThrow('another account');
     expect(await connectToken()).toBe(mine);
   });
 
   it('asks for a fresh token instead of using one issued to someone else', async () => {
-    signIn('owner@example.com');
     const mine = tokenFor('owner@example.com');
     const theirs = tokenFor('other@example.com');
-    createTokenRefreshingSocket('doc', theirs, async () => mine);
+    createTokenRefreshingSocket(
+      'doc',
+      theirs,
+      async () => mine,
+      'owner@example.com'
+    );
     expect(await connectToken()).toBe(mine);
+  });
+
+  it('settles on the first account a token names when the page knows none', async () => {
+    const first = tokenFor('first@example.com');
+    const getToken = async () => tokenFor('second@example.com');
+    createTokenRefreshingSocket('doc', first, getToken, undefined);
+    expect(await connectToken()).toBe(first);
+    await expect(resolveUrl()).rejects.toThrow('another account');
   });
 
   it('checks the authorization of a document opened from the device', async () => {
@@ -156,6 +191,19 @@ describe('a page connects only as the account it is open under', () => {
     });
     await expect(resolveUrl()).rejects.toThrow('another account');
   });
+});
+
+it('gives each account its own gateway route to a document', () => {
+  mocks.viaGateway = true;
+  const open = (account: string) =>
+    createRoot((dispose) => {
+      createSyncServiceSource('doc', undefined, undefined, undefined, account);
+      dispose();
+      return mocks.attach.mock.lastCall?.[0];
+    });
+  const first = open('first@example.com');
+  expect(open('second@example.com')).not.toBe(first);
+  expect(open('first@example.com')).toBe(first);
 });
 
 it('uses the supplied load context for initial and renewed document sockets', async () => {

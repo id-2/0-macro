@@ -3,6 +3,7 @@ import { fireAndForget } from '@core/util/fireAndForget';
 import { catchToResult } from '@core/util/result';
 import {
   type AccountCopy,
+  accountScope,
   findUnownedEdits,
   openAccountCopy,
   takeUnownedEdits,
@@ -37,7 +38,7 @@ const askIfOwn: AskIfOwn = async (documentId, savedAt) => {
   });
 };
 
-/** Documents already asked about since the page loaded. */
+/** The accounts' documents already asked about since the page loaded. */
 const asked = new Set<string>();
 
 /**
@@ -50,8 +51,9 @@ export async function offerUnownedEdits(
   account: string,
   ask: AskIfOwn = askIfOwn
 ): Promise<void> {
-  if (asked.has(documentId)) return;
-  asked.add(documentId);
+  const question = accountScope(account, documentId);
+  if (asked.has(question)) return;
+  asked.add(question);
   const newest = (await findUnownedEdits(documentId)).at(-1);
   if (newest && (await ask(documentId, newest.createdAt)))
     await takeUnownedEdits(documentId, account);

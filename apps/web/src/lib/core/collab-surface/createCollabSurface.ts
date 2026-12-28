@@ -153,7 +153,8 @@ export function createCollabSurfaceSession(
     const { source, doInitialSync } = createCollabSurfaceSource(
       surfaceId,
       token,
-      () => getCollabSurfaceToken(surfaceId)
+      () => getCollabSurfaceToken(surfaceId),
+      opts.account
     );
     if (disposed) {
       source.cleanup();

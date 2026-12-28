@@ -161,6 +161,24 @@ export class BrowserWALStore<T> implements WALStore<T> {
   }
 }
 
+/** The scopes with stored entries whose name starts with `prefix`. */
+export async function scopesStartingWith(
+  dbName: string,
+  prefix: string
+): Promise<string[]> {
+  const database = new RecoverableDatabase<WALSchema<unknown>>(
+    dbName,
+    DB_VERSION,
+    upgradeWAL
+  );
+  const tx = await database.transaction('updates', 'readonly');
+  const rows = await tx.store
+    .index('scopeId')
+    .getAll(IDBKeyRange.bound(prefix, `${prefix}\uffff`));
+  await tx.done;
+  return [...new Set(rows.map((row) => row.scopeId))];
+}
+
 /**
  * Moves `from`'s undelivered entries to `to` in one transaction, keeping their
  * order, and returns their updates.
