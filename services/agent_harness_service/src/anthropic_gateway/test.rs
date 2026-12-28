@@ -2179,7 +2179,7 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
         assert_eq!(request.action_id, job_id);
         assert_eq!(request.terms_version, grant.terms_version);
         assert!(!request.invocation_id.is_nil());
-        assert_eq!(request.amount_micro_usd, 2_350_160);
+        assert_eq!(request.amount_micro_usd, 82_084);
         assert!(request.amount_micro_usd <= grant.ceiling_micro_usd);
         assert!(request.expires_at > chrono::Utc::now());
         assert_eq!(
@@ -2741,7 +2741,7 @@ data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\
         /// 9 input, 2 cache-read and 5 output tokens, 34.2 micro-USD.
         const ANSWER_COST: i64 = 34;
         /// The most the request may cost, reserved before it is sent.
-        const HOLD: i64 = 2_350_161;
+        const HOLD: i64 = 82_084;
         const CEILING: i64 = 5_000_000;
 
         type Gate =

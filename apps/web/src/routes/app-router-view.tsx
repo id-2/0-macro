@@ -80,6 +80,7 @@ import {
   DriveRouteView,
   EmailComposeRouteView,
   EmailDetailRouteView,
+  ExamplesRouteView,
   ExtensionRouteView,
   ExtensionsRouteView,
   ExternalChatRouteView,
@@ -186,6 +187,7 @@ import {
   emailSignupCallbackRoute,
   emailSplitRoute,
   emailThreadRoute,
+  examplesRoute,
   extensionsRoute,
   extensionViewRoute,
   externalChatRoute,
@@ -525,6 +527,7 @@ export function appRouteElements(): JSX.Element {
         />
         <Route definition={kbRoute} component={KbRouteView} />
         <Route definition={skillsRoute} component={SkillsRouteView} />
+        <Route definition={examplesRoute} component={ExamplesRouteView} />
         <Route definition={extensionsRoute} component={ExtensionsRouteView} />
         <Route definition={extensionViewRoute} component={ExtensionRouteView} />
         <Route
