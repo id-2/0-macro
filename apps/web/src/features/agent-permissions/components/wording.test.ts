@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { beforeAll, describe, expect, it } from 'vitest';
 import type { MethodInfo } from '../core/model';
 import {
   actionSegments,
@@ -10,6 +11,9 @@ import {
   targetEntity,
   targetMethod,
 } from './wording';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 const READ_CRM: MethodInfo = {
   method: 'crm.search',
