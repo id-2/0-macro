@@ -81,6 +81,8 @@ export function useAnswerSession() {
       Telemetry.span('home_widgets.answer_session', async (span) => {
         span.setAttr('agent.session_id', answer.sessionId);
         span.setAttr('home_widgets.decision', answer.decision);
+        // The trace context doesn't survive the wait for the history.
+        const context = Telemetry.captureContext();
         const messages = await readHistory(answer.sessionId);
         // The first try arrived and only its response was lost.
         if (messages.some(({ requestId }) => requestId === answer.actionId)) {
@@ -93,11 +95,13 @@ export function useAnswerSession() {
           return 'moved_on';
         }
         const { status } = await throwOnErr(() =>
-          agentHarnessServiceClient.control(answer.sessionId, {
-            type: 'prompt',
-            prompt: answer.prompt,
-            actionId: answer.actionId,
-          })
+          context.run(() =>
+            agentHarnessServiceClient.control(answer.sessionId, {
+              type: 'prompt',
+              prompt: answer.prompt,
+              actionId: answer.actionId,
+            })
+          )
         );
         span.setAttr('home_widgets.answer', status);
         return 'sent';

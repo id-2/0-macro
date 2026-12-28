@@ -29,8 +29,8 @@ Pinned tab, the same favorites.
   - **Mail** lists the latest inbox mail, letters waiting for a reply and a brief
     of counts. The last two need `enable-email-focus`, **Draft a reply** needs
     `enable-email-draft-reply`. The button makes a draft and offers **Open draft**;
-    it never sends. With no mailbox, an expired one or no access, the widget says
-    so and offers the way to connect.
+    it never sends. With no mailbox or an expired one the widget says so and
+    offers the way to connect; without access it only says so.
   - **Agent results** lists sessions that wait for the person and finished ones,
     with the outcome and the proposed next steps. **OK** sends the agent on with
     those steps; **Change** asks for a comment and sends both. An agent that asks

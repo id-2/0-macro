@@ -65,14 +65,16 @@ export function WidgetSetupButton(props: {
   const chat = useHomeChat();
   const saving = useSaveHomeWidgetSettings();
 
+  const saveOrSay = async (patch: HomeWidgetSettingsPatch) => {
+    try {
+      await saving.mutateAsync(patch);
+    } catch {
+      toast.failure(t('homeWidgets.settingsFailed'));
+    }
+  };
   const save = (patch: HomeWidgetSettingsPatch) => {
     surface.count(props.id, 'configure');
-    fireAndForget(
-      saving.mutateAsync(patch).catch(() => {
-        toast.failure(t('homeWidgets.settingsFailed'));
-      }),
-      'home-widget-settings'
-    );
+    fireAndForget(saveOrSay(patch), 'home-widget-settings');
   };
   const askAgent = () => {
     const start = chat();
