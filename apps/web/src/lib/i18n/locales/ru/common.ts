@@ -160,5 +160,7 @@ export default {
   keyboardShortcutsThisView: 'Этот экран',
   keyboardShortcutsEverywhere: 'Везде',
   untitledConversation: 'Диалог без названия',
+  collapseNamed: 'Свернуть {{name}}',
+  expandNamed: 'Развернуть {{name}}',
   untitledChat: 'Чат без названия',
 };
