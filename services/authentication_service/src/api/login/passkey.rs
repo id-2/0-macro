@@ -92,7 +92,7 @@ pub(in crate::api) struct AssertPasskeyRequest {
 /// registration session proves, so a refused cookie counts as no caller
 /// instead of refusing the step. A credential the client chose to send (a
 /// bearer, query token or API key) is still refused when it isn't valid.
-struct PasskeyCaller<Svc> {
+pub(super) struct PasskeyCaller<Svc> {
     user: Option<RoxUserAuthentication>,
     _service: PhantomData<fn() -> Svc>,
 }
@@ -1210,9 +1210,8 @@ mod tests {
     };
     use rootcause::Report;
     use rox_auth::credential::{USER_API_KEY_HEADER, access_token_cookie_name};
-    use rox_authorization_core::{
-        models::{InternalIdentityClaims, RoxAuthorizationError},
-        ports::ValidatedCredential,
+    use rox_authorization_core::models::{
+        InternalIdentityClaims, RoxAuthorizationError, ValidatedCredential,
     };
     use shared_types::user::UserContext;
     use tower::ServiceExt;
