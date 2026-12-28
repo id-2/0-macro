@@ -50,13 +50,28 @@ class NamespaceMigration(unittest.TestCase):
 
     def test_rejects_unmarked_and_mixed_receipts(self):
         row = {"normalized": "stats", "prior": "available"}
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, "^receipt_mismatch:"):
             migration.render(receipt=[row])
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, "^receipt_mismatch:"):
             migration.render(receipt=[
                 dict(row, batch="a" * 64),
                 dict(row, normalized="drive", batch="b" * 64),
             ])
+
+    def test_cli_rejects_invalid_receipts_without_printing_contents_or_sql(self):
+        path = self.folder / "bad.json"
+        for raw in ('["fixture-private"', 'null', '[{"normalized":"fixture-private"}]'):
+            with self.subTest(raw=raw):
+                path.write_text(raw)
+                result = subprocess.run(
+                    [sys.executable, "-B", ROOT / "tooling/rox_namespace/migrate.py",
+                     "--rollback", path],
+                    capture_output=True, text=True, timeout=10,
+                )
+                self.assertEqual(result.returncode, 2)
+                self.assertFalse(result.stdout)
+                self.assertIn("receipt_mismatch:", result.stderr)
+                self.assertNotIn("fixture-private", result.stderr)
 
     @unittest.skipUnless(os.getenv("ROX_NAMESPACE_PG_BIN"), "optional isolated PostgreSQL")
     def test_backfill_and_undo_recheck_legacy_owners(self):
@@ -80,6 +95,28 @@ class NamespaceMigration(unittest.TestCase):
         def execute(sql, database="postgres"):
             return run("psql", "-XqAt", "-v", "ON_ERROR_STOP=1", "-h", data,
                        "-U", "tester", "-d", database, sql=sql)
+
+        def rollback_sql(path, policy):
+            return subprocess.run(
+                [sys.executable, "-B", ROOT / "tooling/rox_namespace/migrate.py",
+                 "--rollback", path, "--overlay", policy],
+                env=env, capture_output=True, text=True, timeout=45, check=True,
+            ).stdout
+
+        def assert_mismatch(sql, database="postgres"):
+            result = subprocess.run(
+                [pg / "psql", "-XqAt", "-v", "ON_ERROR_STOP=on", "-v", "VERBOSITY=verbose",
+                 "-h", data, "-U", "tester", "-d", database],
+                input=sql, text=True, capture_output=True, timeout=45, env=env,
+            )
+            self.assertEqual(result.returncode, 3)
+            self.assertFalse(result.stdout)
+            self.assertIn("RX001", result.stderr)
+            self.assertIn("receipt_mismatch", result.stderr)
+            for private_value in ("fixture-private", "prior_id", receipt[0]["batch"],
+                                  expired.split("|")[1]):
+                self.assertNotIn(private_value, result.stderr)
+            self.assertTrue(execute(snapshot, database) == current)
 
         self.assertEqual(execute("SHOW data_directory;"), str(data))
         ddl = (MIGRATIONS / "20261211000200_rox_webauthn_and_handles.sql").read_text()
@@ -128,13 +165,13 @@ class NamespaceMigration(unittest.TestCase):
         self.assertFalse({"stats", "chat"} & changed)
         self.assertEqual(apply(self.folder / "repeat.json"), [])
         current = execute(snapshot)
-        undo = migration.render(receipt=receipt, overlay=self.overlay)
+        self.assertEqual(execute(rollback_sql(self.folder / "repeat.json", self.overlay)), "")
+        self.assertTrue(execute(snapshot) == current)
+        undo = rollback_sql(self.folder / "first.json", self.overlay)
         # An identical copy can also share xmin, timestamps and row versions.
         execute("CREATE DATABASE other_target TEMPLATE postgres;", "template1")
         with self.subTest(reason="different database"):
-            rejected = execute(undo, "other_target")
-            self.assertEqual({s.split("|")[1] for s in rejected.splitlines()}, {"receipt_mismatch"})
-            self.assertTrue(execute(snapshot, "other_target") == current)
+            assert_mismatch(undo, "other_target")
         altered = [
             dict(row, prior="available") if row["normalized"] == "drive" else row
             for row in receipt
@@ -143,14 +180,15 @@ class NamespaceMigration(unittest.TestCase):
         extra.write_text(json.dumps(["fixture-private", "fixture-additional"]))
         for payload, policy, reason in (
             (altered, self.overlay, "wrong prior"),
+            ([dict(receipt[0], prior_id="fixture-private"), *receipt[1:]],
+             self.overlay, "malformed prior ID"),
             (receipt[:-1], self.overlay, "incomplete batch"),
             (receipt, extra, "different policy"),
         ):
             with self.subTest(reason=reason):
-                rejected = execute(migration.render(receipt=payload, overlay=policy))
-                statuses = {line.split("|")[1] for line in rejected.splitlines()}
-                self.assertEqual(statuses, {"receipt_mismatch"})
-                self.assertTrue(execute(snapshot) == current)
+                bad_receipt = self.folder / "mismatch.json"
+                bad_receipt.write_text(json.dumps(payload))
+                assert_mismatch(rollback_sql(bad_receipt, policy))
         execute("""
             INSERT INTO rox_user VALUES ('\u2009MAIL\t');
             INSERT INTO rox_mailboxes VALUES ('\u3000Pricing ');

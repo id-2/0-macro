@@ -14,8 +14,8 @@ sys.path.insert(0, str(ROOT / "checks/checks/python"))
 from rox_namespace import REGISTRY, claim_names  # noqa: E402
 
 
-def literal(value):
-    return "'" + json.dumps(value, separators=(",", ":")).replace("'", "''") + "'::jsonb"
+def json_text(value):
+    return "'" + json.dumps(value, separators=(",", ":")).replace("'", "''") + "'"
 
 
 def canonical(column):
@@ -34,7 +34,7 @@ def inventory(names):
     # noncanonical historical rows. Mailbox ownership includes blocked states.
     return f"""
 WITH requested AS (
-    SELECT jsonb_array_elements_text({literal(names)}) AS normalized
+    SELECT jsonb_array_elements_text({json_text(names)}::jsonb) AS normalized
 ), legacy AS (
     SELECT DISTINCT r.normalized
     FROM requested r
@@ -119,34 +119,59 @@ FROM checked CROSS JOIN LATERAL jsonb_array_elements(payload) WITH ORDINALITY AS
 """
 
 
+# Keep the failing statement free of receipt data. Verify the untyped payload
+# first so a malformed UUID or timestamp never appears in a conversion error.
+VERIFY_RECEIPT = f"""
+DO $verify$
+DECLARE
+    doc jsonb;
+    verified boolean;
+BEGIN
+    doc := current_setting('rox_namespace.receipt')::jsonb;
+    WITH requested AS (
+        SELECT jsonb_array_elements_text(doc->'names') AS normalized
+    ), batch AS (
+        SELECT doc->'payload' AS payload
+    )
+    SELECT {BATCH_CHECKSUM} = (doc->>'checksum') INTO verified FROM batch;
+    IF verified IS NOT TRUE THEN
+        RAISE EXCEPTION 'receipt_mismatch: verify the original receipt, registry and database'
+            USING ERRCODE = 'RX001';
+    END IF;
+EXCEPTION WHEN data_exception THEN
+    RAISE EXCEPTION 'receipt_mismatch: invalid receipt data' USING ERRCODE = 'RX001';
+END
+$verify$;
+"""
+
+
 def undo(receipt, names):
     if not isinstance(receipt, list):
-        raise ValueError("expected the JSON array from a successful backfill")
+        raise ValueError("receipt_mismatch: expected a backfill receipt array")
     allowed = set(names)
     payload = []
     checksum = None
     for entry in receipt:
         if not isinstance(entry, dict) or not isinstance(entry.get("normalized"), str):
-            raise ValueError("invalid receipt entry")
+            raise ValueError("receipt_mismatch: invalid receipt entry")
         if entry["normalized"] not in allowed or entry.get("prior") not in ("available", "expired"):
-            raise ValueError("receipt differs from this release")
+            raise ValueError("receipt_mismatch: receipt differs from this release")
         allowed.remove(entry["normalized"])
         row = entry.copy()
         batch = row.pop("batch", None)
         if not isinstance(batch, str) or len(batch) != 64 or checksum not in (None, batch):
-            raise ValueError("expected a single intact backfill receipt")
+            raise ValueError("receipt_mismatch: expected a single intact backfill receipt")
         checksum = batch
         payload.append(row)
     # A legacy identity or mailbox may have appeared without a handles update.
     # Reuse the same inventory under the writer lock before releasing anything.
-    return inventory(names) + f"""
-, batch AS (
-    SELECT {literal(payload)} AS payload
-), checked AS MATERIALIZED (
-    SELECT payload, to_jsonb({BATCH_CHECKSUM}) = {literal(checksum)} AS verified FROM batch
-), receipt AS (
-    SELECT row_data.*, verified
-    FROM checked CROSS JOIN LATERAL jsonb_to_recordset(payload) AS row_data(
+    doc = json_text({"payload": payload, "checksum": checksum, "names": names})
+    setup = f"SET LOCAL rox_namespace.receipt = {doc};\n"
+    return setup + VERIFY_RECEIPT + inventory(names) + """
+, receipt AS (
+    SELECT * FROM jsonb_to_recordset(
+        current_setting('rox_namespace.receipt')::jsonb->'payload'
+    ) AS row_data(
         normalized text, revision text, version bigint, created_at timestamptz,
         updated_at timestamptz, prior text, prior_id uuid, prior_expiry timestamptz,
         prior_updated timestamptz
@@ -155,7 +180,7 @@ def undo(receipt, names):
     SELECT r.*
     FROM receipt r JOIN public.handles h USING (normalized)
     JOIN decision d USING (normalized)
-    WHERE r.verified AND h.xmin::text = r.revision AND h.version = r.version
+    WHERE h.xmin::text = r.revision AND h.version = r.version
       AND d.status = 'already_protected'
       AND h.created_at = r.created_at AND h.updated_at = r.updated_at
       AND h.state = 'system_reserved' AND h.owner_kind = 'reserved'
@@ -175,8 +200,7 @@ def undo(receipt, names):
     RETURNING h.normalized
 )
 SELECT r.normalized,
-       CASE WHEN r.verified IS NOT TRUE THEN 'receipt_mismatch'
-            WHEN d.normalized IS NOT NULL THEN 'removed'
+       CASE WHEN d.normalized IS NOT NULL THEN 'removed'
             WHEN u.normalized IS NOT NULL THEN 'restored_expired'
             ELSE 'skipped_changed_or_absent' END AS status
 FROM receipt r LEFT JOIN removed d USING (normalized) LEFT JOIN restored u USING (normalized)
@@ -212,6 +236,8 @@ def registry(overlay=None):
 
 def render(receipt=None, overlay=None):
     names = registry(overlay)
+    if receipt == []:
+        return "BEGIN READ ONLY;\nCOMMIT;\n"
     if receipt is not None:
         return "BEGIN;\n" + SETTINGS + LOCKS + undo(receipt, names) + "COMMIT;\n"
     return "BEGIN READ ONLY;\n" + SETTINGS + inventory(names) + PLAN + "COMMIT;\n"
@@ -258,7 +284,14 @@ if __name__ == "__main__":
         with psycopg.connect("", autocommit=True) as conn:
             apply(conn, args.apply, args.overlay)
     else:
-        prior = json.loads(args.rollback.read_text()) if args.rollback else None
-        if args.rollback and prior is None:
-            parser.error("empty rollback receipt")
-        print(render(prior, args.overlay))
+        try:
+            prior = json.loads(args.rollback.read_text()) if args.rollback else None
+            if args.rollback and prior is None:
+                parser.error("receipt_mismatch: expected a backfill receipt array")
+            print(render(prior, args.overlay))
+        except ValueError as error:
+            if not args.rollback:
+                raise
+            if str(error).startswith("receipt_mismatch:"):
+                parser.error(str(error))
+            parser.error("receipt_mismatch: invalid receipt or overlay")
