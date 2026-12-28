@@ -326,6 +326,10 @@ python3 -m rox_automation.release --config "$ROX_RELEASE_CONFIG" verify \
   --source "$ROX_RELEASE_SOURCE" --sha "$ROX_RELEASE_SHA"
 ```
 
+The optional [Release QA controller](release-qa.md) can independently check a
+fixed suite of public routes against this publication. It holds the same lock,
+keeps its own outcome ledger, and does not replace the daemon verification receipt.
+
 A live build whose manifest `gitSha` is a label instead of a commit has no Git
 identity, so `inspect` refuses it by default. Its bytes are then the only
 identity it has, and may be the only copy of that version. Confirm in the
