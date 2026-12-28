@@ -24,7 +24,8 @@ CREATE TABLE home_widget_surface (
 );
 
 -- How often a person used each action of a widget on a day. Rows exist only
--- for those who let it be remembered; the app deletes them after 30 days.
+-- for those who let it be remembered. A person's report deletes their rows
+-- older than 30 days; the rows of someone who never returns stay, unread.
 CREATE TABLE home_widget_action (
     user_id TEXT NOT NULL REFERENCES "User"(id) ON DELETE CASCADE,
     widget_id TEXT NOT NULL,

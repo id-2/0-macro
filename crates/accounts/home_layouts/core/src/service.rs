@@ -161,9 +161,10 @@ impl<R: HomeWidgetsRepo> HomeWidgetsService for HomeWidgetsServiceImpl<R> {
     async fn record(
         &self,
         user_id: &RoxUserIdStr<'_>,
-        report: HomeSurfaceReport,
+        mut report: HomeSurfaceReport,
     ) -> Result<(), HomeLayoutError> {
         report.validate()?;
+        report.keep_known_actions();
         self.repo.record(user_id, &report).await.map_err(internal)
     }
 }

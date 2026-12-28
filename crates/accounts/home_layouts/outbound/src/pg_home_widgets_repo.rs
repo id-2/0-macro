@@ -236,6 +236,8 @@ impl HomeWidgetsRepo for PgHomeWidgetsRepo {
             )
             .execute(&mut *tx)
             .await?;
+        }
+        if tracking.actions {
             sqlx::query!(
                 r#"
                 DELETE FROM home_widget_action

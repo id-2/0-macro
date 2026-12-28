@@ -323,6 +323,14 @@ fn is_name(name: &str) -> bool {
 }
 
 impl HomeSurfaceReport {
+    /// Leaves out actions of widgets that are not configurable. A caller could
+    /// otherwise add a row for every name it makes up, and an app newer than
+    /// the server would have its whole report refused.
+    pub fn keep_known_actions(&mut self) {
+        self.actions
+            .retain(|used| [MAIL_WIDGET, SESSIONS_WIDGET].contains(&used.widget.as_str()));
+    }
+
     /// Checks that the report is bounded and carries only names.
     pub fn validate(&self) -> Result<(), HomeLayoutError> {
         if self.widgets.len() > MAX_WIDGETS

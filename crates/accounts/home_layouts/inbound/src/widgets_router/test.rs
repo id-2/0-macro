@@ -14,7 +14,7 @@ use tower::ServiceExt as _;
 
 use super::*;
 
-const USER_ID: &str = "macro|first@test.com";
+const USER_ID: &str = "macro|first@example.com";
 
 /// Admits the one token `valid`, as the user above.
 #[derive(Clone)]

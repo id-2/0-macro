@@ -63,12 +63,12 @@ fn total(action: HomeWidgetAction, count: i64) -> HomeWidgetActionTotal {
 
 #[sqlx::test(
     migrator = "ROX_DB_MIGRATIONS",
-    fixtures(path = "../../fixtures", scripts("home_layout_owners"))
+    fixtures(path = "../../fixtures", scripts("home_widget_owners"))
 )]
 async fn changes_add_up_and_stay_with_their_person(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let repo = PgHomeWidgetsRepo::new(pool);
-    let first = user("macro|first@test.com");
-    let second = user("macro|second@test.com");
+    let first = user("macro|first@example.com");
+    let second = user("macro|second@example.com");
     assert_eq!(repo.read(&first).await?, HomeWidgets::default());
 
     repo.change(
@@ -112,13 +112,13 @@ async fn changes_add_up_and_stay_with_their_person(pool: Pool<Postgres>) -> anyh
 
 #[sqlx::test(
     migrator = "ROX_DB_MIGRATIONS",
-    fixtures(path = "../../fixtures", scripts("home_layout_owners"))
+    fixtures(path = "../../fixtures", scripts("home_widget_owners"))
 )]
 async fn only_places_and_states_are_kept_without_a_choice(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
     let repo = PgHomeWidgetsRepo::new(pool);
-    let first = user("macro|first@test.com");
+    let first = user("macro|first@example.com");
     let sent = report(HomeSurface::Phone, &[(HomeWidgetAction::Approve, 2)]);
 
     repo.record(&first, &sent).await?;
@@ -134,12 +134,12 @@ async fn only_places_and_states_are_kept_without_a_choice(
 
 #[sqlx::test(
     migrator = "ROX_DB_MIGRATIONS",
-    fixtures(path = "../../fixtures", scripts("home_layout_owners"))
+    fixtures(path = "../../fixtures", scripts("home_widget_owners"))
 )]
 async fn a_choice_collects_and_turning_it_off_deletes(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let repo = PgHomeWidgetsRepo::new(pool);
-    let first = user("macro|first@test.com");
-    let second = user("macro|second@test.com");
+    let first = user("macro|first@example.com");
+    let second = user("macro|second@example.com");
     for person in [&first, &second] {
         repo.change(person, &tracking(Some(true), Some(true)))
             .await?;
@@ -189,11 +189,11 @@ async fn a_choice_collects_and_turning_it_off_deletes(pool: Pool<Postgres>) -> a
 
 #[sqlx::test(
     migrator = "ROX_DB_MIGRATIONS",
-    fixtures(path = "../../fixtures", scripts("home_layout_owners"))
+    fixtures(path = "../../fixtures", scripts("home_widget_owners"))
 )]
 async fn actions_leave_after_thirty_days(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let repo = PgHomeWidgetsRepo::new(pool.clone());
-    let first = user("macro|first@test.com");
+    let first = user("macro|first@example.com");
     repo.change(&first, &tracking(Some(true), None)).await?;
     sqlx::query!(
         r#"
@@ -212,13 +212,14 @@ async fn actions_leave_after_thirty_days(pool: Pool<Postgres>) -> anyhow::Result
     );
     repo.record(
         &first,
-        &report(HomeSurface::Phone, &[(HomeWidgetAction::Approve, 1)]),
+        // Nothing was used since, and the old day still leaves.
+        &report(HomeSurface::Phone, &[]),
     )
     .await?;
 
     let days = sqlx::query_scalar!(r#"SELECT COUNT(*) as "count!" FROM home_widget_action"#)
         .fetch_one(&pool)
         .await?;
-    assert_eq!(days, 2);
+    assert_eq!(days, 1);
     Ok(())
 }

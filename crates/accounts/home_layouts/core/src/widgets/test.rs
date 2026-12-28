@@ -94,6 +94,21 @@ fn refuses_reports_that_are_unbounded_or_carry_more_than_names() {
 }
 
 #[test]
+fn keeps_only_actions_of_the_configurable_widgets() {
+    let used = |widget: &str| json!({"widget": widget, "action": "open_item", "count": 1});
+    let mut sent = report(json!({
+        "surface": "browser",
+        "widgets": [],
+        "actions": [used("mail-assistant"), used("made-up"), used("session-review")],
+    }));
+
+    sent.keep_known_actions();
+
+    let widgets: Vec<_> = sent.actions.iter().map(|used| &used.widget).collect();
+    assert_eq!(widgets, [MAIL_WIDGET, SESSIONS_WIDGET]);
+}
+
+#[test]
 fn stored_names_are_the_names_on_the_wire() {
     for surface in [
         HomeSurface::Desktop,
