@@ -14,7 +14,7 @@ type MarkChoice = {
 // changing the order of the picker must not change an explicit selection.
 const automatic: MarkChoice = {
   palette: 'material',
-  motion: 'hover',
+  motion: 'loop',
   x: 'auto',
 };
 
@@ -29,7 +29,7 @@ function readChoice(value: string): MarkChoice {
       palette === 'material'
         ? 'material'
         : (roxPalettes.find((p) => p.name === palette)?.name ?? 'auto'),
-    motion: motion === 'loop' || motion === 'static' ? motion : 'hover',
+    motion: motion === 'hover' || motion === 'static' ? motion : 'loop',
     x: x === 19 || x === 86 || x === 113 || x === 117 ? x : 'auto',
   };
 }

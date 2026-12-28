@@ -20,7 +20,7 @@ html[data-theme-light='false'] .documentation-body .home-start {
   gap: 12px;
   margin: 0 0 28px;
   color: #1c1917;
-  font-family: "Roboto Slab", serif;
+  font-family: var(--site-heading-font);
   font-weight: 315;
   font-size: 28px;
   line-height: 1.2;

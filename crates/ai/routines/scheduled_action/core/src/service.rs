@@ -568,7 +568,8 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         if was_active || !action.is_active() {
             return Ok(None);
         }
-        let limit = RoutineLimit::for_plan(self.plans.plan(action.owner_user()?).await?);
+        let plan = self.plans.plan(action.owner_user()?).await?;
+        let limit = self.plans.limit(plan).await?;
         let span = tracing::Span::current();
         span.record("plan", tracing::field::display(limit.plan()));
         span.record("limit", limit.max_active());

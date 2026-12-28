@@ -3,6 +3,8 @@
 //! S3 blob store, the 1536-dim embedding adapter, the Smart Rule routine runner, and
 //! the SSRF-guarded external source fetcher.
 
+#[cfg(feature = "events")]
+pub mod folder_events;
 pub mod http_source_fetcher;
 pub mod model_embedder;
 #[cfg(feature = "postgres")]

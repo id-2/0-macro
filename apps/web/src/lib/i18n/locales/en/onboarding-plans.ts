@@ -3,7 +3,7 @@ export default {
   names: 'Free, Pro, Business & Max',
   choose: 'Choose what works for you.',
   intro:
-    'Start with Free, with no credit card needed. Pro unlocks every AI model and gives you more storage and team features. Business and Max add more AI, SSO, a signed DPA, and white-glove onboarding for larger teams.',
+    'Start with Free, with no credit card needed. Pro unlocks every AI model and team features. Business and Max add more AI, SSO, a signed DPA, and white-glove onboarding for larger teams.',
   pricesFailed:
     'We couldn’t load plan prices. You can continue with Free or try again.',
   tryAgain: 'Try again',
@@ -50,11 +50,10 @@ export default {
   manage: 'Manage subscription',
   trialTitle: 'Free Claude & GPT for 30 days.',
   trialBody:
-    'Every feature, every AI model and 100 GB of storage. Your first 30 days are on us, then {{price}}/user/month.',
+    'Every feature and every AI model. Your first 30 days are on us, then {{price}}/user/month.',
   startTrial: 'Start 30 day trial',
   proTitle: 'Get more with Pro.',
-  proBody:
-    'Every feature, every AI model and 100 GB of storage. {{price}}/user/month.',
+  proBody: 'Every feature and every AI model. {{price}}/user/month.',
   getPro: 'Get Pro',
   priceMonthly: '{{price}}/user/month, billed monthly',
   afterTrial: 'after the trial. Cancel anytime.',

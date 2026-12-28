@@ -19,6 +19,7 @@ import {
   connectDesktopActivity,
   createActivitySnapshot,
   createDesktopReporter,
+  observeGuestMotion,
 } from './desktop-activity';
 import { trackDesktopPlan } from './desktop-activity-plans';
 import {
@@ -38,6 +39,7 @@ const native = vi.hoisted(() => ({
 vi.mock('@tauri-apps/api/event', () => ({ emitTo: native.sends }));
 vi.mock('@tauri-apps/api/webviewWindow', () => ({
   getCurrentWebviewWindow: () => ({
+    label: 'main',
     async listen(name: string, fn: (event: { payload: unknown }) => void) {
       if (name === native.unavailable) throw new Error('listener unavailable');
       native.handlers.set(name, fn);
@@ -94,6 +96,24 @@ afterEach(() => {
   clearRoxActivity();
   localStorage.clear();
   vi.unstubAllGlobals();
+});
+
+it('reports only motion before sign-in and detaches on root disposal', () => {
+  const media = Object.assign(new EventTarget(), { matches: false });
+  vi.stubGlobal('matchMedia', () => media);
+  createRoot((dispose) => {
+    stop = dispose;
+    observeGuestMotion();
+  });
+  media.matches = true;
+  media.dispatchEvent(new Event('change'));
+  stop();
+  media.matches = false;
+  media.dispatchEvent(new Event('change'));
+  expect(native.sends.mock.calls).toEqual([
+    [{ kind: 'App' }, 'rox-desktop-motion', false],
+    [{ kind: 'App' }, 'rox-desktop-motion', true],
+  ]);
 });
 
 it('coalesces live sessions, ignores old failures, log noise and another account, and sends only totals', async () => {

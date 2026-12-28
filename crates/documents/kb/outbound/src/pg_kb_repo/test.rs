@@ -107,10 +107,23 @@ async fn five_file_capture_group_tag_smart_group_links_and_isolation(pool: PgPoo
 
     let svc = KbServiceImpl::in_memory(PgKbRepo::new(pool.clone()));
 
-    // 1. Bootstrap Alice's Inbox idempotently.
+    // 1. Bootstrap Alice's Inbox idempotently; only its creation reports it.
+    let created = PgKbRepo::new(pool.clone())
+        .ensure_default_inbox(ALICE)
+        .await
+        .expect("create inbox")
+        .expect("the first call creates it");
+    assert!(
+        PgKbRepo::new(pool.clone())
+            .ensure_default_inbox(ALICE)
+            .await
+            .expect("inbox exists")
+            .is_none()
+    );
     let boot1 = svc.bootstrap(ALICE).await.expect("bootstrap 1");
     let boot2 = svc.bootstrap(ALICE).await.expect("bootstrap 2");
     assert_eq!(boot1.default_database_id, boot2.default_database_id);
+    assert_eq!(boot1.default_database_id, created.id);
 
     // 2. Capture 5 files (pdf, md, png, eml, txt) in < 2s and verify Inbox presence.
     let capture_start = Instant::now();

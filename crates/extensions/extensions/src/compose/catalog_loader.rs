@@ -43,7 +43,6 @@ use super::dispatch::{ToolEntry, tool_entries};
 use super::test_bundle;
 use super::{BuiltinCatalog, BundledRelease, PackageCatalogMeta};
 use crate::domain::authority::capability::{Capability, CapabilityStatus, ObjectKind, Scope};
-use crate::domain::authority::ids::TeamId;
 use crate::domain::models::{
     Admission, ErrorCode, PackageId, PartId, ReleaseFacts, RequestedPermission, Version,
 };
@@ -307,9 +306,7 @@ fn default_scope_for_capability(package_id: &str, capability: Capability) -> Opt
         | Capability::ModelCall
         | Capability::SessionsStart
         | Capability::DictationTranscribe
-        | Capability::UiSplit => Scope::Team {
-            id: TeamId(Uuid::nil()),
-        },
+        | Capability::UiSplit => Scope::INSTALLED_TEAM,
         Capability::MemoryRead | Capability::MemoryWrite => Scope::Project { id: Uuid::nil() },
         Capability::SessionsWrite | Capability::SessionsShare => Scope::Entities {
             object: ObjectKind::AgentSession,

@@ -183,7 +183,7 @@ it('shows the source context before the editable draft and preserves edits', () 
   vi.advanceTimersByTime(2200);
   expect(
     view.getByRole<HTMLInputElement>('textbox', { name: 'To' }).value
-  ).toBe('Austin Barron <austin@example.com>');
+  ).toBe('Austin Baker <austin@example.com>');
   expect(
     view.getByRole<HTMLInputElement>('textbox', { name: 'Cc' }).value
   ).toBe('Julia <julia@rox.one>');

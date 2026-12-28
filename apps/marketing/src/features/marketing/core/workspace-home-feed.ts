@@ -19,7 +19,7 @@ export const sampleHomeFeed: { title: string; items: HomeFeedItem[] }[] = [
         view: 'messages',
         id: 'dm-julia',
         person: 'eric',
-        title: 'Eric Hayes',
+        title: 'Eric Holm',
       },
       {
         view: 'agents',
@@ -32,7 +32,7 @@ export const sampleHomeFeed: { title: string; items: HomeFeedItem[] }[] = [
         view: 'messages',
         id: 'engineers',
         thread: 'eng-release',
-        title: 'Rahul Batra replied in #engineers',
+        title: 'Rahul Bose replied in #engineers',
       },
       { view: 'email', id: 'dana' },
       {
@@ -52,7 +52,7 @@ export const sampleHomeFeed: { title: string; items: HomeFeedItem[] }[] = [
         view: 'messages',
         id: 'launch',
         thread: 'm1',
-        title: 'Eric Hayes and Rahul Batra in #launch',
+        title: 'Eric Holm and Rahul Bose in #launch',
       },
       {
         view: 'agents',
@@ -67,13 +67,13 @@ export const sampleHomeFeed: { title: string; items: HomeFeedItem[] }[] = [
         id: 'launch-status',
         title: 'What’s left before launch?',
       },
-      { view: 'messages', id: 'dm-teo', person: 'rahul', title: 'Rahul Batra' },
+      { view: 'messages', id: 'dm-teo', person: 'rahul', title: 'Rahul Bose' },
       { view: 'documents', id: 'rollout' },
       {
         view: 'messages',
         id: 'design',
         thread: 'design-review',
-        title: 'Austin Barron replied in #design',
+        title: 'Austin Baker replied in #design',
       },
       { view: 'tasks', id: 'invite' },
       {

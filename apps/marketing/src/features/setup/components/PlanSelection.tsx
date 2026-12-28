@@ -20,7 +20,7 @@ export function PlanSelection(props: {
       <header class="text-center">
         <h1
           tabindex="-1"
-          class="font-[Roboto_Slab_Variable] text-[clamp(1.75rem,8vw,3rem)] font-[315] leading-[1.12] tracking-tight text-balance outline-none"
+          class="font-[family-name:var(--site-heading-font)] text-[clamp(1.75rem,8vw,3rem)] font-normal leading-[1.12] tracking-tight text-balance outline-none"
         >
           Free Claude &amp; GPT for {PRO_TRIAL_DAYS} days.
         </h1>

@@ -11,7 +11,7 @@ import {
 	type Glyph,
 	glyph,
 } from "../../apps/web/src/lib/core/identity/geometry";
-import { pen } from "../../apps/web/src/lib/core/identity/motion";
+import { letterHoldMs, letterMoveMs, pen } from "../../apps/web/src/lib/core/identity/motion";
 import { spatial } from "../../apps/web/src/lib/core/identity/spatial";
 
 const symbols = Object.keys(glyph).filter((key): key is Glyph =>
@@ -45,6 +45,8 @@ import RoxActivityModel
 import SwiftUI
 
 enum RoxOptics {
+    static let hold: Double = ${letterHoldMs / 1000}
+    static let move: Double = ${letterMoveMs / 1000}
 ${Object.entries({ ...spatial, pen })
 	.map(([key, value]) => `    static let ${key}: CGFloat = ${value}`)
 	.join("\n")}

@@ -69,18 +69,22 @@ export function useReactiveFavicon(
     });
   });
 
+  createEffect(() => setUnread(showNotificationBadge()));
+  onCleanup(() => setUnread(false));
+}
+
+const [unread, setUnread] = createSignal(false);
+
+/** Root owns the only tab player, including auth, meetings and public links. */
+export function useDocumentFavicon() {
   onMount(() => {
     const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
     if (!link) return;
     const icon = attachFavicon(link);
     if (!icon) return;
-    createEffect(() => icon.setMaterial(markMaterial()));
     const unsubscribe = observeTransfers(icon.setState);
-    createEffect(() =>
-      icon.setBadge(
-        showNotificationBadge() ? committedThemeAccent() : undefined
-      )
-    );
+    createEffect(() => icon.setMaterial(markMaterial()));
+    createEffect(() => icon.setBadge(unread() ? committedThemeAccent() : undefined));
     onCleanup(() => {
       unsubscribe();
       icon.dispose();

@@ -67,6 +67,7 @@ function Modal() {
         showReviews: true,
         showActivity: true,
         showExternal: true,
+        isHiddenForAll: () => false,
         get prefs() {
           return prefs();
         },

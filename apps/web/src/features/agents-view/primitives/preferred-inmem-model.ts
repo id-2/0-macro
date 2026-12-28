@@ -1,4 +1,5 @@
 import { makePersistedState } from '@app/lib/persistence';
+import { globalDefaults } from '@app/signal/global-defaults';
 import { currentModelId } from '@core/component/AI/constant';
 import {
   isChannelRef,
@@ -48,7 +49,8 @@ export function createPreferredInmemModel(userId: string | undefined) {
   );
 
   return {
-    model,
+    /** The last choice, else the model the platform owner starts people on. */
+    model: () => model() ?? globalDefaults().chatModel ?? undefined,
     remember: (id: string) => setModel(id.trim() || undefined),
   };
 }

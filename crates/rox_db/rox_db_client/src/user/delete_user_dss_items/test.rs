@@ -45,7 +45,7 @@ async fn delete_and_check(db: &mut sqlx::Transaction<'_, sqlx::Postgres>) -> any
             .collect::<Vec<_>>()
     );
 
-    delete_user_chats(db, USER_ID).await?;
+    assert_eq!(delete_user_chats(db, USER_ID).await?, [CHAT_ID]);
     let after_chats = snapshot(db.as_mut()).await?;
     assert_eq!(
         after_chats,
@@ -67,7 +67,7 @@ async fn delete_and_check(db: &mut sqlx::Transaction<'_, sqlx::Postgres>) -> any
 
     // Retrying cleanup is safe even when registry rows were already absent.
     assert!(delete_user_documents(db, USER_ID).await?.is_empty());
-    delete_user_chats(db, USER_ID).await?;
+    assert!(delete_user_chats(db, USER_ID).await?.is_empty());
     assert!(delete_user_projects(db, USER_ID).await?.is_empty());
     assert_eq!(snapshot(db.as_mut()).await?, after_projects);
     Ok(())

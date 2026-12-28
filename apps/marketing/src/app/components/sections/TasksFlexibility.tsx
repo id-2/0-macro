@@ -70,7 +70,7 @@ const sides: Side[] = [
     id: 'mcp',
     title: 'or through the MCP',
     ellipsis: 'leading',
-    line: 'Point your agents at your Macro workspace and drive tasks as tool calls.',
+    line: 'Point your agents at your Rox workspace and drive tasks as tool calls.',
     graphic: FlexMcp,
     // Frames the typed instruction (y 80) through the answer (y 272), centre
     // 176/380 = 46.3%. focalX is 32%, not 50%: the transcript is left-anchored

@@ -19,7 +19,7 @@ export function SectionCta() {
           'max-width': '730px',
           'line-height': 1.25,
           'font-family': 'display',
-          'font-weight': 'calc(315 + var(--cream-slab-weight-increase, 0))',
+          'font-weight': 'var(--site-heading-weight)',
         }}
       >
         Designed by engineers obsessed with performance for the kind of people
@@ -33,11 +33,11 @@ export function SectionCta() {
           'max-width': '530px',
         }}
       >
-        Macro is built in Rust for speed. It's source-available and modular so
-        you can build your company around it.
+        Rox is built in Rust for speed. It's source-available and modular so you
+        can build your company around it.
       </div>
       <a
-        href="https://github.com/macro-inc/macro"
+        href="https://github.com/rox-one/rox"
         target="_blank"
         rel="noreferrer"
         class="hover-relaunch"

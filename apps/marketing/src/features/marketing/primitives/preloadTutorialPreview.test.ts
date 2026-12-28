@@ -23,7 +23,7 @@ describe('preloadTutorialPreview', () => {
     preloadTutorialPreview('/booking-links');
     preloadTutorialPreview('/booking-links');
 
-    expect(sources).toEqual(['/video/tutorials/scheduling-preview.jpg']);
+    expect(sources).toEqual(['/video/tutorials/scheduling-preview-light.jpg']);
   });
 
   it('covers every workspace feature page that has a tutorial', () => {

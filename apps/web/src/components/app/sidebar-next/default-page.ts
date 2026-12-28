@@ -1,4 +1,5 @@
 import { CALENDAR_VIEW_ID } from '@app/features/calendar-view/types';
+import { isSpaceHidden } from '@app/signal/global-defaults';
 import type { SplitContent } from '@components/app/split-layout/layoutManager';
 import {
   ENABLE_CALLS,
@@ -38,6 +39,7 @@ export function landingNavItemGates(
     showReviews: notOff(enableTasksReviews),
     showActivity: notOff(enableActivityFeed),
     showExternal: notOff(enableWhatsappLinked),
+    isHiddenForAll: isSpaceHidden,
   };
 }
 
