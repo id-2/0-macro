@@ -1,5 +1,5 @@
 ---
-pr: 141
+pr: 143
 title: "fix(auth): return sign-in to the page or app that asked, pair only on confirmation"
 date: 2026-12-28
 area: "auth"
@@ -22,7 +22,7 @@ source: written
 
 # fix(auth): return sign-in to the page or app that asked, pair only on confirmation
 
-[#141](https://github.com/rox-one/rox/pull/141).
+[#143](https://github.com/rox-one/rox/pull/143).
 
 ## Symptom
 
