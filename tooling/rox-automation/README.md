@@ -44,3 +44,10 @@ performs the admission checks and invokes it. Both remain inactive until the
 target and executor have been configured and accepted.
 See the [production release contract](../../docs/guides/production-rox-one.md#10-build-and-deploy)
 for configuration, resource requirements, and recovery.
+
+## Independent Release QA
+
+Run `just tooling/rox-automation/test` from the repository root. The optional
+[operator workflow](../../docs/guides/release-qa.md) adds a private outcome
+ledger, intake limits, static HTTPS scenarios and a separately metered cost
+report to the existing frontend verifier. It has no payment or publish command.

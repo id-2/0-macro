@@ -1,0 +1,4 @@
+# Run the self-hosted control plane tests without daemon credentials.
+[positional-arguments]
+test *args:
+    PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=. python3 -m unittest discover -s tests "$@"
