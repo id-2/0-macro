@@ -3,7 +3,9 @@ use crate::extensions_broker_calls::handle_broker_extension;
 use crate::extensions_dispatcher::{ToolAccess, handle_extended_broker_call};
 use crate::extensions_host_calls::{HostCallBackends, WorkspaceHostCalls};
 use extensions::compose::BuiltinCatalog;
+use extensions::domain::authority::capability::Scope;
 use extensions::domain::authority::ports::CallerRights;
+use extensions::outbound::caller_rights_pg::PgCallerRights;
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use system_properties_core::model::StatusOption;
 
@@ -434,4 +436,47 @@ async fn two_people_post_with_the_same_key(pool: PgPool) {
         *posts.0.lock().unwrap(),
         [(MEMBER.to_owned(), member), (ADMIN.to_owned(), admin)]
     );
+}
+
+/// A catalog release names no real team, and its grant still has to open the person's sessions.
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_catalog_grant_opens_the_persons_own_sessions_only(pool: PgPool) {
+    team_install(&pool).await;
+    sqlx::query(
+        "INSERT INTO bots (id, kind, name, handle, has_agent, owner_user_id)
+         VALUES ('00000000-0000-0000-0000-00000000b001', 'owned', 'Bot', 'bot', true, $1)",
+    )
+    .bind(MEMBER)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let own = Uuid::from_u128(0xe1);
+    session(&pool, own, "own session", 0).await;
+    let scope = serde_json::to_value(Scope::INSTALLED_TEAM).unwrap();
+    grant(&pool, MEMBER, "sessions.read", scope.clone()).await;
+    grant(&pool, ADMIN, "sessions.read", scope).await;
+    let access = ToolAccess {
+        pool: pool.clone(),
+        platform: Arc::new(Platform::postgres(
+            pool.clone(),
+            BuiltinCatalog::new(1, Vec::new()),
+            Arc::new(PgCallerRights::new(pool.clone())),
+        )),
+    };
+    let read = async |user: &str| {
+        access
+            .require_session(PROFILE, user, "rox.agent-traces", own)
+            .await
+            .map_err(|err| err.code)
+    };
+
+    assert_eq!(read(MEMBER).await, Ok(()));
+    assert_eq!(read(ADMIN).await, Err("not_found"));
+
+    sqlx::query("UPDATE extension_profiles SET team_id = NULL, user_id = $1, is_default = true")
+        .bind(MEMBER)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(read(MEMBER).await, Ok(()));
 }

@@ -63,6 +63,7 @@ use sqlx::{PgPool, Row};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
+use crate::extensions_dispatcher::ToolAccess;
 use crate::extensions_journal::{JournalPage, load_projected_journal, load_trace_journal};
 
 const CSRF_HEADER: &str = "x-rox-extensions";
@@ -546,8 +547,13 @@ async fn storage_get<A: RoxAuthorizationService>(
     if package == extension_packages::work_cost::PACKAGE_ID
         && let Some(sid_str) = key.strip_prefix("report/")
         && let Ok(sid) = Uuid::parse_str(sid_str)
-        && has_session_access(&state.pool, sid, &user_id).await?
     {
+        ToolAccess {
+            pool: state.pool.clone(),
+            platform: state.host_calls.platform.clone(),
+        }
+        .require_session(profile, &user_id, &package, sid)
+        .await?;
         if let Ok((report_val, rev)) =
             compute_and_store_work_cost_report(&state.pool, profile, query.install, &user_id, sid)
                 .await
