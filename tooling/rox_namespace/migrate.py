@@ -17,6 +17,17 @@ def literal(value):
     return "'" + json.dumps(value, separators=(",", ":")).replace("'", "''") + "'::jsonb"
 
 
+def canonical(column):
+    # Rust str::trim / Unicode White_Space, then ASCII case folding even when
+    # the database's default locale has different rules for the letter I.
+    spaces = (
+        r"\0009\000A\000B\000C\000D\0020\0085\00A0\1680"
+        r"\2000\2001\2002\2003\2004\2005\2006\2007\2008\2009\200A"
+        r"\2028\2029\202F\205F\3000"
+    )
+    return f"""lower(btrim({column}, U&'{spaces}') COLLATE "C")"""
+
+
 def inventory(names):
     # Exact canonical joins for the registry, plus a conservative check for
     # noncanonical historical rows. Mailbox ownership includes blocked states.
@@ -26,15 +37,15 @@ WITH requested AS (
 ), legacy AS (
     SELECT DISTINCT r.normalized
     FROM requested r
-    JOIN public.rox_user u ON lower(btrim(u.username)) = r.normalized
+    JOIN public.rox_user u ON {canonical("u.username")} = r.normalized
 ), mail AS (
     SELECT DISTINCT r.normalized
     FROM requested r
-    JOIN public.rox_mailboxes m ON lower(btrim(m.handle)) = r.normalized
+    JOIN public.rox_mailboxes m ON {canonical("m.handle")} = r.normalized
 ), aliases AS (
     SELECT DISTINCT r.normalized
     FROM requested r
-    JOIN public.handles h ON lower(btrim(h.normalized)) = r.normalized
+    JOIN public.handles h ON {canonical("h.normalized")} = r.normalized
     WHERE h.normalized <> r.normalized
 ), decision AS MATERIALIZED (
     SELECT r.normalized, h.reservation_id, h.expires_at, h.updated_at,
@@ -96,8 +107,10 @@ def undo(receipt, names):
         if entry["normalized"] not in allowed or entry["prior"] not in ("available", "expired"):
             raise ValueError("receipt differs from this release")
         allowed.remove(entry["normalized"])
-    return f"""
-WITH receipt AS (
+    # A legacy identity or mailbox may have appeared without a handles update.
+    # Reuse the same inventory under the writer lock before releasing anything.
+    return inventory(names) + f"""
+, receipt AS (
     SELECT * FROM jsonb_to_recordset({literal(receipt)}) AS row_data(
         normalized text, revision text, version bigint, created_at timestamptz,
         updated_at timestamptz, prior text, prior_id uuid, prior_expiry timestamptz,
@@ -106,7 +119,9 @@ WITH receipt AS (
 ), eligible AS MATERIALIZED (
     SELECT r.*
     FROM receipt r JOIN public.handles h USING (normalized)
+    JOIN decision d USING (normalized)
     WHERE h.xmin::text = r.revision AND h.version = r.version
+      AND d.status = 'already_protected'
       AND h.created_at = r.created_at AND h.updated_at = r.updated_at
       AND h.state = 'system_reserved' AND h.owner_kind = 'reserved'
       AND h.account_id IS NULL AND h.team_id IS NULL
@@ -133,8 +148,16 @@ ORDER BY r.normalized;
 """
 
 
-def render(apply=False, receipt=None):
-    names = claim_names(json.loads((ROOT / REGISTRY).read_text()))
+def render(apply=False, receipt=None, overlay=None):
+    public = claim_names(json.loads((ROOT / REGISTRY).read_text()))
+    if overlay is not None:
+        extra = json.loads(overlay.read_text())
+        if not isinstance(extra, list) or not all(isinstance(name, str) for name in extra):
+            raise ValueError("expected a JSON array of DNS labels")
+        private = claim_names(sorted(set(extra)))
+        names = sorted(set(public).union(private))
+    else:
+        names = public
     mutate = apply or receipt is not None
     sql = "BEGIN;\n" if mutate else "BEGIN READ ONLY;\n"
     sql += """SET LOCAL search_path = pg_catalog;
@@ -161,8 +184,9 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--apply", action="store_true")
     mode.add_argument("--rollback", type=Path, metavar="RECEIPT")
+    parser.add_argument("--overlay", type=Path, help="Private JSON list of additional labels")
     args = parser.parse_args()
     prior = json.loads(args.rollback.read_text()) if args.rollback else None
     if args.rollback and prior is None:
         parser.error("empty rollback receipt")
-    print(render(args.apply, prior))
+    print(render(args.apply, prior, args.overlay))

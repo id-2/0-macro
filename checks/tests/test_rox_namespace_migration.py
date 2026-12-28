@@ -1,0 +1,111 @@
+"""Run with ROX_NAMESPACE_PG_BIN pointing to a PostgreSQL bin directory for SQL coverage."""
+
+import importlib.util
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+MIGRATIONS = ROOT / "crates/rox_db/rox_db_client/migrations"
+SPEC = importlib.util.spec_from_file_location(
+    "rox_namespace_migration", ROOT / "tooling/rox_namespace/migrate.py"
+)
+migration = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(migration)
+
+
+class NamespaceMigration(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.folder = Path(temp.name).resolve()
+        self.overlay = self.folder / "labels.json"
+        self.overlay.write_text(json.dumps(["fixture-private", "stats", "fixture-private"]))
+
+    def test_overlay_is_additive_idempotent_and_local_to_the_invocation(self):
+        before = migration.render()
+        plan = migration.render(overlay=self.overlay)
+        self.assertNotIn('"fixture-private"', before)
+        self.assertEqual(plan.count('"fixture-private"'), 1)
+        self.assertEqual(plan.count('"stats"'), 1)
+        self.assertEqual(migration.render(), before)
+        self.assertTrue(plan.startswith("BEGIN READ ONLY;"))
+        self.overlay.write_text('["stats", "fixture-private"]')
+        self.assertEqual(migration.render(overlay=self.overlay), plan)
+
+    def test_rejects_malformed_overlay_and_unrelated_rollback(self):
+        for invalid in [None, {"label": "foo"}, [1], ["a/b"], ["MixedCase"]]:
+            self.overlay.write_text(json.dumps(invalid))
+            with self.assertRaises(ValueError):
+                migration.render(apply=True, overlay=self.overlay)
+        row = {"normalized": "fixture-private", "prior": "available"}
+        with self.assertRaises(ValueError):
+            migration.render(receipt=[row])
+        with self.assertRaises(ValueError):
+            migration.render(receipt=[dict(row, normalized="stats")] * 2)
+
+    @unittest.skipUnless(os.getenv("ROX_NAMESPACE_PG_BIN"), "optional isolated PostgreSQL")
+    def test_backfill_and_undo_recheck_legacy_owners(self):
+        # Only a new temporary cluster. Ignore ambient connection settings.
+        pg = Path(os.environ["ROX_NAMESPACE_PG_BIN"]).resolve()
+        data = self.folder / "db"
+        env = {k: v for k, v in os.environ.items() if not k.startswith("PG")}
+
+        def run(name, *args, sql=None):
+            return subprocess.run(
+                [pg / name, *args], input=sql, text=True, env=env, check=True,
+                stdout=subprocess.PIPE, timeout=45,
+            ).stdout.strip()
+
+        run("initdb", "-D", data, "-U", "tester", "--locale=C", "-E", "UTF8",
+            "--auth-host=reject", "--auth-local=trust")
+        run("pg_ctl", "-D", data, "-l", self.folder / "pg.log", "-w", "start",
+            "-o", "-c listen_addresses='' -c unix_socket_directories=. -c shared_buffers=8MB")
+        self.addCleanup(run, "pg_ctl", "-D", data, "-w", "-m", "fast", "stop")
+
+        def execute(sql):
+            return run("psql", "-XqAt", "-v", "ON_ERROR_STOP=1", "-h", data,
+                       "-U", "tester", "-d", "postgres", sql=sql)
+
+        self.assertEqual(execute("SHOW data_directory;"), str(data))
+        ddl = (MIGRATIONS / "20261211000200_rox_webauthn_and_handles.sql").read_text()
+        execute("CREATE TABLE accounts(id uuid PRIMARY KEY);"
+                "CREATE TABLE rox_user(username text); CREATE TABLE rox_mailboxes(handle text);"
+                + ddl[ddl.index("CREATE TABLE IF NOT EXISTS handles"):])
+        execute("""
+            INSERT INTO accounts VALUES (gen_random_uuid());
+            INSERT INTO handles(normalized, owner_kind, state, account_id)
+                SELECT 'stats', 'account', 'active', id FROM accounts;
+            INSERT INTO handles(normalized, owner_kind, state, expires_at)
+                VALUES ('chat', 'reserved', 'reserved', now() + interval '1 hour'),
+                       ('drive', 'reserved', 'reserved', now() - interval '1 hour');
+        """)
+        existing = (
+            "SELECT row_to_json(h) FROM handles h "
+            "WHERE normalized IN ('stats','chat') ORDER BY normalized;"
+        )
+        before = execute(existing)
+        apply = migration.render(apply=True, overlay=self.overlay)
+        receipt = json.loads(execute(apply))
+        changed = {entry["normalized"] for entry in receipt}
+        self.assertIn("fixture-private", changed)
+        self.assertFalse({"stats", "chat"} & changed)
+        self.assertEqual(json.loads(execute(apply)), [])
+        execute("""
+            INSERT INTO rox_user VALUES ('\u2009MAIL\t');
+            INSERT INTO rox_mailboxes VALUES ('\u3000Pricing ');
+            INSERT INTO handles(normalized, owner_kind, state) VALUES ('LOGIN ', 'reserved', 'retired');
+            UPDATE handles SET version = version + 1 WHERE normalized = 'app';
+        """)
+        undo = migration.render(receipt=receipt, overlay=self.overlay)
+        result = dict(line.split("|") for line in execute(undo).splitlines())
+        for label in ("mail", "pricing", "login", "app"):
+            self.assertEqual(result[label], "skipped_changed_or_absent")
+        self.assertEqual(result["drive"], "restored_expired")
+        self.assertEqual(result["fixture-private"], "removed")
+        self.assertEqual(execute(existing), before)
+        second = dict(line.split("|") for line in execute(undo).splitlines())
+        self.assertEqual(second, dict.fromkeys(changed, "skipped_changed_or_absent"))

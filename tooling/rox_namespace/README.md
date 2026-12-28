@@ -15,6 +15,14 @@ mail delivery and SSO reconciliation read through `MailboxHandle::parse` or
 must use `parse_claim`, including imports and administrative tools. The shared
 claim transactions enforce ownership even for pre-parsed handles.
 
+For additional internal names, supply `--overlay /private/dns-labels.json`
+to every invocation of the migration tool, including preflight and undo.
+The file is a JSON list of lowercase labels. Keep its exact revision and the
+resulting SQL private. The overlay only extends the database backfill.
+Public application assets contain the public names only. An internal name
+with a conflicting prior owner or an unexpired hold still needs server-side
+review. Never publish a private overlay in a site bundle or a public PR.
+
 The immutable identity is the account or team ID. Generate profile links as
 `https://rox.one/@handle`. Before deploying an alias or assigning a mail role,
 check the preflight for prior ownership. Never let a short site path or email
@@ -72,4 +80,15 @@ python3 -B tooling/rox_namespace/migrate.py --rollback "$logdir/receipt.json" |
 Undo removes only unchanged, unowned rows inserted by that run or restores
 the expired state of previously expired rows. Revision, timestamps, version,
 owner kind and role must still match. Check skipped names individually.
+Undo also rechecks legacy usernames, mailboxes and noncanonical aliases
+under the same write-excluding lock, even if the primary row is unchanged.
 The operation neither reopens retired identities nor renews expired claims.
+
+## Regression tests
+
+Run `python3 -B -m unittest discover -s checks/tests -p 'test_rox_namespace*.py' -v`.
+For the integration test, set `ROX_NAMESPACE_PG_BIN` to the directory containing
+`initdb`, `pg_ctl` and `psql` from PostgreSQL 17. Run as a non-root user.
+The test initializes a temporary local cluster with TCP disabled, checks the
+data directory before writing, and removes its fixture after shutdown.
+Without this variable only the PostgreSQL test is skipped.
