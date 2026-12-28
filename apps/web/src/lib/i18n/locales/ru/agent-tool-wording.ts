@@ -180,6 +180,7 @@ export default {
   SetSenderPolicy: 'изменить правила для отправителей почты {{whose}}',
   ShareWithChannel: 'открыть каналу доступ к объекту {{whose}}',
   Subagent: 'запустить агента-помощника {{whose}}',
+  SuggestEdit: 'предложить правку в документах {{whose}}',
   Delegate: 'запустить субагента с доступом {{whose}}',
   StopRun: 'остановить субагента в сессии {{whose}}',
   MessageRun: 'написать субагенту в сессии {{whose}}',

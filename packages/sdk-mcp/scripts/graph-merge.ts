@@ -91,6 +91,99 @@ export function mergeGraphs(
   return { merged: { version: 1, operations, definitions }, conflicts };
 }
 
+function indexCallers(
+  callers: Map<string, Set<string>>,
+  key: string,
+  calls: readonly string[]
+) {
+  for (const target of calls) {
+    const parents = callers.get(target) ?? new Set<string>();
+    parents.add(key);
+    callers.set(target, parents);
+  }
+}
+
+/** Breadth-first traversal: retain one deterministic shortest path to a seed. */
+function reversePaths(
+  callers: Map<string, Set<string>>,
+  seeds: Iterable<string>
+) {
+  const paths = new Map<string, string | null>();
+  for (const seed of [...seeds].sort()) paths.set(seed, null);
+  for (const key of paths.keys()) {
+    for (const caller of [...(callers.get(key) ?? [])].sort()) {
+      if (!paths.has(caller)) paths.set(caller, key);
+    }
+  }
+  return paths;
+}
+
+export type TraceSelector = 'route' | 'operation' | 'definition';
+
+/** Trace static call edges back from an exact route or definition. No execution. */
+export function traceImpact(
+  graph: GraphSnapshot,
+  kind: TraceSelector,
+  value: string,
+  readDefinition: (hash: string) => GraphDefinition
+) {
+  const records = new Map<string, GraphDefinition>();
+  const objects = new Map<string, GraphDefinition>();
+  const callers = new Map<string, Set<string>>();
+  for (const [key, hash] of Object.entries(graph.definitions)) {
+    const record = objects.get(hash) ?? readDefinition(hash);
+    objects.set(hash, record);
+    records.set(key, record);
+    indexCallers(callers, key, record.calls);
+  }
+  for (const key of [...callers.keys(), ...Object.values(graph.operations)]) {
+    if (!records.has(key)) throw new Error('Missing dependency ' + key);
+  }
+
+  const matches: string[] = [];
+  if (kind === 'route') {
+    for (const [key, record] of records)
+      if (record.routes.includes(value)) matches.push(key);
+  } else if (kind === 'operation') {
+    const key = graph.operations[value];
+    if (Object.hasOwn(graph.operations, value) && key) matches.push(key);
+  } else if (records.has(value)) {
+    matches.push(value);
+  }
+  const paths = reversePaths(callers, matches);
+  function chain(key: string) {
+    const result = [key];
+    for (let next = paths.get(key); next != null; next = paths.get(next))
+      result.push(next);
+    return result;
+  }
+
+  const affectedDefinitions = [...paths.keys()]
+    .filter((key) => records.get(key)?.form !== 'test')
+    .sort();
+  const operations = Object.entries(graph.operations)
+    .filter(([, key]) => paths.has(key))
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([name, key]) => ({ name, chain: chain(key) }));
+  const tests = [...paths.keys()]
+    .filter((key) => records.get(key)?.form === 'test')
+    .sort()
+    .map((file) => ({ file, chain: chain(file) }));
+  const boundaryDefinitions = affectedDefinitions.filter(
+    (key) => records.get(key)?.boundaries.length
+  );
+  return {
+    selector: { kind, value },
+    coverage: 'partial' as const,
+    status: matches.length ? 'matched' : 'not-indexed',
+    matches: matches.sort(),
+    affectedDefinitions,
+    operations,
+    tests,
+    boundaryDefinitions,
+  };
+}
+
 /**
  * Follow reverse edges from changed definitions through both snapshots.
  * Set iteration visits each caller at most once, including recursive groups.
@@ -108,17 +201,12 @@ export function impact(
 
   if (changed.size) {
     const callers = new Map<string, Set<string>>();
-    const index = (key: string, hash: string) => {
-      for (const target of readDefinition(hash).calls) {
-        const parents = callers.get(target) ?? new Set<string>();
-        parents.add(key);
-        callers.set(target, parents);
-      }
-    };
-    for (const [key, hash] of old) index(key, hash);
-    for (const [key, hash] of next) if (old.get(key) !== hash) index(key, hash);
-    for (const key of changed)
-      for (const caller of callers.get(key) ?? []) changed.add(caller);
+    for (const [key, hash] of old)
+      indexCallers(callers, key, readDefinition(hash).calls);
+    for (const [key, hash] of next)
+      if (old.get(key) !== hash)
+        indexCallers(callers, key, readDefinition(hash).calls);
+    for (const key of reversePaths(callers, changed).keys()) changed.add(key);
   }
 
   const previous = new Map(Object.entries(before.operations));

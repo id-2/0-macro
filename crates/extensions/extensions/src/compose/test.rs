@@ -1721,6 +1721,75 @@ mod dispatch_and_narrowing {
         );
     }
 
+    #[test]
+    fn agent_tool_docs_use_the_requested_release_and_distinguish_unknown_metadata() {
+        use crate::compose::{BuiltinCatalog, PackageCatalogMeta};
+        use crate::domain::models::PackageId;
+        let package = PackageId::parse(PACKAGE).unwrap();
+        let older = Version::parse("1.0.0").unwrap();
+        let current = Version::parse("1.2.0").unwrap();
+        let empty = Version::parse("1.1.0").unwrap();
+        let missing = Version::parse("2.0.0").unwrap();
+        let metadata = PackageCatalogMeta {
+            tool_entries: [
+                (older.clone(), vec![entry("old-tool", Some("tools"))]),
+                (current.clone(), vec![entry("new-tool", None)]),
+                (empty.clone(), Vec::new()),
+            ]
+            .into(),
+            ..Default::default()
+        };
+        let catalog =
+            BuiltinCatalog::with_metadata(1, Vec::new(), [(package.clone(), metadata)].into());
+        let old_docs = catalog.agent_tool_declarations_of(&package, &older);
+        assert_eq!(old_docs.version, "1.0.0");
+        let old = serde_json::to_value(old_docs).unwrap();
+        assert_eq!(
+            old["tools"][0],
+            json!({
+                "contributionId": "old-tool",
+                "modelName": "ext__rox_work_progress__old_tool",
+                "part": "tools",
+                "description": "Read the progress of a session",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": { "sessionId": { "type": "string" } },
+                    "required": ["sessionId"],
+                    "additionalProperties": false
+                },
+                "hint": "readonly",
+                "requires": ["sessions.read"],
+                "alwaysListed": false
+            })
+        );
+        let new_docs = catalog.agent_tool_declarations_of(&package, &current);
+        assert_eq!(new_docs.tools.unwrap()[0].contribution_id, "new-tool");
+        assert_eq!(
+            catalog.agent_tool_declarations_of(&package, &empty).tools,
+            Some(Vec::new())
+        );
+        assert!(
+            catalog
+                .agent_tool_declarations_of(&package, &missing)
+                .tools
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn agent_tool_docs_are_an_optional_wire_section() {
+        use crate::inbound::agent_tools::ports::{PackageDetails, ReadSection};
+        let section: ReadSection = serde_json::from_value(json!("agent_tools")).unwrap();
+        assert_eq!(section, ReadSection::AgentTools);
+        let old = json!({
+            "packageId": "example.tools", "title": "Tools", "summary": "",
+            "publisher": "example", "license": "", "untrusted": true
+        });
+        let card: PackageDetails = serde_json::from_value(old.clone()).unwrap();
+        assert!(card.agent_tools.is_none());
+        assert_eq!(serde_json::to_value(card).unwrap(), old);
+    }
+
     fn facts(class: ToolClass) -> PackageToolFacts {
         PackageToolFacts {
             session_id: Some(Uuid::now_v7()),

@@ -45,6 +45,11 @@ export class JsonSchemaWriter {
     return match(schema)
       .with({ type: 'string' }, () => ({ type: 'string' }))
       .with({ type: 'number' }, () => ({ type: 'number' }))
+      .with({ type: 'integer' }, ({ minimum, maximum }) => ({
+        type: 'integer',
+        minimum,
+        maximum,
+      }))
       .with({ type: 'boolean' }, () => ({ type: 'boolean' }))
       .with({ type: 'null' }, () => ({ type: 'null' }))
       .with({ type: 'json' }, () => ({}))

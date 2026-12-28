@@ -53,7 +53,7 @@ export function LoginCard(props: {
           <div
             ref={eyeRef}
             aria-hidden="true"
-            class="size-20 overflow-hidden rounded-[22px] bg-surface shadow-[0_8px_24px_-12px_rgba(35,43,53,0.22)]"
+            class="size-20 drop-shadow-[0_5px_10px_rgba(74,125,160,0.12)]"
           >
             <RoxMark cover state="intro" class="size-full" />
           </div>

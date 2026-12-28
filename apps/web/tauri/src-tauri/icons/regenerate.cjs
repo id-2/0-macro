@@ -3,15 +3,30 @@ const { existsSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs'
 const { dirname, resolve } = require('node:path');
 const sharp = require('sharp');
 
-const master = readFileSync(resolve(__dirname, '../../../public/rox-mark.svg'), 'utf8');
+const master = readFileSync(resolve(__dirname, '../../../../../tooling/rox_identity/launcher.svg'), 'utf8');
 const retinaSuffix = '@2x';
 const apple = '../gen/apple/Assets.xcassets';
 const android = '../gen/android/app/src/main/res';
 const glyph = master.match(/<path [^>]+\/>/g);
-if (glyph?.length !== 1) throw new Error('Expected a single stroked path in rox-mark.svg');
+if (glyph?.length !== 1) throw new Error('Expected a single stroked path in launcher.svg');
 const path = glyph[0].match(/ d="([^"]+)"/)[1];
 const weight = glyph[0].match(/stroke-width="([^"]+)"/)[1];
-const draw = require('./clear.cjs')(master, path, weight);
+// The same vector is used at every scale. Render the exact cubic curves
+// instead of reconstructing an approximate R from lines and circles.
+async function draw(size, kind) {
+  const square = kind === 'apple' || kind === 'mask';
+  let svg = master;
+  if (square) svg = svg.replaceAll(/rx="[^"]+"/g, 'rx="0"').replace(/fill-opacity="[^"]+"/, 'fill-opacity="1"');
+  if (kind === 'round') svg = svg.replaceAll(/rx="[^"]+"/g, 'rx="50"');
+  if (kind === 'mac') svg = svg.replace('0 0 100 100', '-12.5 -12.5 125 125');
+  if (kind === 'foreground') {
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="-25 -25 150 150">${glyph[0]}</svg>`;
+  }
+  if (kind === 'mask') svg = svg.replace('<path ', '<path transform="translate(5 5) scale(.9)" ');
+  const image = sharp(Buffer.from(svg)).resize(size, size);
+  const output = square ? image.removeAlpha() : image.ensureAlpha();
+  return { pixels: await output.raw().toBuffer(), channels: square ? 3 : 4 };
+}
 const checking = process.argv.includes('--check');
 let count = 0;
 
@@ -50,7 +65,7 @@ async function encode(pixels, channels, size, existing) {
 }
 
 async function png(file, size, kind = 'app') {
-  const { pixels, channels } = draw(size, kind);
+  const { pixels, channels } = await draw(size, kind);
   const bytes = await encode(pixels, channels, size, previous(file));
   write(file, bytes);
   return bytes;
@@ -73,7 +88,7 @@ async function windowsIcon() {
       const start = old.readUInt32LE(pos + 12);
       prior = old.subarray(start, start + old.readUInt32LE(pos + 8));
     }
-    const { pixels, channels } = draw(size, 'app');
+    const { pixels, channels } = await draw(size, 'app');
     const bytes = await encode(pixels, channels, size, prior);
     header[pos] = header[pos + 1] = size % 256;
     header.writeUInt16LE(1, pos + 4);
@@ -166,8 +181,8 @@ async function appleAssets() {
   }
 }
 
-// Export only the master stroke for system tinting. The bevel and cast
-// shadow would otherwise become part of the silhouette on themed launchers.
+// Export only the master stroke for system tinting. The plate and its
+// highlight would otherwise become part of the silhouette on themed launchers.
 function androidMask(dp, viewport) {
   const offset = (viewport - 100) / 2;
   return `<vector xmlns:android="http://schemas.android.com/apk/res/android"
@@ -184,14 +199,14 @@ function androidMask(dp, viewport) {
 }
 
 async function androidAssets() {
-  // A 72dp composition inside the 108dp adaptive layer gives the 60% mark
-  // a 43.2dp box, fully inside the central 66dp safe circle.
+  // A 72dp composition inside the 108dp adaptive layer gives the 56% mark
+  // a 40.32dp box, fully inside the central 66dp safe circle.
   write(`${android}/drawable/ic_launcher_monochrome.xml`, androidMask(108, 150));
 
-  // Keep all four stops aligned with the 72dp tile in the adaptive layer.
-  const ice = master.match(/<linearGradient id="ice"[^>]*>(.*?)<\/linearGradient>/s);
+  // Keep the stops aligned with the 72dp tile in the adaptive layer.
+  const ice = master.match(/<linearGradient id="rox-plate"[^>]*>(.*?)<\/linearGradient>/s);
   const colors = ice?.[1].match(/<stop [^>]+\/>/g);
-  if (!colors || colors.length < 2) throw new Error('Missing ice gradient in rox-mark.svg');
+  if (!colors || colors.length < 2) throw new Error('Missing ice gradient in launcher.svg');
   const stops = colors.map((stop) => {
     const color = stop.match(/stop-color="(#[0-9A-Fa-f]{6})"/)[1];
     const offset = Number(stop.match(/offset="([^"]+)"/)?.[1] ?? 0);
@@ -229,7 +244,7 @@ ${stops.join('\n')}
   }
 
   // Notification icons are system-tinted alpha masks. Increase the mark
-  // to 80% of the 24dp canvas to keep the counter open at small sizes.
+  // to 75% of the 24dp canvas to keep the counter open at small sizes.
   const notification = androidMask(24, 75);
   // Each plugin owns its Android resources and compiles independently.
   write('../../android_push_plugin/android/src/main/res/drawable/ic_rox_notification.xml', notification);
@@ -257,7 +272,6 @@ async function webAssets() {
   write(site + 'logo.png', full);
   await png(site + 'logo-rox-256.png', 256);
   await png(site + 'apple-touch-icon.png', 180, 'apple');
-  write('../../../../docs/favicon.svg', master);
 }
 
 async function generate() {

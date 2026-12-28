@@ -10,13 +10,13 @@ export type MarkState =
   | 'download'
   | 'success'
   | 'error';
-export const ink = '#215982';
+export const ink = '#4F91BC';
 export const errorInk = '#A33957';
 export function inkFor(state: MarkState) {
   return state === 'error' ? errorInk : ink;
 }
-export const tile = '#E7FAFF';
-export const pen = 10.2;
+export const tile = '#FFFFFF';
+export { pen } from './geometry';
 export const initial = contour('r', 'r', 0, 21);
 const check = 'M25.1 51 42 68 74.9 34';
 type Beat = readonly [
@@ -26,11 +26,13 @@ type Beat = readonly [
   hold: number,
   move: number,
 ];
-// Durations in ms. The one-shot launch signature is shared with the Dock.
+// Durations in ms. The same three beats drive the app, tab, websites and Dock.
+export const letterHoldMs = 620;
+export const letterMoveMs = 580;
 const signature: Beat[] = [
-  ['r', 'o', 21, 680, 1120],
-  ['o', 'x', 22, 480, 1040],
-  ['x', 'r', 23, 580, 1180],
+  ['r', 'o', 21, letterHoldMs, letterMoveMs],
+  ['o', 'x', 22, letterHoldMs, letterMoveMs],
+  ['x', 'r', 23, letterHoldMs, letterMoveMs],
 ];
 const thinking: Beat[] = [
   ['play', 'triangle', 21, 200, 740],
@@ -38,11 +40,11 @@ const thinking: Beat[] = [
   ['r', 'oval', 21, 250, 780],
   ['oval', 'play', 21, 160, 800],
 ];
-export const introMs = 1740;
 export const transferMs = 1100;
 const duration = (track: Beat[]) =>
   track.reduce((sum, step) => sum + step[3] + step[4], 0);
-const signatureMs = duration(signature);
+export const signatureMs = duration(signature);
+export const introMs = signatureMs;
 export const thinkingMs = duration(thinking);
 
 export function still(state: MarkState) {
@@ -73,18 +75,15 @@ function beatAt(track: Beat[], elapsed: number) {
     t -= hold + move;
   }
 }
-/** Wall time until the first moving contour, including the compressed intro. */
+/** Wall time until the first moving contour, including the hold across the loop seam. */
 export function holdMs(state: MarkState, ms: number): number {
   if (state === 'loading' || state === 'sync') {
     const loop = state === 'loading' ? presets.Play : presets.Bubble;
     return Math.max(0, flowFrame(loop, ms).delay);
   }
-  const intro = state === 'intro';
-  if (intro && ms >= introMs) return 0;
-  if (!intro && state !== 'thinking') return 0;
-  const rate = intro ? signatureMs / introMs : 1;
-  const slot = beatAt(intro ? signature : thinking, ms * rate);
-  return slot ? Math.max(0, slot.beat[3] - slot.t) / rate : 0;
+  if (state !== 'idle' && state !== 'intro' && state !== 'thinking') return 0;
+  const slot = beatAt(state === 'thinking' ? thinking : signature, ms);
+  return slot ? Math.max(0, slot.beat[3] - slot.t) : 0;
 }
 function play(track: Beat[], elapsed: number) {
   const slot = beatAt(track, elapsed);
@@ -93,10 +92,7 @@ function play(track: Beat[], elapsed: number) {
   return contour(from, to, (slot.t - hold) / move, effect);
 }
 export function frame(state: MarkState, ms: number) {
-  if (state === 'intro')
-    return ms >= introMs
-      ? initial
-      : play(signature, (ms * signatureMs) / introMs);
+  if (state === 'intro' || state === 'idle') return play(signature, ms);
   if (state === 'loading') return flowFrame(presets.Play, ms).path;
   if (state === 'sync') return flowFrame(presets.Bubble, ms).path;
   if (state === 'thinking') return play(thinking, ms);

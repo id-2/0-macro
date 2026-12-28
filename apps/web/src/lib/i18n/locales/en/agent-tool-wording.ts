@@ -176,6 +176,7 @@ export default {
   SetSenderPolicy: 'change {{whose}} email sender rules',
   ShareWithChannel: 'share an item from {{whose}} account with a channel',
   Subagent: 'start a helper agent with {{whose}} access',
+  SuggestEdit: 'suggest an edit in {{whose}} documents',
   Delegate: 'run a subagent with {{whose}} access',
   StopRun: 'stop a subagent in {{whose}} session',
   MessageRun: 'message a subagent in {{whose}} session',

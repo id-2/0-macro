@@ -71,9 +71,16 @@ const circle = [
   corner(0.75 * pi, 0.25 * pi),
 ];
 const cross = [bent(TL, C, C), bent(C, C, TR), bent(C, C, BR), bent(BL, C, C)];
+// A fillet at the shoulder turns the top of the stem into the bowl.
+// Both joins stay on the stem as it unfolds into the left arc of O.
+const shoulder = 0.3;
+const stemJoin = 0.5 + (0.5 * (1.11 - shoulder)) / (2 - shoulder);
 const rShape = [
-  bar(TL, BL),
-  join(line(TL, [0.445, -1]), arc(0.445, -0.445, 0.555, 0.555, -pi / 2, 0)),
+  join(
+    arc(-1 + shoulder, -1 + shoulder, shoulder, shoulder, -pi / 2, -pi),
+    line([-1, -1 + shoulder], BL)
+  ),
+  join(line([-1 + shoulder, -1], [0.445, -1]), arc(0.445, -0.445, 0.555, 0.555, -pi / 2, 0)),
   join(
     arc(0.445, -0.445, 0.555, 0.555, 0, pi / 2),
     line([0.445, 0.11], [0.085, 0.11])
@@ -189,6 +196,13 @@ function morph(a: number, b: number, A: Shape, B: Shape, t: number): Shape {
     // Tween the shortest arc. Direct interpolation of opposing vectors
     // collapses the entire shaft to zero halfway through the move.
     const turn = ((end - start + 12) % 8) - 4;
+    const angle = start + turn * ease(t);
+    // Use the exact stored diagonal at a compass crossing. Successive
+    // rotations can round adjacent control points in opposite directions.
+    if (Number.isInteger(angle)) {
+      const slot = (angle + 8) % 8;
+      return forms[slot === 0 ? 7 : slot + 8];
+    }
     return rotate(A, ((turn * pi) / 4) * ease(t));
   }
   const rev = (from: number, to: number) => a === to && b === from;
@@ -233,7 +247,7 @@ function morph(a: number, b: number, A: Shape, B: Shape, t: number): Shape {
     const u = ease(t);
     const out = mix(A, B, (j) => (j === 1 ? ease(t / 0.98) : u));
     const q = out[3],
-      mid = onPath(out[0], L(0.555, 1, ease(t / 0.83)));
+      mid = onPath(out[0], L(stemJoin, 1, ease(t / 0.83)));
     const pt = between(A[3][3], B[3][3], u);
     const tip = between(BR, B[3][6], ease((t - 0.24) / 0.76));
     q.splice(0, 7, ...bent(mid, pt, tip));
@@ -277,31 +291,17 @@ function morph(a: number, b: number, A: Shape, B: Shape, t: number): Shape {
     });
   }
   if (a === 6 && b === 2) {
-    // Transfer the lower diagonal to the foot before curving the upper
-    // diagonal into the shoulder. The two moving joints never lose contact.
-    const m = mix(A, B, ease(t));
-    const reach = ease(t / 0.62),
-      rise = ease((t - 0.24) / 0.76),
-      curl = ease((t - 0.4) / 0.6);
-    const foot = between(C, BL, reach);
-    m[0] = bar(TL, foot);
-    const joint = between(C, [0.085, 0.11], rise);
-    const toe = between(C, BR, ease(t / 0.34));
-    const barStart =
-      t < 0.62 ? BL : onPath(m[0], L(1, 0.555, ease((t - 0.62) / 0.38)));
-    m[3] = bent(barStart, joint, toe);
-    const high = between(TR, [1, -0.445], rise),
-      start = onPath(m[0], 1 - ease((t - 0.22) / 0.5));
-    m[1] = bar(start, high).map((p, k) => {
-      const off = between(TL, [1, -0.445], k / 6);
-      return p.map((x, i) => x + (B[1][k][i] - off[i]) * rise);
-    });
-    const end = between(BR, joint, ease(t / 0.34));
-    const top = between(joint, high, ease((t - 0.3) / 0.31));
-    m[2] = bar(top, end).map((p, k) => {
-      const off = between([1, -0.445], [0.085, 0.11], k / 6);
-      return p.map((x, i) => x + (B[2][k][i] - off[i]) * curl);
-    });
+    // Unfold the two upper diagonals into a bowl. The shared edges
+    // coincide at X, then separate smoothly while the foot stays planted.
+    const folded = [
+      bent(TL, C, BL),
+      bent(TL, C, TR),
+      bent(TR, C, C),
+      bent(BL, C, BR),
+    ];
+    const m = mix(folded, B, ease(t));
+    const anchor = onPath(m[0], L(1, stemJoin, ease(t)));
+    m[3] = bent(anchor, m[2][6], BR);
     return m;
   }
   if ((a === 0 && b === 1) || (a === 1 && b === 0))
@@ -773,16 +773,18 @@ function bounds(s: Shape) {
       }
   return { lo, hi };
 }
+export const pen = 9.2;
 function ink(a: number, b: number, t: number, fx: number) {
   const s = shape(a, b, t, fx);
   const { lo, hi } = bounds(s),
-    size = 60,
-    width = 10.2;
+    size = 56;
   const inset = (id: number) => (id === 4 ? 14 : id === 18 ? 18 : 0);
   const height = size - L(inset(a), inset(b), ease(t));
 
-  const x = (size - width) / (hi[0] - lo[0]),
-    y = (height - width) / (hi[1] - lo[1]);
+  // Narrow R slightly so its bowl and foot balance the open X.
+  const width = size - L(a === 2 ? 5 : 0, b === 2 ? 5 : 0, ease(t));
+  const x = (width - pen) / (hi[0] - lo[0]),
+    y = (height - pen) / (hi[1] - lo[1]);
   const vec: number[] = [];
   for (const path of s)
     for (const p of path)

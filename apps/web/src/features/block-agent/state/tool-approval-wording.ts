@@ -196,6 +196,7 @@ const ROX_TOOLS: Record<RoxToolName, Wording | null> = {
   SetSenderPolicy: 'agentToolWording.SetSenderPolicy',
   ShareWithChannel: 'agentToolWording.ShareWithChannel',
   Subagent: 'agentToolWording.Subagent',
+  SuggestEdit: 'agentToolWording.SuggestEdit',
   Delegate: 'agentToolWording.Delegate',
   StopRun: 'agentToolWording.StopRun',
   MessageRun: 'agentToolWording.MessageRun',

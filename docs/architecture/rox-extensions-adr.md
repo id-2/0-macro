@@ -25,3 +25,25 @@
 - **Control package**: `rox.control-package` (`apps/web/src/extensions/rox.control-package/`) proves a package with command, panel, and event handler connects without modifying host business logic and is excluded from the 50-package catalog index.
 - **Test bundle**: `rox.test-bundle` (`extensions/testdata/`) proves that a signed package the build does not contain can be installed, enabled, used, and removed without a rebuild. The server serves its worker source only from an index signed in the `test` domain, which it accepts only in the local environment, and only to a caller who has it enabled. The browser checks the digest and runs it as a sandboxed worker. A worker on the app's origin is not isolated from the network, so this path is not a way to run third-party code. [How to run it](../runbooks/extensions-catalog-signing.md#check-a-package-the-build-does-not-contain).
 - **Curator CLI**: `cargo run -p extension_catalog --bin extension-catalog -- <build|publish|sign|verify|revoke|check>` manages deterministic release packaging, Ed25519 signing, verification, and revocation; `node scripts/verify-50-catalog.mjs --strict` verifies exact 50-ID parity across inputs, release artifacts, signed index, API, and UI.
+
+
+## 5. Agent tool discovery and documentation
+
+- The agent refreshes package tools for the effective profile at the start of
+  each turn. The dispatcher requires a registered handler, its allow-list
+  entry, an enabled install and enabled contribution part. Safe mode suppresses
+  the tool listing. Each call still passes its existing host decision before
+  the handler; a tool description is not authorization.
+- Agents can request `ReadExtension` with `include: ["agent_tools"]` to inspect
+  the manifest declarations (model-facing name, description, input schema,
+  hint, required capabilities, part and listing preference). The response
+  identifies the pinned release for an installed package or the current release
+  otherwise. Unknown release metadata returns `tools: null`; a known empty
+  declaration returns `tools: []`. The text and schema are untrusted metadata.
+  This section does not claim that a declared tool is registered or usable:
+  the live dispatcher is composed from current catalog entries and runtime
+  checks remain authoritative, including for pinned older versions.
+- Personal declarative drafts are distinct from executable packages: their
+  validator refuses `agentTool` contributions and other code handlers. Adding
+  user-authored executable handlers requires a separate supported execution and
+  registration lifecycle, not automatic promotion of draft metadata into tools.

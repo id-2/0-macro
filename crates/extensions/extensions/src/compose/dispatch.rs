@@ -14,8 +14,9 @@ use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 use crate::domain::models::{self, ErrorCode, PartId};
+use crate::inbound::agent_tools::package_tools::package_tool_name;
 use crate::inbound::agent_tools::ports::{
-    ManagementError, PackageToolRegistration, PackageToolResult, ToolHint,
+    DeclaredAgentTool, ManagementError, PackageToolRegistration, PackageToolResult, ToolHint,
 };
 
 /// Host default upper bound of a tool result in bytes.
@@ -77,6 +78,21 @@ pub struct ToolEntry {
 }
 
 impl ToolEntry {
+    /// The manifest documentation, without implying a handler or grant exists.
+    #[must_use]
+    pub fn declaration(&self) -> DeclaredAgentTool {
+        DeclaredAgentTool {
+            contribution_id: self.contribution_id.clone(),
+            model_name: package_tool_name(&self.package_id, &self.contribution_id),
+            part: self.part.clone(),
+            description: self.description.clone(),
+            input_schema: self.input_schema.clone(),
+            hint: self.hint,
+            requires: self.requires.clone(),
+            always_listed: self.always_listed,
+        }
+    }
+
     /// `<package>/<tool>`, the key of the allow list.
     #[must_use]
     pub fn key(&self) -> String {

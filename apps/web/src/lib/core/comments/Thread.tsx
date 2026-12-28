@@ -54,6 +54,8 @@ export type CommentsContextType = {
   setActiveThread: (threadId: ThreadId | null) => void;
   setThreadHeight: (threadId: ThreadId, height: number) => void;
   canComment: Accessor<boolean>;
+  /** Accept or reject edits agents suggest; absent where none can be. */
+  canDecideEdits?: Accessor<boolean>;
   isDocumentOwner: Accessor<boolean>;
   /** Comment writes through the shared message API. */
   messageOperations: MessageCommentOperations;
@@ -179,6 +181,7 @@ export function ThreadBody(props: ThreadBodyProps) {
             rootId={String(props.comment.threadId)}
             canWrite={context.canComment()}
             canModerate={context.isDocumentOwner()}
+            canDecideEdits={context.canDecideEdits?.()}
             monorail
             keyboardActive={props.isActive}
             hideReplyInput={props.hideReplyInput}

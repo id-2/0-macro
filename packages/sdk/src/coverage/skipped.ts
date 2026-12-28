@@ -457,6 +457,10 @@ export const staticFilesBacklog =
   [] as const satisfies readonly (keyof StaticFilesSdk)[];
 
 export const storageExcluded = [
+  // Accepting or rejecting an agent's suggested edit is a person's choice made
+  // in the discussion, and the server refuses programs.
+  'listSuggestedEdits',
+  'decideSuggestedEdit',
   // A discussion follows its text or block when the editor moves it; moved on
   // its own it would leave them behind.
   'entityMessageMoveThread',

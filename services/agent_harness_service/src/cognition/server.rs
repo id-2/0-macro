@@ -478,6 +478,7 @@ pub async fn build(config: Config, deps: CognitionDeps<'_>) -> anyhow::Result<Co
         documents_outbound::adapters::ClientDocumentAdapters::new(
             lexical_client.clone(),
             sync_service_client.clone(),
+            db.clone(),
         ),
     )
     .with_presentation_files(
