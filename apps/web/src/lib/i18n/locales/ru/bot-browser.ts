@@ -1,5 +1,9 @@
 /** A bot's live browser, its requests for help, and its sites and logins. */
 export default {
+  connections: 'Браузер и подключения',
+  connection: 'Браузер бота',
+  unavailable: 'На этом сервере браузер ещё не подключён.',
+  checkAgain: 'Проверить снова',
   theBot: 'Бот',
   title: 'Браузер бота «{{name}}»',
   screen: 'Живой экран браузера бота «{{name}}»',

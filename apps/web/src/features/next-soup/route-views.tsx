@@ -13,10 +13,11 @@ import {
 import { useViewRestoration } from '@components/app/split-layout/view-restoration';
 import { useUserContext } from '@core/context/user';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
-import { Show } from 'solid-js';
+import { onMount, Show } from 'solid-js';
 import type { SetPredicatesInput } from './filters/filter-store/predicates-store';
 import type { Query } from './filters/filter-store/types';
 import { getViewPreset } from './sidebar/soup-filter-presets';
+import { requestSearchFocus } from './soup-view/search-controllers';
 import { SoupListSkeleton } from './soup-view/soup-list-skeleton';
 import { SoupView } from './soup-view/soup-view';
 import { foldersTour } from './tour';
@@ -102,6 +103,16 @@ export const SearchRouteView = withAuth(() => {
       : {};
   };
   usePageViewTracking('search');
+  // Opened by its address, nothing else asks for the field, and typed letters
+  // would run as shortcuts. A split in the background, or one that comes with
+  // a query (Back to its results too), keeps the focus where it is.
+  onMount(() => {
+    const query =
+      params().initialQuery ||
+      panel.handle.currentEntryState()?.['search.text'];
+    if (isTouchDevice() || query) return;
+    if (panel.isPanelActive()) requestSearchFocus(panel.handle.id);
+  });
   const preset = getViewPreset('search');
   return (
     <Show

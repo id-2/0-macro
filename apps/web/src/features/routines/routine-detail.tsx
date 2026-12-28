@@ -14,7 +14,10 @@ import { useBlockId } from '@core/block';
 import { defaultModelForPlan } from '@core/component/AI/constant';
 import { chatAttachmentMentionToMarkdown } from '@core/component/AI/util/chatAttachmentMention';
 import { toast } from '@core/component/Toast/Toast';
-import { enableEntityAppearance } from '@core/constant/featureFlags';
+import {
+  enableEntityAppearance,
+  enableRoutineFlow,
+} from '@core/constant/featureFlags';
 import { useUserId } from '@core/context/user';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { writeClipboardData } from '@core/util/dataTransfer';
@@ -27,6 +30,7 @@ import {
   createAgentHistoryMetadata,
   createChatHistoryMetadata,
 } from './queries/history-metadata';
+import { routineFlowApi } from './queries/routine-flow';
 import { createRoutineDetailSource } from './queries/routine-sources';
 import { runRefusalMessage } from './queries/run-refusal';
 import {
@@ -81,6 +85,7 @@ export function RoutineDetail(props: {
   const panel = useSplitPanelOrThrow();
   const userId = useUserId();
   const hasPaidAccess = useHasPaidAccess();
+  const flow = useFeatureFlag(enableRoutineFlow);
   const appearanceFlag = useFeatureFlag(enableEntityAppearance);
   const changeSubRoutineIcon = useChangeSubRoutineIcon();
   const back = () => {
@@ -207,6 +212,7 @@ export function RoutineDetail(props: {
       <RoutineDetailView
         mobileHeader={(header) => <MobileRoutineEditorHeader {...header} />}
         source={source}
+        flowApi={flow().enabled ? routineFlowApi : undefined}
         userId={userId}
         identityIcon={
           appearanceFlag().enabled && ownedByViewer() && source.entity()

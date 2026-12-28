@@ -71,6 +71,15 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
     where
         Exe: ScheduledActionExecutor,
     {
+        let trial = self.prepare_trial(&action, actor.is_person()).await?;
+        self.executor.execute_dry_run(action, trial).await
+    }
+
+    pub(super) async fn prepare_trial(
+        &self,
+        action: &ScheduledAction,
+        by_person: bool,
+    ) -> Result<NewDryRun> {
         let (Some(dry_runs), Some(bot)) = (&self.dry_runs, &action.bot) else {
             return Err(ActionPolicyError::NotBotRoutine.into());
         };
@@ -89,13 +98,9 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         let event = if action.trigger.has_schedule() {
             None
         } else {
-            dry_runs.events.last_matching(&action).await?
+            dry_runs.events.last_matching(action).await?
         };
-        let trial = NewDryRun {
-            by_person: actor.is_person(),
-            event,
-        };
-        self.executor.execute_dry_run(action, trial).await
+        Ok(NewDryRun { by_person, event })
     }
 
     pub(super) async fn last_trial(&self, action: &ScheduledAction) -> Result<Option<DryRunView>> {

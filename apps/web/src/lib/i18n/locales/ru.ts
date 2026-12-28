@@ -79,6 +79,7 @@ import emailThread from './ru/email-thread';
 import emailViews from './ru/email-views';
 import entityActions from './ru/entity-actions';
 import entityIcons from './ru/entity-icons';
+import examples from './ru/examples';
 import externalChat from './ru/external-chat';
 import externalConversation from './ru/external-conversation';
 import feed from './ru/feed';
@@ -97,6 +98,7 @@ import markdownEditor from './ru/markdown-editor';
 import markdownImage from './ru/markdown-image';
 import meetings from './ru/meetings';
 import messageActions from './ru/message-actions';
+import messengerBots from './ru/messenger-bots';
 import mobile from './ru/mobile';
 import modelPicker from './ru/model-picker';
 import myBots from './ru/my-bots';
@@ -200,6 +202,7 @@ export default {
   channelsUi,
   externalChat,
   externalConversation,
+  messengerBots,
   feed,
   feedCategories,
   changesView,
@@ -269,6 +272,7 @@ export default {
   emailThread,
   emailViews,
   entityActions,
+  examples,
   entityIcons,
   githubConnect,
   home,

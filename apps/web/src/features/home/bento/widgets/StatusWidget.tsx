@@ -192,7 +192,7 @@ export function StatusWidget(props: StatusWidgetProps) {
     <section
       data-testid="mac-status-widget"
       aria-label={t('home.statusTitle')}
-      class="@container/status h-full rounded-2xl border border-edge-muted bg-surface p-1.5"
+      class="@container/status h-full rounded-2xl border border-edge-muted bg-[var(--color-card,var(--color-surface))] p-1.5"
     >
       <div class="grid grid-cols-1 gap-1 @sm/status:grid-cols-2 @3xl/status:grid-cols-4">
         <RoxdIndicator {...props} />

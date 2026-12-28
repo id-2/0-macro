@@ -67,7 +67,9 @@ export function createFakeBots(
     update?: string;
   } = {};
 
+  const [session, setSession] = createSignal(0);
   const bots: BotsSource = {
+    session,
     timeZone: () => 'Europe/Moscow',
     taskDates,
     templates: () => loaded(templates),
@@ -145,7 +147,9 @@ export function createFakeBots(
     const stored = plans.get(planId);
     if (!stored) throw new Error(`no plan ${planId}`);
     stored.botId ??= installed().find(
-      ({ templateId }) => templateId === stored.change.packageId
+      ({ templateId, botId }) =>
+        templateId === stored.change.packageId &&
+        own().some((bot) => bot.id === botId)
     )?.botId;
     if (!stored.botId) {
       const { change } = stored;
@@ -208,6 +212,7 @@ export function createFakeBots(
     calls,
     own,
     setOwn,
+    setSession,
     setTemplates,
     setTaskDates,
     next,

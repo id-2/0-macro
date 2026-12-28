@@ -519,7 +519,6 @@ export function InsightsPanel(props: {
     >
       <SelectInput
         label={t('scheduling.filterByBookingLink')}
-        class="w-full text-sm touch:h-9"
         value={eventId()}
         options={eventOptions()}
         onChange={setEventId}

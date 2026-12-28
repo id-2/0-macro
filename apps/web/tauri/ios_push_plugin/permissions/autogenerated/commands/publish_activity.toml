@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-publish-activity"
+description = "Enables the publish_activity command without any pre-configured scope."
+commands.allow = ["publish_activity"]
+
+[[permission]]
+identifier = "deny-publish-activity"
+description = "Denies the publish_activity command without any pre-configured scope."
+commands.deny = ["publish_activity"]

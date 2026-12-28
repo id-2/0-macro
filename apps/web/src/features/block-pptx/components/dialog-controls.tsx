@@ -4,12 +4,9 @@
  * radio group and select so they match the rest of the app.
  */
 
-import CaretDown from '@icon/system/regular/caret-down.svg';
-import CheckIcon from '@icon/system/regular/check.svg';
-import type { CollectionNode } from '@kobalte/core';
 import { Checkbox } from '@ui/components/Checkbox';
+import { OptionSelect } from '@ui/components/OptionSelect';
 import { RadioGroup } from '@ui/components/RadioGroup';
-import { Select, SelectFieldTrigger } from '@ui/components/Select';
 import { cn } from '@ui/utils/classname';
 import type { JSX } from 'solid-js';
 
@@ -94,43 +91,17 @@ export function DialogSelect(props: {
   class?: string;
   onChange: (value: string) => void;
 }) {
-  const selected = () =>
-    props.options.find((o) => o.value === props.value) ?? props.options[0];
+  const known = () => props.options.some((o) => o.value === props.value);
   return (
-    <Select<DialogOption>
+    <OptionSelect
+      label={props.label}
+      testId={props.testId}
+      size="row"
+      class={props.class}
       options={props.options}
-      value={selected()}
-      onChange={(option) => option && props.onChange(option.value)}
-      optionValue="value"
-      optionTextValue="label"
+      value={known() ? props.value : props.options[0]?.value}
       disabled={props.disabled}
-      gutter={4}
-      itemComponent={(item: { item: CollectionNode<DialogOption> }) => (
-        <Select.Item
-          item={item.item}
-          class="flex items-center justify-between gap-3 rounded-md px-2 py-1.5 text-sm outline-none data-highlighted:bg-hover"
-        >
-          <Select.ItemLabel>{item.item.rawValue.label}</Select.ItemLabel>
-          <Select.ItemIndicator>
-            <CheckIcon class="size-3" />
-          </Select.ItemIndicator>
-        </Select.Item>
-      )}
-    >
-      <Select.Trigger
-        as={SelectFieldTrigger}
-        aria-label={props.label}
-        data-testid={props.testId}
-        class={cn('text-ink text-sm disabled:opacity-50', props.class)}
-      >
-        <Select.Value<DialogOption>>
-          {(state) => state.selectedOption()?.label}
-        </Select.Value>
-        <CaretDown class="size-3 shrink-0 text-ink-muted" />
-      </Select.Trigger>
-      <Select.Content portalScope="local">
-        <Select.Listbox class="max-h-72 overflow-y-auto" />
-      </Select.Content>
-    </Select>
+      onChange={props.onChange}
+    />
   );
 }

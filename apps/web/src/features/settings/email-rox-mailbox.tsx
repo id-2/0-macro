@@ -15,7 +15,7 @@ import {
 import { useEmailLinks } from '@core/email-link';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { platformFetch } from '@core/util/platformFetch';
-import { Button, ToggleSwitch } from '@ui';
+import { Button, OptionSelect, ToggleSwitch } from '@ui';
 import { createEffect, createSignal, For, Show } from 'solid-js';
 import { SettingsCard, SettingsRow, SettingsSection } from './primitives';
 
@@ -383,22 +383,19 @@ export function RoxMailboxSettings() {
           label={t('settingsRoxMailbox.channel')}
           description={t('settingsRoxMailbox.channelDescription')}
         >
-          <select
-            class={inputClass}
-            aria-label={t('settingsRoxMailbox.channelFor')}
+          <OptionSelect
+            class="w-full"
+            label={t('settingsRoxMailbox.channelFor')}
+            options={[
+              { value: '', label: t('settingsRoxMailbox.chooseChannel') },
+              ...channelOptions().map((channel) => ({
+                value: channel.id,
+                label: channel.name,
+              })),
+            ]}
             value={prefs().channelId ?? ''}
-            onChange={(event) =>
-              save({
-                ...prefs(),
-                channelId: event.currentTarget.value || null,
-              })
-            }
-          >
-            <option value="">{t('settingsRoxMailbox.chooseChannel')}</option>
-            <For each={channelOptions()}>
-              {(channel) => <option value={channel.id}>{channel.name}</option>}
-            </For>
-          </select>
+            onChange={(id) => save({ ...prefs(), channelId: id || null })}
+          />
         </SettingsRow>
       </SettingsCard>
     </SettingsSection>

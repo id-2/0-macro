@@ -1,0 +1,104 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO messenger_bot_account AS a (id, user_id, provider, base_url, bot_id, bot_name, bot_username,\n                reads_all_messages, state, generation, token_ciphertext, encryption_version, kms_key_id)\n            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'connected', 1, $9, $10, $11)\n            ON CONFLICT (user_id, provider, base_url, bot_id) DO UPDATE SET bot_name = excluded.bot_name,\n                bot_username = excluded.bot_username, reads_all_messages = excluded.reads_all_messages, state = 'connected',\n                generation = a.generation + 1, token_ciphertext = excluded.token_ciphertext,\n                encryption_version = excluded.encryption_version, kms_key_id = excluded.kms_key_id, connected_at = now(),\n                updated_at = now(), next_poll_at = now(), lease_token = NULL, poll_failures = 0, last_error = NULL\n            WHERE a.id = excluded.id\n            RETURNING id, user_id, provider, base_url, bot_id, bot_name, bot_username, reads_all_messages, state, generation,\n                connected_at, last_synced_at, last_error",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "provider",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "base_url",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "bot_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "bot_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "bot_username",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "reads_all_messages",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 8,
+        "name": "state",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "generation",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 10,
+        "name": "connected_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 11,
+        "name": "last_synced_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 12,
+        "name": "last_error",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Bool",
+        "Bytea",
+        "Int2",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "7e82e67155e0d6a1ed6ad1f8d8d8fa26332351b46e3d01cbe0c5b7c0296bb4e0"
+}

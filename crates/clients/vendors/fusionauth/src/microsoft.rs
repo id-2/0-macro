@@ -250,7 +250,7 @@ impl FusionAuthClient {
             &credentials.tenant_id,
         )
         .map_err(|error| {
-            tracing::error!(error=?error, "unable to parse Microsoft ID token");
+            tracing::error!(error=%error, "unable to parse Microsoft ID token");
             FusionAuthClientError::Generic(GenericErrorResponse {
                 message: error.to_string(),
             })

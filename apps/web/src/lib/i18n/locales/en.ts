@@ -78,6 +78,7 @@ import emailThread from './en/email-thread';
 import emailViews from './en/email-views';
 import entityActions from './en/entity-actions';
 import entityIcons from './en/entity-icons';
+import examples from './en/examples';
 import extControlPackage from './en/ext-control-package';
 import extInteractiveAnswers from './en/ext-interactive-answers';
 import extTeamTasks from './en/ext-team-tasks';
@@ -198,6 +199,7 @@ import markdownEditor from './en/markdown-editor';
 import markdownImage from './en/markdown-image';
 import meetings from './en/meetings';
 import messageActions from './en/message-actions';
+import messengerBots from './en/messenger-bots';
 import mobile from './en/mobile';
 import modelPicker from './en/model-picker';
 import myBots from './en/my-bots';
@@ -301,6 +303,7 @@ export default {
   channelsUi,
   externalChat,
   externalConversation,
+  messengerBots,
   feed,
   feedCategories,
   changesView,
@@ -373,6 +376,7 @@ export default {
   emailThread,
   emailViews,
   entityActions,
+  examples,
   entityIcons,
   extActionReview,
   extActivityBoard,

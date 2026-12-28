@@ -1,21 +1,19 @@
 # External chat
 
-Shareable external chats (`external_chat`, WhatsApp today) at
+Shareable external chats (`external_chat`, WhatsApp and messenger bots) at
 `/external/chat/:chatId`, backed by DSS `/external-chats`. Reuses
 `ChannelMessage` and `ChannelInput` without channel queries, membership, or
-context. Not here: pairing and chat discovery (`features/whatsapp-linked`), the
-External shell (`features/external-view`).
+context. Not here: pairing and chat discovery (`features/whatsapp-linked`,
+`features/messenger-bots`), the External shell (`features/external-view`).
 
 ## Start here
 
 - `core/`: chat models, edit eligibility, and `MessageData` mapping.
-- `providers/index.ts` + `providers/identity.ts`: the provider registry;
-  `identity.ts` stays light for sidebar and icons. Add one under
-  `providers/<name>/`.
+- `providers/index.ts` + `providers/identity.ts` (light, for icons): the
+  registry. Bots share `providers/bot/` (plain text, `sendsAs: 'bot'`).
 - `primitives/conversation.ts`: optimistic sends, idempotency keys, quiet
   retries, uploads, and read state.
-- Copy lives in the `externalConversation` i18n namespace; pass the provider's
-  name as `{{provider}}`.
+- Copy: the `externalConversation` i18n namespace, with `{{provider}}`.
 - `external-chat-entry.tsx`: the `enable-whatsapp-linked` route gate.
 
 ## Gotchas
@@ -33,6 +31,8 @@ External shell (`features/external-view`).
 - WebKit lacks CSS scroll anchoring: scrolled-up timelines hold position via
   `captureFirstVisibleScrollAnchor` in a `ResizeObserver`. Keep media memoized
   and reserve DSS dimensions so refetches and media loads never jump.
+- `limits.textChars` counts UTF-16 units and `limits.captionChars` may be `0`:
+  text that can't caption a file goes as its own message.
 - Row actions are getters (`ChannelMessage` reads them once per row).
   `chatMessageData` passes no attachments; inline media renders via
   `InboundMedia`. `Create task` sets no Source.

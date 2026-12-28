@@ -4,7 +4,9 @@ test('request and approve initial View access', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/tests/e2e/fixtures/access-requests.html?no-access');
   await page.getByRole('button', { name: 'Share', exact: true }).click();
-  await expect(page.getByLabel('Requested access level')).toHaveText('View');
+  await expect(
+    page.getByRole('button', { name: /^Requested access level/ })
+  ).toHaveText('View');
   if (testInfo.project.name === 'mobile-touch') {
     expect(await page.evaluate(() => navigator.maxTouchPoints)).toBeGreaterThan(
       0
@@ -16,7 +18,7 @@ test('request and approve initial View access', async ({ page }, testInfo) => {
     );
     expect(
       await page
-        .getByLabel('Requested access level')
+        .getByRole('button', { name: /^Requested access level/ })
         .evaluate((button) => button.getBoundingClientRect().height)
     ).toBeGreaterThanOrEqual(36);
     await page.screenshot({
@@ -35,7 +37,9 @@ test('request and approve initial View access', async ({ page }, testInfo) => {
   await expect(
     page.getByRole('region', { name: 'Permission requests' })
   ).toContainText('Requested view access');
-  await expect(page.getByLabel('Access to grant')).toHaveText('View');
+  await expect(
+    page.getByRole('button', { name: /^Access to grant/ })
+  ).toHaveText('View');
   await page.getByRole('button', { name: 'Grant access' }).click();
   await expect(
     page.getByRole('region', { name: 'Permission requests' })
@@ -43,9 +47,9 @@ test('request and approve initial View access', async ({ page }, testInfo) => {
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByRole('button', { name: 'Act as requester' }).click();
   await page.getByRole('button', { name: 'Share', exact: true }).click();
-  await page.getByLabel('Requested access level').click();
+  await page.getByRole('button', { name: /^Requested access level/ }).click();
   await expect(
-    page.getByRole('menuitem', { name: 'View', exact: true })
+    page.getByRole('option', { name: 'View', exact: true })
   ).toHaveCount(0);
 });
 
@@ -60,16 +64,16 @@ for (const viewport of [
     await page.setViewportSize(viewport);
     await page.goto('/tests/e2e/fixtures/access-requests.html');
     await page.getByRole('button', { name: 'Share', exact: true }).click();
-    await page.getByLabel('Requested access level').click();
-    await page.getByRole('menuitem', { name: 'Comment', exact: true }).click();
+    await page.getByRole('button', { name: /^Requested access level/ }).click();
+    await page.getByRole('option', { name: 'Comment', exact: true }).click();
     await page
       .getByRole('button', { name: 'Request access', exact: true })
       .click();
     await expect(
       page.getByRole('button', { name: 'Request sent' })
     ).toBeDisabled();
-    await page.getByLabel('Requested access level').click();
-    await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+    await page.getByRole('button', { name: /^Requested access level/ }).click();
+    await page.getByRole('option', { name: 'Edit', exact: true }).click();
     await page.getByRole('button', { name: 'Change request' }).click();
     await expect(
       page.getByRole('button', { name: 'Request sent' })
@@ -83,17 +87,19 @@ for (const viewport of [
     await expect(
       page.getByRole('region', { name: 'Permission requests' })
     ).toContainText('Requested edit access');
-    await page.getByLabel('Access to grant').click();
-    await page.getByRole('menuitem', { name: 'Comment', exact: true }).click();
+    await page.getByRole('button', { name: /^Access to grant/ }).click();
+    await page.getByRole('option', { name: 'Comment', exact: true }).click();
     await page.getByRole('button', { name: 'Grant access' }).click();
     await expect(
       page.getByRole('region', { name: 'Permission requests' })
     ).toHaveCount(0);
-    await expect(page.getByLabel("Person's access level")).toHaveText(
-      'Comment'
-    );
+    await expect(
+      page.getByRole('button', { name: /^Person's access level/ })
+    ).toHaveText('Comment');
     await page.getByRole('button', { name: 'Remove access' }).click();
-    await expect(page.getByLabel("Person's access level")).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: /^Person's access level/ })
+    ).toHaveCount(0);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth
@@ -108,9 +114,9 @@ test('PDF choices, failed submit, cancellation and denial cooldown', async ({
   await page.goto('/tests/e2e/fixtures/access-requests.html?pdf');
   await page.getByRole('button', { name: 'Fail next request' }).click();
   await page.getByRole('button', { name: 'Share', exact: true }).click();
-  await page.getByLabel('Requested access level').click();
+  await page.getByRole('button', { name: /^Requested access level/ }).click();
   await expect(
-    page.getByRole('menuitem', { name: 'Edit', exact: true })
+    page.getByRole('option', { name: 'Edit', exact: true })
   ).toHaveCount(0);
   await page.keyboard.press('Escape');
   await page

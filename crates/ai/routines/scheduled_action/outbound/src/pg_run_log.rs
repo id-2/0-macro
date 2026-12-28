@@ -32,13 +32,13 @@ impl PgRunLog {
     pub fn new(pool: PgPool) -> Self {
         Self { pool }
     }
-}
 
-#[async_trait::async_trait]
-impl RunLog for PgRunLog {
-    async fn begin(&self, run: NewRun) -> Result<BeginRun> {
+    /// Allow a versioned preview to record its run in the claim transaction.
+    pub(crate) async fn begin_on(
+        tx: &mut Transaction<'_, Postgres>,
+        run: NewRun,
+    ) -> Result<BeginRun> {
         let key = run.key.to_string();
-        let mut tx = self.pool.begin().await?;
         // Its caller holds the routine's claim, so a run left open is one
         // whose process died.
         sqlx::query!(
@@ -50,7 +50,7 @@ impl RunLog for PgRunLog {
             key,
             run.started_at,
         )
-        .execute(&mut *tx)
+        .execute(&mut **tx)
         .await?;
         let begun = sqlx::query_scalar!(
             r#"
@@ -74,7 +74,7 @@ impl RunLog for PgRunLog {
             run.dry_run.map(|dry_run| dry_run.definition.to_string()),
             run.key.may_restart(),
         )
-        .fetch_optional(&mut *tx)
+        .fetch_optional(&mut **tx)
         .await?;
         if begun.is_none() {
             return Ok(BeginRun::AlreadyRan);
@@ -90,14 +90,25 @@ impl RunLog for PgRunLog {
             run.action_id,
             key,
         )
-        .fetch_all(&mut *tx)
+        .fetch_all(&mut **tx)
         .await?;
-        tx.commit().await?;
         Ok(if acted.is_empty() {
             BeginRun::Started
         } else {
             BeginRun::ActedBefore(acted)
         })
+    }
+}
+
+#[async_trait::async_trait]
+impl RunLog for PgRunLog {
+    async fn begin(&self, run: NewRun) -> Result<BeginRun> {
+        let mut tx = self.pool.begin().await?;
+        let result = Self::begin_on(&mut tx, run).await?;
+        if result != BeginRun::AlreadyRan {
+            tx.commit().await?;
+        }
+        Ok(result)
     }
 
     async fn postpone(&self, run_id: Uuid, until: DateTime<Utc>) -> Result<()> {

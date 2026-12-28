@@ -1,0 +1,102 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH busy AS MATERIALIZED (SELECT bc.account_id FROM external_chat_attachment b\n                JOIN messenger_bot_chat bc ON bc.chat_id = b.chat_id\n                WHERE b.account_id IS NULL AND b.state = 'pending' AND b.claimed_until >= now()\n                GROUP BY bc.account_id HAVING count(*) >= $3),\n            picked AS MATERIALIZED (SELECT w.chat_id, w.person_id, w.source_id, w.ordinal FROM external_chat_attachment w\n                JOIN messenger_bot_chat wc ON wc.chat_id = w.chat_id\n                JOIN messenger_bot_account wa ON wa.id = wc.account_id\n                WHERE w.account_id IS NULL AND w.state = 'pending' AND w.retry_at <= now()\n                  AND (w.claimed_until IS NULL OR w.claimed_until < now())\n                  AND wa.state = 'connected' AND wa.provider = ANY($1)\n                  AND NOT EXISTS (SELECT 1 FROM busy WHERE busy.account_id = wa.id)\n                ORDER BY w.retry_at LIMIT $2 FOR UPDATE OF w SKIP LOCKED)\n            UPDATE external_chat_attachment t SET claimed_until = now() + interval '5 minutes'\n            FROM picked p, messenger_bot_chat c JOIN messenger_bot_account a ON a.id = c.account_id\n            WHERE t.chat_id = p.chat_id AND t.person_id = p.person_id AND t.source_id = p.source_id AND t.ordinal = p.ordinal\n              AND c.chat_id = t.chat_id AND a.state = 'connected'\n            RETURNING t.chat_id, t.person_id, t.source_id, t.ordinal, t.locator AS \"locator!\", t.mime AS \"mime!\",\n                a.id AS account_id, a.provider, a.base_url, a.bot_id, a.token_ciphertext AS \"token_ciphertext!\",\n                a.encryption_version AS \"encryption_version!\", a.kms_key_id AS \"kms_key_id!\", a.generation",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "chat_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "person_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "source_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "ordinal",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 4,
+        "name": "locator!",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 5,
+        "name": "mime!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "account_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 7,
+        "name": "provider",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "base_url",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "bot_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "token_ciphertext!",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 11,
+        "name": "encryption_version!",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 12,
+        "name": "kms_key_id!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 13,
+        "name": "generation",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "d8d798c690cc248d79aed1f711374d0f39c637dd09d47dafacfb19b204eab1e8"
+}

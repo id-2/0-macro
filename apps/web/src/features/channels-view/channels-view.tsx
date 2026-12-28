@@ -53,7 +53,6 @@ import {
 import { ChannelsViewProvider, useChannelsView } from './channels-view-context';
 import { ChannelsViewSkeleton } from './channels-view-skeleton';
 import { ChannelDetailView } from './components/ChannelDetailView';
-import { MAX_PINNED_CHANNELS } from './components/ChannelPins';
 import { ChannelsMobileView } from './components/ChannelsMobileView';
 import { ChannelsTouchSidebar } from './components/ChannelsTouchSidebar';
 import { ChannelsViewMain } from './components/ChannelsViewMain';
@@ -69,12 +68,13 @@ import { PendingDirectMessageDetail } from './components/PendingDirectMessageDet
 import {
   RailBotStrip,
   TouchBotStrip,
-  useBotChatIds,
+  useBotChatPins,
 } from './components/rail/bot-pin-strip';
 import { ChannelsRail } from './components/rail/ChannelsRail';
 import { RailListSkeleton } from './components/rail/ChannelsRailSection';
 import { createSectionSearchSource } from './components/rail/next/channel-discovery-source';
 import { MobileSectionsView } from './components/rail/next/mobile/MobileSectionsView';
+import { MAX_PINNED_CHANNELS, orderBotPins } from './core/bot-pins';
 import { createChannelDetail } from './primitives/create-channel-detail';
 import { chatListSources, useListedInChat } from './primitives/teammate-dms';
 import {
@@ -166,7 +166,11 @@ function MobileChannelsList(props: {
     scope: () => 'recents',
     source: () => props.sources.recents,
   });
-  const botChatIds = useBotChatIds();
+  const botChats = useBotChatPins();
+  const botPin = (id: string) => {
+    const bot = botChats().get(id);
+    return bot && { bot, active: selectedChannel()?.id === id };
+  };
   const favoritesData = useFavoritesData({ entityType: ['channel'] });
   // Recents carry the latest message and unread state; the channel list
   // covers favorites that have not surfaced in Recents yet.
@@ -176,15 +180,15 @@ function MobileChannelsList(props: {
         (channel) => [channel.id, channel]
       )
     );
-    return (favoritesData()?.favorites ?? [])
-      .filter(
-        (favorite) =>
-          favorite.entityType === 'channel' &&
-          // The strip above shows the viewer's bots.
-          !botChatIds().has(favorite.entityId)
-      )
+    const favorites = (favoritesData()?.favorites ?? [])
+      .filter((favorite) => favorite.entityType === 'channel')
       .flatMap((favorite) => channelsById.get(favorite.entityId) ?? []);
+    const ordered = orderBotPins(favorites, botChats().keys());
+    return sectionsEnabled() ? ordered : ordered.slice(0, MAX_PINNED_CHANNELS);
   });
+  const visiblePins = createMemo(
+    () => new Set(pinned().map((channel) => channel.id))
+  );
   return (
     <Show when={!sectionsLoading()}>
       <Show
@@ -192,8 +196,9 @@ function MobileChannelsList(props: {
         fallback={
           <ChannelsMobileView
             source={mobileSearchSource}
-            top={<TouchListTop />}
-            pinned={pinned().slice(0, MAX_PINNED_CHANNELS)}
+            top={<TouchListTop pinned={visiblePins()} />}
+            pinned={pinned()}
+            botPin={botPin}
             searchQuery={mobileSearchText()}
             onClearSearch={() => SearchState.setQuery('')}
             openPreview={mobileLayout() ? undefined : openPreview}
@@ -205,8 +210,9 @@ function MobileChannelsList(props: {
         <MobileSectionsView
           sources={props.sources}
           localChannels={listChannels}
-          top={<TouchListTop />}
+          top={<TouchListTop pinned={visiblePins()} />}
           pinned={pinned()}
+          botPin={botPin}
           openPreview={mobileLayout() ? undefined : openPreview}
         />
       </Show>
@@ -214,11 +220,11 @@ function MobileChannelsList(props: {
   );
 }
 
-function TouchListTop() {
+function TouchListTop(props: { pinned: ReadonlySet<string> }) {
   return (
     <>
       <ChatListSwitch />
-      <TouchBotStrip />
+      <TouchBotStrip pinned={props.pinned} />
     </>
   );
 }

@@ -21,6 +21,7 @@ use scheduled_action_core::appearance::{AppearanceChooser, AppearanceSet};
 use scheduled_action_core::block_reasons::{BlockReason, BotRoutine};
 use scheduled_action_core::event_runs::{ClaimToken, ConfigurationRevision};
 use scheduled_action_core::event_trigger::ActionTrigger;
+use scheduled_action_core::flow::{FlowBinding, FlowLayoutUpdate, FlowOrder};
 use scheduled_action_core::models::{
     ActionExecutionRecord, ActionKind, ActionPolicyError, AlreadyRunningError, CreatedRoutine,
     MAX_ACTION_TIME, MAX_ACTIVE_SUB_ROUTINES, RunHistory, RunningRun, Schedule, ScheduledAction,
@@ -29,7 +30,9 @@ use scheduled_action_core::models::{
 use scheduled_action_core::ports::{ScheduledActionRepo, SubRoutines};
 use scheduled_action_core::routine_limit::RoutineLimit;
 
+mod flow;
 mod sub_routines;
+mod trials;
 
 #[cfg(test)]
 pub(crate) mod test;
@@ -450,6 +453,40 @@ async fn update_row(
     Ok(row)
 }
 
+/// Store the new configuration and map in one transaction. Acquire the
+/// activation and bot locks in the same order as ordinary configuration writes.
+async fn save_configuration(
+    pool: &PgPool,
+    action: ScheduledAction,
+    activation: Option<RoutineLimit>,
+    spawned_by: Option<Uuid>,
+    order: Option<FlowOrder>,
+) -> Result<ScheduledAction> {
+    let Some(id) = action.id else {
+        bail!("cannot update action without id");
+    };
+    let mut tx = pool.begin().await?;
+    if let Some(limit) = activation {
+        check_active_limit(&mut tx, &action.owner.principal_id(), id, limit).await?;
+    }
+    let of_paused_bot = is_of_paused_bot(&mut tx, &action).await?;
+    let binding = flow::prepare(
+        &mut tx,
+        id,
+        action.configuration_revision.get(),
+        &action.task,
+        order.as_ref(),
+    )
+    .await?;
+    let row = update_row(&mut tx, &action, id, spawned_by, of_paused_bot).await?;
+    let updated = ScheduledAction::try_from(row)?;
+    if let Some(binding) = binding {
+        flow::persist(&mut tx, &binding).await?;
+    }
+    tx.commit().await?;
+    Ok(updated)
+}
+
 impl<B: BotFacts + 'static> ScheduledActionRepo for PgScheduledActionRepo<B> {
     async fn create_action(
         &self,
@@ -532,6 +569,11 @@ impl<B: BotFacts + 'static> ScheduledActionRepo for PgScheduledActionRepo<B> {
         .map_err(sub_routines::key_taken)?;
 
         let created = ScheduledAction::try_from(row)?;
+        if let Some(binding) =
+            FlowBinding::initial(id, created.configuration_revision.get(), &created.task)
+        {
+            flow::persist(&mut tx, &binding).await?;
+        }
         // Saving a routine from the owner's suggestion moves it, and its
         // card, to saved.
         if let Some(suggestion) = action.suggestion_id {
@@ -664,25 +706,27 @@ impl<B: BotFacts + 'static> ScheduledActionRepo for PgScheduledActionRepo<B> {
         activation: Option<RoutineLimit>,
         spawned_by: Option<Uuid>,
     ) -> Result<ScheduledAction> {
-        let Some(id) = action.id else {
-            bail!("cannot update action without id");
-        };
-        // Only an activation needs the locked count, and only a bot's routine
-        // its bot held; any other update stays a single autocommitted statement.
-        let row = if activation.is_some() || action.bot.is_some() {
-            let mut tx = self.pool.begin().await?;
-            if let Some(limit) = activation {
-                check_active_limit(&mut tx, &action.owner.principal_id(), id, limit).await?;
-            }
-            let of_paused_bot = is_of_paused_bot(&mut tx, &action).await?;
-            let row = update_row(&mut tx, &action, id, spawned_by, of_paused_bot).await?;
-            tx.commit().await?;
-            row
-        } else {
-            let mut conn = self.pool.acquire().await?;
-            update_row(&mut conn, &action, id, spawned_by, false).await?
-        };
-        ScheduledAction::try_from(row)
+        save_configuration(&self.pool, action, activation, spawned_by, None).await
+    }
+
+    async fn update_ordered_action(
+        &self,
+        action: ScheduledAction,
+        activation: Option<RoutineLimit>,
+        order: FlowOrder,
+    ) -> Result<ScheduledAction> {
+        if action.enabled {
+            return Err(ActionPolicyError::UpdateConflict.into());
+        }
+        save_configuration(&self.pool, action, activation, None, Some(order)).await
+    }
+
+    async fn get_flow(&self, id: Uuid, revision: Option<i64>) -> Result<FlowBinding> {
+        flow::open(&self.pool, id, revision, None).await
+    }
+
+    async fn set_flow_layout(&self, id: Uuid, update: FlowLayoutUpdate) -> Result<FlowBinding> {
+        flow::open(&self.pool, id, None, Some(update)).await
     }
 
     async fn set_appearance(
@@ -852,37 +896,35 @@ impl<B: BotFacts + 'static> ScheduledActionRepo for PgScheduledActionRepo<B> {
         id: &Uuid,
         revision: ConfigurationRevision,
     ) -> Result<ClaimToken> {
-        let token = ClaimToken::generate();
-        let now = Utc::now();
-        let claimed = sqlx::query!(
-            r#"
-            UPDATE scheduled_action
-            SET claimed = $1, claim_token = $4, updated_at = now()
-            WHERE id = $2
-              AND configuration_revision = $5
-              AND bot_id IS NOT NULL
-              AND block_reasons <@ ARRAY[$6]
-              AND (claimed IS NULL OR claimed < $3)
-              AND NOT EXISTS (
-                  SELECT 1 FROM account_user_links link JOIN accounts account ON account.id = link.account_id
-                  WHERE account.status = 'closed'
-                    AND (link.user_profile_id = scheduled_action.owner
-                         OR link.rox_user_id = (SELECT p.rox_user_id FROM "User" p WHERE p.id = scheduled_action.owner))
-              )
-            "#,
-            now,
-            *id,
-            now - MAX_ACTION_TIME,
-            token.as_uuid(),
-            revision.get(),
-            BlockReason::AwaitingDryRun.as_str(),
-        )
-        .execute(&self.pool)
-        .await?;
-        if claimed.rows_affected() == 0 {
-            return Err(AlreadyRunningError { action_id: *id }.into());
-        }
-        Ok(token)
+        let mut conn = self.pool.acquire().await?;
+        trials::claim(&mut conn, id, revision).await
+    }
+
+    async fn admit_trial(
+        &self,
+        id: Uuid,
+        request: scheduled_action_core::dry_run::TrialRequest,
+        definition: scheduled_action_core::dry_run::DefinitionDigest,
+        started_at: DateTime<Utc>,
+    ) -> Result<scheduled_action_core::dry_run::TrialAdmission> {
+        trials::admit(&self.pool, id, request, definition, started_at).await
+    }
+
+    async fn replay_trial(
+        &self,
+        id: Uuid,
+        request: scheduled_action_core::dry_run::TrialRequest,
+    ) -> Result<Option<Uuid>> {
+        let mut conn = self.pool.acquire().await?;
+        trials::replay(&mut conn, id, request).await
+    }
+
+    async fn find_trial(
+        &self,
+        id: Uuid,
+        run: Option<Uuid>,
+    ) -> Result<Option<scheduled_action_core::dry_run::TrialView>> {
+        trials::find(&self.pool, id, run).await
     }
 
     async fn release_action(&self, id: &Uuid, token: ClaimToken) -> Result<()> {

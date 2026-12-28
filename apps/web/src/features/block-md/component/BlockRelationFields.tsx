@@ -2,7 +2,7 @@ import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { lazyNamed } from '@core/util/lazyNamed';
 import type { DocumentObjectKind } from '@service-storage/client';
-import { Button, Input } from '@ui';
+import { Button, Input, OptionSelect } from '@ui';
 import {
   createMemo,
   createSignal,
@@ -245,21 +245,16 @@ export function RollupField(props: {
   return (
     <div class="flex flex-col gap-1">
       <div class="flex flex-wrap items-center gap-1">
-        <select
-          class="rounded border border-edge-muted bg-surface p-1 text-sm"
-          aria-label={t('markdownEditor.rollupOp')}
+        <OptionSelect
+          label={t('markdownEditor.rollupOp')}
+          size="row"
+          options={ROLLUP_OPS.map((op) => ({
+            value: op,
+            label: OP_LABELS[op](),
+          }))}
           value={rollup().op}
-          onChange={(event) => {
-            const op = ROLLUP_OPS.find(
-              (id) => id === event.currentTarget.value
-            );
-            if (op) change({ op });
-          }}
-        >
-          <For each={ROLLUP_OPS}>
-            {(op) => <option value={op}>{OP_LABELS[op]()}</option>}
-          </For>
-        </select>
+          onChange={(op) => change({ op })}
+        />
         <Show when={rollup().op !== 'count'}>
           <div class="min-w-24 flex-1">
             <Input

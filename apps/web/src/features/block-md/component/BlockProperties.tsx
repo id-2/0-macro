@@ -1,6 +1,6 @@
 import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { Button, Checkbox, Input } from '@ui';
+import { Button, Checkbox, Input, OptionSelect } from '@ui';
 import {
   createSignal,
   For,
@@ -278,43 +278,30 @@ export function BlockProperties(props: {
                     onInput={(e) => patch(i, { name: e.currentTarget.value })}
                   />
                 </div>
-                <select
-                  class="rounded border border-edge-muted bg-surface p-1 text-sm"
-                  aria-label={`${t('markdownEditor.wsType')} ${i + 1}`}
+                <OptionSelect<Field['type']>
+                  label={`${t('markdownEditor.wsType')} ${i + 1}`}
+                  size="row"
+                  options={[
+                    { value: 'text', label: t('markdownEditor.wsText') },
+                    { value: 'number', label: t('markdownEditor.wsNumber') },
+                    { value: 'date', label: t('markdownEditor.wsDate') },
+                    { value: 'checkbox', label: t('markdownEditor.wsCheck') },
+                    { value: 'location', label: t('markdownEditor.wsPlace') },
+                    {
+                      value: 'relation',
+                      label: t('markdownEditor.wsRelation'),
+                    },
+                    { value: 'rollup', label: t('markdownEditor.wsRollup') },
+                  ]}
                   value={field().type}
-                  onChange={(e) => {
-                    const type = e.currentTarget.value;
-                    if (
-                      type === 'text' ||
-                      type === 'number' ||
-                      type === 'date' ||
-                      type === 'checkbox' ||
-                      type === 'location' ||
-                      type === 'relation' ||
-                      type === 'rollup'
-                    ) {
-                      const next: Field = { ...field(), type };
-                      patch(i, {
-                        type,
-                        value: validFieldValue(next) ? next.value : '',
-                      });
-                    }
+                  onChange={(type) => {
+                    const next: Field = { ...field(), type };
+                    patch(i, {
+                      type,
+                      value: validFieldValue(next) ? next.value : '',
+                    });
                   }}
-                >
-                  <option value="text">{t('markdownEditor.wsText')}</option>
-                  <option value="number">{t('markdownEditor.wsNumber')}</option>
-                  <option value="date">{t('markdownEditor.wsDate')}</option>
-                  <option value="checkbox">
-                    {t('markdownEditor.wsCheck')}
-                  </option>
-                  <option value="location">
-                    {t('markdownEditor.wsPlace')}
-                  </option>
-                  <option value="relation">
-                    {t('markdownEditor.wsRelation')}
-                  </option>
-                  <option value="rollup">{t('markdownEditor.wsRollup')}</option>
-                </select>
+                />
               </div>
               <div class="flex flex-wrap items-center gap-1">
                 <div class="min-w-24 flex-1">

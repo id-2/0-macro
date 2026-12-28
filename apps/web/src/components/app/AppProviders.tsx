@@ -20,6 +20,7 @@ import {
   useRefreshActiveCallsOnReconnect,
 } from '@app/lib/queries/invalidate-on-reconnect';
 import { useSoupBackfills } from '@app/lib/queries/soup/backfill';
+import { useIOSActivity } from '@app/lib/tauri/ios-activity';
 import { MacOSNotificationUpdateRequiredError } from '@app/lib/tauri/notification';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import { GlobalAppStateProvider } from '@components/app/GlobalAppState';
@@ -119,6 +120,7 @@ function ConfiguredGlobalAppStateProvider(props: ParentProps) {
   useReactiveFavicon(notificationSource);
   useDockBadge();
   useDesktopActivity(() => (authenticated() ? userId() : undefined));
+  useIOSActivity(() => (authenticated() ? userId() : undefined));
 
   const blockOrchestrator = createBlockOrchestrator();
   const userInfo = useUserInfo();

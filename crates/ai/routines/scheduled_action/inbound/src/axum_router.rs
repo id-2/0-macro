@@ -71,8 +71,10 @@ use {
 };
 
 mod app_refusal;
+pub(crate) mod flow;
 #[cfg(test)]
 pub(crate) mod test;
+pub(crate) mod trials;
 
 pub use app_refusal::{RoutineAppsCode, RoutineAppsErrorBody};
 
@@ -317,6 +319,14 @@ where
                 .delete(delete_action::<S, Svc, Auth>),
         )
         .route(
+            "/scheduled-actions/{id}/flow",
+            get(flow::get_flow::<S, Svc, Auth>).put(flow::set_flow_layout::<S, Svc, Auth>),
+        )
+        .route(
+            "/scheduled-actions/{id}/flow/program",
+            put(flow::reorder_flow::<S, Svc, Auth>),
+        )
+        .route(
             "/scheduled-actions/{id}/appearance",
             put(set_appearance::<S, Svc, Auth>),
         )
@@ -343,6 +353,14 @@ where
         .route(
             "/scheduled-actions/{id}/plan/execute",
             post(execute_routine_plan::<S, Svc, Auth>),
+        )
+        .route(
+            "/scheduled-actions/{id}/trials",
+            get(trials::get_trial::<S, Svc, Auth>).post(trials::start_trial::<S, Svc, Auth>),
+        )
+        .route(
+            "/scheduled-actions/{id}/trials/stop",
+            post(trials::stop_trial::<S, Svc, Auth>),
         )
         .route(
             "/scheduled-actions/{id}/dry-run",
@@ -701,12 +719,20 @@ where
     Ok(Json(action.into()))
 }
 
+/// An older client may omit the version. A current editor sends the revision
+/// from which its draft was made, even if the server has since changed it.
+#[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct ActionWriteQuery {
+    pub expected_revision: Option<i64>,
+}
+
 #[utoipa::path(
     put,
     path = "/scheduled-actions/{id}",
     tag = "scheduled actions",
     operation_id = "update_scheduled_action",
-    params(("id" = String, Path, description = "ID of the scheduled action")),
+    params(("id" = String, Path, description = "ID of the scheduled action"), ActionWriteQuery),
     request_body = ActionConfigurationUpdate,
     responses(
         (status = 200, body = ScheduledActionResponse),
@@ -729,6 +755,7 @@ pub async fn update_action<S, Svc, Auth>(
         rox_authorization_inbound::RoxAuthorizationRejection,
     >,
     headers: axum::http::HeaderMap,
+    Query(query): Query<ActionWriteQuery>,
     body: Result<Json<ActionConfigurationUpdate>, JsonRejection>,
 ) -> Result<impl IntoResponse, ScheduledActionApiError>
 where
@@ -739,10 +766,11 @@ where
     let Json(req) = body.map_err(ScheduledActionApiError::InvalidRequest)?;
     let updated = state
         .service
-        .update_action(
+        .update_action_at_revision(
             entity_access_receipt,
             req,
             caller(user.as_ref().ok().map(|user| &user.authorization), &headers),
+            query.expected_revision,
         )
         .await?;
     Ok(Json(ScheduledActionResponse::from(updated)))
@@ -830,7 +858,7 @@ where
     path = "/scheduled-actions/{id}/enabled",
     tag = "scheduled actions",
     operation_id = "set_scheduled_action_enabled",
-    params(("id" = String, Path, description = "ID of the scheduled action")),
+    params(("id" = String, Path, description = "ID of the scheduled action"), ActionWriteQuery),
     request_body = SetScheduledActionEnabled,
     responses(
         (status = 200, body = ScheduledActionResponse),
@@ -854,6 +882,7 @@ pub async fn set_action_enabled<S, Svc, Auth>(
         rox_authorization_inbound::RoxAuthorizationRejection,
     >,
     headers: axum::http::HeaderMap,
+    Query(query): Query<ActionWriteQuery>,
     body: Result<Json<SetScheduledActionEnabled>, JsonRejection>,
 ) -> Result<impl IntoResponse, ScheduledActionApiError>
 where
@@ -869,7 +898,12 @@ where
         .await?;
     let set = state
         .service
-        .set_enabled(entity_access_receipt, req.enabled, caller)
+        .set_enabled_at_revision(
+            entity_access_receipt,
+            req.enabled,
+            caller,
+            query.expected_revision,
+        )
         .await;
     match set {
         Ok(action) => Ok(Json(ScheduledActionResponse::from(action))),
@@ -1587,6 +1621,12 @@ impl IntoResponse for ScheduledActionApiError {
             }
             Self::Service(error) => error,
         };
+        if let Some(conflict) = error.downcast_ref::<scheduled_action_core::flow::FlowConflict>() {
+            return (StatusCode::CONFLICT, Json(conflict)).into_response();
+        }
+        if let Some(invalid) = error.downcast_ref::<scheduled_action_core::flow::InvalidFlow>() {
+            return (StatusCode::BAD_REQUEST, invalid.to_string()).into_response();
+        }
         if let Some(admission) = error.downcast_ref::<AiAdmissionError>() {
             return (*admission).into_response();
         }

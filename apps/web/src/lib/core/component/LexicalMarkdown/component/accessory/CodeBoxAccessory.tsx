@@ -8,6 +8,7 @@ import { ENABLE_SVG_PREVIEW } from '@core/constant/featureFlags';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { onElementConnect } from '@core/util/onElementConnect';
 import Braces from '@icon/system/regular/brackets-curly.svg';
+import CaretDownIcon from '@icon/system/regular/caret-down.svg';
 import Copy from '@icon/system/regular/copy.svg';
 import FileC from '@icon/system/regular/file-c.svg';
 import FileCode from '@icon/system/regular/file-code.svg';
@@ -140,6 +141,7 @@ function CodeLanguageSelector(props: {
             class="size-4"
           />
           <span>{label()}</span>
+          <CaretDownIcon class="size-3 shrink-0" />
         </Dropdown.Trigger>
         <Dropdown.Content>
           <Dropdown.Group>

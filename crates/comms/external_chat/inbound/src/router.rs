@@ -87,9 +87,9 @@ impl From<rootcause::Report<ExternalChatError>> for ApiError {
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let status = match self.0 {
-            ExternalChatError::Invalid(_) | ExternalChatError::CannotAdd(_) => {
-                StatusCode::BAD_REQUEST
-            }
+            ExternalChatError::Invalid(_)
+            | ExternalChatError::CannotAdd(_)
+            | ExternalChatError::Refused(_) => StatusCode::BAD_REQUEST,
             ExternalChatError::Forbidden | ExternalChatError::ConfirmationRequired => {
                 StatusCode::FORBIDDEN
             }
@@ -150,6 +150,65 @@ pub fn authority(user: &RoxUserAuthentication) -> SendAuthority {
         | CredentialOrigin::Bot
         | CredentialOrigin::Harness
         | CredentialOrigin::Internal => SendAuthority::Automation,
+    }
+}
+
+/// State of [`refuse_programs`].
+pub struct PeopleOnly<Auth> {
+    /// Standard authentication provider.
+    pub authorization: RoxAuthorizationState<Auth>,
+    /// What the program is told.
+    pub refusal: &'static str,
+}
+
+impl<Auth> Clone for PeopleOnly<Auth> {
+    fn clone(&self) -> Self {
+        Self {
+            authorization: self.authorization.clone(),
+            refusal: self.refusal,
+        }
+    }
+}
+
+/// Middleware of the routes that give Macro lasting access to a messenger:
+/// only a person calls them, never an agent's program (a credential signed
+/// for an agent or a routine run, or the code-mode header). A credential that
+/// does not verify is rejected here.
+pub fn refuse_programs<Auth: RoxAuthorizationService>(
+    State(state): State<PeopleOnly<Auth>>,
+    request: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> impl Future<Output = Response> + Send {
+    async move {
+        use axum::extract::FromRequestParts as _;
+        let (mut parts, body) = request.into_parts();
+        let principal = match rox_authorization_inbound::OptionalMacroAuthorizationExtractor::<
+            Auth,
+            rox_authorization_inbound::AnyPrincipal,
+        >::from_request_parts(&mut parts, &state.authorization)
+        .await
+        {
+            Ok(extractor) => extractor.authorization,
+            Err(rejection) => return rejection.into_response(),
+        };
+        let program = match &principal {
+            Some(rox_authorization_core::models::RoxAuthorization::User(user)) => {
+                rox_authorization_inbound::is_program_run(user.attribution(), &parts.headers)
+            }
+            _ => parts
+                .headers
+                .contains_key(rox_authorization_inbound::CODE_EXECUTION_HEADER),
+        };
+        if program {
+            tracing::warn!("refused a messenger connection to a program");
+            return (
+                StatusCode::FORBIDDEN,
+                Json(serde_json::json!({ "code": "forbidden", "message": state.refusal })),
+            )
+                .into_response();
+        }
+        next.run(axum::extract::Request::from_parts(parts, body))
+            .await
     }
 }
 

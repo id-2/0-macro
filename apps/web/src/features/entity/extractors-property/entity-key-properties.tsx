@@ -12,6 +12,7 @@ import {
 import { PropertyEmptyIcon } from '@property/extractors/PropertyEmpty';
 import type { PropertyApiValues, Property as PropertyT } from '@property/types';
 import { getEntityValues, hasValue } from '@property/utils';
+import { emptyPropertyLabel } from '@property/utils/system-labels';
 import { useBulkSaveEntityPropertiesMutation } from '@queries/properties/entity';
 import { EntityType } from '@service-properties/generated/schemas/entityType';
 import { Key } from '@solid-primitives/keyed';
@@ -262,7 +263,9 @@ function KeyPropertiesRow(props: {
                           class="@max-2xl/u-list:hidden"
                           fallback={
                             <Property.Empty
-                              label="None"
+                              label={emptyPropertyLabel(
+                                shown().propertyDefinitionId
+                              )}
                               hideIcon
                               class="@max-2xl/u-list:hidden"
                             />

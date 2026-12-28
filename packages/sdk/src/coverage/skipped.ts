@@ -642,6 +642,12 @@ export const storageExcluded = [
   'meetingLeave',
   'meetingParticipants',
   'mentionPreviews',
+  // A messenger bot is connected with its token in the owner's own session,
+  // so a program never holds or replaces it.
+  'messengerBotChats',
+  'messengerBotConnect',
+  'messengerBotDisconnect',
+  'messengerBots',
   // Idempotent lazy upgrade of a legacy v0 Office archive into a live sync room on editor open.
   'openOfficeDocument',
   // An agent's approval request card: a person in the channel reads and

@@ -1,26 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="192" height="192" viewBox="0 0 100 100" role="img" aria-label="Rox">
   <defs>
-    <linearGradient id="ice" x1="0" y1="0" x2="0" y2="1">
-      <stop stop-color="#FFFFFF"/>
-      <stop offset=".45" stop-color="#EEF7FF"/>
-      <stop offset=".89" stop-color="#D2E9FA"/>
-      <stop offset="1" stop-color="#BEDBF0"/>
-    </linearGradient>
-    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
-      <stop stop-color="#AFC6D9"/>
-      <stop offset=".17" stop-color="#D0E0EE"/>
-      <stop offset=".7" stop-color="#A1BFD5"/>
-      <stop offset="1" stop-color="#7196B2"/>
-    </linearGradient>
-    <linearGradient id="titanium" gradientUnits="userSpaceOnUse" x1="29" y1="16" x2="63" y2="85">
-      <stop stop-color="#425D76"/>
-      <stop offset=".21" stop-color="#849EB3"/>
-      <stop offset=".32" stop-color="#506C82"/>
-      <stop offset=".51" stop-color="#324F68"/>
-      <stop offset=".7" stop-color="#6D889F"/>
-      <stop offset=".81" stop-color="#89A2B5"/>
-      <stop offset="1" stop-color="#435E76"/>
-    </linearGradient>
+  <linearGradient id="ice" x1="0" y1="0" x2="0" y2="1">
+   <stop stop-color="#FFFFFF"/><stop offset=".45" stop-color="#E7FAFF"/><stop offset=".89" stop-color="#D2E9FA"/><stop offset="1" stop-color="#8CC6F3"/>
+  </linearGradient>
+  <linearGradient id="rox-metal" gradientUnits="userSpaceOnUse" x1="29" y1="16" x2="63" y2="85" data-rox-light=".30">
+    <stop stop-color="#215982"/><stop offset=".21" stop-color="#7AC6E9"/><stop offset=".32" stop-color="#215982"/><stop offset=".51" stop-color="#194365"/><stop offset=".7" stop-color="#215982"/><stop offset=".81" stop-color="#7AC6E9"/><stop offset="1" stop-color="#215982"/>
+  </linearGradient><linearGradient id="rox-edge" x1=".16" y1="0" x2=".82" y2="1">
+    <stop stop-color="white"/><stop offset=".16" stop-color="#fff" stop-opacity=".54"/><stop offset=".38" stop-color="#538DB8" stop-opacity=".63"/><stop offset=".56" stop-color="white"/><stop offset=".8" stop-color="#538DB8" stop-opacity=".3"/><stop offset="1" stop-color="white"/></linearGradient>
+    <radialGradient id="rox-lens" cx=".5" cy=".4" r=".63">
+    <stop offset=".55" stop-color="#FFFFFF" stop-opacity="0"/><stop offset=".85" stop-color="#538DB8" stop-opacity=".18"/><stop offset=".94" stop-color="white" stop-opacity=".31"/><stop offset="1" stop-color="white" stop-opacity=".67"/></radialGradient>
+    <radialGradient id="rox-pool" gradientUnits="userSpaceOnUse" cx="21" cy="18" r="57" data-rox-light="1">
+      <stop stop-color="white" stop-opacity=".92"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rox-shine" gradientUnits="userSpaceOnUse" x1="23" y1="4" x2="72" y2="83" data-rox-light=".74">
+     <stop stop-color="white" stop-opacity="0"/><stop offset=".28" stop-color="white" stop-opacity="0"/><stop offset=".4" stop-color="white" stop-opacity=".42"/><stop offset=".415" stop-color="white" stop-opacity=".21"/><stop offset=".6" stop-color="#FFFFFF" stop-opacity="0"/><stop offset=".9" stop-color="#7AC6E9" stop-opacity=".22"/><stop offset="1" stop-color="#FFFFFF" stop-opacity=".05"/>
+    </linearGradient></defs>
+  <rect x=".65" y=".65" width="98.7" height="98.7" rx="21.2" fill="url(#ice)" fill-opacity="0.52" stroke="#538DB8" stroke-opacity=".68" stroke-width="1.25"/>
+  <rect x=".65" y=".65" width="98.7" height="98.7" rx="21.2" fill="url(#rox-lens)"/>
+  <rect x=".65" y=".65" width="98.7" height="98.7" rx="21.2" fill="url(#rox-pool)"/>
+  <rect x="1.25" y="1.25" width="97.5" height="97.5" rx="20.65" fill="none" stroke="url(#rox-edge)" stroke-width="1.8"/>
+  <rect x="3.3" y="3.3" width="93.4" height="93.4" rx="18.7" fill="none" stroke="#fff" stroke-opacity=".64" stroke-width=".5"/>
+  <rect x=".65" y=".65" width="98.7" height="98.7" rx="21.2" fill="url(#rox-shine)"/>
+  <defs>
     <style>.motion{display:none}@media(prefers-reduced-motion:no-preference){.motion{display:inline}.rest{display:none}}</style>
     <g id="form" fill="none" stroke="inherit" stroke-width="10.2" stroke-linecap="round" stroke-linejoin="round">
       <path class="rest" d="M25.1 25.1V74.9M25.1 25.1H61.08C68.71 25.1 74.9 31.29 74.9 38.92S68.71 52.74 61.08 52.74H25.1M52.12 52.74L74.9 74.9"/>
@@ -29,10 +30,8 @@
       </path>
     </g>
   </defs>
-  <rect width="100" height="100" rx="21.5" fill="url(#ice)"/>
-  <rect x=".36" y=".36" width="99.28" height="99.28" rx="21.14" fill="none" stroke="url(#rim)" stroke-width=".72"/>
-  <use xlink:href="#form" y="2.15" stroke="#345978" opacity=".12"/>
-  <use xlink:href="#form" y=".92" stroke="#304F68"/>
+  <use xlink:href="#form" y="2.15" stroke="#345978" opacity=".16"/>
+  <use xlink:href="#form" y=".92" stroke="#194365"/>
   <use xlink:href="#form" y="-.55" stroke="#FFFFFF"/>
-  <use xlink:href="#form" stroke="url(#titanium)"/>
+  <use xlink:href="#form" stroke="url(#rox-metal)"/>
 </svg>
