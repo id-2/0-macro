@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('@theme/constants', () => ({
   DEFAULT_DARK_THEME: 'Macro Dark',
-  DEFAULT_LIGHT_THEME: 'Rox Sky',
+  DEFAULT_LIGHT_THEME: 'Macro Light',
 }));
 vi.mock('@theme/signals/themeSignals', () => ({
   currentThemeId: () => mocks.id,
@@ -50,7 +50,7 @@ describe('workspace palette', () => {
       applyWorkspaceAccent('#65d8ac', 'person');
       expect(mocks.apply).toHaveBeenNthCalledWith(
         1,
-        mode === 'dark' ? 'Macro Dark' : 'Rox Sky'
+        mode === 'dark' ? 'Macro Dark' : 'Macro Light'
       );
       expect(mocks.save).toHaveBeenCalledOnce();
       expect(mode === 'dark' ? mocks.dark : mocks.light).toHaveBeenCalledWith(
