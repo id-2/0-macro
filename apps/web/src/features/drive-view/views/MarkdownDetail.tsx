@@ -1,4 +1,5 @@
 import { markdownEntityFromMetadata } from '@app/features/entity-appearance/queries/document-appearance';
+import { t } from '@app/lib/i18n';
 import { FindAndReplace } from '@block-md/component/FindAndReplace';
 import { HostedMarkdownHeader } from '@block-md/component/HostedMarkdownHeader';
 import {
@@ -27,12 +28,11 @@ import { blockNameToDefaultFile } from '@core/constant/allBlocks';
 import { ENABLE_MARKDOWN_SIDE_PANEL } from '@core/constant/featureFlags';
 import { createMethodRegistration } from '@core/orchestrator';
 import type { DocumentEntity } from '@entity';
-import { Telemetry } from '@rox-one/observability';
 import { DocumentNotificationReadMarker } from '@notifications';
 import { useItemRawName } from '@queries/preview';
 import { invalidateDocumentLoadBundle } from '@queries/storage/documentLoad/documentLoadBundle';
+import { Telemetry } from '@rox-one/observability';
 import { Button } from '@ui';
-import { Skeleton } from '@ui/components/Skeleton';
 import {
   createComputed,
   ErrorBoundary,
@@ -55,28 +55,16 @@ export type MarkdownDetailProps = {
   children?: (context: MarkdownDetailContext) => JSX.Element;
 };
 
-export function MarkdownDetailBodyState(props: {
-  entityLabel?: string;
-  error?: unknown;
-  actionLabel?: string;
-  onAction?: () => void;
-}) {
-  const entityLabel = () => props.entityLabel ?? 'document';
-
+function DetailFailedPanel(props: { onAction?: () => void }) {
   return (
-    <Show
-      when={props.error !== undefined}
-      fallback={<Skeleton.DocPage label={`Loading ${entityLabel()}`} />}
-    >
-      <div class="grid size-full place-items-center text-ink-muted">
-        <div class="flex max-w-xl flex-col items-center gap-3 px-6 text-center">
-          <span>This {entityLabel()} couldn’t be displayed.</span>
-          <Button variant="secondary" size="sm" onClick={props.onAction}>
-            {props.actionLabel ?? 'Reset'}
-          </Button>
-        </div>
+    <div role="alert" class="grid size-full place-items-center text-ink-muted">
+      <div class="flex max-w-xl flex-col items-center gap-3 px-6 text-center">
+        <span>{t('tasksProjects.fileDisplayFailed')}</span>
+        <Button variant="secondary" size="sm" onClick={props.onAction}>
+          {t('common.tryAgain')}
+        </Button>
       </div>
-    </Show>
+    </div>
   );
 }
 
@@ -95,13 +83,7 @@ export function DetailErrorBoundary(
           'entity.type': props.entityType,
           'entity.id': props.entityId,
         });
-        return (
-          <MarkdownDetailBodyState
-            error={error}
-            actionLabel="Try again"
-            onAction={reset}
-          />
-        );
+        return <DetailFailedPanel onAction={reset} />;
       }}
     >
       {props.children}

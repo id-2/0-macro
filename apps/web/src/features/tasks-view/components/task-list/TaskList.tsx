@@ -441,7 +441,7 @@ export function TaskList(props: TaskListProps) {
     },
     activation: {
       createMetadata: (intent) => ({ newSplit: intent === 'alternate' }),
-      alternateDescription: 'Open in new split',
+      alternateDescription: t('entityActions.openInNewSplit'),
     },
     disclosure: {
       isHeader: (row) => row.kind === 'group-header',
@@ -493,7 +493,7 @@ export function TaskList(props: TaskListProps) {
 
   registerHotkey({
     scopeId: panel.splitHotkeyScope,
-    description: 'Add to project…',
+    description: () => t('entityActions.addToProject'),
     tags: [HotkeyTags.SelectionModification],
     condition: () => panel.isPanelActive() && selectedTasks().length > 0,
     keyDownHandler: () => {
@@ -600,7 +600,7 @@ export function TaskList(props: TaskListProps) {
           props.ref?.(element);
         }}
         role="grid"
-        aria-label="Tasks"
+        aria-label={t('nav.tasks')}
         aria-multiselectable="true"
         aria-activedescendant={list.focus.key()}
         tabIndex={0}
@@ -663,7 +663,7 @@ export function TaskList(props: TaskListProps) {
                     when={props.errorContent !== undefined}
                     fallback={
                       <div class="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 text-sm text-ink-muted">
-                        <span>Tasks couldn’t be loaded.</span>
+                        <span>{t('tasksView.loadFailed')}</span>
                         <Button
                           variant="secondary"
                           size="sm"
@@ -671,7 +671,7 @@ export function TaskList(props: TaskListProps) {
                             fireAndForget(source.refresh(), 'tasks-view')
                           }
                         >
-                          Try again
+                          {t('tasksView.tryAgain')}
                         </Button>
                       </div>
                     }
@@ -721,7 +721,7 @@ export function TaskList(props: TaskListProps) {
                           fireAndForget(source.loadMore(), 'tasks-view')
                         }
                       >
-                        Search more results
+                        {t('tasksView.searchMoreResults')}
                       </Button>
                     </Show>
                   </div>

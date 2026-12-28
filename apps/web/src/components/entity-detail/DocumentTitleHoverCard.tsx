@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { useQuickAccess } from '@core/context/quickAccess';
 import { type DateValue, formatDate } from '@core/util/date';
 import { OwnerLabel } from '@entity/owner/owner-display';
@@ -60,9 +61,9 @@ function DocumentTitleDetails(props: DocumentTitleProps) {
         </Show>
       </div>
       <dl class="grid grid-cols-[max-content_minmax(0,1fr)] items-baseline gap-x-[2em] gap-y-1.5 border-t border-edge-muted pt-2.5">
-        <dt class="text-ink-muted">Created</dt>
+        <dt class="text-ink-muted">{t('viewMenus.created')}</dt>
         <dd class="text-left tabular-nums">{timestamp(createdAt())}</dd>
-        <dt class="text-ink-muted">Updated</dt>
+        <dt class="text-ink-muted">{t('viewMenus.updated')}</dt>
         <dd class="text-left tabular-nums">{timestamp(updatedAt())}</dd>
       </dl>
     </div>

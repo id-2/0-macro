@@ -1,4 +1,5 @@
 import { supportsEntityAppearance } from '@app/features/entity-appearance/core/appearance';
+import { t } from '@app/lib/i18n';
 import { URL_PARAMS as CHANNEL_PARAMS } from '@block-channel/constants';
 import {
   EntityIcon as CoreEntityIcon,
@@ -146,19 +147,22 @@ export function usePropertyEntityDisplay(
     match(entityType())
       .with('INITIATIVE', () => {
         const source = projectSource();
-        if (!source) return 'Project';
+        if (!source) return t('viewMenus.project');
         if (source.isPending) return loadingName();
-        return (!source.isError && source.data?.name) || 'Project unavailable';
+        return (
+          (!source.isError && source.data?.name) ||
+          t('tasksView.projectUnavailable')
+        );
       })
       .with('USER', () => user.name())
-      .with('CHANNEL', () => channelName() || 'Channel')
+      .with('CHANNEL', () => channelName() || t('taskProperties.typeChannel'))
       .otherwise(() => {
         const item = preview();
         if (!item || item.loading) return loadingName();
         if (isAccessiblePreviewItem(item)) {
           return item.name;
         }
-        return `Unknown ${entityType()?.toLowerCase() ?? 'entity'}`;
+        return t('taskProperties.unknownItem');
       })
   );
 

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { lazyNamed } from '@core/util/lazyNamed';
 import { Button } from '@ui';
 import { Show, Suspense } from 'solid-js';
@@ -16,16 +17,20 @@ export function FileDisplayFailedPanel(props: {
   downloadDocumentId?: string;
   onRetry?: () => void;
 }) {
+  const message = () =>
+    props.label === 'task'
+      ? t('tasksProjects.taskDisplayFailed')
+      : t('tasksProjects.fileDisplayFailed');
   return (
     <div class="grid size-full place-items-center text-ink-muted">
       <div
         class="flex max-w-xl flex-col items-center gap-3 px-6 text-center"
         role="alert"
       >
-        <span>This {props.label} couldn’t be displayed.</span>
+        <span>{message()}</span>
         <div class="flex flex-wrap items-center justify-center gap-2">
           <Button variant="secondary" size="sm" onClick={props.onRetry}>
-            Try again
+            {t('common.tryAgain')}
           </Button>
           <Show when={props.downloadDocumentId}>
             {(documentId) => (

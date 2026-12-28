@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { ScrollIndicators } from '@core/component/VerticalScrollIndicators';
 import { Popover } from '@kobalte/core/popover';
 import InfoIcon from '@phosphor/info.svg';
@@ -16,9 +17,6 @@ type FormStatus = Pick<ManagedDialogProps, 'onOpenChange'> & {
   error?: string;
 };
 
-const SHARING_DESCRIPTION =
-  'Teammates can use these filters on items they can already access. Only you can edit this view.';
-
 function SharingInfo() {
   const [open, setOpen] = createSignal(false);
   const [trigger, setTrigger] = createSignal<HTMLButtonElement>();
@@ -36,8 +34,11 @@ function SharingInfo() {
         as={Button}
         variant="ghost"
         size="icon-xs"
-        aria-label="About team sharing"
-        tooltip={{ content: SHARING_DESCRIPTION, disabled: open() }}
+        aria-label={t('savedViews.aboutSharing')}
+        tooltip={{
+          content: t('savedViews.sharingDescription'),
+          disabled: open(),
+        }}
         onKeyDown={closeOnEscape}
       >
         <InfoIcon class="size-3.5" />
@@ -49,8 +50,12 @@ function SharingInfo() {
           class="menu-surface z-action-menu max-w-72 p-3 text-xs outline-none"
           onKeyDown={closeOnEscape}
         >
-          <Popover.Title class="sr-only">About team sharing</Popover.Title>
-          <Popover.Description>{SHARING_DESCRIPTION}</Popover.Description>
+          <Popover.Title class="sr-only">
+            {t('savedViews.aboutSharing')}
+          </Popover.Title>
+          <Popover.Description>
+            {t('savedViews.sharingDescription')}
+          </Popover.Description>
         </Popover.Content>
       </Popover.Portal>
     </Popover>
@@ -110,10 +115,10 @@ export function SavedViewForm(
           class="flex min-h-0 flex-col gap-5 overflow-y-auto p-6 pb-4 mobile:overflow-visible"
         >
           <Dialog.Title class="text-lg font-medium wrap-anywhere">
-            {props.title ?? 'Save view'}
+            {props.title ?? t('viewMenus.saveView')}
           </Dialog.Title>
           <label class="flex flex-col gap-2 text-sm">
-            Name
+            {t('savedViews.name')}
             <Input
               value={name()}
               // Select the prefilled name so typing replaces it.
@@ -125,7 +130,7 @@ export function SavedViewForm(
               maxLength={120}
               required
               disabled={props.pending}
-              placeholder="e.g. Needs review"
+              placeholder={t('savedViews.namePlaceholder')}
             />
           </label>
           {props.hint}
@@ -149,8 +154,10 @@ export function SavedViewForm(
                 <Checkbox.Label>
                   Share with{' '}
                   {props.sharedTeamId && props.sharedTeamId !== props.team?.id
-                    ? 'team'
-                    : props.team?.name}
+                    ? t('savedViews.shareWithTeam')
+                    : t('savedViews.shareWithNamedTeam', {
+                        team: props.team?.name ?? '',
+                      })}
                 </Checkbox.Label>
               </Checkbox>
               <SharingInfo />
@@ -169,14 +176,16 @@ export function SavedViewForm(
           disabled={props.pending}
           onClick={() => props.onOpenChange(false)}
         >
-          Cancel
+          {t('common.cancel')}
         </Button>
         <Button
           type="submit"
           variant="primary"
           disabled={props.pending || props.invalid || !name().trim()}
         >
-          {props.pending ? 'Saving…' : (props.submitLabel ?? 'Save view')}
+          {props.pending
+            ? t('savedViews.saving')
+            : (props.submitLabel ?? t('viewMenus.saveView'))}
         </Button>
       </div>
     </form>
@@ -198,19 +207,20 @@ export function DeleteSavedViewConfirmation(
       onOpenChange={(open) => {
         if (!props.pending) props.onOpenChange(open);
       }}
-      title={<span class="wrap-anywhere">Delete “{props.name}”?</span>}
+      title={
+        <span class="wrap-anywhere">
+          {t('savedViews.deleteTitle', { name: props.name })}
+        </span>
+      }
       body={
         <>
-          <p>
-            {props.description ??
-              'This removes the view for you and anyone it is shared with. Items are not deleted.'}
-          </p>
+          <p>{props.description ?? t('savedViews.deleteDescription')}</p>
           <Show when={props.error}>
             <p role="alert">{props.error}</p>
           </Show>
         </>
       }
-      confirmLabel="Delete view"
+      confirmLabel={t('viewMenus.deleteView')}
       tone="danger"
       pending={props.pending}
       onConfirm={props.onDelete}

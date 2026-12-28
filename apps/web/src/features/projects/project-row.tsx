@@ -1,4 +1,5 @@
 import { ListColumnHeader } from '@app/components/list/ListColumnHeader';
+import { t } from '@app/lib/i18n';
 import { useProjectsContext } from './context/projects-context';
 import '@app/features/tasks-view/components/task-list/task-list.css';
 import { isMobile } from '@core/mobile/isMobile';
@@ -45,30 +46,30 @@ export function ProjectListHeader(props: {
           class="ms-2 truncate"
           style={{ 'grid-area': 'content' }}
         >
-          Project
+          {t('viewMenus.project')}
         </span>
         <ListColumnHeader
-          label="Status"
+          label={t('viewMenus.status')}
           area="status"
           narrowIcon={<StatusIcon class="size-4" />}
         />
         <ListColumnHeader
-          label="Priority"
+          label={t('viewMenus.priority')}
           area="priority"
           narrowIcon={<PriorityIcon class="size-4" />}
         />
         <ListColumnHeader
-          label="Assignees"
+          label={t('tasksView.assignees')}
           area="assignees"
           narrowIcon={<UsersIcon class="size-4" />}
         />
         <ListColumnHeader
-          label="Due date"
+          label={t('viewMenus.dueDate')}
           area="dueDate"
           narrowIcon={<CalendarIcon class="size-4" />}
         />
         <ListColumnHeader
-          label="Updated"
+          label={t('viewMenus.updated')}
           area="timestamp"
           class="task-updated-cell @max-[840px]/u-list:justify-center"
           align="end"
@@ -122,7 +123,7 @@ export function ProjectRow(props: ProjectRowProps) {
         onMouseMove={props.onFocus}
         data-press-surface
         class={cn(
-          'soup-list-entity @container/entity relative flex min-h-10 w-[calc(100%-0.5rem)] flex-col rounded-xl py-0.5 mx-1 mobile:mx-0 mobile:py-0',
+          'soup-list-entity @container/entity relative flex min-h-9 w-[calc(100%-0.5rem)] flex-col rounded-xl py-0.5 mx-1 mobile:mx-0 mobile:py-0',
           {
             'bg-list-selected': props.checked,
             'bg-list-selected-highlighted':

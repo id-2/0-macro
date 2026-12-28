@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { Button } from '@ui';
 import { type JSX, Show } from 'solid-js';
 
@@ -19,7 +20,7 @@ export function MessageLoadError(props: {
           disabled={props.retrying}
           onClick={props.onRetry}
         >
-          Retry
+          {t('common.retry')}
         </Button>
       </Show>
     </div>

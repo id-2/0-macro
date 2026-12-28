@@ -1,3 +1,5 @@
+import { dateTimeSeparator } from '@app/components/date-time-range/clock-format';
+import { formatLocale, t } from '@app/lib/i18n';
 import { Button, cn } from '@ui';
 import { Show } from 'solid-js';
 import { match } from 'ts-pattern';
@@ -68,7 +70,7 @@ export function GanttCursorTooltip() {
 /** `Oct 9, 9:15 AM`: the quarter hour under the cursor at hours zoom. */
 function cursorTime(position: number): string {
   const instant = snapGanttInstant(ganttInstant(position), 15);
-  return `${formatGanttDay(Math.floor(ganttPosition(instant)), false)}, ${formatGanttTime(instant)}`;
+  return `${formatGanttDay(Math.floor(ganttPosition(instant)), false)}${dateTimeSeparator(formatLocale())}${formatGanttTime(instant)}`;
 }
 
 export function GanttTodayButton() {
@@ -79,7 +81,7 @@ export function GanttTodayButton() {
       variant="secondary"
       onClick={() => (gantt.hours() ? gantt.fitToday() : gantt.scrollToToday())}
     >
-      Today
+      {t('tasksView.timelineToday')}
     </Button>
   );
 }
@@ -103,14 +105,15 @@ export function GanttDateHint(props: {
   };
   const hint = () => {
     const shown = times();
-    if (shown && shown.end < shown.start) return 'End date precedes start';
+    if (shown && shown.end < shown.start)
+      return t('tasksView.timelineEndBeforeStart');
     const problem = match(
       ganttBarGeometry(props, gantt.range(), gantt.pixelsPerDay()).kind
     )
-      .with('missing-start', () => 'No start date')
-      .with('invalid-start', () => 'Invalid start date')
-      .with('invalid-end', () => 'Invalid end date')
-      .with('reversed', () => 'End date precedes start')
+      .with('missing-start', () => t('tasksView.timelineNoStartDate'))
+      .with('invalid-start', () => t('tasksView.timelineInvalidStartDate'))
+      .with('invalid-end', () => t('tasksView.timelineInvalidEndDate'))
+      .with('reversed', () => t('tasksView.timelineEndBeforeStart'))
       .otherwise(() => '');
     return problem || (shown ? formatGanttTimeRange(shown) : '');
   };

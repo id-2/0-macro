@@ -545,18 +545,14 @@ function Toggle(
         return 'Показать подробности, 1 непросмотренный элемент';
       return `Показать подробности, непросмотренных элементов: ${unseen()}`;
     }
-    if (open()) return 'Hide details';
-    if (unseen() === 0) return 'Show details';
-    if (unseen() === 1) return 'Show details, 1 unseen item';
-    return `Show details, ${unseen()} unseen items`;
+    if (open()) return t('entityActions.hideDetails');
+    if (unseen() === 0) return t('entityActions.showDetails');
+    return t('entityActions.showDetailsUnseen', { count: unseen() });
   };
 
   return (
     <Show when={ctx.hasSections() || local.open !== undefined}>
-      <HeaderActionGroup
-        label={isRu() ? 'Подробности' : 'Details'}
-        size={local.size}
-      >
+      <HeaderActionGroup label={t('entityActions.details')} size={local.size}>
         <ButtonGroup.Button
           variant="ghost"
           size={size()}
@@ -568,21 +564,13 @@ function Toggle(
             local.class
           )}
           tooltip={{
-            content: isRu()
-              ? isTouchDevice()
-                ? open()
-                  ? 'Скрыть подробности'
-                  : 'Показать подробности'
-                : open()
-                  ? 'Скрыть боковую панель'
-                  : 'Показать боковую панель'
-              : isTouchDevice()
-                ? open()
-                  ? 'Hide details'
-                  : 'Show details'
-                : open()
-                  ? 'Hide Side Panel'
-                  : 'Show Side Panel',
+            content: isTouchDevice()
+              ? open()
+                ? t('entityActions.hideDetails')
+                : t('entityActions.showDetails')
+              : open()
+                ? t('entityActions.hideSidePanel')
+                : t('entityActions.showSidePanel'),
             hotkey: TOKENS.block.toggleSidePanel,
           }}
           aria-haspopup={isTouchDevice() ? 'dialog' : undefined}

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import {
   type Accessor,
   createEffect,
@@ -168,7 +169,7 @@ export function createTaskBoard(options: {
           if (previous) retained.push(previous);
           return retained;
         });
-      setError({ scope, text: 'Could not move task. Refresh or try again.' });
+      setError({ scope, text: t('tasksView.moveFailed') });
       return false;
     } finally {
       setPending((ids) => ids.filter((id) => id !== request.id));
