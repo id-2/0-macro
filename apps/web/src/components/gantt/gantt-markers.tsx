@@ -1,6 +1,9 @@
-import { dateTimeSeparator } from '@app/components/date-time-range/clock-format';
-import { formatLocale, t } from '@app/lib/i18n';
-import { Button, cn } from '@ui';
+import {
+  type ClockFormat,
+  dateTimeSeparator,
+} from '@app/components/date-time-range/clock-format';
+import { t } from '@app/lib/i18n';
+import { Button, cn, TruncatedCellText } from '@ui';
 import { Show } from 'solid-js';
 import { match } from 'ts-pattern';
 import { GanttCalendarScene } from './gantt-clip';
@@ -54,13 +57,14 @@ export function GanttCursorTooltip() {
           }}
         >
           {gantt.scale() === 'hour'
-            ? cursorTime(guide().day)
+            ? cursorTime(guide().day, gantt.locale(), gantt.clock())
             : formatGanttDay(
                 // An end on a day boundary is exclusive; a timed end is in its day.
                 guide().edge === 'end' && Number.isInteger(guide().day)
                   ? guide().day - 1
                   : Math.floor(guide().day),
-                false
+                false,
+                gantt.locale()
               )}
         </span>
       )}
@@ -68,9 +72,13 @@ export function GanttCursorTooltip() {
   );
 }
 /** `Oct 9, 9:15 AM`: the quarter hour under the cursor at hours zoom. */
-function cursorTime(position: number): string {
+function cursorTime(
+  position: number,
+  locale: string,
+  clock: ClockFormat | undefined
+): string {
   const instant = snapGanttInstant(ganttInstant(position), 15);
-  return `${formatGanttDay(Math.floor(ganttPosition(instant)), false)}${dateTimeSeparator(formatLocale())}${formatGanttTime(instant)}`;
+  return `${formatGanttDay(Math.floor(ganttPosition(instant)), false, locale)}${dateTimeSeparator(locale)}${formatGanttTime(instant, locale, clock)}`;
 }
 
 export function GanttTodayButton() {
@@ -81,7 +89,7 @@ export function GanttTodayButton() {
       variant="secondary"
       onClick={() => (gantt.hours() ? gantt.fitToday() : gantt.scrollToToday())}
     >
-      {t('tasksView.timelineToday')}
+      {gantt.say(() => t('tasksView.timelineToday'))}
     </Button>
   );
 }
@@ -106,25 +114,33 @@ export function GanttDateHint(props: {
   const hint = () => {
     const shown = times();
     if (shown && shown.end < shown.start)
-      return t('tasksView.timelineEndBeforeStart');
-    const problem = match(
-      ganttBarGeometry(props, gantt.range(), gantt.pixelsPerDay()).kind
-    )
-      .with('missing-start', () => t('tasksView.timelineNoStartDate'))
-      .with('invalid-start', () => t('tasksView.timelineInvalidStartDate'))
-      .with('invalid-end', () => t('tasksView.timelineInvalidEndDate'))
-      .with('reversed', () => t('tasksView.timelineEndBeforeStart'))
-      .otherwise(() => '');
-    return problem || (shown ? formatGanttTimeRange(shown) : '');
+      return gantt.say(() => t('tasksView.timelineEndBeforeStart'));
+    const kind = ganttBarGeometry(
+      props,
+      gantt.range(),
+      gantt.pixelsPerDay()
+    ).kind;
+    const problem = gantt.say(() =>
+      match(kind)
+        .with('missing-start', () => t('tasksView.timelineNoStartDate'))
+        .with('invalid-start', () => t('tasksView.timelineInvalidStartDate'))
+        .with('invalid-end', () => t('tasksView.timelineInvalidEndDate'))
+        .with('reversed', () => t('tasksView.timelineEndBeforeStart'))
+        .otherwise(() => '')
+    );
+    return (
+      problem ||
+      (shown
+        ? formatGanttTimeRange(shown, undefined, gantt.locale(), gantt.clock())
+        : '')
+    );
   };
   return (
     <Show when={hint()}>
-      <span
-        class={cn('block truncate text-xxs text-ink-muted', props.class)}
-        title={hint()}
-      >
-        {hint()}
-      </span>
+      <TruncatedCellText
+        class={cn('block text-xxs text-ink-muted', props.class)}
+        text={hint()}
+      />
     </Show>
   );
 }
@@ -175,7 +191,7 @@ export function GanttTodayLine(props: { date?: GanttDate; header?: boolean }) {
           }
         >
           <span class="absolute bottom-1 left-1/2 -translate-x-1/2 rounded-sm bg-accent px-1 text-xxs leading-4 font-semibold text-surface tabular-nums whitespace-nowrap">
-            {formatGanttTime(gantt.now())}
+            {formatGanttTime(gantt.now(), gantt.locale(), gantt.clock())}
           </span>
         </Show>
       </div>

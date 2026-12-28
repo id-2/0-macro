@@ -3,6 +3,7 @@
 use super::*;
 use crate::test_support::fakes::{FakeAvailability, FakeRepository, NoSetup};
 use passwords_core::ports::NoVaultChanges;
+use passwords_outbound::openbao::UnavailableProvider;
 use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use std::sync::atomic::Ordering;
 

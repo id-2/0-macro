@@ -1,6 +1,7 @@
 //! Storage and provider adapters for reading a user's recent mail
 //! straight from Gmail and Outlook.
 
+use email_links_core::ports::InboxDirectory;
 use std::future::Future;
 use std::time::Duration;
 
@@ -52,7 +53,8 @@ impl RecentInboxMailboxes for PgRecentInboxes {
         &self,
         actor: &RoxUserIdStr<'_>,
     ) -> Result<Vec<RecentInboxMailbox>, MailboxError> {
-        let inboxes = email_db_client::links::get::fetch_readable_owned_inboxes(&self.0, actor)
+        let inboxes = email_links_outbound::PgEmailLinks::new(self.0.clone())
+            .readable_owned_inboxes(actor)
             .await
             .map_err(|_| MailboxError::Persistence)?;
 
@@ -206,23 +208,25 @@ async fn rox_recent_messages(
             message: format!("failed to acquire DB connection for Rox recent messages: {error}"),
         })?;
     let senders_map =
-        email_db_client::contacts::get::fetch_senders_by_message_ids(&mut *conn, &message_ids)
+        email_contacts_outbound::get::fetch_senders_by_message_ids(&mut *conn, &message_ids)
             .await
             .map_err(|error| EmailApiError::Transient {
                 message: format!("failed to load Rox message senders: {error}"),
             })?;
     let recipients_map =
-        email_db_client::contacts::get::fetch_db_recipients_in_bulk(&mut *conn, &message_ids)
+        email_contacts_outbound::get::fetch_db_recipients_in_bulk(&mut *conn, &message_ids)
             .await
             .map_err(|error| EmailApiError::Transient {
                 message: format!("failed to load Rox message recipients: {error}"),
             })?;
-    let labels_map =
-        email_db_client::labels::get::fetch_message_labels_in_bulk(&mut *conn, &message_ids)
-            .await
-            .map_err(|error| EmailApiError::Transient {
-                message: format!("failed to load Rox message labels: {error}"),
-            })?;
+    let labels_map = email_labels_core::statements::LabelStatements::message_labels_in_bulk(
+        &mut email_labels_outbound::PgLabelState(&mut conn),
+        &message_ids,
+    )
+    .await
+    .map_err(|error| EmailApiError::Transient {
+        message: format!("failed to load Rox message labels: {error}"),
+    })?;
 
     Ok(rows
         .into_iter()

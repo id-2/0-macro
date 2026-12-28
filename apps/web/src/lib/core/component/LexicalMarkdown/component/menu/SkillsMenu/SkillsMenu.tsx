@@ -8,6 +8,7 @@ import type {
 } from '@block-md/component/ComposeSkill';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import { type PortalScope, ScopedPortal } from '@core/component/ScopedPortal';
+import { MenuScrollArea } from '@core/component/ScrollArea';
 import type { EntityItem } from '@core/context/quickAccess';
 import { searchQuickAccessEntities } from '@core/context/quickAccess/entity-search';
 import { useUserId } from '@core/context/user';
@@ -442,10 +443,7 @@ function SkillsMenuInner(props: SkillsMenuProps) {
             hideBorder
             class="menu-surface rounded-xl pt-2 pb-1.5"
           >
-            <div
-              class="overflow-y-auto scrollbar-hidden"
-              style={{ 'max-height': `${contentMaxHeight()}px` }}
-            >
+            <MenuScrollArea style={{ 'max-height': `${contentMaxHeight()}px` }}>
               <ItemBin
                 label="Skills"
                 binType="skills"
@@ -677,7 +675,7 @@ function SkillsMenuInner(props: SkillsMenuProps) {
                   </div>
                 )}
               </For>
-            </div>
+            </MenuScrollArea>
             <div class="mt-1 pt-1 border-t border-edge">
               <div
                 on:mouseup={(e) => {

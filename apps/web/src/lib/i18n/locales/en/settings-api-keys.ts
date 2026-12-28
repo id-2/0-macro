@@ -37,4 +37,10 @@ export default {
   retry: 'Retry',
   nameEmpty: 'API key name must not be empty',
   nameTooLong: 'API key name must be at most {{max}} characters',
+  expiration: 'Expiration',
+  neverExpires: 'Never expires',
+  expired: 'Expired',
+  expiredAt: 'Expired {{date}}',
+  expiresAt: 'Expires {{date}}',
+  expiresOn: 'Expires on {{date}}.',
 };

@@ -1,5 +1,7 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { attachFavicon } from './favicon';
+import { initial } from './motion';
+import { animateMark } from './player';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -30,9 +32,9 @@ it('keeps the unread marker on a PNG-only tab without reviving a cleared badge',
     fill: vi.fn(),
     stroke: vi.fn(),
   };
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
-    ctx as unknown as CanvasRenderingContext2D
-  );
+  const canvas = document.createElement('canvas');
+  Object.assign(canvas, { getContext: () => ctx });
+  vi.spyOn(document, 'createElement').mockReturnValueOnce(canvas);
   const tab = attachFavicon(link);
   expect(tab).toBeDefined();
   tab?.setBadge('#00ff00');
@@ -47,4 +49,152 @@ it('keeps the unread marker on a PNG-only tab without reviving a cleared badge',
   tab?.dispose();
   expect(image.onload).toBeNull();
   expect(link.href).toBe(base);
+});
+
+describe('shared mark clock', () => {
+  const pending = new Map<number, FrameRequestCallback>();
+  const motion = Object.assign(new EventTarget(), { matches: false });
+  const stop: Array<() => void> = [];
+  let hidden = false;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    hidden = motion.matches = false;
+    vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden);
+    vi.stubGlobal('matchMedia', () => motion);
+    vi.stubGlobal('IntersectionObserver', undefined);
+    let id = 0;
+    vi.stubGlobal('requestAnimationFrame', (draw: FrameRequestCallback) => {
+      pending.set(++id, draw);
+      return id;
+    });
+    vi.stubGlobal('cancelAnimationFrame', (key: number) => pending.delete(key));
+  });
+
+  afterEach(() => {
+    for (const dispose of stop.splice(0)) dispose();
+    pending.clear();
+    vi.useRealTimers();
+  });
+
+  function play(state: 'intro' | 'download' | 'loading') {
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    const dispose = animateMark(path, state);
+    if (dispose) stop.push(dispose);
+    return path;
+  }
+
+  function paint(now: number) {
+    const callbacks = [...pending.values()];
+    pending.clear();
+    for (const callback of callbacks) callback(now);
+  }
+
+  it.each([60, 120])('keeps simultaneous transfers in phase at %i Hz', (hz) => {
+    const a = play('download');
+    const b = play('download');
+    let changes = 0;
+    for (let n = 1; n <= hz; n++) {
+      const before = a.getAttribute('d');
+      paint((1000 * n) / hz);
+      if (a.getAttribute('d') !== before) changes++;
+      expect(a.getAttribute('d')).toBe(b.getAttribute('d'));
+      expect(pending.size).toBe(1);
+    }
+    expect(changes).toBeGreaterThanOrEqual(58);
+    expect(changes).toBeLessThanOrEqual(60);
+  });
+
+  it('sleeps on holds, wakes for a new transfer and stops when hidden or unmounted', () => {
+    play('loading');
+    paint(0);
+    expect(pending.size).toBe(0);
+    expect(vi.getTimerCount()).toBe(1);
+    play('download');
+    expect(pending.size).toBe(1);
+    expect(vi.getTimerCount()).toBe(0);
+    hidden = true;
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(pending.size).toBe(0);
+    hidden = false;
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(pending.size).toBe(1);
+    for (const dispose of stop.splice(0)) dispose();
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(pending.size).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('retires the opening sequence when motion is reduced, including new mounts', () => {
+    const mark = play('intro');
+    paint(0);
+    expect(pending.size).toBe(0);
+    vi.advanceTimersByTime(420);
+    expect(pending.size).toBe(1);
+    paint(420);
+    expect(mark.getAttribute('d')).not.toBe(initial);
+    motion.matches = true;
+    motion.dispatchEvent(new Event('change'));
+    expect(mark.getAttribute('d')).toBe(initial);
+    play('intro');
+    motion.matches = false;
+    motion.dispatchEvent(new Event('change'));
+    expect(pending.size).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('distinguishes a failed transfer from the X in the intro and preserves the unread dot', () => {
+    class Path {
+      constructor(readonly d: string) {}
+    }
+    vi.stubGlobal('Path2D', Path);
+    const link = document.createElement('link');
+    const canvas = document.createElement('canvas');
+    let shape = '';
+    let ink = '';
+    let fill = '';
+    const ctx = {
+      canvas,
+      strokeStyle: '',
+      fillStyle: '',
+      setTransform() {},
+      beginPath() {},
+      roundRect() {},
+      arc() {},
+      clearRect() {
+        shape = ink = fill = '';
+      },
+      stroke(path?: Path) {
+        if (!path) return;
+        shape = path.d;
+        ink = this.strokeStyle;
+      },
+      fill() {
+        fill = this.fillStyle;
+      },
+    };
+    Object.assign(canvas, {
+      getContext: () => ctx,
+      toDataURL: () => 'data:image/png;base64,AAAA',
+    });
+    vi.spyOn(document, 'createElement').mockReturnValueOnce(canvas);
+    const tab = attachFavicon(link);
+    if (!tab) throw new Error('Missing favicon controller');
+    stop.push(tab.dispose);
+    tab.setBadge('#abcdef');
+    vi.advanceTimersByTime(1200);
+    const letter = shape;
+    expect(ink).toBe('#486780');
+    expect(letter).not.toBe(initial);
+    motion.matches = true;
+    motion.dispatchEvent(new Event('change'));
+    motion.matches = false;
+    motion.dispatchEvent(new Event('change'));
+    expect(shape).toBe(initial);
+    expect(vi.getTimerCount()).toBe(0);
+    tab.setState('error');
+    expect(shape).not.toBe(letter);
+    expect(ink).toBe('#A33957');
+    expect(fill).toBe('#abcdef');
+  });
 });

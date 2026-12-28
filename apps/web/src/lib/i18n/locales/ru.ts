@@ -14,9 +14,11 @@ import agentNotificationSettings from './ru/agent-notification-settings';
 import agentObjectAccess from './ru/agent-object-access';
 import agentRequests from './ru/agent-requests';
 import agentScreen from './ru/agent-screen';
+import agentSessionLoad from './ru/agent-session-load';
 import agentSetup from './ru/agent-setup';
 import agentUi from './ru/agent-ui';
 import agentWork from './ru/agent-work';
+import agentsView from './ru/agents-view';
 import aiStudio from './ru/ai-studio';
 import aiToolRows from './ru/ai-tool-rows';
 import aiUsage from './ru/ai-usage';
@@ -39,6 +41,7 @@ import channelLabels from './ru/channel-labels';
 import channelNotificationStacks from './ru/channel-notification-stacks';
 import channelSections from './ru/channel-sections';
 import channelUi from './ru/channel-ui';
+import channelView from './ru/channel-view';
 import channelsUi from './ru/channels-ui';
 import codexConnection from './ru/codex-connection';
 import commandMenu from './ru/command-menu';
@@ -169,6 +172,7 @@ export default {
   agentUi,
   aiStudio,
   channelUi,
+  channelView,
   routinesUi,
   routineCatalog,
   connectorImport,
@@ -191,6 +195,8 @@ export default {
   agentNavigation,
   agentNotificationSettings,
   agentRequests,
+  agentSessionLoad,
+  agentsView,
   agentScreen,
   agentSetup,
   agentWork,

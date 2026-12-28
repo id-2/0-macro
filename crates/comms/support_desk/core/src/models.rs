@@ -16,6 +16,9 @@ const UNSET_TEAM_HANDLE: &str = "MACRO";
 /// `comms_channels.name` holds 255 characters.
 const MAX_CHANNEL_NAME_CHARS: usize = 255;
 
+/// Name members see on support's messages.
+pub const SUPPORT_NAME: &str = "Служба поддержки Rox";
+
 /// Who support is and who answers for it.
 #[derive(Debug, Clone)]
 pub struct SupportSettings {
@@ -44,20 +47,29 @@ impl SupportSettings {
     }
 }
 
-/// The workspace a support channel belongs to.
+/// Whose support channel it is, by an id that never changes.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SupportTeam {
-    /// Stable workspace id.
-    pub id: Uuid,
-    /// Workspace name.
+pub enum SupportOwner {
+    /// A workspace: all its members share the channel.
+    Team(Uuid),
+    /// Someone who belongs to no workspace, by user id.
+    Person(String),
+}
+
+/// The workspace or person a support channel belongs to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SupportClient {
+    /// Stable identity.
+    pub owner: SupportOwner,
+    /// Workspace or person name.
     pub name: String,
-    /// Workspace handle.
+    /// Stored handle.
     pub slug: String,
 }
 
-impl SupportTeam {
-    /// The handle shown for the workspace: its own one, or its name while it
-    /// still has the handle every workspace starts with.
+impl SupportClient {
+    /// The handle shown: its own one, or the name while a workspace still has
+    /// the handle every workspace starts with.
     pub fn handle(&self) -> &str {
         if self.slug == UNSET_TEAM_HANDLE {
             &self.name
@@ -66,7 +78,7 @@ impl SupportTeam {
         }
     }
 
-    /// Name of the workspace's support channel.
+    /// Name of the support channel.
     pub fn channel_name(&self) -> String {
         format!("Служба поддержки x {}", self.handle())
             .chars()
@@ -87,19 +99,20 @@ pub struct SupportLastMessage {
     pub created_at: DateTime<Utc>,
 }
 
-/// One workspace's support conversation in the operators' list.
+/// One support conversation in the operators' list.
 #[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SupportChannelSummary {
     /// Channel id.
     pub channel_id: Uuid,
-    /// Stable workspace id.
-    pub team_id: Uuid,
-    /// Workspace name.
+    /// Stable workspace id; absent for a person without a workspace.
+    pub team_id: Option<Uuid>,
+    /// Workspace name, or the person's.
     pub team_name: String,
-    /// Workspace handle, or its name while no handle was chosen.
+    /// Workspace handle, or its name while no handle was chosen; or the
+    /// person's handle.
     pub team_handle: String,
-    /// Members of the workspace in the channel, without support.
+    /// People in the channel, without support.
     pub member_count: i64,
     /// Messages from members this operator has not read.
     pub unread_count: i64,
@@ -129,7 +142,7 @@ pub struct SupportViewer {
     pub is_operator: bool,
     /// Support's account, present for operators and members of a support channel.
     pub support_user_id: Option<String>,
-    /// The support channel of the person's own workspace.
+    /// The support channel of the person's workspace, or their own.
     pub channel_id: Option<Uuid>,
 }
 

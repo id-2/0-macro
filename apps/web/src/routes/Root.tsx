@@ -57,9 +57,11 @@ import {
   type RouterProps,
   type RouteSectionProps,
 } from '@solidjs/router';
+import { DEFAULT_DARK_THEME, DEFAULT_LIGHT_THEME } from '@theme/constants';
 import {
   applyTheme,
   ensureMinimalThemeContrast,
+  previewTheme,
   resolveActiveThemeId,
   systemThemeEffect,
 } from '@theme/utils/themeUtils';
@@ -131,6 +133,12 @@ const ROUTES: RouteDefinition[] = [
   { path: '/*path', component: AppRouterView },
 ];
 
+function embeddedSiteTheme() {
+  const scheme = document.documentElement.dataset.siteColorScheme;
+  if (scheme === 'light') return DEFAULT_LIGHT_THEME;
+  if (scheme === 'dark') return DEFAULT_DARK_THEME;
+}
+
 /** Syncs the signed-in user to observability, analytics, and the login cookie. */
 function useUserInfoSideEffects() {
   const analytics = useAnalytics();
@@ -146,7 +154,7 @@ function useUserInfoSideEffects() {
   const userInfo = useUserInfo();
 
   // Keep the active theme following the OS color scheme when auto-detect is on.
-  systemThemeEffect();
+  if (!embeddedSiteTheme()) systemThemeEffect();
 
   let identified = false;
   let syncedPlanKey: string | undefined;
@@ -273,6 +281,11 @@ export function Root() {
 
   onMount(() => {
     perfMark('boot.root-mounted');
+    const theme = embeddedSiteTheme();
+    if (theme) {
+      previewTheme(theme);
+      return;
+    }
     applyTheme(resolveActiveThemeId());
     ensureMinimalThemeContrast();
   });

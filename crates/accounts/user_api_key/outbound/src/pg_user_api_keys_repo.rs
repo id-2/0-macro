@@ -41,6 +41,7 @@ struct UserApiKeyInfoRow {
     id: Uuid,
     name: String,
     created_at: DateTime<Utc>,
+    expires_at: Option<DateTime<Utc>>,
 }
 
 impl From<UserApiKeyInfoRow> for UserApiKeyInfo {
@@ -49,6 +50,7 @@ impl From<UserApiKeyInfoRow> for UserApiKeyInfo {
             id: UserApiKeyId::from_uuid(row.id),
             name: row.name,
             created_at: row.created_at,
+            expires_at: row.expires_at,
         }
     }
 }
@@ -63,18 +65,20 @@ impl UserApiKeysRepo for PgUserApiKeysRepo {
         id: UserApiKeyId,
         name: &str,
         hash: &[u8; 32],
+        expires_at: Option<DateTime<Utc>>,
     ) -> Result<UserApiKeyInfo, Self::Err> {
         let row = sqlx::query_as!(
             UserApiKeyInfoRow,
             r#"
-            INSERT INTO "UserApiKey" (id, name, user_id, hash)
-            VALUES ($1, $2, $3, $4)
-            RETURNING id, name, created_at
+            INSERT INTO "UserApiKey" (id, name, user_id, hash, expires_at)
+            VALUES ($1, $2, $3, $4, $5)
+            RETURNING id, name, created_at, expires_at
             "#,
             id.as_uuid(),
             name,
             user_id.as_ref(),
             &hash[..],
+            expires_at,
         )
         .fetch_one(&self.pool)
         .await?;
@@ -100,7 +104,7 @@ impl UserApiKeysRepo for PgUserApiKeysRepo {
         let rows = sqlx::query_as!(
             UserApiKeyInfoRow,
             r#"
-            SELECT id, name, created_at
+            SELECT id, name, created_at, expires_at
             FROM "UserApiKey"
             WHERE user_id = $1
             ORDER BY created_at DESC, id DESC
@@ -147,7 +151,7 @@ impl UserApiKeysRepo for PgUserApiKeysRepo {
             r#"
             INSERT INTO "UserApiKey" (id, name, user_id, hash)
             VALUES ($1, $2, $3, $4)
-            RETURNING id, name, created_at
+            RETURNING id, name, created_at, expires_at
             "#,
             id.as_uuid(),
             name,
@@ -189,7 +193,7 @@ impl UserApiKeysRepo for PgUserApiKeysRepo {
             WHERE NOT EXISTS (
                 SELECT 1 FROM "UserApiKey" WHERE user_id = $3 AND name = $2
             )
-            RETURNING id, name, created_at
+            RETURNING id, name, created_at, expires_at
             "#,
             id.as_uuid(),
             name,
@@ -267,6 +271,7 @@ impl UserApiKeysRepo for PgUserApiKeysRepo {
             SELECT user_id
             FROM "UserApiKey"
             WHERE hash = $1
+              AND (expires_at IS NULL OR expires_at > now())
             "#,
             &hash[..],
         )

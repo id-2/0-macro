@@ -6,6 +6,7 @@ import { Show } from 'solid-js';
 import { isProjectTab } from '../core/task-navigation';
 import { useTasksView } from '../tasks-view-context';
 import { TasksFilterDrawer } from './TasksFilterDrawer';
+import { TasksViewMenu } from './TasksViewMenu';
 
 /**
  * Touch list controls; task views, projects, and saved views live in the
@@ -45,6 +46,7 @@ export function TasksMobileControls(props: {
             }}
           />
           <TasksFilterDrawer />
+          <TasksViewMenu />
         </div>
       </Show>
     </div>

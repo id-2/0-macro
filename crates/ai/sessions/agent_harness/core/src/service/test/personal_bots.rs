@@ -27,6 +27,8 @@ fn open_request(owner: RoxUserIdStr<'static>, model: Option<&str>) -> OpenManage
         }),
         source: agent_session_core::model::SessionSource::User,
         visibility: agent_session_core::model::SessionVisibility::Listed,
+        parent_session_id: None,
+        reasoning_effort: None,
     }
 }
 

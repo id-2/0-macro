@@ -22,7 +22,7 @@ const internalWording = [
   {
     reason: 'execution-details',
     pattern:
-      /\b(?:code[ -]mode|capability scripts?)\b|@macro-inc\/muppet\b|\bmuppet\//i,
+      /\b(?:code[ -]mode|capability scripts?)\b|@rox-one\/muppet\b|\bmuppet\//i,
   },
   {
     reason: 'raw-error',
@@ -73,9 +73,9 @@ export const observeOutgoing = (
       .catch(() => undefined);
   };
   return {
-    send: async (channelId, text, pictures) => {
+    send: async (channelId, text, pictures, audio) => {
       await warn(text);
-      return chat.send(channelId, text, pictures);
+      return chat.send(channelId, text, pictures, audio);
     },
     reply: async (channelId, root, text, pictures) => {
       await warn(text);
@@ -118,9 +118,9 @@ export const recordOutgoing = (chat: Outgoing, effects: Effects): Outgoing => {
       again: postedOf,
     });
   return {
-    send: (channelId, text, pictures) =>
+    send: (channelId, text, pictures, audio) =>
       recorded('chat.send', channelId, () =>
-        chat.send(channelId, text, pictures)
+        chat.send(channelId, text, pictures, audio)
       ),
     reply: (channelId, root, text, pictures) =>
       recorded('chat.reply', `${channelId}/${root}`, () =>

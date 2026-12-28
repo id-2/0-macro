@@ -7,9 +7,9 @@
 
 use std::collections::{HashMap, HashSet};
 
-use connectors_core::service::McpConnectionsService;
 use import_drive_core::{DriveError, ExportFormat, Inventory, Item, ItemKind};
 use import_notion_core::ports::NotionConnections;
+use integrations_core::service::McpConnectionsService;
 use model_file_type::FileType;
 use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};

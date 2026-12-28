@@ -256,6 +256,8 @@ def _build_environment(document: dict, base: dict, source: Path, sha: str, origi
         "MAKEFLAGS": "-j3", "RAYON_NUM_THREADS": "3", "GIT_SHA": sha,
         "VITE_LOCAL_BACKEND_ORIGIN": origin, "VITE_LOCAL_STACK": "true",
         "VITE_LOCAL_SERVERS": "ALL", "VITE_LOCAL_ONLY": "true",
+        # As in xtask_local's static build. Unset, document edits leave the deployment.
+        "VITE_AI_EDITING_WORKER_URL": "/ai-editing",
     })
     return env, tools
 

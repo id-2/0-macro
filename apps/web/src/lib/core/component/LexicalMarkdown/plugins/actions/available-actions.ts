@@ -1,12 +1,15 @@
 import type { Action } from './types';
 
 /** The slash-menu entries this editor offers, in their listed order. */
+/** Actions that add nodes an app build from before them would delete. */
+const NEW_BLOCK_ACTION_IDS = new Set(['synced-block', 'callout', 'toggle']);
+
 export function availableActions(
   actions: readonly Action[],
   options: {
     databasesEnabled: boolean;
     promptBlocksEnabled: boolean;
-    syncedBlocksEnabled: boolean;
+    newBlocksEnabled: boolean;
     ignoreActionIds?: readonly string[];
     hasNodes: (dependencies: NonNullable<Action['dependencies']>) => boolean;
   }
@@ -18,7 +21,7 @@ export function availableActions(
     )
       return false;
     if (action.id === 'prompt' && !options.promptBlocksEnabled) return false;
-    if (action.id === 'synced-block' && !options.syncedBlocksEnabled)
+    if (NEW_BLOCK_ACTION_IDS.has(action.id) && !options.newBlocksEnabled)
       return false;
     if (options.ignoreActionIds?.includes(action.id)) return false;
     const { dependencies } = action;

@@ -145,6 +145,9 @@ fn message(uri: &str) -> ChatMessage {
 
 fn request(messages: Vec<ChatMessage>) -> TurnRequest {
     TurnRequest {
+        rounds: Vec::new(),
+        history_generation: 0,
+        action_id: None,
         gemini: None,
         feature: ai_usage_core::AiFeature::AgentSession,
         delivery: agent_inmem_core::engine::ReplyDelivery::Streamed,
@@ -164,6 +167,7 @@ fn request(messages: Vec<ChatMessage>) -> TurnRequest {
         reviewer: None,
         funding: agent_inmem_core::testing::rox_funding(),
         processing: agent_inmem_core::processing::Processing::Helpers,
+        code_mode_kind: agent_code_mode_core::CodeModeKind::TypeScript,
     }
 }
 

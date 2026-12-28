@@ -413,7 +413,7 @@ class TestRoxPatchesAndSubsystems(unittest.TestCase):
             "crates/extensions/extension_catalog/Cargo.toml",
             "crates/extensions/extension_manifest/Cargo.toml",
             "crates/extensions/extension_packages/Cargo.toml",
-            "crates/ai/teammates/roxd/Cargo.toml",
+            "crates/ai/roxd/cli/Cargo.toml",
             "services/authentication_service/Cargo.toml",
             ".github/workflows/linear-release.yml",
         )

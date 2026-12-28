@@ -94,7 +94,7 @@ function MultiFacetContent(props: {
                   onChange={() => toggle(option.id)}
                   icon={option.icon?.()}
                 >
-                  {option.label}
+                  {option.content?.() ?? option.label}
                 </MobileFilterDrawer.Option>
                 <Show
                   when={props.facet.onOnly && props.facet.options().length > 1}

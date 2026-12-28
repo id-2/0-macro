@@ -1,6 +1,6 @@
 export default {
   displayOptions: 'Параметры отображения',
-  displayOptionsDescription: 'Выберите вид списка писем.',
+  displayOptionsDescription: 'Выберите вид списка писем и цепочек.',
   behavior: 'Поведение',
   markReadOnOpen: 'Отмечать прочитанным при открытии',
   draftReplyModel: 'Модель для черновиков ответов',

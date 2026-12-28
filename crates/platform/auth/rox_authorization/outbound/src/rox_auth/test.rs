@@ -138,6 +138,7 @@ fn preserves_access_token_organization_id() {
 fn maps_macro_api_token_claims() {
     let credential = identity_from_token(JwtToken::RoxApiToken(RoxApiToken {
         agent_correlation_id: None,
+        permission_gated: None,
         agent_session_id: None,
         routine_id: None,
         routine_run_id: None,
@@ -168,6 +169,7 @@ fn maps_signed_agent_without_changing_owner_identity() {
     let agent = bot_id::ROX_NEW_BOT_ID;
     let credential = identity_from_token(JwtToken::RoxApiToken(RoxApiToken {
         agent_correlation_id: None,
+        permission_gated: None,
         agent_session_id: None,
         routine_id: None,
         routine_run_id: None,
@@ -195,6 +197,7 @@ fn maps_signed_agent_without_changing_owner_identity() {
 fn ignores_a_client_label_without_a_signed_agent() {
     let credential = identity_from_token(JwtToken::RoxApiToken(RoxApiToken {
         agent_correlation_id: None,
+        permission_gated: None,
         agent_session_id: None,
         routine_id: None,
         routine_run_id: None,
@@ -217,6 +220,7 @@ fn ignores_a_client_label_without_a_signed_agent() {
 #[test]
 fn a_token_that_signs_a_scope_is_a_scoped_macro_api_jwt() {
     let credential = identity_from_token(JwtToken::RoxApiToken(RoxApiToken {
+        permission_gated: None,
         agent_correlation_id: Some(uuid::Uuid::nil()),
         agent_session_id: None,
         routine_id: None,
@@ -242,6 +246,7 @@ fn maps_a_signed_routine_with_no_agent() {
     let routine = uuid::Uuid::from_u128(0x7001);
     let credential = identity_from_token(JwtToken::RoxApiToken(RoxApiToken {
         agent_correlation_id: None,
+        permission_gated: None,
         agent_session_id: None,
         routine_id: Some(routine),
         routine_run_id: None,
@@ -260,4 +265,54 @@ fn maps_a_signed_routine_with_no_agent() {
     assert_eq!(credential.identity.routine_id, Some(routine));
     assert_eq!(credential.identity.agent_id, None);
     assert_eq!(credential.identity.user_id, ROX_USER_ID);
+}
+
+/// A Macro API token's claims, signed with `secret` rather than the Macro
+/// API key, so only the unverified read can accept it.
+fn unverified_api_token(secret: &str, permission_gated: Option<bool>) -> String {
+    let claims = RoxApiToken {
+        agent_correlation_id: None,
+        permission_gated,
+        agent_session_id: None,
+        routine_id: None,
+        routine_run_id: None,
+        routine_root_id: None,
+        routine_step: None,
+        agent_scope: None,
+        artifact_id: None,
+        agent_id: None,
+        agent_via: None,
+        exp: unix_timestamp() + 60,
+        iss: String::new(),
+        fusion_user_id: FUSION_USER_ID.into(),
+        rox_user_id: ROX_USER_ID.into(),
+        rox_organization_id: None,
+    };
+    let mut header = Header::new(Algorithm::HS256);
+    header.kid = Some("macro".to_string());
+    encode(
+        &header,
+        &claims,
+        &EncodingKey::from_secret(secret.as_bytes()),
+    )
+    .expect("test JWT should encode")
+}
+
+/// Only a token that claims `permission_gated` is checked further, and a
+/// claim the Macro API key didn't sign is not gated.
+#[test]
+fn only_a_signed_permission_gated_claim_is_gated() {
+    let session = access_token("", unix_timestamp() + 60, None, None);
+    assert!(!claims_permission_gated(&session));
+    assert!(!claims_permission_gated(&unverified_api_token("x", None)));
+    assert!(!claims_permission_gated(&unverified_api_token(
+        "x",
+        Some(false)
+    )));
+    assert!(!claims_permission_gated("not a token"));
+
+    let forged = unverified_api_token("x", Some(true));
+    assert!(claims_permission_gated(&forged));
+    assert!(!validator().permission_gated(&forged));
+    assert!(!validator().permission_gated(&session));
 }

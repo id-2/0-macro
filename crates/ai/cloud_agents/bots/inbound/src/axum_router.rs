@@ -39,7 +39,8 @@ use {
     rox_authorization_core::models::RoxAuthorization,
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::AccountHolderOrInternal, rox_authorization_inbound::AnyPrincipal,
-    rox_authorization_inbound::BotOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::BotOnly, rox_authorization_inbound::NotAccountManager,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOrInternal,
     rox_authorization_inbound::is_program_run,
 };
@@ -235,7 +236,7 @@ pub async fn create_agent_handler<
     Auth: RoxAuthorizationService,
 >(
     State(state): State<BotsRouterState<S, Svc, Auth>>,
-    authorization: RoxAuthorizationExtractor<Auth, UserOrInternal>,
+    authorization: RoxAuthorizationExtractor<Auth, NotAccountManager<UserOrInternal>>,
     headers: HeaderMap,
     Json(req): Json<CreateAgentRequest>,
 ) -> Result<(StatusCode, Json<Agent>), BotsHandlerErr> {
@@ -301,7 +302,7 @@ pub async fn update_agent_handler<
     Auth: RoxAuthorizationService,
 >(
     State(state): State<BotsRouterState<S, Svc, Auth>>,
-    authorization: RoxAuthorizationExtractor<Auth, UserOrInternal>,
+    authorization: RoxAuthorizationExtractor<Auth, NotAccountManager<UserOrInternal>>,
     headers: HeaderMap,
     Path(path): Path<AgentPath>,
     Json(req): Json<UpdateAgentRequest>,
@@ -342,7 +343,7 @@ pub async fn patch_agent_handler<
     Auth: RoxAuthorizationService,
 >(
     State(state): State<BotsRouterState<S, Svc, Auth>>,
-    authorization: RoxAuthorizationExtractor<Auth, UserOrInternal>,
+    authorization: RoxAuthorizationExtractor<Auth, NotAccountManager<UserOrInternal>>,
     headers: HeaderMap,
     Path(path): Path<AgentPath>,
     Json(req): Json<PatchAgentRequest>,
@@ -386,7 +387,7 @@ pub async fn create_bot_handler<
     Auth: RoxAuthorizationService,
 >(
     State(state): State<BotsRouterState<S, Svc, Auth>>,
-    authorization: RoxAuthorizationExtractor<Auth, UserOrInternal>,
+    authorization: RoxAuthorizationExtractor<Auth, NotAccountManager<UserOrInternal>>,
     headers: HeaderMap,
     Json(req): Json<CreateBotRequest>,
 ) -> Result<(StatusCode, Json<Bot>), BotsHandlerErr> {

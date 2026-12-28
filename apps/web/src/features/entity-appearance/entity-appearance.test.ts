@@ -1,13 +1,29 @@
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { openDialog } from '@ui/components/ImperativeDialog';
 import { createComponent, createRoot, createSignal, onCleanup } from 'solid-js';
 import { spread } from 'solid-js/web';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { AppearanceDialog } from './appearance-dialog';
 import {
   EntityAppearanceTrigger,
   useChangeEntityIcon,
 } from './entity-appearance';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const flag = vi.hoisted(() => ({
   enabled: (): boolean => true,

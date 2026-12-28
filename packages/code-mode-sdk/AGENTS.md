@@ -7,12 +7,11 @@ builds the agent documentation catalog; `crates/ai/code_mode/code_mode_assets` r
 
 ## Checks
 
-From this directory, after `bun install --frozen-lockfile` at the root and in
-`packages/sdk` (the generator refuses to run without its `node_modules`):
+From this directory, after `bun install --frozen-lockfile` at the root:
 
 - `bun run type-check`, `bun run test`; root `just check` formats with
   `apps/web/biome.jsonc`.
-- `cargo test -p code_execution_core -p code_execution_outbound -- --include-ignored` runs the bundle in Deno.
+- `just rust-test -p code_execution_core -p code_execution_outbound -- --include-ignored` runs the bundle in Deno.
 
 ## Gotchas
 
@@ -35,6 +34,9 @@ From this directory, after `bun install --frozen-lockfile` at the root and in
   routine step needs its owner's spending consent. An operation that answers 402
   goes on one of its two lists (a test fails otherwise); a paid one that doesn't
   declare 402 goes on `PAID_OPERATIONS` too. `free` is part of the fingerprint.
+- The bundle's entry is generated: `src/index.ts` plus `sdkReceivers`, the
+  class behind each kind-table receiver (`buildKindTable(...).runtime`),
+  which code execution's runtime backstop wraps.
 - `sdk-types.json` is what programs type-check against; Handlebars stays out of
   the routine fingerprint. Whole-program `@agent` examples are fenced
   `typescript`, typed with `CodeContext`, and checked by `crates/ai/code_mode/agent_code_mode`.

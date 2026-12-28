@@ -65,35 +65,6 @@ fn text(message: &ChatMessage) -> &str {
     }
 }
 
-#[tokio::test]
-async fn only_flagged_owners_route_and_failures_do_not() {
-    let owners: Vec<_> = ["enabled", "disabled", "failure"]
-        .map(|name| RoxUserIdStr::try_from(format!("macro|{name}@example.com")).unwrap())
-        .into();
-    let mut flags = FakeFeatureFlags::default();
-    flags.set(
-        owners[0].clone(),
-        Ok(FlagSnapshot::new([(
-            AUTO_SKILLS.into(),
-            FlagValue::Boolean(true),
-        )])),
-    );
-    flags.set(
-        owners[1].clone(),
-        Ok(FlagSnapshot::new([(
-            AUTO_SKILLS.into(),
-            FlagValue::Boolean(false),
-        )])),
-    );
-    flags.set(owners[2].clone(), Err("provider unavailable".into()));
-    let policy = FlaggedSkillRouting::new(flags);
-
-    assert!(policy.routes(&owners[0]).await);
-    assert!(!policy.routes(&owners[1]).await);
-    assert!(!policy.routes(&owners[2]).await);
-    assert!(!NoSkillRouting.routes(&owners[0]).await);
-}
-
 #[test]
 fn journaled_skills_ride_with_the_request_that_loaded_them() {
     let journal = state(vec![

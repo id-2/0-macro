@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO comms_channel_participants AS p (channel_id, role, user_id)\n            SELECT sc.channel_id, seat.role, seat.user_id\n            FROM support_channel sc\n            LEFT JOIN team t ON t.id = sc.team_id\n            LEFT JOIN account_user_links l ON l.user_profile_id = sc.user_id\n            LEFT JOIN accounts a ON a.id = l.account_id\n            LEFT JOIN enterprise_member_state m ON m.rox_user_id = sc.user_id\n            CROSS JOIN LATERAL (\n                SELECT 'member'::comms_participant_role AS role, tu.user_id\n                FROM team_user tu\n                WHERE tu.team_id = sc.team_id AND tu.user_id <> $1\n                UNION ALL\n                SELECT 'member'::comms_participant_role, sc.user_id\n                WHERE sc.user_id IS NOT NULL\n                UNION ALL\n                SELECT 'owner'::comms_participant_role, $1\n            ) seat\n            WHERE t.archived_at IS NULL\n              -- A closed account's seats stay closed.\n              AND COALESCE(a.status NOT IN ('closed', 'suspended'), TRUE)\n              AND m.disabled_at IS NULL\n              AND NOT EXISTS (\n                SELECT 1 FROM comms_channel_participants current\n                WHERE current.channel_id = sc.channel_id\n                  AND current.user_id = seat.user_id\n                  AND current.left_at IS NULL\n            )\n            ON CONFLICT (channel_id, user_id)\n            DO UPDATE SET left_at = NULL\n            WHERE p.left_at IS NOT NULL\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "eeb3377260b122e0ff3144b1a9f96bffb3732237985391a43a828a4e3c48b81a"
+}

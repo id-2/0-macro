@@ -7,7 +7,7 @@ guide](../../../docs/development/database.md).
 
 ## Checks
 
-- `cargo test -p rox_db_migrator` with a local database.
+- `just rust-test -p rox_db_migrator` with a local database.
 
 ## Gotchas
 

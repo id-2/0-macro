@@ -9,6 +9,12 @@
  * validates the payload. External servers never select Rox UI by name alone.
  */
 
+import {
+  isChangePermissions,
+  isShowPermissions,
+  parseChangePermissions,
+  parseShowPermissions,
+} from '@app/features/agent-permissions/queries/wire';
 import { ExtensionChatCard } from '@app/lib/extension-host/views/extension-chat-card';
 import {
   ExclusiveSlot,
@@ -24,6 +30,10 @@ import {
 } from '../../state/tool-groups';
 import { settledToolStatus } from '../../ui';
 import { CodeExecutionPart } from '../../views/CodeExecutionPart';
+import {
+  ChangePermissionsPart,
+  ShowPermissionsPart,
+} from '../../views/PermissionToolParts';
 import { PresentedReviewPart } from '../../views/PresentedReviewPart';
 import { DisplayResultsToolCall } from './DisplayResultsToolCall';
 import { EditToolCall } from './EditToolCall';
@@ -99,6 +109,18 @@ export function ToolCallPart(props: {
             reviewId={id()}
           />
         )}
+      </Match>
+      <Match
+        when={isShowPermissions(props.part) && parseShowPermissions(props.part)}
+      >
+        {(result) => <ShowPermissionsPart result={result()} />}
+      </Match>
+      <Match
+        when={
+          isChangePermissions(props.part) && parseChangePermissions(props.part)
+        }
+      >
+        {(result) => <ChangePermissionsPart result={result()} />}
       </Match>
       <Match when={isCodeExecution(props.part)}>
         <CodeExecutionPart

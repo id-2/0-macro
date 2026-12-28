@@ -10,4 +10,4 @@ Defines typed runtime environment values used to select service defaults.
 
 ## Checks
 
-- `cargo test -p rox_env`
+- `just rust-test -p rox_env`

@@ -33,7 +33,7 @@ channels_outbound = { workspace = true, default-features = true }
 chrono.workspace = true
 dateparser.workspace = true
 connection_gateway_client = { workspace = true }
-email_service_client = { workspace = true }
+document_storage_rpc = { workspace = true }
 embedding = { workspace = true }
 entity_access_outbound = { workspace = true, default-features = true }
 entity_registry_db_utils = { workspace = true }
@@ -44,7 +44,6 @@ rox_aws_config = { workspace = true }
 rox_env_var = { workspace = true }
 rox_queues = { workspace = true }
 rox_user_id = { workspace = true }
-url = { workspace = true }
 shared_types = { workspace = true, default-features = true }
 entity_kind = { workspace = true }
 model_owner = { workspace = true }
@@ -61,7 +60,6 @@ reqwest.workspace = true
 readonly_pool = { workspace = true }
 rootcause = { workspace = true }
 schemars.workspace = true
-search_service_client = { workspace = true }
 serde.workspace = true
 serde_json.workspace = true
 sqs_client = { workspace = true, features = ["email", "gmail"] }
@@ -69,6 +67,10 @@ sqlx.workspace = true
 strum.workspace = true
 static_file_service_client = { workspace = true }
 sync_service_client = { workspace = true }
+office_assets_core = { workspace = true }
+office_assets_outbound = { workspace = true }
+office_runtime_core = { workspace = true }
+office_runtime_outbound = { workspace = true }
 thiserror.workspace = true
 tokio.workspace = true
 tokio-util = { workspace = true, features = ["rt"] }
@@ -85,9 +87,9 @@ project_id = { workspace = true }
 properties_inbound = { workspace = true, features = ["ai_tools"] }
 import_clickup = { workspace = true }
 import_asana = { workspace = true }
-connectors_core = {workspace = true, default-features = false}
-connectors_inbound = {workspace = true, default-features = false}
-connectors_outbound = {workspace = true, features = ["rox_env_var", "providers"], default-features = true}
+integrations_core = {workspace = true, default-features = false}
+integrations_inbound = {workspace = true, default-features = false}
+feature_flags_core = { workspace = true, default-features = false }
 feature_flags_outbound = {workspace = true, default-features = false}
 import_attio_outbound = {workspace = true, default-features = false}
 import_hubspot_outbound = {workspace = true, default-features = false}
@@ -213,7 +215,7 @@ skills_registry_inbound = {workspace = true, features = ["ai_tools"]}
 skills_registry_outbound = {workspace = true, features = ["postgres"]}
 
 [dev-dependencies]
-connectors_outbound = { workspace = true, features = ["test-fakes"] }
+integration_catalog = { workspace = true, features = ["test-fakes"] }
 harnesses_core = { workspace = true, features = ["test-utils"] }
 wiremock = { workspace = true }
 rox_db_migrator = { workspace = true }

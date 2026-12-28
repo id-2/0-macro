@@ -684,23 +684,13 @@ impl ImportRepository for EmailPgRepo {
         // cancelled, disconnected or retried import cannot leave contact writes
         // behind. The link lock allows concurrent inserts' FK key-share locks.
         let recipients =
-            email_db_client::contacts::upsert_message::parse_and_upsert_message_contacts_with_connection(
+            email_contacts_outbound::upsert_message::parse_and_upsert_message_contacts_with_connection(
                 &mut tx,
                 job.target_link_id,
-                email_db_client::parse::service_to_db::addresses_from_message(&message),
+                email_types::email::parse::service_to_db::addresses_from_message(&message),
             )
             .await
-            .map_err(|error| {
-                if error
-                    .chain()
-                    .filter_map(|cause| cause.downcast_ref::<sqlx::Error>())
-                    .any(super::is_lock_timeout)
-                {
-                    ImportError::Busy
-                } else {
-                    ImportError::Infrastructure
-                }
-            })?;
+            .map_err(database)?;
         // Reconstruct the source folders with the message: system roles use
         // the mailbox's system labels and other paths become user labels named
         // by the whole path. Archive needs no label. Manifests frozen before
@@ -771,11 +761,11 @@ impl ImportRepository for EmailPgRepo {
             messages: Vec::new(),
         };
         let thread_id =
-            email_db_client::threads::insert::insert_thread(&mut tx, &thread, job.target_link_id)
+            email_threads_outbound::insert::insert_thread(&mut tx, &thread, job.target_link_id)
                 .await
                 .map_err(infrastructure)?;
         message.thread_db_id = thread_id;
-        let message_id = email_db_client::messages::insert::insert_message_with_tx(
+        let message_id = email_messages_outbound::insert::insert_message_with_tx(
             &mut tx,
             thread_id,
             &mut message,
