@@ -38,6 +38,7 @@ import { useItemRawName } from '@queries/preview';
 import { invalidateDocumentLoadBundle } from '@queries/storage/documentLoad/documentLoadBundle';
 import { Telemetry } from '@rox-one/observability';
 import { Button } from '@ui';
+import { Skeleton } from '@ui/components/Skeleton';
 import {
   createComputed,
   ErrorBoundary,
