@@ -1,4 +1,5 @@
 import { isPersonalBotSession } from '@app/features/agents-view/core/agent-kind';
+import { trackDesktopPlan } from '@app/lib/tauri/desktop-activity-plans';
 import { useFlow, usePending } from '@app/observability/flow';
 import { createCompanyLogoCompletions } from '../state/company-logo-completions';
 /**
@@ -25,6 +26,7 @@ import {
   retainRecentlyViewed,
 } from '@core/agent-session/recently-viewed';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { isDesktopPlatform } from '@core/util/platform';
 import type { AgentSessionRenamedEvent } from '@queries/agent-session/realtime-protocol';
 import {
   subscribeAgentSessionRenamed,
@@ -174,6 +176,11 @@ export function createAgentSession(
     };
   };
   const [metadata, setMetadata] = createSignal<SessionMetadata>();
+  if (isDesktopPlatform()) {
+    trackDesktopPlan(options.userId, sessionId, () =>
+      metadata()?.turn === 'running' ? list.at(-1) : undefined
+    );
+  }
 
   // A whole new view of the conversation: what a load reports, and what every
   // rebase reports while something is speculated.

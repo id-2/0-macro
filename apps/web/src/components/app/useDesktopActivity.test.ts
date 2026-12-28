@@ -49,14 +49,32 @@ it('retains the agent counter through layout replacement and opens a pending act
     expect(mocks.connect).toHaveBeenCalledOnce();
     expect(mocks.disconnect).not.toHaveBeenCalled();
     expect(openWithSplit).toHaveBeenCalledOnce();
+    expect(openWithSplit).toHaveBeenLastCalledWith(
+      { type: 'component', id: 'agents' },
+      expect.objectContaining({ resume: true })
+    );
     open('agents');
     expect(openWithSplit).toHaveBeenCalledTimes(2);
+    open('agents', undefined, () => 'waiting-session');
+    expect(openWithSplit).toHaveBeenLastCalledWith(
+      { type: 'agent', id: 'waiting-session' },
+      expect.objectContaining({ resume: false })
+    );
+    setManager(undefined);
+    let target: string | undefined = 'failed-session';
+    open('agents', undefined, () => target);
+    target = undefined;
+    setManager({ openWithSplit });
+    expect(openWithSplit).toHaveBeenLastCalledWith(
+      { type: 'component', id: 'agents' },
+      expect.objectContaining({ resume: false })
+    );
     setManager(undefined);
     open('agents');
     setViewer(undefined);
     setManager({ openWithSplit });
     expect(mocks.disconnect).toHaveBeenCalledOnce();
-    expect(openWithSplit).toHaveBeenCalledTimes(2);
+    expect(openWithSplit).toHaveBeenCalledTimes(4);
   } finally {
     dispose();
   }

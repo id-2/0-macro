@@ -255,15 +255,35 @@ windows, Windows and Linux close as before.
 Desktop and mobile launchers use the resting R from
 [`../../public/rox-mark.svg`](../../public/rox-mark.svg). Keep the geometric
 path and stroke width in that source. Native launch screens show the same
-96-point or 96-dp tile on graphite as the first web frame. The web view
+96-point or 96-dp tile on pale blue as the first web frame. The web view
 owns in-window motion after startup. A web-only update cannot change a launcher icon.
 
 The native desktop status menu and macOS Dock use frames from the same mark.
 Run `bun tooling/rox_identity/desktop.ts --check` from the repository root
-to check the frame packs. Only aggregate counts from the signed-in main
-window cross the activity bridge. They cover sessions observed by that client.
+to check the frame packs. Only aggregate counts and bounded progress percentages from the signed-in
+main window cross the activity bridge. They cover sessions observed by that client.
 Hiding the window keeps the status active. Reloading or signing out clears
 the counts until the next report.
+
+The menu bar and system tray can open a waiting or recently failed session.
+The main window resolves the destination locally, so a stale action can fall
+back to Agents without sending a session identifier across IPC. These
+actions belong to the tray, not the Dock shortcut menu.
+
+A capable native shell acknowledges the bridge before accepting progress.
+The Dock can fill the stem, bowl and leg of the R independently. The menu
+lists up to three percentages in the same order. A single plan takes the
+entire R. With two plans the second takes the bowl and leg. Only open,
+unfinished agent turns with explicit plan entries and outgoing transfers
+with measured bytes contribute fractions. Downloads and sessions without
+a known denominator keep their activity symbol. Waiting and errors take
+priority over all fractions. The unread badge remains separate.
+
+For ongoing work, the current signal's active count sets the pace. One or
+two jobs use normal speed, three to seven use 1.125× and eight or more use
+1.25×. A count change never restarts the bounded animation or shifts its
+current frame. This measures observed activity, not processor load.
+
 A failure uses an exclamation mark so it stays distinct from the X at
 launch even in the monochrome menu bar. Waiting, success and error move
 once on arrival. Reduced motion selects the resting pose.
@@ -293,11 +313,12 @@ NODE_PATH="$deps/node_modules" bash icons/regenerate.sh
   Xcode 26.2 can preview the Icon Composer source separately with
   `bash icons/macos/regenerate.sh "$(mktemp -d)"`.
 - iOS uses opaque, full-bleed RGB files for AppIcon. LaunchMark is a
-  separate image set so the storyboard preserves the rounded tile.
+  separate image set so the storyboard preserves the rounded tile. CallKit
+  uses the 40-point CallMark alpha mask for its return-to-app button.
 - Android adaptive launchers crop a 108-dp layer to the selected mask.
   The 43.2-dp mark fits in the 66-dp safe circle. Android 13+ also gets
-  a monochrome mask for themed icons. Push notifications use a larger
-  monochrome vector so the R stays legible at status-bar sizes.
+  a monochrome mask for themed icons. Push and call notifications share
+  a larger monochrome R so it stays legible at status-bar sizes.
 
 Check the Dock on standard and Retina displays, the taskbar at 100% and
 200% scaling, and a cold start in both light and dark mode on each mobile OS.

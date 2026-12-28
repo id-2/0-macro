@@ -9,12 +9,12 @@ export type MarkState =
   | 'download'
   | 'success'
   | 'error';
-export const ink = '#52F2D2';
-export const errorInk = '#FF91A6';
+export const ink = '#486780';
+export const errorInk = '#A33957';
 export function inkFor(state: MarkState) {
   return state === 'error' ? errorInk : ink;
 }
-export const tile = '#141419';
+export const tile = '#EAF5FE';
 export const pen = 10.2;
 export const initial = contour('r', 'r', 0, 21);
 const check = 'M25.1 51 42 68 74.9 34';

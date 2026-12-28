@@ -184,7 +184,7 @@ describe('shared mark clock', () => {
     tab.setBadge('#abcdef');
     vi.advanceTimersByTime(1200);
     const letter = shape;
-    expect(ink).toBe('#52F2D2');
+    expect(ink).toBe('#486780');
     expect(letter).not.toBe(initial);
     motion.matches = true;
     motion.dispatchEvent(new Event('change'));
@@ -194,7 +194,7 @@ describe('shared mark clock', () => {
     expect(vi.getTimerCount()).toBe(0);
     tab.setState('error');
     expect(shape).not.toBe(letter);
-    expect(ink).toBe('#FF91A6');
+    expect(ink).toBe('#A33957');
     expect(fill).toBe('#abcdef');
   });
 });
