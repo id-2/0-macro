@@ -2410,10 +2410,12 @@ same for the browser. Other channel members keep ringing, and the call stays
 active for them. Closing only the browser notification toast silences the chime
 without declining.
 
-## Onboarding channel
+## Support channel
 
-New users get `Macro Support x <name>` seeded with a welcome message that @mentions them —
-useful as a guaranteed-existing channel in tests.
+Where support channels are on ([runbook](../runbooks/support-channels.md)), every
+workspace has `Служба поддержки x <handle>`, and someone without a workspace has their
+own. It appears within a minute of signup. The Help menu and the strip under a
+tutorial video open it; both links are absent while the person has no such channel.
 
 Locally sent channel messages and thread replies enter with a brief upward slide
 and fade, without bubble scaling. Opening history or remounting a row does not
