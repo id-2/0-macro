@@ -90,6 +90,11 @@ export type ProjectsContext = {
    */
   startDatesEnabled?: Accessor<boolean>;
   /**
+   * Whether the person is in a team a new project could be shared with;
+   * undefined while that is not known.
+   */
+  hasTeam?: Accessor<boolean | undefined>;
+  /**
    * Whether project Drive folders, location controls, and Files tab are on;
    * see `enable-project-folders`. A host without it omits them.
    */

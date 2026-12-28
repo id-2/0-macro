@@ -34,6 +34,7 @@ import {
   Switch,
 } from 'solid-js';
 import { EntityDisplayName } from '../../component/EntityDisplayName';
+import { propertyDisplayName } from '../../utils/system-labels';
 import { createEntityCollectionDropTarget } from './entity-collection-drop';
 
 type PendingEntityReference = EntityReference & { displayName?: string };
@@ -300,7 +301,7 @@ function EntityCollectionPropertyBody(props: {
     <div
       ref={(element) => dropTarget?.ref(element)}
       role="group"
-      aria-label={props.property.displayName}
+      aria-label={propertyDisplayName(props.property)}
       class={cn(
         'group/property-row grid min-h-7 min-w-0 items-center gap-x-3',
         hasItems()
@@ -315,7 +316,9 @@ function EntityCollectionPropertyBody(props: {
         )}
         title={props.property.displayName}
       >
-        <span class="min-w-0 truncate">{props.property.displayName}</span>
+        <span class="min-w-0 truncate">
+          {propertyDisplayName(props.property)}
+        </span>
         <Show when={canDrop()}>
           <DropIcon class="size-3.5 shrink-0" aria-hidden="true" />
         </Show>
@@ -333,9 +336,15 @@ function EntityCollectionPropertyBody(props: {
               'text-ink-extra-muted not-data-disabled:focus-visible:text-ink',
               isDragging() && 'invisible'
             )}
-            aria-label={`Add ${props.property.displayName}`}
+            aria-label={t('taskProperties.addNamed', {
+              property: propertyDisplayName(props.property),
+            })}
             tooltip={
-              hasItems() ? `Add ${props.property.displayName}` : undefined
+              hasItems()
+                ? t('taskProperties.addNamed', {
+                    property: propertyDisplayName(props.property),
+                  })
+                : undefined
             }
             disabled={props.loading || isSaving() || isDragging()}
             onClick={handleAdd}
@@ -506,7 +515,7 @@ function NonUserEntityChip(props: {
                 event.stopPropagation();
                 props.onRemove?.();
               }}
-              aria-label={`Remove ${name()}`}
+              aria-label={t('taskProperties.removeNamed', { name: name() })}
             >
               <DeleteIcon class="size-3.5 touch:size-4 shrink-0 pointer-events-none" />
             </Button>

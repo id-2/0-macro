@@ -3,6 +3,7 @@ import { type Accessor, createMemo, createSignal } from 'solid-js';
 import { SYSTEM_PROPERTY_IDS } from '../identifiers';
 import type { PropertyDefinitionDomain } from '../types';
 import { isFrozenCompanyDealDefinition } from '../utils/company-deal-fields';
+import { propertyDisplayName } from '../utils/system-labels';
 
 export function usePropertySelection(
   existingPropertyIds: () => string[],
@@ -47,7 +48,10 @@ export function usePropertySelection(
 
     return filtered.filter((property) => {
       const name = property.displayName.toLowerCase();
-      if (name.includes(query)) {
+      if (
+        name.includes(query) ||
+        propertyDisplayName(property).toLowerCase().includes(query)
+      ) {
         return true;
       }
 

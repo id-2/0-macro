@@ -64,7 +64,6 @@ import {
   getEntitySearchText,
   getEntityTimestampedItem,
   getEntityType,
-  getEntityTypePluralLabel,
   getMaxLocalResults,
   isChannelEntity,
   quickAccessItemToEntity,
@@ -82,6 +81,29 @@ import {
   PropertyEntityRow,
 } from './PropertyEntityRow';
 import type { CreatedEntity, EntitySelectorConfig } from './types';
+
+const NO_ENTITIES_FOUND: Partial<Record<EntityType, () => string>> = {
+  USER: () => t('taskProperties.noUsersFound'),
+  DOCUMENT: () => t('taskProperties.noDocumentsFound'),
+  CHANNEL: () => t('taskProperties.noChannelsFound'),
+  PROJECT: () => t('tasksProjects.noFoldersFound'),
+  CHAT: () => t('taskProperties.noChatsFound'),
+  COMPANY: () => t('taskProperties.noCompaniesFound'),
+  CONTACT: () => t('taskProperties.noContactsFound'),
+  THREAD: () => t('taskProperties.noEmailsFound'),
+  TASK: () => t('taskProperties.noTasksFound'),
+  INITIATIVE: () => t('taskProperties.noProjectsFound'),
+};
+
+function noEntitiesFoundMessage(
+  entityType: EntityType | EntityType[] | null | undefined
+): string {
+  const message =
+    entityType && !Array.isArray(entityType)
+      ? NO_ENTITIES_FOUND[entityType]
+      : undefined;
+  return message?.() ?? t('taskProperties.noEntitiesFound');
+}
 
 type EntityInputProps = {
   config: EntitySelectorConfig;
@@ -1127,7 +1149,7 @@ export function PropertyEntitySelector(props: EntityInputProps) {
             <div class="text-center py-4 text-ink-muted text-sm">
               {addressMessage() ??
                 props.config.emptyMessage ??
-                `No ${getEntityTypePluralLabel(props.config.specificEntityType)} found`}
+                noEntitiesFoundMessage(props.config.specificEntityType)}
             </div>
           </Show>
         )}

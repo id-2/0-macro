@@ -203,6 +203,7 @@ import routinesList from './en/routines-list';
 import routinesUi from './en/routines-ui';
 import roxAccount from './en/rox-account';
 import runtimeSharing from './en/runtime-sharing';
+import savedViews from './en/saved-views';
 import scheduling from './en/scheduling';
 import schedulingExtra from './en/scheduling-extra';
 import searchFilters from './en/search-filters';
@@ -244,6 +245,9 @@ import syncedBlock from './en/synced-block';
 import tabs from './en/tabs';
 import taskDates from './en/task-dates';
 import taskPlan from './en/task-plan';
+import taskProperties from './en/task-properties';
+import tasksProjects from './en/tasks-projects';
+import tasksView from './en/tasks-view';
 import teamAgents from './en/team-agents';
 import teamBotLimits from './en/team-bot-limits';
 import teamJoin from './en/team-join';
@@ -433,6 +437,7 @@ export default {
   roxAccount,
   runtimeSharing,
   scheduling,
+  savedViews,
   searchFilters,
   searchOperators,
   searchResults,
@@ -456,6 +461,9 @@ export default {
   suggestions,
   tabs,
   taskDates,
+  taskProperties,
+  tasksProjects,
+  tasksView,
   teamAgents,
   teamBotLimits,
   teamJoin,

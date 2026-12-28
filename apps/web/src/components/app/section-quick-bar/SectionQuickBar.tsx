@@ -27,6 +27,7 @@ import {
 } from './section-quick-registry';
 import type {
   QuickActionHandlers,
+  QuickActionKey,
   QuickActionTile,
   QuickActionTone,
   SectionQuickId,
@@ -69,6 +70,8 @@ export type SectionQuickBarProps = {
   sectionId: SectionQuickId;
   /** The section's own actions; a tile without a handler is not shown. */
   actions?: QuickActionHandlers;
+  /** Which toggling actions are on; an action left out is not a toggle. */
+  pressed?: Partial<Record<QuickActionKey, boolean>>;
   class?: string;
   compact?: boolean;
 };
@@ -193,13 +196,15 @@ export function SectionQuickBar(props: SectionQuickBarProps) {
                   data-quick-tile={tile.id}
                   aria-label={tile.title}
                   aria-description={tile.description}
+                  aria-pressed={props.pressed?.[tile.actionKey]}
                   onClick={() => handlerOf(tile)?.()}
                   class={cn(
                     'group flex shrink-0 snap-start items-start gap-2.5 rounded-xl border border-edge-muted bg-panel text-left transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent ',
                     props.compact
                       ? 'w-[200px] px-2.5 py-2'
                       : 'w-[224px] px-3 py-2.5',
-                    '@md/quick:w-auto @md/quick:shrink'
+                    '@md/quick:w-auto @md/quick:shrink',
+                    props.pressed?.[tile.actionKey] && 'bg-selected'
                   )}
                 >
                   <span

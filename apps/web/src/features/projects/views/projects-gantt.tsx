@@ -1,8 +1,10 @@
 import type { GanttCreation } from '@app/components/gantt/create-gantt-creation';
 import { Gantt } from '@app/components/gantt/gantt';
 import { deriveGanttRange } from '@app/components/gantt/gantt-date';
+import { useContentScale } from '@app/components/view-shell';
 import { STATUS_GROUP_HEADER_TINTS } from '@app/features/tasks-view/components/task-list/TaskGroupHeader';
 import { GanttSkeleton } from '@app/features/tasks-view/tasks-skeleton';
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import CaretRightIcon from '@icon/system/regular/caret-right.svg';
 import CircleDashedIcon from '@icon/system/regular/circle-dashed.svg';
@@ -51,6 +53,7 @@ export function ProjectsGantt(props: {
   ) => JSX.Element;
   ref?: (element: HTMLDivElement) => void;
 }) {
+  const { scaled } = useContentScale();
   const collection = props.collection;
   const range = createMemo(() => {
     const state = collection.state();
@@ -79,34 +82,39 @@ export function ProjectsGantt(props: {
     <div ref={props.ref} class="flex size-full min-h-0 min-w-0 flex-1 flex-col">
       <Switch>
         <Match when={collection.state().kind === 'loading'}>
-          <GanttSkeleton label="Loading project timeline" />
+          <GanttSkeleton label={t('tasksView.loadingProjectTimeline')} />
         </Match>
         <Match when={sourceError()}>
           <div
             role="alert"
             class="flex flex-1 flex-col items-center justify-center gap-3 text-sm text-ink-muted"
           >
-            Projects couldn’t be loaded.
+            {t('tasksView.projectsLoadFailed')}
             <Button
               variant="secondary"
               onClick={() => fireAndForget(collection.refresh(), 'projects')}
             >
-              Try again
+              {t('tasksView.tryAgain')}
             </Button>
           </div>
         </Match>
         <Match when={!props.items().length && !props.onCreate}>
           <div class="grid flex-1 place-items-center text-sm text-ink-muted">
-            No matching projects
+            {t('tasksView.noMatchingProjects')}
           </div>
         </Match>
         <Match when={true}>
           <Show when={backgroundError()}>
             <p role="status" class="px-3 py-2 text-xs text-ink-muted">
-              Could not refresh projects. Showing the last loaded timeline.
+              {t('tasksView.projectsTimelineRefreshFailed')}
             </p>
           </Show>
-          <Gantt.Root range={range()} labelWidth={0} hours={props.startDates}>
+          <Gantt.Root
+            range={range()}
+            labelWidth={0}
+            rowHeight={scaled(40)}
+            hours={props.startDates}
+          >
             <Gantt.SidebarToggle />
             <Gantt.Controls>
               <Gantt.TodayButton />
@@ -309,7 +317,7 @@ export function ProjectsGantt(props: {
                                     )
                                   }
                                 >
-                                  Load more projects
+                                  {t('tasksView.loadMoreProjects')}
                                 </Button>
                               </Gantt.Label>
                             </div>
@@ -325,7 +333,7 @@ export function ProjectsGantt(props: {
                                   )
                                 }
                               >
-                                Load more projects
+                                {t('tasksView.loadMoreProjects')}
                               </Button>
                             </Gantt.Pagination>
                           </Gantt.Row>

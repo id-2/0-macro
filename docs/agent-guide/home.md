@@ -3,7 +3,7 @@
 ## Home dashboard — `/app/home`, desktop
 
 With `enable-rox-overhaul-home-bento` (on by default) desktop Home without an open item
-shows widgets. Each widget's title has an info button: hover or focus it for
+shows widgets. **Feed** (off at first) can also be switched in Settings › Team › feed. Each widget's title has an info button: hover or focus it for
 what the widget shows, its scope and when it was updated. Lists tell loading,
 empty (with an action) and failed (with **Retry**) apart. **My tasks** uses the
 same filter as Tasks → My tasks and opens it; **Drive: pinned** opens Drive's

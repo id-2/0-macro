@@ -300,14 +300,12 @@ describe('feed settings', () => {
     const legacy = {
       source: 'community',
       viewMode: 'cards',
-      showOnHome: false,
       subscribedCategories: ['ai', 'devtools', 'engineering', 'product'],
       items: [{ id: 'curated-1', upvotes: 142, viewsCount: 2310 }],
     };
     expect(migrateLegacyFeedSettings(JSON.stringify(legacy))).toEqual({
       tab: 'community',
       viewMode: 'cards',
-      showOnHome: false,
       categories: [],
     });
     expect(

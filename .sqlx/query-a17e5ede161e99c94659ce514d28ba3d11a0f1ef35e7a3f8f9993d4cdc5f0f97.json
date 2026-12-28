@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT person.id, COALESCE(person.language, (\n                SELECT team.language FROM team_user AS member\n                JOIN team ON team.id = member.team_id\n                WHERE member.user_id = person.id AND team.language IS NOT NULL\n                LIMIT 1\n            )) AS \"language: Language\"\n            FROM \"User\" AS person\n            WHERE person.id = ANY($1)\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "language: Language",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "a17e5ede161e99c94659ce514d28ba3d11a0f1ef35e7a3f8f9993d4cdc5f0f97"
+}

@@ -1,0 +1,12 @@
+/*
+ * Redefines the spacing and text steps every utility reads, so rows, cards
+ * and columns shrink together and lay out again. CSS `zoom` would blur borders
+ * and break the pixel math of virtual lists and drag and drop. Text stops at
+ * 11px; portals (menus, tooltips, dialogs) and the sidebar keep their size.
+ */
+.content-scale {
+  --spacing: calc(0.25rem * var(--content-scale));
+  --text-base: max(0.75rem, calc(0.9375rem * var(--content-scale)));
+  --text-sm: max(0.75rem, calc(0.875rem * var(--content-scale)));
+  --text-xs: max(0.6875rem, calc(0.75rem * var(--content-scale)));
+}

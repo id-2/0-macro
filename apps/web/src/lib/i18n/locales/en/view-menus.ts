@@ -89,6 +89,8 @@ export default {
   showActivePeople: 'Show active people',
 
   // List controls
+  groupBy: 'Group by',
+  columns: 'Columns',
   layout: 'Layout',
   layoutList: 'List',
   layoutBoard: 'Board',

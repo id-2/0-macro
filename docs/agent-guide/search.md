@@ -358,6 +358,11 @@ list shows as Soup rows by id, cache first (a folder by `projectIdSelf`, since
 read on their own once that row lists them, so the rows already read stay. Other list views (Home, Chat, Drive) still feature every name
 match under `Featured Results`, and read only their documents back.
 
+A word also finds mail by the addresses on it, except a word of the domain of
+one of the person's own inboxes (`example` for `ana@example.com`): every message
+there has that domain, so the word finds what says it, people named so and
+`example@…` addresses. The whole domain (`example.com`) still finds the mail.
+
 Routines are found by name in a typed `Ctrl+K` **All** query, in touch Search's
 **All** name results, and in the desktop Search page's `Best Matches`. They
 come from the routines list (Quick Access `routine` bucket), not the search

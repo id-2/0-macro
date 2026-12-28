@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { Show } from 'solid-js';
 import {
   createGanttCreation,
@@ -57,7 +58,10 @@ export function GanttCreateArea(props: {
           const exact = times();
           if (exact) return formatGanttTimeRange(exact);
           return (
-            props.hint?.(range()) ?? `Due ${formatGanttDay(range().end - 1)}`
+            props.hint?.(range()) ??
+            t('tasksView.timelineDueOn', {
+              date: formatGanttDay(range().end - 1),
+            })
           );
         };
         return (

@@ -161,4 +161,5 @@ export default {
   keyboardShortcutsEverywhere: 'Везде',
   untitledConversation: 'Диалог без названия',
   untitledChat: 'Чат без названия',
+  documentation: 'Документация',
 };

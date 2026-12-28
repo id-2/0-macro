@@ -48,6 +48,7 @@ async fn queued_requests_delivered_out_of_order_skip_all_withdrawn_revisions() {
                     UserApnsEndpoints {
                         endpoints: vec!["ios-endpoint".to_owned()],
                         android_endpoints: vec!["android-endpoint".to_owned()],
+                        title: None,
                         digest_state: None,
                     },
                 )]),

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import MinusIcon from '@icon/system/regular/minus.svg';
 import PlusIcon from '@icon/system/regular/plus.svg';
 import { Button, cn } from '@ui';
@@ -34,13 +35,16 @@ export function GanttZoomControls() {
     >
       <div
         role="group"
-        aria-label="Timeline zoom"
+        aria-label={t('tasksView.timelineZoom')}
         class="group/zoom pointer-events-none flex min-w-0 max-w-full flex-wrap items-center justify-center gap-2 hover:pointer-events-auto focus-within:pointer-events-auto"
       >
         <div class="flex shrink-0 items-center gap-1">
           <Button
-            aria-label={'Zoom out'}
-            tooltip={{ content: 'Zoom out', disabled: !canZoomOut() }}
+            aria-label={t('tasksView.timelineZoomOut')}
+            tooltip={{
+              content: t('tasksView.timelineZoomOut'),
+              disabled: !canZoomOut(),
+            }}
             size="icon-lg"
             variant="ghost"
             class={cn(
@@ -53,8 +57,11 @@ export function GanttZoomControls() {
             <MinusIcon class="size-5" />
           </Button>
           <Button
-            aria-label={'Zoom in'}
-            tooltip={{ content: 'Zoom in', disabled: !canZoomIn() }}
+            aria-label={t('tasksView.timelineZoomIn')}
+            tooltip={{
+              content: t('tasksView.timelineZoomIn'),
+              disabled: !canZoomIn(),
+            }}
             size="icon-lg"
             variant="ghost"
             class={cn(
@@ -68,10 +75,10 @@ export function GanttZoomControls() {
           </Button>
         </div>
         <Button
-          aria-label={'Reset zoom'}
+          aria-label={t('tasksView.timelineResetZoom')}
           size="lg"
           variant="ghost"
-          tooltip="Reset zoom to 100%"
+          tooltip={t('tasksView.timelineResetZoomTo100')}
           disabled={unavailable()}
           class="pointer-events-auto min-w-16 shrink-0 border-edge-muted bg-surface px-2 text-sm shadow-md tabular-nums"
           onClick={() => zoomTo(baseline)}

@@ -102,6 +102,7 @@ import routinesList from './ru/routines-list';
 import routinesUi from './ru/routines-ui';
 import roxAccount from './ru/rox-account';
 import runtimeSharing from './ru/runtime-sharing';
+import savedViews from './ru/saved-views';
 import scheduling from './ru/scheduling';
 import schedulingExtra from './ru/scheduling-extra';
 import searchFilters from './ru/search-filters';
@@ -143,6 +144,9 @@ import syncedBlock from './ru/synced-block';
 import tabs from './ru/tabs';
 import taskDates from './ru/task-dates';
 import taskPlan from './ru/task-plan';
+import taskProperties from './ru/task-properties';
+import tasksProjects from './ru/tasks-projects';
+import tasksView from './ru/tasks-view';
 import teamAgents from './ru/team-agents';
 import teamBotLimits from './ru/team-bot-limits';
 import teamJoin from './ru/team-join';
@@ -312,4 +316,8 @@ export default {
   viewMenus,
   workspaceLayouts,
   ...ruExtensionNamespaces,
+  savedViews,
+  taskProperties,
+  tasksProjects,
+  tasksView,
 } satisfies PartialDictionary;

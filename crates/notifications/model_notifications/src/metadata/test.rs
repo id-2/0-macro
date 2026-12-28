@@ -1283,6 +1283,13 @@ fn agent_session_settled_serializes_flat_and_formats() {
     assert_eq!(parsed, metadata);
 
     assert_eq!(metadata.format_title(None).unwrap(), "Rox Coder finished");
+    assert_eq!(
+        metadata.localized_titles(),
+        [(
+            model_user::Language::Russian,
+            "Rox Coder завершил работу".to_string()
+        )]
+    );
     assert_eq!(metadata.format_body(None).unwrap(), "Done. All tests pass.");
 
     let event: NotifEvent = serde_json::from_value(serde_json::json!({
@@ -1353,6 +1360,13 @@ fn agent_session_waiting_for_input_is_time_sensitive() {
     assert_eq!(
         metadata.format_title(None).unwrap(),
         "Rox Coder needs an answer"
+    );
+    assert_eq!(
+        metadata.localized_titles(),
+        [(
+            model_user::Language::Russian,
+            "Rox Coder ждёт вашего ответа".to_string()
+        )]
     );
     assert_eq!(
         metadata.format_body(None).unwrap(),
