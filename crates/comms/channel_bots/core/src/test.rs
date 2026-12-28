@@ -93,6 +93,7 @@ pub(super) fn thread(root: Message, replies: Vec<Message>) -> MessageThread {
             created_at: root.created_at,
             updated_at: root.updated_at,
             deleted_at: None,
+            detached_text: None,
         },
         root,
         replies,

@@ -742,4 +742,439 @@ export default {
   // The foot of a contact chip's hover card, which only a pointer opens.
   mentionContactCardHint: 'Нажмите, чтобы открыть карточку контакта',
   mentionCompanyCardHint: 'Нажмите, чтобы открыть карточку компании',
+  policySelectedMailbox: 'По правилам',
+  policyAllMailbox: 'Вся подходящая почта',
+  policyOffMailbox: 'Доступ отключён',
+  policyOffRulesKept:
+    'Доступ остаётся отключённым из-за сохранённых правил, пока не появится их редактирование',
+  policyStopping: 'Основной ящик · Отключаем доступ…',
+  policyThreadMailboxDescription: 'Эта цепочка в ящике {{mailbox}}',
+  policyRecordsRemainShared:
+    'При отключении копии писем из этого ящика скрываются. Вы можете удалить компании и людей, добавленных только этим ящиком; всё остальное остаётся. Подходящая копия участника команды всё ещё может быть видна.',
+  policyEditorMailboxDescription:
+    'Замените правила доступа для {{mailbox}} на JSON. Ваш агент тоже может ими управлять.',
+  policyRewrite: 'Переписать',
+  policyRewriteHint: 'Попросить Rox переписать эти правила',
+  policyRewriteInstruction: 'Как Rox должен изменить правила?',
+  policyRewriting: 'Переписываем правила…',
+  policyRewriteFailed: 'Не удалось переписать правила',
+  policyRewriteNoPerson: 'В CRM нет человека по запросу «{{value}}».',
+  policyRewriteNoCompany: 'В CRM нет компании по запросу «{{value}}».',
+  policyRewriteNoThread: 'В этом ящике нет цепочки по запросу «{{value}}».',
+  policyRewriteManyPeople:
+    'По запросу «{{value}}» нашлось несколько человек. Укажите адрес почты.',
+  policyRewriteManyCompanies:
+    'По запросу «{{value}}» нашлось несколько компаний. Укажите домен.',
+  policyRewriteManyThreads:
+    'По запросу «{{value}}» нашлось несколько цепочек. Добавьте слова из темы.',
+  policyRewriteTooMany: {
+    one: 'Укажите за один раз не больше {{count}} человека, компании или цепочки.',
+    few: 'Укажите за один раз не больше {{count}} людей, компаний или цепочек.',
+    many: 'Укажите за один раз не больше {{count}} людей, компаний или цепочек.',
+    other:
+      'Укажите за один раз не больше {{count}} людей, компаний или цепочек.',
+  },
+  policyRewriteTooManyPeople: {
+    one: 'Укажите за один раз не больше {{count}} человека или используйте адреса почты.',
+    few: 'Укажите за один раз не больше {{count}} человек или используйте адреса почты.',
+    many: 'Укажите за один раз не больше {{count}} человек или используйте адреса почты.',
+    other:
+      'Укажите за один раз не больше {{count}} человек или используйте адреса почты.',
+  },
+  policyRewriteUnchanged: 'Правила уже так работают.',
+  policyRuleNeedsKind: 'В правиле {{index}} нужно поле kind.',
+  shareRulesKept:
+    'Доступ остаётся отключённым из-за сохранённых правил, пока не появится их редактирование.',
+  policyPreviewMailboxDescription:
+    'Числа только для {{mailbox}}. Содержимое писем не показывается.',
+  policyHistoryMailboxDescription:
+    'Изменения для {{mailbox}}, внесённые вами, агентами, объединениями и администраторами команды.',
+  policyModeMailboxDescription: 'Выберите, что {{mailbox}} передаёт в CRM.',
+  policyStoppedMailboxDescription:
+    '{{mailbox}} больше не передаёт письма этой команде.',
+  policySharedInboxConnected:
+    'Ящик остаётся подключённым. Доступ можно снова открыть позже.',
+  companySearchFailed: 'Не удалось выполнить поиск по всем компаниям.',
+  phoneTooShort: 'Номер слишком короткий.',
+  phonesUnavailable:
+    'Номера телефонов пока нельзя добавлять. Удалите номер и попробуйте ещё раз.',
+  phonesUnchecked:
+    'Не удалось проверить, можно ли добавлять номера телефонов. Попробуйте ещё раз.',
+  role: 'Роль',
+  addRole: 'Добавить роль',
+  editRole: 'Изменить роль',
+  removeRole: 'Удалить роль',
+  saveRole: 'Сохранить',
+  rolePlaceholder: 'Владелец',
+  roleRequired: 'Введите роль.',
+  roleAtLimit: {
+    one: 'Не больше {{count}} символа.',
+    few: 'Не больше {{count}} символов.',
+    many: 'Не больше {{count}} символов.',
+    other: 'Не больше {{count}} символов.',
+  },
+  roleCut: {
+    one: 'Вставленный текст сокращён до {{count}} символа.',
+    few: 'Вставленный текст сокращён до {{count}} символов.',
+    many: 'Вставленный текст сокращён до {{count}} символов.',
+    other: 'Вставленный текст сокращён до {{count}} символов.',
+  },
+  roleInvalid: {
+    one: 'Введите роль длиной не больше {{count}} символа.',
+    few: 'Введите роль длиной не больше {{count}} символов.',
+    many: 'Введите роль длиной не больше {{count}} символов.',
+    other: 'Введите роль длиной не больше {{count}} символов.',
+  },
+  openCompanyWebsite: 'Открыть {{domain}}',
+  openWebsite: 'Открыть сайт',
+  copyCompanyWebsiteLink: 'Скопировать ссылку на {{domain}}',
+  copyLink: 'Скопировать ссылку',
+  companyDomainEnter: 'Введите домен, например example.com',
+  newContact: 'Новый контакт',
+  contactName: 'Имя контакта',
+  contactNameRequired: 'Введите имя',
+  contactNameTooLong: {
+    one: 'Имя должно быть не длиннее {{count}} символа',
+    few: 'Имя должно быть не длиннее {{count}} символов',
+    many: 'Имя должно быть не длиннее {{count}} символов',
+    other: 'Имя должно быть не длиннее {{count}} символов',
+  },
+  contactEmailInvalid:
+    'Введите адрес, например jane@example.com, или оставьте поле пустым',
+  createContact: 'Создать контакт',
+  contactQueued: 'Контакт скоро будет создан',
+  contactExists: 'Контакт с таким адресом уже есть.',
+  contactCompanyArchived: 'Компания этого контакта в архиве.',
+  contactCompanyArchivedRestore:
+    'Компания этого контакта в архиве. Сначала восстановите её.',
+  contactCreateFailed: 'Не удалось создать контакт. Попробуйте ещё раз.',
+  newCompany: 'Новая компания',
+  companyName: 'Название компании',
+  companyNameRequired: 'Введите название компании',
+  companyDomainHint: 'Введите домен, например acme.com',
+  companyDomainLinksEmail: 'Письма с этого домена привязываются к компании',
+  companyAddContactsByEmail: 'Добавьте контакты компании по адресам почты',
+  createCompany: 'Создать компанию',
+  companyQueued: 'Компания скоро будет создана',
+  companyExists: 'Компания с таким доменом уже есть.',
+  companyCreateFailed: 'Не удалось создать компанию. Попробуйте ещё раз.',
+  creatingRecord: 'Создаём…',
+  crmNotEnabled: 'CRM не включена для вашей команды.',
+  checkDetails: 'Проверьте данные и попробуйте ещё раз.',
+  createJustMeUnsupported:
+    'Пока нельзя создать запись с видимостью «Только я». Попробуйте через несколько минут.',
+  createDetailsUnsupported:
+    'Роль, телефон и LinkedIn пока нельзя добавить здесь. Оставьте их пустыми или попробуйте через несколько минут.',
+  createJustMeAndDetailsUnsupported:
+    'Видимость «Только я», роль, телефон и LinkedIn здесь пока недоступны. Попробуйте через несколько минут.',
+  createBusy: 'Выполняется другое изменение. Попробуйте ещё раз.',
+  chooseCompany: 'Выберите компанию',
+  companySearchNoMatch: 'Нет компаний по запросу «{{query}}»',
+  noCompaniesYet: 'Компаний пока нет',
+  companyValue: 'Компания: {{name}}',
+  companyDomainTakenHidden:
+    'Этот домен уже есть у компании, которая вам не видна.',
+  pipelineImportTitle: 'Импорт в «{{pipeline}}»',
+  pipelineImportCompaniesDescription:
+    'Загрузите CSV со столбцом Domain и, при желании, Company, например выгрузку воронки. Другие столбцы заполнят столбцы воронки с такими же названиями. Недостающие компании добавятся в CRM.',
+  pipelineImportContactsDescription:
+    'Загрузите CSV со столбцом Email и, при желании, Contact, например выгрузку воронки. Другие столбцы заполнят столбцы воронки с такими же названиями. Недостающие контакты добавятся в CRM.',
+  pipelineImportFile: 'CSV воронки',
+  pipelineImportReady: {
+    one: '{{count}} запись готова к импорту.',
+    few: '{{count}} записи готовы к импорту.',
+    many: '{{count}} записей готово к импорту.',
+    other: '{{count}} записи готово к импорту.',
+  },
+  pipelineImportFills: 'Заполнит: {{columns}}.',
+  pipelineImportIgnored:
+    'Пропустит столбцы, которые эта воронка не может заполнить: {{columns}}.',
+  pipelineImportNoDomain: {
+    one: 'Пропустит {{count}} строку без домена.',
+    few: 'Пропустит {{count}} строки без домена.',
+    many: 'Пропустит {{count}} строк без домена.',
+    other: 'Пропустит {{count}} строки без домена.',
+  },
+  pipelineImportNoEmail: {
+    one: 'Пропустит {{count}} строку без адреса почты.',
+    few: 'Пропустит {{count}} строки без адреса почты.',
+    many: 'Пропустит {{count}} строк без адреса почты.',
+    other: 'Пропустит {{count}} строки без адреса почты.',
+  },
+  pipelineImportInvalidCells: {
+    one: 'Оставит пустым {{count}} значение, которое не подходит столбцу.',
+    few: 'Оставит пустыми {{count}} значения, которые не подходят столбцу.',
+    many: 'Оставит пустыми {{count}} значений, которые не подходят столбцу.',
+    other: 'Оставит пустыми {{count}} значения, которые не подходят столбцу.',
+  },
+  pipelineImportInvalidPhones: {
+    one: 'Пропустит {{count}} неверный номер телефона.',
+    few: 'Пропустит {{count}} неверных номера телефона.',
+    many: 'Пропустит {{count}} неверных номеров телефона.',
+    other: 'Пропустит {{count}} неверных номера телефона.',
+  },
+  pipelineImportExtraPhones: {
+    one: 'Пропустит {{count}} номер телефона сверх 10 на человека.',
+    few: 'Пропустит {{count}} номера телефона сверх 10 на человека.',
+    many: 'Пропустит {{count}} номеров телефона сверх 10 на человека.',
+    other: 'Пропустит {{count}} номера телефона сверх 10 на человека.',
+  },
+  pipelineImportUnsupportedRows: {
+    one: 'Пропустит {{count}} строку с неподдерживаемым значением Outcome или валютой.',
+    few: 'Пропустит {{count}} строки с неподдерживаемыми значениями Outcome или валютами.',
+    many: 'Пропустит {{count}} строк с неподдерживаемыми значениями Outcome или валютами.',
+    other:
+      'Пропустит {{count}} строки с неподдерживаемыми значениями Outcome или валютами.',
+  },
+  pipelineImportAdded: {
+    one: 'Добавлена {{count}} запись.',
+    few: 'Добавлено {{count}} записи.',
+    many: 'Добавлено {{count}} записей.',
+    other: 'Добавлено {{count}} записи.',
+  },
+  pipelineImportPresent: {
+    one: '{{count}} уже в этой воронке.',
+    few: '{{count}} уже в этой воронке.',
+    many: '{{count}} уже в этой воронке.',
+    other: '{{count}} уже в этой воронке.',
+  },
+  pipelineImportUnresolvedCompanies: {
+    one: 'Не удалось найти или добавить в CRM {{count}} компанию, например с личным доменом вроде gmail.com. Повторите импорт, чтобы попробовать снова.',
+    few: 'Не удалось найти или добавить в CRM {{count}} компании, например с личными доменами вроде gmail.com. Повторите импорт, чтобы попробовать снова.',
+    many: 'Не удалось найти или добавить в CRM {{count}} компаний, например с личными доменами вроде gmail.com. Повторите импорт, чтобы попробовать снова.',
+    other:
+      'Не удалось найти или добавить в CRM {{count}} компании, например с личными доменами вроде gmail.com. Повторите импорт, чтобы попробовать снова.',
+  },
+  pipelineImportUnresolvedContacts: {
+    one: 'Не удалось найти или добавить в CRM {{count}} контакт, например с личным доменом вроде gmail.com. Повторите импорт, чтобы попробовать снова.',
+    few: 'Не удалось найти или добавить в CRM {{count}} контакта, например с личными доменами вроде gmail.com. Повторите импорт, чтобы попробовать снова.',
+    many: 'Не удалось найти или добавить в CRM {{count}} контактов, например с личными доменами вроде gmail.com. Повторите импорт, чтобы попробовать снова.',
+    other:
+      'Не удалось найти или добавить в CRM {{count}} контакта, например с личными доменами вроде gmail.com. Повторите импорт, чтобы попробовать снова.',
+  },
+  pipelineImportRun: 'Импортировать',
+  pipelineImportReading: 'Читаем файл…',
+  pipelineImportCompaniesMatched: {
+    one: 'Импортируем… Найдена {{count}} компания',
+    few: 'Импортируем… Найдено {{count}} компании',
+    many: 'Импортируем… Найдено {{count}} компаний',
+    other: 'Импортируем… Найдено {{count}} компании',
+  },
+  pipelineImportContactsMatched: {
+    one: 'Импортируем… Найден {{count}} контакт',
+    few: 'Импортируем… Найдено {{count}} контакта',
+    many: 'Импортируем… Найдено {{count}} контактов',
+    other: 'Импортируем… Найдено {{count}} контакта',
+  },
+  pipelineImportNoDomainColumn:
+    'Нужен столбец Domain с доменами вроде acme.com.',
+  pipelineImportNoEmailColumn:
+    'Нужен столбец Email с адресами вроде sam@example.com.',
+  pipelineImportNoRows: 'Ни в одной строке нет компании или контакта.',
+  pipelineImportUnsupportedValues:
+    'В строках есть неподдерживаемые значения Outcome или валюты. Используйте варианты из воронки.',
+  pipelineImportReadFailed:
+    'Не удалось прочитать эту воронку. Попробуйте ещё раз.',
+  pipelineImportChooseAgain: 'Выберите CSV ещё раз.',
+  pipelineImportPhonesLoading:
+    'Настройки телефонов загружаются. Повторите, когда они будут готовы.',
+  pipelineImportFailed:
+    'Не удалось завершить импорт. Повторите, чтобы добавить недостающие строки.',
+  pipelineTrashTitle: 'Переместить воронку в корзину?',
+  pipelineTrashBody: 'Воронка и её записи переместятся в корзину.',
+  pipelineTrashBodyTracked:
+    'Воронка и её записи переместятся в корзину. Компании и контакты останутся в CRM.',
+  pipelineTrashConfirm: 'В корзину',
+  pipelineTrashAction: 'Переместить воронку в корзину',
+  pipelineTrashFailed:
+    'Не удалось переместить воронку в корзину. Попробуйте ещё раз.',
+  pipelineRenameTitle: 'Переименовать воронку',
+  pipelineRenameName: 'Название',
+  pipelineRenamePlaceholder: 'Воронка продаж',
+  pipelineRenameFailed: 'Не удалось переименовать воронку. Попробуйте ещё раз.',
+  pipelineRenameSave: 'Сохранить название',
+  pipelineRenameSaving: 'Сохраняем…',
+  dealsSettingsTitle: 'Сделки',
+  defaultCurrency: 'Валюта по умолчанию',
+  defaultCurrencyDescription: 'Валюта существующих сделок не изменится.',
+  defaultCurrencyAdminOnly:
+    'Валюта существующих сделок не изменится. Менять её могут только администраторы команды.',
+  savingSettings: 'Сохраняем',
+  policyStoppedSharedSection: 'Общий ящик',
+  privacyStoppingStatus: 'Отключаем доступ…',
+  removalCheckingShared: 'Проверяем, что добавил только этот ящик…',
+  sharedInboxesTitle: 'Общие ящики',
+  sharedInboxSummary: 'Общий ящик · {{status}}',
+  deletionTitle: 'Удалить: {{records}}?',
+  deletionTitleOne: 'Удалить «{{name}}»?',
+  deletionTrash: {
+    one: 'Запись пробудет 30 дней в корзине: «Настройки → CRM».',
+    few: 'Записи пробудут 30 дней в корзине: «Настройки → CRM».',
+    many: 'Записи пробудут 30 дней в корзине: «Настройки → CRM».',
+    other: 'Записи пробудут 30 дней в корзине: «Настройки → CRM».',
+  },
+  deletionCompanyPeople: {
+    one: 'Вместе с компанией удалится {{count}} человек.',
+    few: 'Вместе с компанией удалятся {{count}} человека.',
+    many: 'Вместе с компанией удалятся {{count}} человек.',
+    other: 'Вместе с компанией удалятся {{count}} человека.',
+  },
+  deletionDiscussions: {
+    one: 'Удалится и {{count}} обсуждение.',
+    few: 'Удалятся и {{count}} обсуждения.',
+    many: 'Удалятся и {{count}} обсуждений.',
+    other: 'Удалятся и {{count}} обсуждения.',
+  },
+  deletionPipelines: {
+    one: 'Записи в {{count}} воронке удалятся через 30 дней.',
+    few: 'Записи в {{count}} воронках удалятся через 30 дней.',
+    many: 'Записи в {{count}} воронках удалятся через 30 дней.',
+    other: 'Записи в {{count}} воронках удалятся через 30 дней.',
+  },
+  deletionBlockDomain: 'Блокировать почту с {{domain}}',
+  deletionBlockDomains: {
+    one: 'Блокировать почту с {{domain}} и ещё {{count}} домена',
+    few: 'Блокировать почту с {{domain}} и ещё {{count}} доменов',
+    many: 'Блокировать почту с {{domain}} и ещё {{count}} доменов',
+    other: 'Блокировать почту с {{domain}} и ещё {{count}} доменов',
+  },
+  deletionMailReturns: {
+    one: 'Новое письмо может снова добавить эту запись.',
+    few: 'Новые письма могут снова добавить эти записи.',
+    many: 'Новые письма могут снова добавить эти записи.',
+    other: 'Новые письма могут снова добавить эти записи.',
+  },
+  deletionChanged:
+    'С момента вопроса изменилось то, что будет удалено. Здесь показаны новые числа.',
+  deletionUnconfirmed:
+    'Не удалось подтвердить удаление. Нажмите «Удалить» ещё раз, чтобы завершить; ничего не удалится дважды.',
+  deletionFailed: 'Не удалось удалить. Попробуйте ещё раз.',
+  deletionCheckFailed:
+    'Не удалось проверить, что будет удалено. Попробуйте ещё раз.',
+  deletionPermission: 'Ваша роль не позволяет удалять компании и людей.',
+  deletionTooLarge:
+    'Слишком много записей для одного удаления. Выберите меньше.',
+  deletionUnavailable: {
+    one: 'Запись уже удалена или не видна вам.',
+    few: 'Записи уже удалены или не видны вам.',
+    many: 'Записи уже удалены или не видны вам.',
+    other: 'Записи уже удалены или не видны вам.',
+  },
+  deletionReviewRecords: 'Компании и люди для удаления',
+  deletionReviewMore: {
+    one: 'и ещё {{count}}',
+    few: 'и ещё {{count}}',
+    many: 'и ещё {{count}}',
+    other: 'и ещё {{count}}',
+  },
+  deletionReviewLoadingRecord: 'Загружаем запись',
+  sharedMailboxRemoveLabel: 'Удалить всё, что добавил ящик {{mailbox}}',
+  trashDeletedBy: 'Кто удалил: {{name}}',
+  trashDeletionSummary:
+    '{{records}} · {{removed}} · Удалится навсегда {{purge}}',
+  trashDeletionViewLabel:
+    'Показать удалённое: {{records}}, {{name}}, {{removed}}',
+  trashDeletionRestoreAllLabel:
+    'Восстановить всё: {{records}}, {{name}}, {{removed}}',
+  trashPipelineSummary: 'Воронка · В корзине с {{trashed}}',
+  trashPipelineRestored: 'Восстановлено: {{name}}.',
+  trashPipelineGone: 'Этой воронки больше нет в корзине.',
+  trashRestorePermission:
+    'Попросите администратора или владельца команды восстановить удалённые записи.',
+  trashRestorePermissionOwner:
+    'Попросите владельца команды восстановить удалённые записи.',
+  privacyStopping: 'Отключаем…',
+  privacyShareMailbox: 'Открыть доступ',
+  privacyShareMailboxLabel: 'Открыть CRM доступ к {{mailbox}}',
+  privacyStopMailbox: 'Отключить доступ',
+  privacyStopMailboxLabel: 'Отключить доступ к {{mailbox}}',
+  privacyChangeMailboxLabel: 'Изменить доступ к {{mailbox}}',
+  privacyViewRulesMailboxLabel: 'Показать правила для {{mailbox}}',
+  shareTitle: 'Откройте CRM доступ к своей почте',
+  shareAll: 'Открыть доступ ко всей почте',
+  shareAllDescription:
+    'Команда увидит ваши прошлые и будущие письма. Все, кому вы пишете, появятся в CRM как компании и люди.',
+  shareChoose: 'Выбрать, что открыть',
+  shareChooseDescription:
+    'Выберите компании и людей из своей почты. Только они появятся в CRM, и доступ откроется только к цепочкам с ними.',
+  shareAlwaysOut:
+    'Заблокированные домены и исключённые цепочки никогда не попадают в CRM.',
+  shareReviewBlocked: 'Проверить',
+  shareNext: 'Далее',
+  shareEditTitle: 'Изменить, к чему открыт доступ',
+  sharePickDescription:
+    'В CRM появятся только отмеченные компании и люди. Цепочки с ними видны целиком, вместе с остальными участниками.',
+  shareSearchLabel: 'Найти или добавить компанию или человека',
+  shareSearchPlaceholder: 'Найти или добавить, например acme.com',
+  shareCompanies: {
+    one: '{{count}} компания',
+    few: '{{count}} компании',
+    many: '{{count}} компаний',
+    other: '{{count}} компании',
+  },
+  sharePeople: {
+    one: '{{count}} человек',
+    few: '{{count}} человека',
+    many: '{{count}} человек',
+    other: '{{count}} человека',
+  },
+  shareBoth: '{{companies}} и {{people}}',
+  shareSelected: 'Выбрано: {{items}}',
+  shareSelectedNone: 'Ничего не выбрано',
+  shareSelectAll: 'Выбрать все',
+  shareClear: 'Очистить',
+  shareGroupAdded: 'Добавленные',
+  shareGroupTwoWay: 'Вы переписываетесь',
+  shareGroupTheyWrote: 'Писали только вам',
+  shareGroupYouWrote: 'Писали только вы',
+  shareGroupAutomated: 'Автоматические письма и рассылки',
+  shareGroupToggle: 'Показать или скрыть: {{group}}',
+  shareGroupCount: '{{group}} · {{count}}',
+  shareTwoNames: '{{first}}, {{second}}',
+  shareNamesAndMore: '{{names}} и ещё {{count}}',
+  shareEveryoneIncluded:
+    'Включены все из {{domain}}. Снимите отметку с компании, чтобы выбрать людей.',
+  shareIncludedWith: 'Включено вместе с {{domain}}.',
+  shareStopsSharing:
+    'Доступ к вашим цепочкам с ними закроется. Компания останется в CRM.',
+  sharePeopleAt: 'Люди из {{domain}}',
+  shareMorePeople: 'Ещё {{count}} не показано',
+  shareShowMore: 'Показать ещё {{count}}',
+  shareInYourList: 'В вашем списке',
+  shareMoreFromMail: 'Ещё из вашей почты',
+  shareNoMatches: 'В вашем списке ничего не найдено.',
+  shareAdd: 'Добавить {{target}}',
+  shareAddNoMail: 'Переписки пока нет. Доступ откроется к будущим цепочкам.',
+  shareAddChecking: 'Проверяем…',
+  shareCheckFailed: 'Не удалось проверить. Попробуйте ещё раз.',
+  shareReload: 'Обновить',
+  shareInvalidAddress: 'Введите адрес полностью, например name@example.com',
+  shareOwnDomain: '{{domain}} — ваша компания. Коллеги не попадают в CRM.',
+  shareOwnAddress: 'Это ваш собственный адрес.',
+  shareTeammateDomain:
+    '{{domain}} — домен участника команды. Коллеги не попадают в CRM.',
+  shareTeamBlocked:
+    'Команда блокирует {{domain}}, поэтому доступ к этим цепочкам не открывается.',
+  sharePersonalBlocked:
+    'Вы блокируете {{domain}}, поэтому доступ к этим цепочкам не открывается.',
+  shareAlreadyIncluded: 'Уже включено вместе с {{domain}}.',
+  shareNotCompanyDomain:
+    '{{domain}} не принадлежит компании. Добавьте адрес человека.',
+  shareSomeInvalid: 'Исправьте или удалите эти записи.',
+  shareLoading: 'Читаем вашу недавнюю почту',
+  shareLoadFailed: 'Не удалось прочитать вашу недавнюю почту.',
+  shareLoadFailedHelp: 'Попробуйте ещё раз или добавьте компании через поиск.',
+  shareEmpty:
+    'Недавних писем для выбора нет. Найдите компанию или человека, чтобы добавить.',
+  shareSave: 'Сохранить и открыть доступ',
+  shareSaveEdit: 'Сохранить',
+  shareStarted: 'Доступ открыт',
+  shareStartedDescription: '{{items}}: появятся в CRM через несколько минут.',
+  shareUpdated: 'Доступ изменён',
+  shareRuleDescription:
+    'В CRM попадают только эти компании и люди. Цепочки с ними видны целиком.',
+  shareEditRules: 'Изменить',
+  select: 'Выбрать',
+  mergeLeavingCompanies: 'Компании',
+  mergeLeavesCompany: '{{name}} покинет компанию {{company}}',
 };

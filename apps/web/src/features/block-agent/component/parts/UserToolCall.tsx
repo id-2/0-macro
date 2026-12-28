@@ -10,6 +10,7 @@
  * this file depends on chat context.
  */
 
+import { formatLocale, t } from '@app/lib/i18n';
 import { ItemPreview } from '@core/component/ItemPreview';
 import type {
   ToolDetail,
@@ -46,14 +47,14 @@ type UserToolDetail = Extract<ToolDetail, { kind: 'user_tool' }>;
 /** The one-line reading of an outcome, for the card's trailing slot. */
 function outcomeLabel(outcome: UserToolOutcome): string {
   return match(outcome)
-    .with({ kind: 'pending' }, () => 'Awaiting you')
-    .with({ kind: 'edited' }, () => 'Edited')
-    .with({ kind: 'sent' }, () => 'Sent')
-    .with({ kind: 'draft' }, () => 'Saved as draft')
-    .with({ kind: 'completed' }, () => 'Done')
-    .with({ kind: 'rejected' }, () => 'Rejected')
-    .with({ kind: 'failed' }, () => 'Failed')
-    .with({ kind: 'unrecognized' }, () => 'Answered')
+    .with({ kind: 'pending' }, () => t('agentSession.awaitingYou'))
+    .with({ kind: 'edited' }, () => t('agentSession.edited'))
+    .with({ kind: 'sent' }, () => t('agentSession.sent'))
+    .with({ kind: 'draft' }, () => t('agentSession.savedDraft'))
+    .with({ kind: 'completed' }, () => t('agentSession.done'))
+    .with({ kind: 'rejected' }, () => t('agentSession.rejected'))
+    .with({ kind: 'failed' }, () => t('agentSession.failed'))
+    .with({ kind: 'unrecognized' }, () => t('agentSession.answered'))
     .exhaustive();
 }
 
@@ -99,7 +100,7 @@ export function UserToolCall(props: {
       trailing={
         props.common.trailing ??
         (props.common.unsuccessful ? (
-          <span class="text-failure">Failed</span>
+          <span class="text-failure">{t('agentSession.failed')}</span>
         ) : (
           outcomeLabel(outcome())
         ))
@@ -158,7 +159,7 @@ function OutcomeLink(props: { outcome: UserToolOutcome }): JSX.Element {
         <Suspense
           fallback={
             <Skeleton.Root
-              label="Loading email"
+              label={t('agentSession.loadingEmail')}
               class="mt-2 flex flex-col rounded-lg border border-edge-muted p-3"
             >
               <Skeleton.Line size="sm" width="1/2" />
@@ -213,9 +214,9 @@ export function EmailDraft(props: { email: SendEmail; inFlight: boolean }) {
   const body = createMemo(() => emailBody(props.email.body));
   const recipients = () =>
     [
-      ['To', props.email.to],
-      ['Cc', props.email.cc ?? []],
-      ['Bcc', props.email.bcc ?? []],
+      [t('agentSession.to'), props.email.to],
+      [t('agentSession.cc'), props.email.cc ?? []],
+      [t('agentSession.bcc'), props.email.bcc ?? []],
     ] as const;
   return (
     <div class="flex flex-col gap-2">
@@ -225,7 +226,7 @@ export function EmailDraft(props: { email: SendEmail; inFlight: boolean }) {
         <Show when={props.email.from?.trim()}>
           {(from) => (
             <>
-              <dt class="text-ink-muted">From</dt>
+              <dt class="text-ink-muted">{t('agentSession.from')}</dt>
               <dd class="text-ink wrap-break-word">{from()}</dd>
             </>
           )}
@@ -241,7 +242,7 @@ export function EmailDraft(props: { email: SendEmail; inFlight: boolean }) {
           )}
         </For>
         <Show when={props.email.subject.trim() !== ''}>
-          <dt class="text-ink-muted">Subject</dt>
+          <dt class="text-ink-muted">{t('agentSession.subject')}</dt>
           <dd class="text-ink wrap-break-word">{props.email.subject}</dd>
         </Show>
       </dl>
@@ -262,7 +263,9 @@ function eventWhen(time: EventTimeInput): string {
     // `endDate` is exclusive: a one-day event ends the next date.
     const lastDay = localDate(time.endDate);
     lastDay.setDate(lastDay.getDate() - 1);
-    const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+    const day = new Intl.DateTimeFormat(formatLocale(), {
+      dateStyle: 'medium',
+    });
     return lastDay > start
       ? `${day.format(start)} – ${day.format(lastDay)}`
       : day.format(start);
@@ -272,7 +275,7 @@ function eventWhen(time: EventTimeInput): string {
     timeStyle: 'short',
   };
   if (time.timeZone) options.timeZone = time.timeZone;
-  const format = new Intl.DateTimeFormat(undefined, options);
+  const format = new Intl.DateTimeFormat(formatLocale(), options);
   const start = new Date(time.startsAt);
   const end = new Date(time.endsAt);
   return Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())
@@ -286,23 +289,25 @@ function localDate(date: string): Date {
 }
 
 function attendeeLabel(attendee: AttendeeInput): string {
-  return attendee.isOptional ? `${attendee.email} (optional)` : attendee.email;
+  return attendee.isOptional
+    ? t('agentSession.optionalAttendee', { email: attendee.email })
+    : attendee.email;
 }
 
 /** The event as drafted, read-only: when, where, who, repeats, notes. */
 export function EventDraft(props: { event: CreateCalendarEvent }) {
   const rows = () =>
     [
-      ['When', eventWhen(props.event.time)],
-      ['Where', props.event.location?.trim() || undefined],
+      [t('agentSession.when'), eventWhen(props.event.time)],
+      [t('agentSession.where'), props.event.location?.trim() || undefined],
       [
-        'Attendees',
+        t('agentSession.attendees'),
         props.event.attendees?.length
           ? props.event.attendees.map(attendeeLabel).join(', ')
           : undefined,
       ],
       [
-        'Repeats',
+        t('agentSession.repeats'),
         props.event.recurrenceLines?.length
           ? props.event.recurrenceLines.join('; ')
           : undefined,

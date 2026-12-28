@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import ChatCircleDots from '@icon/system/regular/chat-circle-dots.svg';
 import { Card, cn, Item } from '@ui';
 import { children, type JSX, Show } from 'solid-js';
@@ -37,7 +38,7 @@ export function ElicitationCard(props: ElicitationCardProps) {
       variant="filled"
       depth={3}
       role="region"
-      aria-label="Agent question"
+      aria-label={t('agentInteractions.question')}
       class={cn('overflow-hidden text-ink', props.class)}
     >
       <Card.Header class="pb-0">

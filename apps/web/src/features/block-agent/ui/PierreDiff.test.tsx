@@ -1,9 +1,13 @@
 /** @vitest-environment jsdom */
 
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, render as renderComponent } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PierreDiff } from './PierreDiff';
+
+// These assert the English copy.
+beforeAll(() => setInterfaceLanguage('en'));
 
 const mocks = vi.hoisted(() => ({
   render: vi.fn(),

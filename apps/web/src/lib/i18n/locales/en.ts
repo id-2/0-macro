@@ -5,18 +5,23 @@ import activityYou from './en/activity-you';
 import agentAssignee from './en/agent-assignee';
 import agentAutoArchive from './en/agent-auto-archive';
 import agentCards from './en/agent-cards';
+import agentChip from './en/agent-chip';
 import agentControls from './en/agent-controls';
 import agentCreator from './en/agent-creator';
 import agentEvidence from './en/agent-evidence';
+import agentInteractions from './en/agent-interactions';
 import agentNavigation from './en/agent-navigation';
 import agentNotificationSettings from './en/agent-notification-settings';
 import agentObjectAccess from './en/agent-object-access';
+import agentOrigin from './en/agent-origin';
 import agentPermissions from './en/agent-permissions';
 import agentPermissionsChat from './en/agent-permissions-chat';
 import agentRequests from './en/agent-requests';
 import agentScreen from './en/agent-screen';
+import agentSession from './en/agent-session';
 import agentSessionLoad from './en/agent-session-load';
 import agentSetup from './en/agent-setup';
+import agentToolWording from './en/agent-tool-wording';
 import agentUi from './en/agent-ui';
 import agentWork from './en/agent-work';
 import agentsView from './en/agents-view';
@@ -204,6 +209,7 @@ import planRaise from './en/plan-raise';
 import prPage from './en/pr-page';
 import promptBlock from './en/prompt-block';
 import propertyPopover from './en/property-popover';
+import reconnectPrompt from './en/reconnect-prompt';
 import reviewsView from './en/reviews-view';
 import routineCatalog from './en/routine-catalog';
 import routineDrafts from './en/routine-drafts';
@@ -314,6 +320,11 @@ export default {
   agentRequests,
   agentSessionLoad,
   agentScreen,
+  agentSession,
+  agentToolWording,
+  agentInteractions,
+  agentChip,
+  agentOrigin,
   agentSetup,
   agentWork,
   aiToolRows,
@@ -330,6 +341,7 @@ export default {
   artifacts,
   calendar,
   calendarPrompt,
+  reconnectPrompt,
   calls,
   callsView,
   channelComposer,

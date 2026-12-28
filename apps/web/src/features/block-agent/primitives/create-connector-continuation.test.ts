@@ -1,7 +1,11 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { ConnectOutcome } from '@queries/connectors';
 import { createRoot } from 'solid-js';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createConnectorContinuation } from './create-connector-continuation';
+
+// These assert the English copy.
+beforeAll(() => setInterfaceLanguage('en'));
 
 function setup() {
   let finish!: (outcome: ConnectOutcome) => void;

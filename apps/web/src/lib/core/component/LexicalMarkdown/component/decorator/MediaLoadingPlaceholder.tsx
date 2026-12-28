@@ -6,6 +6,7 @@
  * a run of files would collapse to nothing.
  */
 
+import { t } from '@app/lib/i18n';
 import VideoIcon from '@icon/system/regular/file-video.svg';
 import ImageIcon from '@icon/system/regular/image.svg';
 import { Skeleton } from '@ui';
@@ -19,7 +20,7 @@ export function MediaLoadingPlaceholder(props: {
   const caption = () => {
     const label = props.label?.trim();
     if (label) return label;
-    return props.kind === 'video' ? 'Video' : 'Image';
+    return props.kind === 'video' ? t('agentChip.video') : t('agentChip.image');
   };
 
   return (
@@ -27,7 +28,10 @@ export function MediaLoadingPlaceholder(props: {
       data-media-loading={props.kind}
       class="relative aspect-video w-full max-w-[640px] overflow-hidden rounded-xl border border-edge"
     >
-      <Skeleton.Root label={`Loading ${caption()}`} class="size-full">
+      <Skeleton.Root
+        label={t('agentChip.loadingFile', { file: caption() })}
+        class="size-full"
+      >
         <Skeleton.Box radius="sm" class="size-full rounded-none" />
       </Skeleton.Root>
       <div class="absolute inset-x-0 bottom-0 flex items-center gap-1.5 bg-surface/80 px-3 py-2 text-xs text-ink-muted">

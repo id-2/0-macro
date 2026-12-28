@@ -6959,6 +6959,12 @@ export const GuestCallChatReadThreadResponse = zod
                   .describe(
                     'Explicit deletion of the entire thread, distinct from root deletion.'
                   ),
+                detached_text: zod
+                  .string()
+                  .nullish()
+                  .describe(
+                    'The text this discussion was on before that text was deleted from its\ndocument; empty when no copy of it was kept. Absent while anchored and\nfor discussions that were always about the whole parent.'
+                  ),
                 resolved: zod
                   .boolean()
                   .describe('Whether this discussion has been resolved.'),
@@ -98519,6 +98525,12 @@ export const MessageTimelineResponse = zod
                     .describe(
                       'Explicit deletion of the entire thread, distinct from root deletion.'
                     ),
+                  detached_text: zod
+                    .string()
+                    .nullish()
+                    .describe(
+                      'The text this discussion was on before that text was deleted from its\ndocument; empty when no copy of it was kept. Absent while anchored and\nfor discussions that were always about the whole parent.'
+                    ),
                   resolved: zod
                     .boolean()
                     .describe('Whether this discussion has been resolved.'),
@@ -100743,6 +100755,12 @@ export const EntityMessageGetThreadResponse = zod
           .describe(
             'Explicit deletion of the entire thread, distinct from root deletion.'
           ),
+        detached_text: zod
+          .string()
+          .nullish()
+          .describe(
+            'The text this discussion was on before that text was deleted from its\ndocument; empty when no copy of it was kept. Absent while anchored and\nfor discussions that were always about the whole parent.'
+          ),
         resolved: zod
           .boolean()
           .describe('Whether this discussion has been resolved.'),
@@ -100926,6 +100944,217 @@ export const EntityMessageDeleteThreadResponse = zod
       .nullish()
       .describe(
         'Explicit deletion of the entire thread, distinct from root deletion.'
+      ),
+    detached_text: zod
+      .string()
+      .nullish()
+      .describe(
+        'The text this discussion was on before that text was deleted from its\ndocument; empty when no copy of it was kept. Absent while anchored and\nfor discussions that were always about the whole parent.'
+      ),
+    resolved: zod
+      .boolean()
+      .describe('Whether this discussion has been resolved.'),
+    root_id: zod
+      .uuid()
+      .describe('Root message UUID; there is no separate thread identity.'),
+    updated_at: zod.iso
+      .datetime({ offset: true })
+      .describe('Last state change.'),
+    user_id: zod
+      .string()
+      .describe(
+        'User who owns this discussion, including imported discussions.'
+      ),
+  })
+  .describe('State belonging to a whole thread, keyed by its root message.');
+
+/**
+ * @summary Update a discussion's lifecycle and placement.
+ */
+export const EntityMessagePatchThreadParams = zod.object({
+  parent_type: zod.string(),
+  parent_id: zod.string(),
+  id: zod.uuid(),
+});
+
+export const EntityMessagePatchThreadBody = zod
+  .object({
+    detach_anchor: zod
+      .boolean()
+      .optional()
+      .describe(
+        'Move a Markdown discussion to the document when its marked text is removed.'
+      ),
+    nonce: zod
+      .string()
+      .nullish()
+      .describe('Client nonce for the shared thread update event.'),
+    resolved: zod
+      .boolean()
+      .nullish()
+      .describe(
+        'Resolve or reopen the discussion; absent preserves its state.'
+      ),
+  })
+  .describe(
+    'Partial changes to discussion lifecycle or document anchor placement.'
+  );
+
+export const entityMessagePatchThreadResponseAnchorTwoSixTimeMsMin = 0;
+
+export const EntityMessagePatchThreadResponse = zod
+  .object({
+    anchor: zod
+      .union([
+        zod.null(),
+        zod
+          .union([
+            zod
+              .object({
+                mark_id: zod
+                  .uuid()
+                  .describe('Mark UUID serialized in the document.'),
+                marked_text: zod
+                  .string()
+                  .nullish()
+                  .describe(
+                    'The marked text as it read when the discussion was created, already\ntrimmed and bounded. Absent on threads created or imported before\nsnapshots were captured: the text a mark covers cannot be recovered\nfrom the mark id alone.'
+                  ),
+                type: zod.enum(['markdown']),
+              })
+              .describe(
+                'Stable Lexical mark identity, independent of transient node keys.'
+              ),
+            zod
+              .object({
+                anchor_id: zod.uuid().describe('Highlight annotation UUID.'),
+                marked_text: zod
+                  .string()
+                  .nullish()
+                  .describe(
+                    'The text the highlight covers, trimmed and bounded like a markdown\nsnapshot. The highlight owns it and it can be edited there, so it is\nread from the highlight whenever the thread is, never stored on the\nthread. Absent when the highlight carries no text.'
+                  ),
+                type: zod.enum(['pdf_highlight']),
+              })
+              .describe('An independently existing PDF highlight.'),
+            zod
+              .object({
+                anchor_id: zod.uuid().describe('Placeable annotation UUID.'),
+                type: zod.enum(['pdf_placeable']),
+              })
+              .describe(
+                'A comment-only placeable PDF annotation. It marks a point on a page,\nnot a span of text, so it has no marked text.'
+              ),
+            zod
+              .object({
+                range: zod
+                  .string()
+                  .describe('A1 cell or range, such as B4 or B4:C9.'),
+                sheetId: zod
+                  .string()
+                  .describe('Stable sheet identity within the workbook.'),
+                sheetName: zod
+                  .string()
+                  .describe('Sheet name when the discussion was created.'),
+                type: zod.enum(['spreadsheet']),
+              })
+              .describe('A cell or rectangular range in a native spreadsheet.'),
+            zod
+              .object({
+                nodeId: zod
+                  .string()
+                  .nullish()
+                  .describe(
+                    'Layer the pin follows; absent for a pin on the bare canvas.'
+                  ),
+                pageId: zod.string().describe('Page (canvas) the pin is on.'),
+                type: zod.enum(['fig']),
+                x: zod
+                  .number()
+                  .describe(
+                    "Horizontal offset from the layer's origin, or the page's when\nthe pin is on no layer, in design units."
+                  ),
+                y: zod.number().describe('Vertical offset, measured like `x`.'),
+              })
+              .describe(
+                'A point pinned on a design (`.fig`): on a layer, or on the page\ncanvas when no layer was under it.'
+              ),
+            zod
+              .object({
+                region: zod
+                  .union([
+                    zod.null(),
+                    zod
+                      .object({
+                        height: zod
+                          .number()
+                          .describe(
+                            'Height, as a fraction of the frame height.'
+                          ),
+                        width: zod
+                          .number()
+                          .describe('Width, as a fraction of the frame width.'),
+                        x: zod
+                          .number()
+                          .describe(
+                            'Left edge, as a fraction of the frame width.'
+                          ),
+                        y: zod
+                          .number()
+                          .describe(
+                            'Top edge, as a fraction of the frame height.'
+                          ),
+                      })
+                      .describe(
+                        'The part of the frame the thread is about; absent for a thread on\nthe whole frame.'
+                      ),
+                  ])
+                  .optional(),
+                timeMs: zod
+                  .int()
+                  .min(entityMessagePatchThreadResponseAnchorTwoSixTimeMsMin)
+                  .describe(
+                    'Playback position, in milliseconds from the start.'
+                  ),
+                type: zod.enum(['video']),
+              })
+              .describe(
+                'A moment in a video, and optionally a region of the frame shown then.'
+              ),
+            zod
+              .object({
+                block_id: zod
+                  .string()
+                  .describe('Durable editor node identifier.'),
+                block_type: zod
+                  .string()
+                  .nullish()
+                  .describe(
+                    'The block type captured by the editor, trimmed and bounded.'
+                  ),
+                type: zod.enum(['markdown_block']),
+              })
+              .describe('A whole block in a Markdown document.'),
+          ])
+          .describe(
+            'No anchor means a discussion on the entire parent. Deleted Markdown\nthreads retain their mark identity so closed documents can reconcile it.'
+          ),
+      ])
+      .optional(),
+    created_at: zod.iso
+      .datetime({ offset: true })
+      .describe('Creation time of the discussion.'),
+    deleted_at: zod.iso
+      .datetime({ offset: true })
+      .nullish()
+      .describe(
+        'Explicit deletion of the entire thread, distinct from root deletion.'
+      ),
+    detached_text: zod
+      .string()
+      .nullish()
+      .describe(
+        'The text this discussion was on before that text was deleted from its\ndocument; empty when no copy of it was kept. Absent while anchored and\nfor discussions that were always about the whole parent.'
       ),
     resolved: zod
       .boolean()
@@ -101133,204 +101362,11 @@ export const EntityMessageMoveThreadResponse = zod
       .describe(
         'Explicit deletion of the entire thread, distinct from root deletion.'
       ),
-    resolved: zod
-      .boolean()
-      .describe('Whether this discussion has been resolved.'),
-    root_id: zod
-      .uuid()
-      .describe('Root message UUID; there is no separate thread identity.'),
-    updated_at: zod.iso
-      .datetime({ offset: true })
-      .describe('Last state change.'),
-    user_id: zod
-      .string()
-      .describe(
-        'User who owns this discussion, including imported discussions.'
-      ),
-  })
-  .describe('State belonging to a whole thread, keyed by its root message.');
-
-/**
- * @summary Update a discussion's lifecycle and placement.
- */
-export const EntityMessagePatchThreadParams = zod.object({
-  parent_type: zod.string(),
-  parent_id: zod.string(),
-  id: zod.uuid(),
-});
-
-export const EntityMessagePatchThreadBody = zod
-  .object({
-    detach_anchor: zod
-      .boolean()
-      .optional()
-      .describe(
-        'Move a Markdown discussion to the document when its marked text is removed.'
-      ),
-    nonce: zod
+    detached_text: zod
       .string()
       .nullish()
-      .describe('Client nonce for the shared thread update event.'),
-    resolved: zod
-      .boolean()
-      .nullish()
       .describe(
-        'Resolve or reopen the discussion; absent preserves its state.'
-      ),
-  })
-  .describe(
-    'Partial changes to discussion lifecycle or document anchor placement.'
-  );
-
-export const entityMessagePatchThreadResponseAnchorTwoSixTimeMsMin = 0;
-
-export const EntityMessagePatchThreadResponse = zod
-  .object({
-    anchor: zod
-      .union([
-        zod.null(),
-        zod
-          .union([
-            zod
-              .object({
-                mark_id: zod
-                  .uuid()
-                  .describe('Mark UUID serialized in the document.'),
-                marked_text: zod
-                  .string()
-                  .nullish()
-                  .describe(
-                    'The marked text as it read when the discussion was created, already\ntrimmed and bounded. Absent on threads created or imported before\nsnapshots were captured: the text a mark covers cannot be recovered\nfrom the mark id alone.'
-                  ),
-                type: zod.enum(['markdown']),
-              })
-              .describe(
-                'Stable Lexical mark identity, independent of transient node keys.'
-              ),
-            zod
-              .object({
-                anchor_id: zod.uuid().describe('Highlight annotation UUID.'),
-                marked_text: zod
-                  .string()
-                  .nullish()
-                  .describe(
-                    'The text the highlight covers, trimmed and bounded like a markdown\nsnapshot. The highlight owns it and it can be edited there, so it is\nread from the highlight whenever the thread is, never stored on the\nthread. Absent when the highlight carries no text.'
-                  ),
-                type: zod.enum(['pdf_highlight']),
-              })
-              .describe('An independently existing PDF highlight.'),
-            zod
-              .object({
-                anchor_id: zod.uuid().describe('Placeable annotation UUID.'),
-                type: zod.enum(['pdf_placeable']),
-              })
-              .describe(
-                'A comment-only placeable PDF annotation. It marks a point on a page,\nnot a span of text, so it has no marked text.'
-              ),
-            zod
-              .object({
-                range: zod
-                  .string()
-                  .describe('A1 cell or range, such as B4 or B4:C9.'),
-                sheetId: zod
-                  .string()
-                  .describe('Stable sheet identity within the workbook.'),
-                sheetName: zod
-                  .string()
-                  .describe('Sheet name when the discussion was created.'),
-                type: zod.enum(['spreadsheet']),
-              })
-              .describe('A cell or rectangular range in a native spreadsheet.'),
-            zod
-              .object({
-                nodeId: zod
-                  .string()
-                  .nullish()
-                  .describe(
-                    'Layer the pin follows; absent for a pin on the bare canvas.'
-                  ),
-                pageId: zod.string().describe('Page (canvas) the pin is on.'),
-                type: zod.enum(['fig']),
-                x: zod
-                  .number()
-                  .describe(
-                    "Horizontal offset from the layer's origin, or the page's when\nthe pin is on no layer, in design units."
-                  ),
-                y: zod.number().describe('Vertical offset, measured like `x`.'),
-              })
-              .describe(
-                'A point pinned on a design (`.fig`): on a layer, or on the page\ncanvas when no layer was under it.'
-              ),
-            zod
-              .object({
-                region: zod
-                  .union([
-                    zod.null(),
-                    zod
-                      .object({
-                        height: zod
-                          .number()
-                          .describe(
-                            'Height, as a fraction of the frame height.'
-                          ),
-                        width: zod
-                          .number()
-                          .describe('Width, as a fraction of the frame width.'),
-                        x: zod
-                          .number()
-                          .describe(
-                            'Left edge, as a fraction of the frame width.'
-                          ),
-                        y: zod
-                          .number()
-                          .describe(
-                            'Top edge, as a fraction of the frame height.'
-                          ),
-                      })
-                      .describe(
-                        'The part of the frame the thread is about; absent for a thread on\nthe whole frame.'
-                      ),
-                  ])
-                  .optional(),
-                timeMs: zod
-                  .int()
-                  .min(entityMessagePatchThreadResponseAnchorTwoSixTimeMsMin)
-                  .describe(
-                    'Playback position, in milliseconds from the start.'
-                  ),
-                type: zod.enum(['video']),
-              })
-              .describe(
-                'A moment in a video, and optionally a region of the frame shown then.'
-              ),
-            zod
-              .object({
-                block_id: zod
-                  .string()
-                  .describe('Durable editor node identifier.'),
-                block_type: zod
-                  .string()
-                  .nullish()
-                  .describe(
-                    'The block type captured by the editor, trimmed and bounded.'
-                  ),
-                type: zod.enum(['markdown_block']),
-              })
-              .describe('A whole block in a Markdown document.'),
-          ])
-          .describe(
-            'No anchor means a discussion on the entire parent. Deleted Markdown\nthreads retain their mark identity so closed documents can reconcile it.'
-          ),
-      ])
-      .optional(),
-    created_at: zod.iso
-      .datetime({ offset: true })
-      .describe('Creation time of the discussion.'),
-    deleted_at: zod.iso
-      .datetime({ offset: true })
-      .nullish()
-      .describe(
-        'Explicit deletion of the entire thread, distinct from root deletion.'
+        'The text this discussion was on before that text was deleted from its\ndocument; empty when no copy of it was kept. Absent while anchored and\nfor discussions that were always about the whole parent.'
       ),
     resolved: zod
       .boolean()
@@ -101768,6 +101804,12 @@ export const MessageTimelineEntriesResponse = zod
                             .nullish()
                             .describe(
                               'Explicit deletion of the entire thread, distinct from root deletion.'
+                            ),
+                          detached_text: zod
+                            .string()
+                            .nullish()
+                            .describe(
+                              'The text this discussion was on before that text was deleted from its\ndocument; empty when no copy of it was kept. Absent while anchored and\nfor discussions that were always about the whole parent.'
                             ),
                           resolved: zod
                             .boolean()
@@ -102482,6 +102524,12 @@ export const MessageTimelineEntriesResponse = zod
                             .nullish()
                             .describe(
                               'Explicit deletion of the entire thread, distinct from root deletion.'
+                            ),
+                          detached_text: zod
+                            .string()
+                            .nullish()
+                            .describe(
+                              'The text this discussion was on before that text was deleted from its\ndocument; empty when no copy of it was kept. Absent while anchored and\nfor discussions that were always about the whole parent.'
                             ),
                           resolved: zod
                             .boolean()
@@ -115843,6 +115891,11 @@ export const listSlackImportsResponseLimitsZipEntriesMin = 0;
 
 export const ListSlackImportsResponse = zod
   .object({
+    importEnabled: zod
+      .boolean()
+      .describe(
+        'Whether this team may start an import; existing receipts stay readable.'
+      ),
     jobs: zod
       .array(
         zod
