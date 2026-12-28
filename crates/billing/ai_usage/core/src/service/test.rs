@@ -1,8 +1,12 @@
 use super::*;
-use rox_user_id::user_id::RoxUserIdStr;
+use rox_user_id::{staff::ScopedStaffGrant, user_id::RoxUserIdStr};
 
 fn user() -> RoxUserIdStr<'static> {
     SYSTEM_USER_ID.clone()
+}
+
+fn staff() -> RoxUserIdStr<'static> {
+    RoxUserIdStr::try_from("macro|cost-staff@example.com".to_owned()).unwrap()
 }
 
 fn completion(feature: AiFeature, total: Option<f32>) -> CompletionUsage {
@@ -449,6 +453,7 @@ async fn usage_on_a_team_provider_key_is_recorded_against_it_and_never_counted()
 
 #[tokio::test]
 async fn default_disabled_writes_do_not_change_previously_counted_usage() {
+    let _staff = ScopedStaffGrant::grant(staff().as_ref());
     let repo = FakeRepo::default();
     let enabled = UsageServiceImpl::new(repo.clone()).with_enforcement(AiUsageEnforcement::Enabled);
     let disabled = UsageServiceImpl::new(repo.clone());
@@ -466,7 +471,7 @@ async fn default_disabled_writes_do_not_change_previously_counted_usage() {
     disabled.record_now(event).await.unwrap();
     assert_eq!(*repo.counting.lock().unwrap(), vec![true, false]);
     let summary = disabled
-        .get_usage(user(), UsageApiParams::default())
+        .get_usage(staff(), UsageApiParams::default())
         .await
         .unwrap();
     assert_eq!(
@@ -477,48 +482,40 @@ async fn default_disabled_writes_do_not_change_previously_counted_usage() {
 }
 
 #[tokio::test]
-async fn admin_policy_protects_usage_and_price_changes() {
+async fn only_the_staff_list_opens_usage_and_price_changes() {
     let repo = FakeRepo::default();
     let service = UsageServiceImpl::new(repo.clone());
-    let other = RoxUserIdStr::try_from("macro|someone@example.com".to_owned()).unwrap();
-    assert!(matches!(
-        service
-            .get_usage(other.clone(), UsageApiParams::default())
-            .await,
-        Err(UsageError::Forbidden)
-    ));
-    assert!(matches!(
-        service
-            .set_pricing(
-                other,
-                "whisper-1".into(),
-                ModelPricing::Tokens {
-                    input: 0.0,
-                    output: 0.0,
-                    cache_read: None,
-                    cache_write: None,
-                }
-            )
-            .await,
-        Err(UsageError::Forbidden)
-    ));
+    let free = ModelPricing::Tokens {
+        input: 0.0,
+        output: 0.0,
+        cache_read: None,
+        cache_write: None,
+    };
+    let _staff = ScopedStaffGrant::grant(staff().as_ref());
+    // A first-party address outside the list is a person like any other.
+    for outsider in ["macro|someone@example.com", "macro|someone@rox.one"] {
+        let outsider = RoxUserIdStr::try_from(outsider.to_owned()).unwrap();
+        assert!(matches!(
+            service
+                .get_usage(outsider.clone(), UsageApiParams::default())
+                .await,
+            Err(UsageError::Forbidden)
+        ));
+        assert!(matches!(
+            service
+                .set_pricing(outsider, "whisper-1".into(), free)
+                .await,
+            Err(UsageError::Forbidden)
+        ));
+    }
     assert!(repo.pricing.lock().unwrap().is_none());
     service
-        .set_pricing(
-            user(),
-            "whisper-1".into(),
-            ModelPricing::Tokens {
-                input: 0.0,
-                output: 0.0,
-                cache_read: None,
-                cache_write: None,
-            },
-        )
+        .set_pricing(staff(), "whisper-1".into(), free)
         .await
         .unwrap();
     assert!(
         service
-            .get_usage(user(), UsageApiParams::default())
+            .get_usage(staff(), UsageApiParams::default())
             .await
             .is_ok()
     );
@@ -526,6 +523,7 @@ async fn admin_policy_protects_usage_and_price_changes() {
 
 #[tokio::test]
 async fn rejects_invalid_prices_before_writing() {
+    let _staff = ScopedStaffGrant::grant(staff().as_ref());
     let repo = FakeRepo::default();
     let service = UsageServiceImpl::new(repo.clone());
     for pricing in [-0.001, f32::NAN, f32::INFINITY]
@@ -539,7 +537,7 @@ async fn rejects_invalid_prices_before_writing() {
     {
         assert!(matches!(
             service
-                .set_pricing(user(), "whisper-1".into(), pricing)
+                .set_pricing(staff(), "whisper-1".into(), pricing)
                 .await,
             Err(UsageError::InvalidPricing)
         ));
@@ -1004,6 +1002,7 @@ async fn exported_span_attributes(work: impl std::future::Future<Output = ()>) -
 
 #[tokio::test]
 async fn usage_spans_never_carry_the_users_email() {
+    let _staff = ScopedStaffGrant::grant(staff().as_ref());
     let repo = FakeRepo::default();
     *repo.pricing.lock().unwrap() = Some(ModelPricing::Audio { per_minute: 0.006 });
     let service = UsageServiceImpl::new(repo.clone());
@@ -1024,10 +1023,11 @@ async fn usage_spans_never_carry_the_users_email() {
         let _ = service
             .set_pricing(person.clone(), "whisper-1".into(), pricing)
             .await;
-        service
-            .get_usage(user(), UsageApiParams::default())
-            .await
-            .unwrap();
+        let about_one_person = UsageApiParams {
+            include_users: vec![person.clone()],
+            ..UsageApiParams::default()
+        };
+        service.get_usage(staff(), about_one_person).await.unwrap();
     })
     .await;
 

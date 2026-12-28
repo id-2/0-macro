@@ -575,6 +575,13 @@ pub async fn run() -> anyhow::Result<()> {
         .await
         .context("failed to connect to roxdb")?;
 
+    // Staff-only routes and agents read this process's copy of the staff list.
+    // Without it everyone is refused, so a failure here does not stop the start.
+    match rox_db_client::user::account::sync_staff_registry_from_db(&pool).await {
+        Ok(staff_count) => tracing::info!(staff_count, "synced staff registry from database"),
+        Err(error) => tracing::warn!(?error, "failed to sync staff registry from database"),
+    }
+
     // Built before the sessions rather than beside the other channel plumbing
     // below: this service owns the live actors, so it is where a session's
     // frames are streamed from.

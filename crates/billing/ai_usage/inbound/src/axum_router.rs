@@ -7,8 +7,8 @@
 //!   and strictly returns that user's own usage rows. Delegated bot and harness
 //!   credentials are rejected with `403 Forbidden`; unauthenticated and
 //!   identityless internal callers are rejected with `401 Unauthorized`.
-//! - `/ai-cost/*` routes are restricted to Macro admins — callers whose user id
-//!   resolves to an `@rox.one` email.
+//! - `/ai-cost/*` routes are restricted to people in the managed staff list
+//!   (`staff_roles`).
 
 use super::models::{UsageLedgerEntry, UsageLedgerResponse, UsageSummary};
 use ai_usage_core::{
@@ -376,7 +376,7 @@ pub async fn list_usage_ledger_handler<T: UsageService, Auth: RoxAuthorizationSe
     ),
     tag = "ai_usage"
 )]
-#[tracing::instrument(skip(service, user))]
+#[tracing::instrument(skip_all)]
 pub async fn get_usage_handler<T: UsageService, Auth: RoxAuthorizationService>(
     State(service): State<Arc<T>>,
     user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
