@@ -1437,6 +1437,7 @@ fn property_event_cases() -> Vec<(PropertyTopicEvent, PropertyEventDescription<'
         (
             PropertyTopicEvent::EntityPropertyUpdated(EntityPropertyUpdatedMetadata {
                 inherited_from_project: None,
+                acting_session_id: None,
                 entity_property_id: ENTITY_PROPERTY_ID,
                 entity_id: PROPERTY_ENTITY_ID.to_string(),
                 entity_type: EntityType::Document,
@@ -4199,5 +4200,15 @@ fn a_resync_label_event_reindexes_the_thread_the_request_did() {
         EmailIndexAction::ReindexThreads {
             thread_ids: vec![EMAIL_THREAD_ID],
         }
+    );
+}
+
+/// An event published while no task runs, on a partition that has never
+/// committed an offset, must be indexed by the next task.
+#[test]
+fn a_partition_without_a_committed_offset_is_read_from_its_start() {
+    assert_eq!(
+        SearchProcessingConsumerGroup::INITIAL_OFFSET,
+        InitialOffset::Earliest
     );
 }
