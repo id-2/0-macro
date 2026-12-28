@@ -137,7 +137,7 @@ it('shows text of a shape that came back while the scene was small', async () =>
 
 it('spreads the drawing of a large scene over frames and finishes it', async () => {
   let now = 0;
-  vi.spyOn(performance, 'now').mockImplementation(() => now++);
+  vi.spyOn(performance, 'now').mockImplementation(() => (now += 8));
   const { mounts } = mount(board(WHOLE + 1));
   await Promise.resolve();
   const drawn = [mounts.ids().length];
