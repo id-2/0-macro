@@ -108,6 +108,7 @@ import planRaise from './ru/plan-raise';
 import prPage from './ru/pr-page';
 import promptBlock from './ru/prompt-block';
 import propertyPopover from './ru/property-popover';
+import reconnectPrompt from './ru/reconnect-prompt';
 import reviewsView from './ru/reviews-view';
 import routineCatalog from './ru/routine-catalog';
 import routineDrafts from './ru/routine-drafts';
@@ -238,6 +239,7 @@ export default {
   botSpend,
   calendar,
   calendarPrompt,
+  reconnectPrompt,
   calls,
   callsView,
   channelComposer,

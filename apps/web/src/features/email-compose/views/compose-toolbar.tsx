@@ -78,7 +78,7 @@ export function EmailComposeToolbar(props: {
         </div>
       </Show>
       <div class="mt-2 flex min-w-0 justify-end">
-        <div class="flex shrink-0 items-center gap-1">
+        <div class="flex shrink-0 items-center gap-1" data-holds-prompts>
           <Show when={ctx.hasDraft()}>
             <Button
               variant="ghost"
