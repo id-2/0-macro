@@ -33,80 +33,80 @@ const STOPS: readonly {
     label: 'Home',
     tutorial: 'home',
     src: homeScreen,
-    alt: 'Macro Home: one list of emails, channels, tasks and agent sessions beside an agent’s summary of today’s support tickets',
+    alt: 'Rox Home: one list of emails, channels, tasks and agent sessions beside an agent’s summary of today’s support tickets',
     light: {
       src: homeScreenLight,
-      alt: 'Macro Home: one list of chats, channels, emails and tasks beside an agent’s answer listing the launch tasks still open',
+      alt: 'Rox Home: one list of chats, channels, emails and tasks beside an agent’s answer listing the launch tasks still open',
     },
   },
   {
     label: 'Mail',
     tutorial: 'mail',
     src: mailScreen,
-    alt: 'Macro Mail: an inbox split into Signal and Noise, each thread tagged',
+    alt: 'Rox Mail: an inbox split into Signal and Noise, each thread tagged',
     light: {
       src: mailScreenLight,
-      alt: 'Macro Mail: the Signal inbox for three accounts, each thread tagged',
+      alt: 'Rox Mail: the Signal inbox for three accounts, each thread tagged',
     },
   },
   {
     label: 'Chat',
     tutorial: 'chat',
     src: chatScreen,
-    alt: 'Macro Chat: the launch-team channel with a thread showing its first replies inline',
+    alt: 'Rox Chat: the launch-team channel with a thread showing its first replies inline',
     light: {
       src: chatScreenLight,
-      alt: 'Macro Chat: the launch channel with replies shown inline and tasks mentioned in messages',
+      alt: 'Rox Chat: the launch channel with replies shown inline and tasks mentioned in messages',
     },
   },
   {
     label: 'Tasks',
     tutorial: 'tasks',
     src: tasksScreen,
-    alt: 'Macro Tasks: all tasks grouped by priority with due dates, projects and assignees',
+    alt: 'Rox Tasks: all tasks grouped by priority with due dates, projects and assignees',
     light: {
       src: tasksScreenLight,
-      alt: 'Macro Tasks: all tasks in a list with status, priority and assignee',
+      alt: 'Rox Tasks: all tasks in a list with status, priority and assignee',
     },
   },
   {
     label: 'Calendar',
     tutorial: 'calendar',
     src: calendarScreen,
-    alt: 'Macro Calendar: a week view with upcoming events in the sidebar',
+    alt: 'Rox Calendar: a week view with upcoming events in the sidebar',
     light: {
       src: calendarScreenLight,
-      alt: 'Macro Calendar: a week view with upcoming events in the sidebar',
+      alt: 'Rox Calendar: a week view with upcoming events in the sidebar',
     },
   },
   {
     label: 'Docs',
     tutorial: 'docs',
     src: docsScreen,
-    alt: 'Macro Docs: a requirements doc that mentions tasks and a standup call',
+    alt: 'Rox Docs: a requirements doc that mentions tasks and a standup call',
     light: {
       src: docsScreenLight,
-      alt: 'Macro Docs: a launch plan with tags, a checklist and owners',
+      alt: 'Rox Docs: a launch plan with tags, a checklist and owners',
     },
   },
   {
     label: 'CRM',
     tutorial: 'crm',
     src: crmScreen,
-    alt: 'Macro CRM: a deals pipeline as a board with Discovery, Proposal and Negotiation columns',
+    alt: 'Rox CRM: a deals pipeline as a board with Discovery, Proposal and Negotiation columns',
     light: {
       src: crmScreenLight,
-      alt: 'Macro CRM: companies on a board with Lead, Qualified, Demo and Trial columns',
+      alt: 'Rox CRM: companies on a board with Lead, Qualified, Demo and Trial columns',
     },
   },
   {
     label: 'Calls',
     tutorial: 'calls',
     src: callScreen,
-    alt: 'Macro Calls: a recorded standup with participants, a summary and the recording',
+    alt: 'Rox Calls: a recorded standup with participants, a summary and the recording',
     light: {
       src: callScreenLight,
-      alt: 'Macro Calls: a recorded planning call with participants, a summary and the recording',
+      alt: 'Rox Calls: a recorded planning call with participants, a summary and the recording',
     },
   },
 ];
@@ -190,7 +190,7 @@ export function HomepageTour() {
   return (
     <section
       class="homepage-tour"
-      aria-label="Macro, one module at a time"
+      aria-label="Rox, one module at a time"
       onFocusIn={stop}
       onPointerDown={stop}
       onPointerEnter={(event) => {

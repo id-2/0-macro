@@ -297,7 +297,7 @@ const pillars: Pillar[] = [
     slug: 'agents',
     fig: 'Fig 04',
     title: 'Agents in channels',
-    body: '@Macro summarizes overnight, drafts replies, and works from your full workspace context.',
+    body: '@Rox summarizes overnight, drafts replies, and works from your full workspace context.',
     Graphic: FigAgents,
   },
 ];
@@ -377,7 +377,7 @@ export function ChannelsFeatureGrid() {
 
   return (
     <section
-      aria-label="Why Macro Chat"
+      aria-label="Why Rox Chat"
       style={{
         'box-sizing': 'border-box',
         display: 'grid',

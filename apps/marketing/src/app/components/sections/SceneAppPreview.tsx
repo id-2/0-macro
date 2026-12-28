@@ -842,7 +842,7 @@ export function SceneAppPreview(props: {
             dropped and the window fills the whole card instead. */}
         <Show when={!mobile()}>
           <nav
-            aria-label="Macro sections"
+            aria-label="Rox sections"
             class={mobile() ? 'no-scrollbar' : undefined}
             style={{
               'align-content': 'start',

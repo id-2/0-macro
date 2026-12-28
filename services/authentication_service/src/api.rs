@@ -327,6 +327,12 @@ fn api_router(state: ApiContext) -> Router {
                         state.authorization_state.clone(),
                     ),
                 ))
+                .merge(daily_briefs_inbound::axum_router::daily_briefs_router(
+                    daily_briefs_inbound::axum_router::DailyBriefsRouterState::new(
+                        state.daily_briefs_service.clone(),
+                        state.authorization_state.clone(),
+                    ),
+                ))
                 .merge(home_layouts_inbound::axum_router::personal_home_layout_router(
                     home_layouts_state.clone(),
                 ))

@@ -15,7 +15,9 @@ use {
     agent_session_core::testing::test_agent_session,
 };
 
-use bots_core::action_modes::{HeldAnswer, Origin, Permit, Review, Stop, models::ActionRequest};
+use bots_core::action_modes::{
+    HeldAnswer, Origin, Permit, Review, Stop, models::ActionRequest, ports::HeldCalls,
+};
 
 use super::*;
 
@@ -315,6 +317,8 @@ async fn abandoning_a_held_call_cancels_its_approval_and_a_later_approval_is_ref
 /// remember what came of it.
 struct Modes {
     review: Review,
+    /// What the owner answered before the call began to wait.
+    answer: Mutex<Option<HeldAnswer>>,
     answered: Mutex<Vec<HeldAnswer>>,
     begun: std::sync::atomic::AtomicUsize,
     waiting: Mutex<Vec<bool>>,
@@ -324,6 +328,7 @@ impl Modes {
     fn new(review: Review) -> Arc<Self> {
         Arc::new(Self {
             review,
+            answer: Mutex::default(),
             answered: Mutex::default(),
             begun: Default::default(),
             waiting: Mutex::default(),
@@ -345,6 +350,10 @@ impl BotActions for Modes {
 
     async fn review(&self, _: uuid::Uuid, _: &Action, _: Origin) -> ModesResult<Review> {
         Ok(self.review.clone())
+    }
+
+    async fn answer_to(&self, _: &ActionRequest) -> ModesResult<Option<HeldAnswer>> {
+        Ok(*self.answer.lock().unwrap())
     }
 
     async fn set_waiting(&self, _: uuid::Uuid, waiting: bool) -> ModesResult<()> {
@@ -453,6 +462,59 @@ async fn a_personal_bots_call_waits_for_its_owners_answer() {
         assert_eq!(modes.begun(), begun);
         assert_eq!(*modes.waiting.lock().unwrap(), [true, false]);
     }
+}
+
+/// The owner may answer the request where it is listed rather than the card in
+/// the conversation: the call goes on just the same.
+#[tokio::test]
+async fn an_answer_to_the_request_reaches_the_call_that_waits() {
+    let arguments = serde_json::json!({"acting_as": "owner"});
+    for (approved, heard) in [(true, HeldAnswer::Approved), (false, HeldAnswer::Denied)] {
+        let rig = rig();
+        let asked = question(rig.session);
+        let Review::Ask(request) = asked.clone() else {
+            panic!("the bot asks");
+        };
+        let modes = Modes::new(asked);
+        let rig = personal(&modes, rig);
+        prompted_by(&rig, Some(owner())).await;
+        let check = rig.gate.check(rig.session, "SendEmail", &arguments);
+        let answer = async {
+            rig.heard.requested.notified().await;
+            HeldBotCalls(Arc::clone(&rig.approvals))
+                .answer(&request, approved, &owner())
+                .await
+                .unwrap();
+        };
+        let (verdict, ()) = tokio::join!(check, answer);
+        assert_eq!(verdict == NativeToolVerdict::RunApproved(owner()), approved);
+        assert_eq!(*modes.answered.lock().unwrap(), [heard]);
+        assert_eq!(*modes.waiting.lock().unwrap(), [true, false]);
+        // The card in the conversation says how it ended.
+        let card = rig.store.all().remove(0);
+        assert!(!card.status.is_pending());
+        assert_eq!(card.resolved_by, Some(owner()));
+    }
+}
+
+/// An answer given before the card was put up is not missed.
+#[tokio::test]
+async fn an_answer_given_before_the_call_waits_is_heard() {
+    let rig = rig();
+    let modes = Modes::new(question(rig.session));
+    *modes.answer.lock().unwrap() = Some(HeldAnswer::Approved);
+    let rig = personal(&modes, rig);
+    prompted_by(&rig, Some(owner())).await;
+    let verdict = rig
+        .gate
+        .check(
+            rig.session,
+            "SendEmail",
+            &serde_json::json!({"acting_as": "owner"}),
+        )
+        .await;
+    assert_eq!(verdict, NativeToolVerdict::RunApproved(owner()));
+    assert!(rig.heard.statuses.lock().unwrap().is_empty());
 }
 
 /// A personal bot's question can't be approved for good: the answer would

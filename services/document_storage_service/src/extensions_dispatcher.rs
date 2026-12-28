@@ -21,8 +21,9 @@ use extension_packages::agent_session_inspector::{
 use extension_packages::agent_traces::{AgentTraces, ToolCall as TracesToolCall, scrub_text};
 use extension_packages::open_design;
 use extension_packages::russian_glossary::{LocalGlossaryStore, RussianGlossary, SourceKind};
-use extensions::compose::BuiltinCatalog;
 use extensions::compose::dispatch::{HandlerCall, PackageToolHandler, ToolDispatcher};
+use extensions::compose::{BuiltinCatalog, Platform};
+use extensions::domain::authority::capability::Capability;
 use extensions::domain::models::ErrorCode;
 use extensions::inbound::agent_tools::ports::PackageToolResult;
 use model_owner::Owner;
@@ -30,17 +31,19 @@ use rox_db_client::document::ConditionalSave;
 use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use s3_key::build_cloud_storage_bucket_document_key;
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
-use crate::extensions_host_calls::{HostCallBackends, parse_task_status};
+use crate::extensions_host_calls::{HostCallBackends, ModelSession, parse_task_status};
 use crate::extensions_journal::{
     JournalPage, find_in_journal, load_projected_journal, load_session_plan,
 };
 use crate::extensions_runtime::{
-    PgActivityBoardHost, PgTracesHost, RuntimeError, STORAGE_VALUE_MAX_BYTES, check_install_grant,
+    PROJECT_MEMORY_PREFIX, PgActivityBoardHost, PgTracesHost, RuntimeError,
+    STORAGE_VALUE_MAX_BYTES, authorize_call, authorized_sessions, check_install_grant,
     compute_and_store_work_cost_report, has_session_access, load_session_snapshot_json,
-    load_task_snapshot_json, load_visible_sessions_json,
+    load_task_snapshot_json, load_visible_sessions_json, resolve_session_target,
 };
 use crate::service::s3::S3;
 
@@ -55,8 +58,40 @@ fn tool_result(summary: impl Into<String>, value: Value) -> PackageToolResult {
     }
 }
 
+/// What the session tools read with. The tool gate only knows that the package holds some live
+/// `sessions.read` grant, so each session a tool reads gets its own broker decision here.
+#[derive(Clone)]
+pub(crate) struct ToolAccess {
+    pub(crate) pool: PgPool,
+    pub(crate) platform: Arc<Platform>,
+}
+
+impl ToolAccess {
+    pub(crate) async fn require_session(
+        &self,
+        profile_id: Uuid,
+        user_id: &str,
+        package_id: &str,
+        session_id: Uuid,
+    ) -> Result<(), RuntimeError> {
+        if !has_session_access(&self.pool, session_id, user_id).await? {
+            return Err(RuntimeError::new(StatusCode::NOT_FOUND, "not_found"));
+        }
+        let target = resolve_session_target(&self.pool, profile_id, session_id).await?;
+        authorize_call(
+            &self.platform,
+            user_id,
+            package_id,
+            Capability::SessionsRead,
+            &target,
+        )
+        .await?;
+        Ok(())
+    }
+}
+
 struct WorkCostToolHandler {
-    pool: PgPool,
+    access: ToolAccess,
 }
 
 #[async_trait::async_trait]
@@ -72,14 +107,12 @@ impl PackageToolHandler for WorkCostToolHandler {
             Some(raw) => Uuid::parse_str(raw).map_err(|_| ErrorCode::InvalidInput)?,
             None => call.session_id.ok_or(ErrorCode::InvalidInput)?,
         };
-        let allowed = has_session_access(&self.pool, sid, call.user_id.as_ref())
+        self.access
+            .require_session(call.profile_id, call.user_id.as_ref(), "rox.work-cost", sid)
             .await
-            .map_err(|_| ErrorCode::HostUnavailable)?;
-        if !allowed {
-            return Err(ErrorCode::NotFound);
-        }
+            .map_err(|err| map_error_code(err.code))?;
         let (report, _) = compute_and_store_work_cost_report(
-            &self.pool,
+            &self.access.pool,
             call.profile_id,
             call.install_id,
             call.user_id.as_ref(),
@@ -95,7 +128,7 @@ impl PackageToolHandler for WorkCostToolHandler {
 }
 
 struct AgentTracesToolHandler {
-    pool: PgPool,
+    access: ToolAccess,
 }
 
 #[async_trait::async_trait]
@@ -108,14 +141,17 @@ impl PackageToolHandler for AgentTracesToolHandler {
             .filter(|s| !s.is_empty())
             .ok_or(ErrorCode::InvalidInput)?;
         let sid = Uuid::parse_str(sid_str).map_err(|_| ErrorCode::NotFound)?;
-        let allowed = has_session_access(&self.pool, sid, call.user_id.as_ref())
+        self.access
+            .require_session(
+                call.profile_id,
+                call.user_id.as_ref(),
+                extension_packages::agent_traces::PACKAGE_ID,
+                sid,
+            )
             .await
-            .map_err(|_| ErrorCode::HostUnavailable)?;
-        if !allowed {
-            return Err(ErrorCode::NotFound);
-        }
+            .map_err(|err| map_error_code(err.code))?;
         let host = PgTracesHost {
-            pool: self.pool.clone(),
+            pool: self.access.pool.clone(),
             profile_id: call.profile_id,
             install_id: call.install_id,
             user_id: call.user_id.as_ref().to_owned(),
@@ -135,15 +171,26 @@ impl PackageToolHandler for AgentTracesToolHandler {
 }
 
 struct ActivityBoardToolHandler {
-    pool: PgPool,
+    access: ToolAccess,
 }
 
 #[async_trait::async_trait]
 impl PackageToolHandler for ActivityBoardToolHandler {
     async fn call(&self, call: HandlerCall<'_>) -> Result<PackageToolResult, ErrorCode> {
-        let sessions = load_visible_sessions_json(&self.pool, call.user_id.as_ref(), 50, None)
+        let user_id = call.user_id.as_ref();
+        let visible = load_visible_sessions_json(&self.access.pool, user_id, 50, None)
             .await
             .map_err(|_| ErrorCode::HostUnavailable)?;
+        let sessions = authorized_sessions(
+            &self.access.platform,
+            &self.access.pool,
+            call.profile_id,
+            user_id,
+            extension_packages::activity_board::PACKAGE_ID,
+            visible,
+        )
+        .await
+        .map_err(|err| map_error_code(err.code))?;
         let engine = BoardEngine::default();
         let now_ms = Utc::now().timestamp_millis();
         for (idx, item) in sessions.iter().enumerate() {
@@ -244,7 +291,7 @@ impl PackageToolHandler for RussianGlossaryToolHandler {
 }
 
 struct PgInspectorHost {
-    pool: PgPool,
+    access: ToolAccess,
     profile_id: Uuid,
     user_id: String,
 }
@@ -262,7 +309,7 @@ impl InspectorHost for PgInspectorHost {
         .bind(extension_packages::agent_session_inspector::PACKAGE_ID)
         .bind(&self.user_id)
         .bind(key)
-        .execute(&self.pool)
+        .execute(&self.access.pool)
         .await
         .map_err(|_| InspectorError::new("host_unavailable", "db"))?;
         Ok(())
@@ -280,7 +327,7 @@ impl InspectorHost for PgInspectorHost {
         .bind(&self.user_id)
         .bind(prefix)
         .bind(i64::from(limit))
-        .fetch_all(&self.pool)
+        .fetch_all(&self.access.pool)
         .await
         .map_err(|_| InspectorError::new("host_unavailable", "db"))
     }
@@ -291,13 +338,16 @@ impl InspectorHost for PgInspectorHost {
     ) -> Result<InspectorSessionSnapshot, InspectorError> {
         let sid = Uuid::parse_str(session_id)
             .map_err(|_| InspectorError::new("not_found", "invalid session id"))?;
-        let allowed = has_session_access(&self.pool, sid, &self.user_id)
+        self.access
+            .require_session(
+                self.profile_id,
+                &self.user_id,
+                extension_packages::agent_session_inspector::PACKAGE_ID,
+                sid,
+            )
             .await
-            .map_err(|_| InspectorError::new("host_unavailable", "db"))?;
-        if !allowed {
-            return Err(InspectorError::new("not_found", "session not accessible"));
-        }
-        let val = load_session_snapshot_json(&self.pool, sid)
+            .map_err(|err| InspectorError::new(err.code, "session not accessible"))?;
+        let val = load_session_snapshot_json(&self.access.pool, sid)
             .await
             .map_err(|err| InspectorError::new(err.code, "session load failed"))?;
         Ok(InspectorSessionSnapshot {
@@ -316,7 +366,7 @@ impl InspectorHost for PgInspectorHost {
     ) -> Result<Vec<InspectorRawEvent>, InspectorError> {
         let sid = Uuid::parse_str(session_id)
             .map_err(|_| InspectorError::new("not_found", "invalid session id"))?;
-        let entries = load_projected_journal(&self.pool, sid, JournalPage::default())
+        let entries = load_projected_journal(&self.access.pool, sid, JournalPage::default())
             .await
             .map_err(|_| InspectorError::new("host_unavailable", "db"))?;
         Ok(entries
@@ -350,14 +400,14 @@ impl InspectorHost for PgInspectorHost {
 }
 
 struct SessionInspectorToolHandler {
-    pool: PgPool,
+    access: ToolAccess,
 }
 
 #[async_trait::async_trait]
 impl PackageToolHandler for SessionInspectorToolHandler {
     async fn call(&self, call: HandlerCall<'_>) -> Result<PackageToolResult, ErrorCode> {
         let host = PgInspectorHost {
-            pool: self.pool.clone(),
+            access: self.access.clone(),
             profile_id: call.profile_id,
             user_id: call.user_id.as_ref().to_owned(),
         };
@@ -416,7 +466,7 @@ const LIVE_SERVER_TOOLS: &[(&str, &str, &str)] = &[
     ),
 ];
 
-type ToolHandlerFactory = fn(&PgPool) -> Arc<dyn PackageToolHandler>;
+type ToolHandlerFactory = fn(&ToolAccess) -> Arc<dyn PackageToolHandler>;
 
 struct ToolHandlerRegistration {
     package_id: &'static str,
@@ -430,43 +480,63 @@ const TOOL_HANDLER_REGISTRY: &[ToolHandlerRegistration] = &[
         package_id: "rox.work-cost",
         contribution_id: "cost-status",
         handler_name: "toolCostStatus",
-        build: |pool| Arc::new(WorkCostToolHandler { pool: pool.clone() }),
+        build: |access| {
+            Arc::new(WorkCostToolHandler {
+                access: access.clone(),
+            })
+        },
     },
     ToolHandlerRegistration {
         package_id: "rox.agent-traces",
         contribution_id: "agent-traces",
         handler_name: "toolAgentTraces",
-        build: |pool| Arc::new(AgentTracesToolHandler { pool: pool.clone() }),
+        build: |access| {
+            Arc::new(AgentTracesToolHandler {
+                access: access.clone(),
+            })
+        },
     },
     ToolHandlerRegistration {
         package_id: "rox.activity-board",
         contribution_id: "activity-board-show",
         handler_name: "toolActivityBoardShow",
-        build: |pool| Arc::new(ActivityBoardToolHandler { pool: pool.clone() }),
+        build: |access| {
+            Arc::new(ActivityBoardToolHandler {
+                access: access.clone(),
+            })
+        },
     },
     ToolHandlerRegistration {
         package_id: "rox.russian-glossary",
         contribution_id: "glossary-lookup",
         handler_name: "toolGlossaryLookup",
-        build: |pool| Arc::new(RussianGlossaryToolHandler { pool: pool.clone() }),
+        build: |access| {
+            Arc::new(RussianGlossaryToolHandler {
+                pool: access.pool.clone(),
+            })
+        },
     },
     ToolHandlerRegistration {
         package_id: "rox.agent-session-inspector",
         contribution_id: "inspect-session",
         handler_name: "toolInspectSession",
-        build: |pool| Arc::new(SessionInspectorToolHandler { pool: pool.clone() }),
+        build: |access| {
+            Arc::new(SessionInspectorToolHandler {
+                access: access.clone(),
+            })
+        },
     },
     ToolHandlerRegistration {
         package_id: open_design::PACKAGE_ID,
         contribution_id: open_design::TOOL_CHOOSE_TEMPLATE,
         handler_name: open_design::HANDLER_CHOOSE_TEMPLATE,
-        build: |_pool| Arc::new(OpenDesignTool::ChooseTemplate),
+        build: |_access| Arc::new(OpenDesignTool::ChooseTemplate),
     },
     ToolHandlerRegistration {
         package_id: open_design::PACKAGE_ID,
         contribution_id: open_design::TOOL_CREATE_DECK,
         handler_name: open_design::HANDLER_CREATE_DECK,
-        build: |_pool| Arc::new(OpenDesignTool::CreateDeck),
+        build: |_access| Arc::new(OpenDesignTool::CreateDeck),
     },
 ];
 
@@ -545,8 +615,8 @@ fn build_allowed_tools(include_deck_files: bool) -> Vec<String> {
 }
 
 /// Build the `ToolDispatcher` and return a per-tool attachment report for pool/pure `LIVE_SERVER_TOOLS`.
-pub fn build_tool_dispatcher_with_report(
-    pool: PgPool,
+pub(crate) fn build_tool_dispatcher_with_report(
+    access: &ToolAccess,
     catalog: &BuiltinCatalog,
 ) -> (Arc<ToolDispatcher>, ToolAttachReport) {
     let entries = catalog.current_tool_entries();
@@ -564,7 +634,7 @@ pub fn build_tool_dispatcher_with_report(
             .is_some_and(|server_entry| server_entry.handlers.contains(&handler_name));
         let factory = find_tool_handler_factory(package_id, contribution_id, handler_name);
         let attached = match (in_server_entries, factory) {
-            (true, Some(build)) => dispatcher.attach(package_id, contribution_id, build(&pool)),
+            (true, Some(build)) => dispatcher.attach(package_id, contribution_id, build(access)),
             _ => false,
         };
         if !attached {
@@ -587,27 +657,30 @@ pub fn build_tool_dispatcher_with_report(
 }
 
 /// Build the `ToolDispatcher` from the verified catalog and `extension_packages::SERVER_ENTRIES`.
-pub fn build_tool_dispatcher<E>(
-    pool: PgPool,
-    catalog: &BuiltinCatalog,
+pub(crate) fn build_tool_dispatcher<E>(
+    tool_access: ToolAccess,
     s3: Arc<S3>,
     access: Arc<E>,
 ) -> Arc<ToolDispatcher>
 where
     E: EntityAccessService + Send + Sync + 'static,
 {
-    let entries = catalog.current_tool_entries();
+    let entries = tool_access.platform.catalog().current_tool_entries();
     let allowed = build_allowed_tools(true);
     let mut dispatcher = ToolDispatcher::new(entries, allowed);
     for spec in TOOL_HANDLER_REGISTRY {
         let in_server_entries = extension_packages::find_server_entry(spec.package_id)
             .is_some_and(|server_entry| server_entry.handlers.contains(&spec.handler_name));
         if in_server_entries {
-            dispatcher.attach(spec.package_id, spec.contribution_id, (spec.build)(&pool));
+            dispatcher.attach(
+                spec.package_id,
+                spec.contribution_id,
+                (spec.build)(&tool_access),
+            );
         }
     }
     let deck_files = DeckFiles {
-        db: pool,
+        db: tool_access.pool,
         s3,
         access,
     };
@@ -856,6 +929,16 @@ fn caller(user_id: &str) -> Result<RoxUserIdStr<'static>, RuntimeError> {
         .map_err(|_| RuntimeError::new(StatusCode::FORBIDDEN, "forbidden"))
 }
 
+/// The stored form of a `messages.post` idempotency key. A team install serves several people
+/// who can send the same key, so the person is part of it; a digest keeps the address out.
+fn message_post_key(user_id: &str, key: &str) -> String {
+    let mut digest = Sha256::new();
+    digest.update(user_id.as_bytes());
+    digest.update([0]);
+    digest.update(key.as_bytes());
+    hex::encode(digest.finalize())
+}
+
 async fn has_project_access(
     pool: &PgPool,
     project_id: &str,
@@ -980,6 +1063,7 @@ pub(crate) async fn handle_extended_broker_call(
                 .and_then(Value::as_str)
                 .filter(|s| (1..=256).contains(&s.len()) && !s.chars().any(char::is_control))
                 .ok_or_else(|| RuntimeError::new(StatusCode::BAD_REQUEST, "invalid_input"))?;
+            let key = message_post_key(user_id, key);
             // Reserve the key first: a repeated call returns the first post's id
             // instead of posting again.
             let message_id = Uuid::now_v7();
@@ -990,7 +1074,7 @@ pub(crate) async fn handle_extended_broker_call(
                  RETURNING message_id",
             )
             .bind(install_id)
-            .bind(key)
+            .bind(&key)
             .bind(message_id)
             .fetch_optional(pool)
             .await
@@ -1001,7 +1085,7 @@ pub(crate) async fn handle_extended_broker_call(
                      WHERE install_id = $1 AND idempotency_key = $2",
                 )
                 .bind(install_id)
-                .bind(key)
+                .bind(&key)
                 .fetch_one(pool)
                 .await
                 .map_err(RuntimeError::db)?;
@@ -1022,7 +1106,7 @@ pub(crate) async fn handle_extended_broker_call(
                      WHERE install_id = $1 AND idempotency_key = $2 AND message_id = $3",
                 )
                 .bind(install_id)
-                .bind(key)
+                .bind(&key)
                 .bind(message_id)
                 .execute(pool)
                 .await
@@ -1052,12 +1136,13 @@ pub(crate) async fn handle_extended_broker_call(
             if !has_session_access(pool, session_id, user_id).await? {
                 return Err(RuntimeError::new(StatusCode::NOT_FOUND, "not_found"));
             }
+            let target = resolve_session_target(pool, profile_id, session_id).await?;
             let text = backends
                 .complete_model(
                     pool,
                     caller(user_id)?,
                     package_id,
-                    session_id,
+                    ModelSession::new(session_id, &target),
                     prompt.to_owned(),
                     max_response_bytes,
                 )
@@ -1079,7 +1164,7 @@ pub(crate) async fn handle_extended_broker_call(
             if !has_project_access(pool, project_id, user_id).await? {
                 return Err(RuntimeError::new(StatusCode::NOT_FOUND, "not_found"));
             }
-            let prefix = format!("memory/{project_id}/");
+            let prefix = format!("{PROJECT_MEMORY_PREFIX}{project_id}/");
             let rows = sqlx::query(
                 "SELECT key, value, revision FROM extension_shared_data
                  WHERE profile_id = $1 AND package_id = $2 AND starts_with(key, $3)
@@ -1145,7 +1230,7 @@ pub(crate) async fn handle_extended_broker_call(
             if !has_project_access(pool, project_id, user_id).await? {
                 return Err(RuntimeError::new(StatusCode::NOT_FOUND, "not_found"));
             }
-            let storage_key = format!("memory/{project_id}/{key}");
+            let storage_key = format!("{PROJECT_MEMORY_PREFIX}{project_id}/{key}");
             let payload = json!({ "content": content });
             let revision = sqlx::query_scalar::<_, i64>(
                 "INSERT INTO extension_shared_data (profile_id, package_id, key, value, revision, updated_at)
@@ -1255,7 +1340,15 @@ pub(crate) async fn handle_extended_broker_call(
                     "suggestions": [],
                 })));
             }
-            let sessions = load_visible_sessions_json(pool, user_id, 50, None).await?;
+            let sessions = authorized_sessions(
+                &backends.platform,
+                pool,
+                profile_id,
+                user_id,
+                package_id,
+                load_visible_sessions_json(pool, user_id, 50, None).await?,
+            )
+            .await?;
             let mut hits = Vec::new();
             for session in sessions {
                 if hits.len() >= limit {
@@ -1273,7 +1366,7 @@ pub(crate) async fn handle_extended_broker_call(
                     continue;
                 }
                 if let Ok(sid) = Uuid::parse_str(sid_str)
-                    && let Ok(Some(entry)) = find_in_journal(pool, sid, &query).await
+                    && let Some(entry) = find_in_journal(pool, sid, &query).await?
                 {
                     let snippet: String =
                         entry.text.unwrap_or_default().chars().take(180).collect();

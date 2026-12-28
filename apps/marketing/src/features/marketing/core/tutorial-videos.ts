@@ -6,132 +6,129 @@
 export const TUTORIAL_VIDEOS = {
   home: {
     feature: 'Home',
-    title: 'Learn how to use Macro Home',
+    title: 'Learn how to use Rox Home',
     length: '1:00',
   },
   forms: {
     feature: 'Forms',
-    title: 'Learn how to use Macro Forms',
+    title: 'Learn how to use Rox Forms',
     length: '0:49',
   },
   calendar: {
     feature: 'Calendar',
-    title: 'Learn how to use Macro Calendar',
+    title: 'Learn how to use Rox Calendar',
     length: '0:54',
   },
   scheduling: {
     feature: 'Booking Links',
-    title: 'Learn how to use Macro Booking Links',
+    title: 'Learn how to use Rox Booking Links',
     length: '0:44',
   },
   drive: {
     feature: 'Drive',
-    title: 'Learn how to use Macro Drive',
+    title: 'Learn how to use Rox Drive',
     length: '1:29',
   },
   mail: {
     feature: 'Email',
-    title: 'Learn how to use Macro Mail',
+    title: 'Learn how to use Rox Mail',
     length: '1:42',
   },
   tasks: {
     feature: 'Tasks',
-    title: 'Learn how to use Macro Tasks',
+    title: 'Learn how to use Rox Tasks',
     length: '1:57',
   },
   chat: {
     feature: 'Chat',
-    title: 'Learn how to use Macro Chat',
+    title: 'Learn how to use Rox Chat',
     length: '1:30',
   },
   docs: {
     feature: 'Docs',
-    title: 'Learn how to use Macro Docs',
+    title: 'Learn how to use Rox Docs',
     length: '1:15',
   },
   spreadsheets: {
     feature: 'Spreadsheets',
-    title: 'Learn how to use Macro Spreadsheets',
+    title: 'Learn how to use Rox Spreadsheets',
     length: '0:56',
   },
   databases: {
     feature: 'Databases',
-    title: 'Learn how to use Macro Databases',
+    title: 'Learn how to use Rox Databases',
     length: '1:05',
   },
   canvas: {
     feature: 'Canvas',
-    title: 'Learn how to use Macro Canvas',
+    title: 'Learn how to use Rox Canvas',
     length: '0:50',
   },
   calls: {
     feature: 'Calls',
-    title: 'Learn how to use Macro Calls',
+    title: 'Learn how to use Rox Calls',
     length: '1:10',
   },
-  crm: { feature: 'CRM', title: 'Learn how to use Macro CRM', length: '1:26' },
+  crm: { feature: 'CRM', title: 'Learn how to use Rox CRM', length: '1:26' },
   agents: {
     feature: 'Agents',
-    title: 'Learn how to use Macro Agents',
+    title: 'Learn how to use Rox Agents',
     length: '1:05',
   },
   'teams-admin': {
     feature: 'Teams & Admin',
-    title: 'Learn how to use Macro Teams & Admin',
+    title: 'Learn how to use Rox Teams & Admin',
     length: '3:40',
     captions: true,
   },
   github: {
     feature: 'GitHub',
-    title: 'Learn how to use Macro with GitHub',
+    title: 'Learn how to use Rox with GitHub',
     length: '1:01',
   },
   routines: {
     feature: 'Routines',
-    title: 'Learn how to use Macro Routines',
+    title: 'Learn how to use Rox Routines',
     length: '1:01',
   },
   skills: {
     feature: 'Skills',
-    title: 'Learn how to use Macro Skills',
+    title: 'Learn how to use Rox Skills',
     length: '0:49',
   },
   'company-graph': {
     feature: 'Company graph',
-    title: 'Learn how to use Macro Company graph',
+    title: 'Learn how to use Rox Company graph',
     length: '0:47',
     preview: 'benefit',
   },
   'ai-tagging': {
     feature: 'AI tagging',
-    title: 'Learn how to use Macro AI tagging',
+    title: 'Learn how to use Rox AI tagging',
     length: '0:39',
     preview: 'benefit',
   },
   'automatic-permissions': {
     feature: 'Automatic permissions',
-    title: 'Learn how to use Macro Automatic permissions',
+    title: 'Learn how to use Rox Automatic permissions',
     length: '0:42',
     preview: 'benefit',
   },
   'workspace-events': {
     feature: 'Workspace events',
-    title: 'Learn how to use Macro Workspace events',
+    title: 'Learn how to use Rox Workspace events',
     length: '0:49',
     preview: 'benefit',
   },
   'unified-search': {
     feature: 'Unified search',
-    title: 'Learn how to use Macro Unified search',
+    title: 'Learn how to use Rox Unified search',
     length: '0:46',
     preview: 'benefit',
   },
 } as const;
 
 export type TutorialVideoId = keyof typeof TUTORIAL_VIDEOS;
-
-/** Who presents the videos, shown on the play button. */
-export const TUTORIAL_PRESENTER = 'Jacob Beckerman';
 
 export const tutorialVideoUrl = (id: TutorialVideoId) =>
   `/video/tutorials/${id}.mp4`;
