@@ -1,4 +1,5 @@
 import { isPlaceholderSubject } from '@app/features/email-compose/core/subject-text';
+import { t } from '@app/lib/i18n';
 import CopyIcon from '@icon/system/regular/copy.svg';
 import { CopyButton } from '@ui';
 import { cn } from '@ui/utils/classname';
@@ -27,7 +28,7 @@ export function CopySubjectButton(props: {
       <CopyButton
         variant="ghost"
         size="icon-sm"
-        aria-label="Copy subject"
+        aria-label={t('emailThread.copySubject')}
         class={cn('align-middle text-inherit', props.class)}
         onClick={handleCopy}
         icon={<CopyIcon class="size-3.5" />}

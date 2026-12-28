@@ -1,4 +1,5 @@
 import { readEntityAppearance } from '@app/features/entity-appearance/core/appearance';
+import { t } from '@app/lib/i18n';
 import {
   blockNameToDefaultFile,
   itemToSafeName,
@@ -690,7 +691,7 @@ function emailEntity(
     snippet: preview.snippet ?? undefined,
     done: !record.inboxVisible,
     type: 'email',
-    name: preview.emailName || 'Email Thread',
+    name: preview.emailName || t('emailThread.noSubject'),
     frecencyScore,
     viewedAt: record.viewedAt ?? undefined,
     projectId: record.projectId ?? undefined,

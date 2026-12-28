@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import CheckCircle from '@icon/system/fill/check-circle-fill.svg';
 import QuestionCircle from '@icon/system/fill/question-fill.svg';
 import WarningCircle from '@icon/system/fill/warning-circle-fill.svg';
@@ -93,7 +94,7 @@ function MagicChipStatusBadge(props: {
           class="truncate"
           classList={{
             'magic-chip-shimmer':
-              !props.loading && props.status.label === 'Thinking',
+              !props.loading && props.status.label === t('agentChip.thinking'),
           }}
         >
           {props.status.label}
@@ -107,7 +108,7 @@ function MagicChipStatusBadge(props: {
 function LoadingRegion(props: ParentProps<{ loading?: boolean }>) {
   return (
     <Show when={props.loading} fallback={props.children}>
-      <Skeleton.Root label="Loading agent session">
+      <Skeleton.Root label={t('agentChip.loading')}>
         {props.children}
       </Skeleton.Root>
     </Show>
@@ -119,7 +120,7 @@ export function MagicChipSkeleton() {
   return (
     <div class="my-2 w-full min-w-0">
       <Card depth={2} variant="raised" class="h-22 min-h-22 w-full p-3">
-        <Skeleton.Root label="Loading agent session">
+        <Skeleton.Root label={t('agentChip.loading')}>
           <span class="flex h-6 items-center gap-2">
             <span class="flex size-5 items-center justify-center">
               <Skeleton.Circle size={4} />
@@ -173,7 +174,7 @@ export const MagicChipView: Component<{
     <div
       role="button"
       tabIndex={0}
-      aria-label="Open agent session"
+      aria-label={t('agentChip.openAgentSession')}
       class="my-2 w-full min-w-0 max-w-full text-left"
       data-magic-chip={props.agentSessionId}
       data-magic-chip-preview
@@ -206,7 +207,9 @@ export const MagicChipView: Component<{
         variant="raised"
         contentEditable={false}
         data-magic-chip-card
-        aria-label={`${props.header?.agent ?? 'Agent'} session`}
+        aria-label={t('agentChip.sessionOf', {
+          agent: props.header?.agent ?? t('agentChip.agent'),
+        })}
         aria-busy={props.loading}
         class={cn(
           '@container h-22 min-h-22 w-full min-w-0 shrink-0 overflow-hidden p-3',
@@ -217,7 +220,7 @@ export const MagicChipView: Component<{
           <div class="flex h-6 min-w-0 items-center gap-2">
             <MagicChipStatusIcon status={status()} loading={props.loading} />
             <span class="min-w-0 truncate text-xs font-semibold">
-              {props.header?.agent ?? 'Agent'}
+              {props.header?.agent ?? t('agentChip.agent')}
             </span>
             <Show when={props.header?.model}>
               {(model) => (
@@ -235,7 +238,7 @@ export const MagicChipView: Component<{
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label="Collapse to mention"
+                aria-label={t('agentChip.collapse')}
                 on:click={(event) => {
                   event.preventDefault();
                   event.stopPropagation();
@@ -249,14 +252,16 @@ export const MagicChipView: Component<{
               variant="secondary"
               size="sm"
               class="aspect-square bg-transparent p-0 font-normal @[600px]:aspect-auto @[600px]:px-2"
-              aria-label="Open session"
+              aria-label={t('agentChip.openSession')}
               disabled={props.loading || !props.onOpen}
               on:click={(event) => {
                 event.stopPropagation();
                 props.onOpen?.();
               }}
             >
-              <span class="hidden @[600px]:inline">Open session</span>
+              <span class="hidden @[600px]:inline">
+                {t('agentChip.openSession')}
+              </span>
               <ArrowUpRight aria-hidden="true" class="size-3" />
             </Button>
           </div>
@@ -285,7 +290,7 @@ export const MagicChipView: Component<{
                     }}
                     data-magic-chip-body
                   >
-                    {status().detail || line() || 'Nothing written yet'}
+                    {status().detail || line() || t('agentChip.nothingYet')}
                   </p>
                 }
               >

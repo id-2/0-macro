@@ -45,6 +45,7 @@ async fn every_committed_target_is_attempted_even_if_any_or_all_fail() {
                     created_at: chrono::Utc::now(),
                     updated_at: chrono::Utc::now(),
                     deleted_at: None,
+                    detached_text: None,
                 },
             }))
             .await;
@@ -88,6 +89,7 @@ async fn call_chat_reaches_both_agent_targets_and_the_parent_transport() {
             created_at: chrono::Utc::now(),
             updated_at: chrono::Utc::now(),
             deleted_at: None,
+            detached_text: None,
         },
     });
     event.parent = MessageParent::Call(uuid::Uuid::from_u128(1));

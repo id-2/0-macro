@@ -6,6 +6,7 @@ import {
   EntityTagsSection,
 } from '@app/features/property/side-panel/properties';
 import { ExtensionSidePanelSections } from '@app/lib/extension-host/views/extension-side-panel-sections';
+import { t } from '@app/lib/i18n';
 import { SidePanel } from '@components/app/side-panel';
 import { EntityMetadata } from '@components/app/side-panel/EntityMetadata';
 import { References } from '@core/component/References';
@@ -37,7 +38,7 @@ export function EmailSidePanelSections(props: EmailSidePanelSectionsProps) {
       <EmailLabelsSection threadId={props.threadId} />
       <SidePanel.Section
         id="properties"
-        title="Properties"
+        title={t('emailThread.properties')}
         defaultOpen
         order={30}
         render={(renderSection) => (
@@ -81,7 +82,12 @@ function EmailLabelsSection(props: { threadId: string }) {
   const labels = useShownThreadLabels(() => props.threadId);
   return (
     <Show when={labels().length > 0}>
-      <SidePanel.Section id="labels" title="Labels" defaultOpen order={25}>
+      <SidePanel.Section
+        id="labels"
+        title={t('emailThread.labels')}
+        defaultOpen
+        order={25}
+      >
         <div class="flex flex-wrap items-center gap-1.5 text-xs">
           <For each={labels()}>
             {(label) => (
@@ -112,11 +118,21 @@ function ReferencesSectionConditional(props: { threadId: string }) {
     <Show when={count() > 0}>
       <SidePanel.Section
         id="references"
-        title={<SidePanel.CountTitle label="References" count={count()} />}
+        title={
+          <SidePanel.CountTitle
+            label={t('emailThread.references')}
+            count={count()}
+          />
+        }
         order={50}
       >
         <Suspense
-          fallback={<Skeleton.Section label="Loading references" count={3} />}
+          fallback={
+            <Skeleton.Section
+              label={t('emailThread.loadingReferences')}
+              count={3}
+            />
+          }
         >
           <div class="text-xs">
             <References documentId={props.threadId} entityType="email" />

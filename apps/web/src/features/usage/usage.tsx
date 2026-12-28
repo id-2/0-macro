@@ -17,6 +17,10 @@ import {
 import { createSignal, onMount, Suspense } from 'solid-js';
 import { useAiUsagePreview } from '../paywall/ai-usage-preview';
 import type { UsageContext } from './context/usage-context';
+import {
+  type PublicStatsVisibility,
+  readPublicStatsAccount,
+} from './core/public-stats';
 import { type AutoReloadSettings, DEFAULT_AUTO_RELOAD } from './core/usage';
 import { toUsageSummary } from './queries/usage-summary';
 import { UsageSettingsView, UsageSkeleton } from './views/usage-settings';
@@ -35,9 +39,8 @@ export function Usage() {
   const autoReloadPreview = () => usagePreview.plan() === 'paid';
   const [previewSettings, setPreviewSettings] =
     createSignal<AutoReloadSettings>({ ...DEFAULT_AUTO_RELOAD });
-  const [statsVisibility, setStatsVisibility] = createSignal<
-    'public' | 'masked'
-  >('public');
+  const [statsVisibility, setStatsVisibility] =
+    createSignal<PublicStatsVisibility>();
   const [statsHandle, setStatsHandle] = createSignal<string | null>(null);
   const [statsIsOwner, setStatsIsOwner] = createSignal(false);
   const [statsPending, setStatsPending] = createSignal(true);
@@ -47,24 +50,16 @@ export function Usage() {
   onMount(() => {
     fireAndForget(
       fetch(`${STATS_ORIGIN}/api/v1/auth/me`, { credentials: 'include' })
-        .then(async (res) => {
-          if (!res.ok) return;
-          const payload = (await res.json()) as {
-            user?: {
-              handle?: string;
-              role?: 'owner' | 'user';
-              visibility?: 'public' | 'masked';
-            } | null;
-          };
-          if (payload.user) {
-            if (payload.user.handle) setStatsHandle(payload.user.handle);
-            setStatsIsOwner(payload.user.role === 'owner');
-            if (
-              payload.user.visibility === 'masked' ||
-              payload.user.visibility === 'public'
-            ) {
-              setStatsVisibility(payload.user.visibility);
-            }
+        .then(readPublicStatsAccount)
+        .then((account) => {
+          if (account.state === 'unreachable') {
+            setStatsError(t('settingsUsage.statsUnreachable'));
+          } else if (account.state === 'signedOut') {
+            setStatsError(t('settingsUsage.statsSignIn'));
+          } else {
+            setStatsHandle(account.handle);
+            setStatsIsOwner(account.isOwner);
+            setStatsVisibility(account.visibility);
           }
         })
         .catch(() => {
@@ -76,8 +71,9 @@ export function Usage() {
   });
 
   const togglePublicStatsVisibility = async () => {
-    if (statsPending()) return;
-    const next = statsVisibility() === 'public' ? 'masked' : 'public';
+    const current = statsVisibility();
+    if (statsPending() || !current) return;
+    const next = current === 'public' ? 'masked' : 'public';
     setStatsPending(true);
     setStatsError(null);
     try {

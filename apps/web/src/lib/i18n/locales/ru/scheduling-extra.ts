@@ -99,4 +99,10 @@ export default {
   comparisonUnavailable: 'сравнение недоступно',
   comparisonUnavailableWhy:
     'За прошлый период данных нет, сравнивать не с чем.',
+  spokenExactValue: '{{range}}, точное значение: {{value}}',
+  calendarOwnerNamed: 'Владелец календаря: {{name}}',
+  optionsFor: 'Действия: {{name}}',
+  decreaseValue: 'Уменьшить: {{name}}',
+  increaseValue: 'Увеличить: {{name}}',
+  aboutTab: 'Подробнее: {{name}}',
 };

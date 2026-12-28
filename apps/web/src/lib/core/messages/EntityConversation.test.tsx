@@ -468,6 +468,26 @@ describe('EntityConversation placement', () => {
     ]);
   });
 
+  it('marks only discussions whose text was deleted, with the text they were on', () => {
+    const gone = thread('about deleted text', null);
+    gone.state.detached_text = 'The deleted words';
+    const unknown = thread('about unrecorded text', null);
+    unknown.state.detached_text = '';
+    const view = discussion([[gone, unknown, thread('whole document', null)]]);
+    const notes = [
+      ...view.container.querySelectorAll('[data-deleted-text-note]'),
+    ];
+    expect(
+      notes.map((note) => [
+        note.nextElementSibling?.textContent,
+        note.querySelector('blockquote')?.textContent,
+      ])
+    ).toEqual([
+      ['about unrecorded text', undefined],
+      ['about deleted text', 'The deleted words'],
+    ]);
+  });
+
   it.each([undefined, 'anchored'])(
     'keeps anchored threads and replies out of Discussion, including linked views (%s)',
     (targetId) => {
