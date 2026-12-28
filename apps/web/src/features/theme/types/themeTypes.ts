@@ -90,6 +90,22 @@ export const semanticTokens = [
 ] as const;
 export type SemanticToken = (typeof semanticTokens)[number];
 
+/**
+ * Tokens with no default: a theme that leaves one out keeps the look written in
+ * index.css or at the point of use.
+ *
+ * - `backdrop-top`, `backdrop-bottom`: the `theme-backdrop` gradient.
+ * - `card`: the fill of Home's cards.
+ * - `button-primary`: the primary button's fill in light themes. It carries
+ *   white text, so keep it at 4.5:1 against white.
+ */
+export const optionalTokens = [
+  'backdrop-top',
+  'backdrop-bottom',
+  'card',
+  'button-primary',
+] as const;
+
 /** Flat, serializable source of truth for authored VNext theme colors. */
 export type ThemeColorTokens = Record<string, string>;
 

@@ -238,7 +238,7 @@ export const SidebarRail = () => {
       data-icon-set={iconSet()}
       style={overhaul() ? { width: `${leftSpec().width}px` } : undefined}
       class={cn(
-        'relative flex h-full shrink-0 flex-col items-center overflow-hidden pb-3 pt-2',
+        'theme-backdrop relative flex h-full shrink-0 flex-col items-center overflow-hidden pb-3 pt-2',
         overhaul()
           ? 'bg-[var(--color-rail-bg)] px-1'
           : 'w-14 gap-1 bg-page px-2'
