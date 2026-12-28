@@ -80,7 +80,8 @@ export default {
   sendingUnavailable: 'Отправка в {{provider}} сейчас недоступна',
   messageAs: 'Сообщение в чат «{{name}}» с номера {{phone}}',
   messageTo: 'Сообщение в чат «{{name}}»',
-  notConfirmed: '{{provider}} не подтвердил это сообщение.',
+  notConfirmed:
+    '{{provider}} не подтвердил это сообщение, оно могло дойти. Проверьте чат там, прежде чем отправлять снова.',
   sendExpired:
     '{{provider}} был недоступен 10 минут, поэтому сообщение не отправлено.',
   stoppedBeforeSend: 'Синхронизация чата остановлена до отправки сообщения.',

@@ -161,7 +161,7 @@ as the bot's.
 | Unread events are kept | 24 hours | for a time MAX does not state | not stated | 24 hours | read from the group's history |
 | Edits, deletions made there | edits | both | both | both | neither |
 | Text | 4096, 1024 under a file | 4000 | 800: Macro's limit, the text is part of the address | 20,000 | 20,000: Macro's limit for Lark's 150 KB |
-| Files | received up to 20 MB | as attachments | yes | yes; not as an answer | up to 30 MB, images to 10 MB; no text under them, no stickers received |
+| Files | received up to 20 MB | as attachments | yes | yes; not as an answer | up to 30 MB, images over 10 MB as files; no text under them, no stickers received |
 
 Files are sent and received up to Macro's 32 MB where no smaller limit is named, in
 the types every external chat allows (`SENDABLE_MEDIA`). MAX

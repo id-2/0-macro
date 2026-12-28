@@ -43,7 +43,7 @@ release that skips these providers.
 Each replica reads 256 bots at a time, for up to 50 seconds each, and opens
 each token with KMS once a round. With more bots than readers, the others wait
 for a turn: add replicas, or raise `READERS` in DSS's `messenger_bots.rs`. A
-replica sends 16 messages at a time, four of them files, and at most a few per bot.
+replica sends 16 messages at a time, four of them files, and per bot at most a few, one of them a file.
 
 ## Turning one off
 
@@ -66,9 +66,11 @@ have owners connect their bots again.
 | `token_refused` | The messenger refused the token; it was deleted and the owner connects again. |
 | `bot_in_use` | Another program reads this bot's events, or it has a webhook. |
 | `rate_limited` | The messenger asked to wait. |
-| `bot_not_active` | The Lark app is not published or is turned off in the company. |
 | `bot_not_allowed` | The bot lacks a permission, or the company restricts it. |
+| `chat_not_found` | Every added chat refused to be read: the bot is no longer in it. |
+| `messenger_refused` | A refusal without a known reason. |
 | `messenger_unavailable` | No connection or no usable answer. |
+| `internal_error` | Macro's own failure, such as KMS or the database; see the trace. |
 
 Traces: `messenger_bot.poll`, `messenger_bot.dispatch` and `messenger_bot.import`, by
 `account_id`, `send_id` or `chat_id`.

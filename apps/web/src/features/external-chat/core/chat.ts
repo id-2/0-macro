@@ -264,8 +264,8 @@ export function recordedOutcome(
 
 /** Known delivery failures in plain words; never a provider response. */
 function deliveryFailure(progress: SendProgress, label: string): string {
-  // DSS never resends an unknown outcome; resending the restored draft reuses
-  // its key, so it cannot arrive twice.
+  // DSS never resends an unknown outcome. Sending the restored draft again is
+  // the person's decision, and it can arrive twice.
   if (progress.state === 'unknown')
     return t('externalConversation.notConfirmed', { provider: label });
   return match(progress.errorCode ?? '')
@@ -276,7 +276,7 @@ function deliveryFailure(progress: SendProgress, label: string): string {
     .with('target_unavailable', () =>
       t('externalConversation.targetGone', { provider: label })
     )
-    .with('disconnected', () =>
+    .with(P.union('disconnected', 'account_disconnected', 'reconnected'), () =>
       t('externalConversation.disconnectedBeforeSend', { provider: label })
     )
     .with('recipient_not_on_provider', () =>

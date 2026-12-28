@@ -73,7 +73,7 @@ export default {
   telegramFiles: 'Files: up to 32 MB from Rox, up to 20 MB from Telegram.',
   bitrixFiles: 'Files up to 32 MB, but not as a reply to a message.',
   larkFiles:
-    "Files up to 30 MB, images up to 10 MB, text goes separately. Stickers don't arrive.",
+    "Files up to 30 MB; an image over 10 MB is sent as a file, and text goes separately. Stickers don't arrive.",
   fileTypes:
     'Types: JPEG, PNG, WebP, MP4, PDF, plain text, MP3, OGG, AAC and M4A. Others, such as Word documents and archives, are not passed on.',
   changeLimit: {

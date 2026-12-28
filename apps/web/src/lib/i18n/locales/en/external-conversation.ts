@@ -71,7 +71,8 @@ export default {
   sendingUnavailable: 'Sending to {{provider}} is unavailable right now',
   messageAs: 'Message {{name}} as {{phone}}',
   messageTo: 'Message {{name}}',
-  notConfirmed: "{{provider}} didn't confirm this message.",
+  notConfirmed:
+    "{{provider}} didn't confirm this message, so it may have arrived. Check the chat there before sending it again.",
   sendExpired:
     "{{provider}} wasn't reachable for 10 minutes, so this wasn't sent.",
   stoppedBeforeSend: 'This chat stopped syncing before the message was sent.',
