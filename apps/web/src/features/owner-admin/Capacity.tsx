@@ -8,6 +8,7 @@ import {
   useOwnerAdmin,
   useOwnerQuery,
 } from './OwnerAdmin';
+import { OwnerSelect } from './OwnerSelect';
 
 const RESOURCE_LABELS: Record<string, string> = {
   concurrency: 'Параллельные запросы',
@@ -114,19 +115,15 @@ export function Capacity() {
             }
           >
             <div class="owner-form">
-              <label>
-                Пул и маршрут
-                <select
-                  value={selected()?.id}
-                  onChange={(event) => select(event.currentTarget.value)}
-                >
-                  <For each={choices()}>
-                    {(option) => (
-                      <option value={option.id}>{option.label}</option>
-                    )}
-                  </For>
-                </select>
-              </label>
+              <OwnerSelect
+                label="Пул и маршрут"
+                options={choices().map(({ id, label }) => ({
+                  value: id,
+                  label,
+                }))}
+                value={selected()?.id}
+                onChange={(id) => select(id)}
+              />
             </div>
             <Show
               when={!forecast.loading()}

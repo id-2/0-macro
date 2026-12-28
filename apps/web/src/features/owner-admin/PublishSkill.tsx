@@ -2,11 +2,12 @@ import {
   useSkillDetailQuery,
   useSkillsListQuery,
 } from '@app/features/skills/queries/use-skills';
-import { createSignal, For, Match, Show, Switch } from 'solid-js';
+import { createSignal, Match, Show, Switch } from 'solid-js';
 import type { OwnerReason } from './client';
 import { DefaultsCommand } from './DefaultsCommand';
 import type { DefaultsDraft } from './defaults-model';
 import { OwnerLoading } from './OwnerAdmin';
+import { OwnerSelect } from './OwnerSelect';
 
 type PublishSkillProps = {
   /** The revision of the shared skills the change is made on. */
@@ -60,18 +61,16 @@ function PublishSkillForm(props: PublishSkillProps) {
       </Match>
       <Match when={own().length > 0}>
         <div class="owner-form">
-          <label>
-            Ваш личный навык
-            <select
-              value={skillId()}
-              onChange={(event) => setSkillId(event.currentTarget.value)}
-            >
-              <option value="">Выберите</option>
-              <For each={own()}>
-                {(skill) => <option value={skill.id}>{skill.title}</option>}
-              </For>
-            </select>
-          </label>
+          <OwnerSelect
+            label="Ваш личный навык"
+            placeholder="Выберите"
+            options={own().map((skill) => ({
+              value: skill.id,
+              label: skill.title,
+            }))}
+            value={skillId()}
+            onChange={setSkillId}
+          />
         </div>
         <DefaultsCommand
           draft={draft()}

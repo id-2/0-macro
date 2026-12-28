@@ -1,3 +1,4 @@
+import { selectOptions } from '@app/features/settings/tests/select-helpers';
 /** @vitest-environment jsdom */
 import {
   cleanup,
@@ -467,7 +468,11 @@ describe('SupplyPools', () => {
       name: `Добавить источник в ${pool.name}`,
     });
     fireEvent.click(add);
-    expect(screen.queryByRole('option', { name: /OpenRouter/ })).toBeNull();
+    const providers = selectOptions(
+      screen.getByLabelText('Провайдер источника')
+    );
+    expect(providers.getAllByRole('option')).not.toHaveLength(0);
+    expect(providers.queryByRole('option', { name: /OpenRouter/ })).toBeNull();
     const fields = {
       'UUID подключения в шлюзе': '00000000-0000-0000-0000-000000000211',
       'Имя маршрута в шлюзе': 'openai-compatible-rox-free',
