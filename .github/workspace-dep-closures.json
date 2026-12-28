@@ -7933,6 +7933,10 @@
       "crates/workspace_hack"
     ],
     "authentication_service": [
+      "crates/accounts/daily_briefs",
+      "crates/accounts/daily_briefs/core",
+      "crates/accounts/daily_briefs/inbound",
+      "crates/accounts/daily_briefs/outbound",
       "crates/accounts/enterprise",
       "crates/accounts/gtm_invite",
       "crates/accounts/gtm_invite/core",
@@ -13322,6 +13326,44 @@
       "crates/types/primitives/model_error_response",
       "crates/types/primitives/non_empty",
       "crates/types/primitives/pagination_types",
+      "crates/workspace_hack"
+    ],
+    "daily_briefs_core": [
+      "crates/accounts/daily_briefs",
+      "crates/accounts/daily_briefs/core",
+      "crates/types/ids/rox_user_id",
+      "crates/types/primitives/cowlike",
+      "crates/workspace_hack"
+    ],
+    "daily_briefs_inbound": [
+      "crates/accounts/daily_briefs",
+      "crates/accounts/daily_briefs/core",
+      "crates/accounts/daily_briefs/inbound",
+      "crates/platform/auth/rox_auth",
+      "crates/platform/auth/rox_authorization",
+      "crates/platform/auth/rox_authorization/core",
+      "crates/platform/auth/rox_authorization/inbound",
+      "crates/platform/config/remote_env_var",
+      "crates/platform/config/rox_env",
+      "crates/platform/config/rox_env_var",
+      "crates/platform/http/rox_cors",
+      "crates/platform/http/rox_tower_layers",
+      "crates/types/ids/bot_id",
+      "crates/types/ids/harness_id",
+      "crates/types/ids/rox_user_id",
+      "crates/types/models/account_manager_scope",
+      "crates/types/models/agent_attribution",
+      "crates/types/models/model_user",
+      "crates/types/primitives/cowlike",
+      "crates/types/primitives/model_error_response",
+      "crates/workspace_hack"
+    ],
+    "daily_briefs_outbound": [
+      "crates/accounts/daily_briefs",
+      "crates/accounts/daily_briefs/core",
+      "crates/accounts/daily_briefs/outbound",
+      "crates/types/ids/rox_user_id",
+      "crates/types/primitives/cowlike",
       "crates/workspace_hack"
     ],
     "database_id": [
