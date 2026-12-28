@@ -17,10 +17,12 @@ import {
   ActivityTimelineRow,
 } from '../components/activity-timeline-row';
 import {
+  changedPropertyName,
+  crowdedChange,
   PropertyChangeValues,
-  severalOptionsChange,
 } from '../components/property-change';
 import { useActivityContext } from '../context/activity-context';
+import { capitalize } from '../core/capitalize';
 import {
   collapseRuns,
   entryAction,
@@ -30,11 +32,12 @@ import {
 import type { ActivityEvent } from '../core/event';
 import type { RailEnds } from '../core/feed-rows';
 import { foldPanel } from '../core/fold-panel';
-import { createActorName } from '../primitives/actor-name';
+import { createActorName, isViewer } from '../primitives/actor-name';
 import {
   type ActivitySectionEntityType,
   createEntityActivityState,
 } from '../primitives/entity-activity';
+import { createPropertyValueLabel } from '../primitives/property-value-label';
 import { propertyValueLabel } from '../queries/property-value';
 import { useEntityActivityFlag } from '../use-entity-activity-flag';
 
@@ -156,22 +159,26 @@ function PanelRow(props: { entry: FeedEntry; rail: RailEnds }) {
     const action = entryAction(props.entry);
     return action.kind === 'property-changed' ? action.property : undefined;
   });
+  const valueLabel = createPropertyValueLabel(context, () =>
+    entryAction(props.entry)
+  );
   const merge = () => {
     const action = entryAction(props.entry);
     return action.kind === 'record-merged' && action.dropped.length > 0
       ? action
       : undefined;
   };
-  // Several options don't fit the panel's line, so they go under it.
-  const severalOptions = () =>
-    severalOptionsChange(entryAction(props.entry), definition());
+  // Several options, or an old and a new value, go under the panel's line.
+  const crowded = () => crowdedChange(entryAction(props.entry), definition());
   return (
     <>
       <ActivityTimelineRow
         entry={props.entry}
         actorName={name()}
+        viewer={isViewer(context, entryHead(props.entry).actorId)}
         propertyDefinition={definition()}
-        propertyValuesBelow={severalOptions() !== undefined}
+        propertyValueLabel={valueLabel}
+        propertyValuesBelow={crowded() !== undefined}
         rail={props.rail}
         compact
       />
@@ -180,10 +187,14 @@ function PanelRow(props: { entry: FeedEntry; rail: RailEnds }) {
           <MergeDropped merge={current()} railBelow={props.rail.below} />
         )}
       </Show>
-      <Show when={severalOptions()}>
+      <Show when={crowded()}>
         {(change) => (
           <ActivityRowDetail railBelow={props.rail.below} compact>
-            <PropertyChangeValues action={change()} definition={definition()} />
+            <PropertyChangeValues
+              action={change()}
+              definition={definition()}
+              valueLabel={valueLabel}
+            />
           </ActivityRowDetail>
         )}
       </Show>
@@ -200,7 +211,7 @@ type RecordMerge = Extract<
 function MergeDropped(props: { merge: RecordMerge; railBelow: boolean }) {
   const from = (record: string) =>
     props.merge.merged.find((merged) => merged.id === record)?.name ??
-    'a merged company';
+    t('activity.mergedUnnamed');
   return (
     <ActivityRowDetail railBelow={props.railBelow} compact>
       <ul class="flex flex-col gap-1" data-activity-merge-dropped>
@@ -228,12 +239,18 @@ function DroppedValue(props: {
   const label = () => propertyValueLabel(props.value, definition());
   return (
     <li class="min-w-0 wrap-anywhere">
-      <span class="text-ink">{definition()?.displayName ?? 'A property'}</span>
+      <span class="text-ink">
+        {changedPropertyName(definition()) ??
+          capitalize(t('activity.propertyUnnamed'))}
+      </span>
       {': '}
-      <Show when={label()} fallback="a value">
+      <Show when={label()} fallback={t('activity.valueUnknown')}>
         {(text) => <s>{text()}</s>}
       </Show>
-      <span class="text-ink-extra-muted"> · dropped from {props.from}</span>
+      <span class="text-ink-extra-muted">
+        {' · '}
+        {t('activity.mergeDropped', { name: props.from })}
+      </span>
     </li>
   );
 }
