@@ -6,7 +6,7 @@ Frontend workspace for `/app/skills`: catalog filtering across starter, personal
 
 ## Start here
 
-- `views/SkillsView.tsx`: Responsive 2-pane desktop split and mobile single-pane catalog/inspector layout.
+- `views/shared/skills-workspace.tsx`: The 2-pane split, or one pane at a time when narrow. `views/SkillsView.tsx` is its desktop view; `views/mobile/skills-view.tsx` moves the title, New, and Back into the shell's floating header, where Back closes the open skill first.
 - `core/skills-catalog.ts`, `core/skills-broadcast.ts`, `core/skills-controller.ts`: Pure filtering, slugs, preview preparation, cross-tab `BroadcastChannel` bus, and headless workspace state controller.
 - `core/builtin-skills/`: Russian titles, descriptions, and instructions of the starter skills, for display only.
 - `queries/use-skills.ts`: TanStack Query hooks wrapping `storageServiceClient.skills`. `queries/use-binding-targets.ts` lists the agents and routines a skill can be pinned to.
@@ -15,6 +15,7 @@ Frontend workspace for `/app/skills`: catalog filtering across starter, personal
 
 - `bun run --cwd apps/web test -- src/features/skills`
 - `bun run --cwd apps/web type-check`
+- `apps/web/tests/functional/skills-mobile.spec.ts`: the phone layout under the shell's header.
 
 ## Gotchas
 
