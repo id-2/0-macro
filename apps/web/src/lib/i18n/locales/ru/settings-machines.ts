@@ -116,6 +116,9 @@ export default {
   lookUp: 'Проверить код',
   setupSteps: 'Шаги подключения компьютера',
   installRoxd: 'Установите roxd',
+  installSoon:
+    'Программа roxd ещё не вышла. Здесь появится команда для установки.',
+  alreadyRunsRoxd: 'roxd уже запущен?',
   installUnix: 'В macOS или Linux выполните в терминале:',
   installWindows: 'В Windows выполните в PowerShell:',
   updateRoxd: 'Чтобы обновить roxd, выполните эту команду ещё раз.',

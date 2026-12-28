@@ -2,8 +2,11 @@ export default {
   title: 'Downloads',
   description: 'Get Rox on your computer and your phone.',
   descriptionInDesktopApp: 'Get Rox on your phone.',
+  descriptionSoon: 'Rox apps for your computer and phone.',
   desktopTitle: 'Desktop app (Alpha)',
   desktopDownload: 'Download Rox Alpha',
+  desktopApp: 'Rox for macOS and Linux',
+  desktopSoon: 'Not released yet. For now, use Rox in your browser.',
   macosRequirement:
     'Requires macOS 14 (Sonoma) or later on a Mac with Apple silicon.',
   macosIntelRequirement:
@@ -19,6 +22,8 @@ export default {
   downloadForMacIntel: 'Download for Mac (Intel)',
   downloadForLinux: 'Download for Linux',
   mobileTitle: 'Mobile app',
+  mobileApp: 'Rox for iPhone and Android',
+  mobileSoon: 'Not released yet. For now, open Rox in your phone’s browser.',
   scanDescription: 'Scan the code to get Rox on your phone.',
   phone: 'Phone',
   appStorePrompt: 'Download Rox on the App Store',

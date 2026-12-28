@@ -8,8 +8,12 @@ import {
 import type { MacrodStatus } from '@macro/tauri/macrod';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+vi.mock('@core/constant/availability', () => ({ OPEN: { roxd: true } }));
+
 import { RuntimeSetupSteps } from './runtime-setup-steps';
+import { InstallSteps } from './runtime-setup-steps-install';
 
 beforeAll(() => setInterfaceLanguage(Language.en));
 afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
@@ -97,5 +101,20 @@ describe('RuntimeSetupSteps', () => {
     expect(
       screen.queryByRole('button', { name: 'Set up this computer instead' })
     ).toBeNull();
+  });
+});
+
+describe('InstallSteps before roxd has a release', () => {
+  it('gives no install command and keeps the pairing form', () => {
+    const { container } = render(() => (
+      <InstallSteps released={false}>
+        <input aria-label="Pairing code" />
+      </InstallSteps>
+    ));
+
+    expect(screen.getByText('Coming soon')).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Pairing code' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Copy prompt' })).toBeNull();
+    expect(container.textContent).not.toContain('macrod-install');
   });
 });

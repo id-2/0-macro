@@ -293,7 +293,10 @@ item is marked «Скоро» or left out, and its buttons open the web app: `/d
 becomes “Rox в браузере” with the planned apps, unpublished `/download/…` paths
 lead there, the menus and the homepage drop the MCP links and sample, and guides show
 their `<Soon of="mcp">` notice and hide `<Open of="mcp">` text. Open an item only after
-checking its address, then rebuild and deploy the site with the website stack.
+checking its address, then rebuild and deploy the site with the website stack. The app
+reads the same file (`apps/web/src/lib/core/constant/availability.ts`) for its Downloads,
+MCP server and Machines pages, so rebuild it too; an iPhone app also needs its own App
+Store address in the app's `native-update-link.ts` and in `core/desktopDownloads.ts`.
 
 ### Download page
 
@@ -317,8 +320,8 @@ installers (`seo/download-redirects.json`), so the page never names a version
 or calls GitHub. The separate “All releases” link opens GitHub. Below the
 installers, a Mobile app section shows the phone apps' QR codes behind an
 iPhone / Android toggle that starts on Android for Android visitors and on
-iPhone otherwise; the artwork in `src/assets/mobile-qr/` is copied from the
-app's Settings → Downloads page (`apps/web/src/lib/design/`), so update both.
+iPhone otherwise; the artwork is in `src/assets/mobile-qr/`. The
+app's Settings → Downloads page draws its codes from the store addresses instead.
 A phone that opens `/download` (below 768px)
 sees “Download Macro” with App Store and Google Play buttons, its own platform
 first, and no desktop installers, release link, or QR codes.
