@@ -734,6 +734,11 @@ core. The host resolves URLs through existing queries. Images support border,
 opacity, radius, transformations (including flips), grouping, order and clipboard.
 Select a video and use Play/Pause video in the inspector; playback is local state.
 
+The Knowledge Base sends a document here through `primitives/pending-cards.ts`:
+the open editor takes the waiting cards and inserts each in the middle of its
+view, clear of other document cards (`core/card-placement.ts`). A canvas the
+person can only view refuses them; cards not taken within a minute expire.
+
 Workspace document drops insert a document reference rendered with
 `DocumentPreviewContent` in a 340 × 136 card, one surface layer above its parent
 and inserted at the front of the scene. Card text uses `text-base` and reflows at
