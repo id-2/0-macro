@@ -106747,6 +106747,10 @@
             "format": "date-time",
             "description": "Explicit deletion of the entire thread, distinct from root deletion."
           },
+          "detached_text": {
+            "type": ["string", "null"],
+            "description": "The text this discussion was on before that text was deleted from its\ndocument; empty when no copy of it was kept. Absent while anchored and\nfor discussions that were always about the whole parent."
+          },
           "resolved": {
             "type": "boolean",
             "description": "Whether this discussion has been resolved."

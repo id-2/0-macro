@@ -1,6 +1,7 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { AgentSession } from '@core/agent-session/AgentSession';
 import { err, ok } from 'neverthrow';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 const spanAttributes = vi.hoisted(() => new Map<string, unknown>());
 // A span takes attributes until its callback settles, as an ended one would.
@@ -23,6 +24,9 @@ vi.mock('@rox-one/observability', () => ({
 }));
 
 import { confirmSessionControl } from './confirm-session-control';
+
+// These assert the English copy.
+beforeAll(() => setInterfaceLanguage('en'));
 
 function session() {
   let listener = () => {};

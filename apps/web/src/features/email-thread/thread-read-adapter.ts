@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { markEmailReadOnOpen } from '@app/preferences/email-read-on-open';
 import { toast } from '@core/component/Toast/Toast';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -75,7 +76,7 @@ export function createThreadReadAdapter(
     if (threadId() === unreadThreadId && readToggleVersion === version) {
       toggleUnread(false);
     }
-    toast.failure('Failed to mark as unread');
+    toast.failure(t('emailThread.markUnreadFailed'));
   };
   // The inline thread can close before the write settles. Queue admission
   // releases the toggle while the cache still owns the network request.
@@ -140,7 +141,7 @@ export function createThreadReadAdapter(
             toggleUnread(true);
             setThreadMarkedRead(false);
           }
-          toast.failure('Failed to mark as read');
+          toast.failure(t('emailThread.markReadFailed'));
         },
       }
     );

@@ -961,7 +961,7 @@ function timeGridChipTime(container: HTMLElement, title: string) {
     ...container.querySelectorAll<HTMLElement>('.calendar-event-content'),
   ].find((el) => el.textContent?.includes(title));
   return normalizeSpaces(
-    chip?.querySelector<HTMLElement>('.calendar-event-time')?.textContent
+    chip?.querySelector<HTMLElement>('.calendar-event-time-range')?.textContent
   );
 }
 

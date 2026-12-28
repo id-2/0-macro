@@ -83,7 +83,11 @@ export function SchedulingMobileHeader(props: {
           }}
           leading={
             <>
-              <ViewSidebar.Toggle action="expand" presentation="pill" />
+              {/* Stays put while the row scrolls to the open tab, which would
+                  otherwise cut the button in half. */}
+              <div class="sticky left-(--mobile-chrome-gutter) z-10 shrink-0 empty:hidden">
+                <ViewSidebar.Toggle action="expand" presentation="pill" />
+              </div>
               <HeaderIsland class="gap-0 px-1">
                 <MobileDrawer
                   side="bottom"
@@ -91,8 +95,12 @@ export function SchedulingMobileHeader(props: {
                   finalFocusEl={ownerTrigger()}
                 >
                   <MobileDrawer.Trigger
-                    aria-label={`Calendar owner: ${ownerName()}`}
-                    tooltip={`Calendar owner: ${ownerName()}`}
+                    aria-label={t('schedulingExtra.calendarOwnerNamed', {
+                      name: ownerName() ?? '',
+                    })}
+                    tooltip={t('schedulingExtra.calendarOwnerNamed', {
+                      name: ownerName() ?? '',
+                    })}
                     ref={setOwnerTrigger}
                     as={Button}
                     variant="ghost"

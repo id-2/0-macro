@@ -16,6 +16,9 @@ use super::inference_keys::OmniRouteCoreClient;
 const SNAPSHOT_PATH: &str = "/rox/owner/supply/allocation-snapshot";
 const REPLY_LIMIT: usize = 1024;
 const POLL_INTERVAL: Duration = Duration::from_secs(1);
+const PRESET_SWEEP_INTERVAL: Duration = Duration::from_secs(60);
+const PRESET_SWEEP_ACCOUNTS: i64 = 200;
+const PRESET_SWEEP_BACKLOG: i64 = 100;
 const WARN_INTERVAL: Duration = Duration::from_secs(60);
 
 #[derive(sqlx::FromRow)]
@@ -121,6 +124,87 @@ async fn refresh_entitlements(db: &PgPool) -> Result<(), sqlx::Error> {
     Ok(())
 }
 
+/// Walks all accounts in small pages and queues those whose tier has a preset
+/// but which have no projection yet. Triggers cover accounts present when a
+/// preset is written; one that signs up or changes tier later has no row to
+/// refresh.
+struct PresetSweep {
+    after: Uuid,
+    next_at: Instant,
+}
+
+impl PresetSweep {
+    fn new(now: Instant) -> Self {
+        Self {
+            after: Uuid::nil(),
+            next_at: now,
+        }
+    }
+
+    /// Queues one page when it is due. Unsent rows postpone the page, so an
+    /// owner's change waits behind about one page per running worker. Rows that
+    /// were tried and failed do not count, or a few bad ones would end the sweep.
+    async fn step(&mut self, db: &PgPool) -> Result<(), sqlx::Error> {
+        if Instant::now() < self.next_at {
+            return Ok(());
+        }
+        let backlog = sqlx::query_scalar!(
+            r#"SELECT count(*) AS "count!" FROM (
+                 SELECT 1 FROM owner_supply_allocation_outbox
+                 WHERE next_attempt_at <= statement_timestamp() AND attempts = 0
+                 LIMIT $1
+             ) due"#,
+            PRESET_SWEEP_BACKLOG,
+        )
+        .fetch_one(db)
+        .await?;
+        if backlog >= PRESET_SWEEP_BACKLOG {
+            return Ok(());
+        }
+        match queue_new_preset_members(db, self.after).await? {
+            Some(last) => self.after = last,
+            None => *self = Self::new(Instant::now() + PRESET_SWEEP_INTERVAL),
+        }
+        Ok(())
+    }
+}
+
+/// Returns the last account of a full page, or `None` after the final page.
+#[tracing::instrument(
+    name = "owner_supply.queue_new_preset_members",
+    skip_all,
+    fields(queued = tracing::field::Empty)
+)]
+async fn queue_new_preset_members(db: &PgPool, after: Uuid) -> Result<Option<Uuid>, sqlx::Error> {
+    let page = sqlx::query!(
+        r#"WITH page AS MATERIALIZED (
+             SELECT id FROM accounts WHERE id > $1 ORDER BY id LIMIT $2
+         ), queued AS (
+             INSERT INTO owner_supply_allocation_outbox (account_id, pool_id)
+             SELECT DISTINCT page.id, p.pool_id
+             FROM page
+             CROSS JOIN LATERAL owner_effective_entitlement(page.id, statement_timestamp()) e
+             JOIN owner_pool_allocation_presets p ON p.tier = e.plan_tier
+             WHERE NOT EXISTS (
+                 SELECT 1 FROM owner_supply_allocation_outbox q
+                 WHERE q.account_id = page.id AND q.pool_id = p.pool_id
+             )
+             ORDER BY page.id, p.pool_id
+             ON CONFLICT (account_id, pool_id) DO NOTHING
+             RETURNING 1
+         )
+         SELECT (SELECT id FROM page ORDER BY id DESC LIMIT 1) AS last,
+                (SELECT count(*) FROM page) AS "accounts!",
+                (SELECT count(*) FROM queued) AS "queued!""#,
+        after,
+        PRESET_SWEEP_ACCOUNTS,
+    )
+    .fetch_one(db)
+    .await?;
+    tracing::Span::current().record("queued", page.queued);
+    Ok(page.last.filter(|_| page.accounts == PRESET_SWEEP_ACCOUNTS))
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Reply {
@@ -201,6 +285,7 @@ async fn sync_next(db: &PgPool, client: &OmniRouteCoreClient) -> Result<bool, Fa
 
 async fn run(db: PgPool, client: OmniRouteCoreClient, stop: CancellationToken) {
     let mut refresh_at = Instant::now();
+    let mut sweep = PresetSweep::new(refresh_at);
     let mut warn_at = refresh_at;
     loop {
         let result = tokio::select! {
@@ -210,6 +295,11 @@ async fn run(db: PgPool, client: OmniRouteCoreClient, stop: CancellationToken) {
                 if Instant::now() >= refresh_at {
                     refresh_at = Instant::now() + POLL_INTERVAL;
                     refresh_entitlements(&db).await?;
+                    // Delivery goes on when the sweep fails.
+                    if let Err(error) = sweep.step(&db).await {
+                        tracing::warn!(?error, "owner supply preset sweep postponed");
+                        sweep.next_at = Instant::now() + PRESET_SWEEP_INTERVAL;
+                    }
                 }
                 sync_next(&db, &client).await
             } => result,
@@ -335,6 +425,77 @@ mod tests {
         assert!(revoked.version > updated.version);
         assert_eq!(revoked.payload["mode"], "blocked");
         assert_eq!(revoked.payload["limitAmount"], 0);
+    }
+
+    #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+    async fn queues_accounts_that_join_a_preset_tier_later(db: PgPool) {
+        let pool = "pool_claude_max";
+        sqlx::query("INSERT INTO owner_pool_allocation_presets(tier,pool_id,limit_amount) VALUES ('premium',$1,40)")
+            .bind(pool)
+            .execute(&db)
+            .await
+            .unwrap();
+        let account = Uuid::now_v7();
+        sqlx::query("INSERT INTO accounts(id,status,activated_at) VALUES ($1,'active',now())")
+            .bind(account)
+            .execute(&db)
+            .await
+            .unwrap();
+        PresetSweep::new(Instant::now()).step(&db).await.unwrap();
+        assert!(claim(&db).await.unwrap().is_none());
+
+        sqlx::query("UPDATE accounts SET plan_tier='premium' WHERE id=$1")
+            .bind(account)
+            .execute(&db)
+            .await
+            .unwrap();
+        PresetSweep::new(Instant::now()).step(&db).await.unwrap();
+        let joined = claim(&db).await.unwrap().unwrap();
+        assert_eq!(
+            (joined.account_id, joined.pool_id.as_str()),
+            (account, pool)
+        );
+        assert_eq!(joined.payload["mode"], "pooled_cap");
+        assert_eq!(joined.payload["limitAmount"].as_f64(), Some(40.0));
+        finish(&db, &joined, true).await.unwrap();
+
+        PresetSweep::new(Instant::now()).step(&db).await.unwrap();
+        assert!(claim(&db).await.unwrap().is_none());
+    }
+
+    #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+    async fn sweeps_every_page_and_waits_for_the_backlog(db: PgPool) {
+        sqlx::query("INSERT INTO owner_pool_allocation_presets(tier,pool_id,limit_amount) VALUES ('premium','pool_claude_max',40)")
+            .execute(&db)
+            .await
+            .unwrap();
+        let total = PRESET_SWEEP_ACCOUNTS + 1;
+        sqlx::query("INSERT INTO accounts(id,status,activated_at,plan_tier) SELECT gen_random_uuid(),'active',now(),'premium' FROM generate_series(1,$1)")
+            .bind(total)
+            .execute(&db)
+            .await
+            .unwrap();
+        let queued = async || {
+            sqlx::query_scalar::<_, i64>("SELECT count(*) FROM owner_supply_allocation_outbox")
+                .fetch_one(&db)
+                .await
+                .unwrap()
+        };
+
+        let mut sweep = PresetSweep::new(Instant::now());
+        sweep.step(&db).await.unwrap();
+        assert_eq!(queued().await, PRESET_SWEEP_ACCOUNTS);
+        sweep.step(&db).await.unwrap();
+        assert_eq!(queued().await, PRESET_SWEEP_ACCOUNTS);
+
+        sqlx::query("UPDATE owner_supply_allocation_outbox SET next_attempt_at=NULL")
+            .execute(&db)
+            .await
+            .unwrap();
+        sweep.step(&db).await.unwrap();
+        assert_eq!(queued().await, total);
+        assert_eq!(sweep.after, Uuid::nil());
+        assert!(sweep.next_at > Instant::now());
     }
 
     #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]

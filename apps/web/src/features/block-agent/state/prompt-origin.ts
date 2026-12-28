@@ -6,6 +6,7 @@
  * to go to see it.
  */
 
+import { t } from '@app/lib/i18n';
 import { Result } from 'neverthrow';
 import { match, P } from 'ts-pattern';
 
@@ -120,7 +121,7 @@ function readDiscussion(discussion: Element): Discussion | undefined {
   const id = attribute(surface, 'id') ?? '';
   const name = attribute(surface, 'name');
   const commentOn = (place: string | undefined) =>
-    place ? `a comment on ${place}` : 'a comment';
+    place ? t('agentOrigin.commentOn', { place }) : t('agentOrigin.comment');
 
   return match(surface.tagName)
     .with('channel', () => {
@@ -132,8 +133,8 @@ function readDiscussion(discussion: Element): Discussion | undefined {
         place: name
           ? `#${name}`
           : sender
-            ? `a DM with ${sender}`
-            : 'a direct message',
+            ? t('agentOrigin.dmWith', { name: sender })
+            : t('agentOrigin.dm'),
         destination: {
           kind: 'channel_message' as const,
           channelId: id,
@@ -175,7 +176,9 @@ function readDiscussion(discussion: Element): Discussion | undefined {
       },
     }))
     .with('call', () => ({
-      place: `${attribute(surface, 'title') ?? 'a call'} call chat`,
+      place: t('agentOrigin.callChat', {
+        title: attribute(surface, 'title') ?? t('agentOrigin.aCall'),
+      }),
       destination: { kind: 'call' as const, callId: id },
     }))
     .otherwise(() => undefined);
@@ -205,19 +208,20 @@ function readFiring(trigger: Element): Firing {
   const manual = child(trigger, 'manual');
   if (manual)
     return {
-      tail: '· run by hand',
+      tail: t('agentOrigin.byHand'),
       destination: undefined,
     };
   const event = child(trigger, 'event');
   if (!event) return { tail: undefined, destination: undefined };
 
   const task = child(event, 'task');
-  const taskTitle = attribute(task, 'title') ?? 'a task';
+  const taskTitle = attribute(task, 'title') ?? t('agentOrigin.aTask');
   const taskDestination = task
     ? { kind: 'task' as const, taskId: attribute(task, 'id') ?? '' }
     : undefined;
   const document = child(event, 'document');
-  const documentName = attribute(document, 'name') ?? 'a document';
+  const documentName =
+    attribute(document, 'name') ?? t('agentOrigin.aDocument');
   const documentDestination = document
     ? {
         kind: 'document' as const,
@@ -231,7 +235,7 @@ function readFiring(trigger: Element): Firing {
     ? attribute(child(discussion, 'sender'), 'name')
     : undefined;
   const call = child(event, 'call');
-  const callTitle = attribute(call, 'title') ?? 'A call';
+  const callTitle = attribute(call, 'title') ?? t('agentOrigin.aCallStart');
   const callDestination = call
     ? { kind: 'call' as const, callId: attribute(call, 'id') ?? '' }
     : undefined;
@@ -240,47 +244,53 @@ function readFiring(trigger: Element): Firing {
 
   return match(attribute(event, 'type'))
     .with('document_created', () => ({
-      tail: `· ${documentName} created`,
+      tail: t('agentOrigin.documentCreated', { name: documentName }),
       destination: documentDestination,
     }))
     .with('document_updated', () => ({
-      tail: `· ${documentName} edited`,
+      tail: t('agentOrigin.documentEdited', { name: documentName }),
       destination: documentDestination,
     }))
     .with('document_deleted', () => ({
-      tail: `· ${documentName} deleted`,
+      tail: t('agentOrigin.documentDeleted', { name: documentName }),
       destination: undefined,
     }))
     .with('task_created', () => ({
-      tail: `· ${taskTitle} created`,
+      tail: t('agentOrigin.taskCreated', { title: taskTitle }),
       destination: taskDestination,
     }))
     .with(P.union('task_status_changed', 'task_priority_changed'), () => {
       const to = attribute(child(event, 'change'), 'to');
       return {
-        tail: to ? `· ${taskTitle} moved to ${to}` : `· ${taskTitle} changed`,
+        tail: to
+          ? t('agentOrigin.taskMoved', { title: taskTitle, status: to })
+          : t('agentOrigin.taskChanged', { title: taskTitle }),
         destination: taskDestination,
       };
     })
     .with('task_property_changed', () => ({
-      tail: `· ${taskTitle} changed`,
+      tail: t('agentOrigin.taskChanged', { title: taskTitle }),
       destination: taskDestination,
     }))
     .with('task_due', () => ({
-      tail: `· ${taskTitle} is due`,
+      tail: t('agentOrigin.taskDue', { title: taskTitle }),
       destination: taskDestination,
     }))
     .with('task_starting', () => ({
-      tail: `· ${taskTitle} starts`,
+      tail: t('agentOrigin.taskStarts', { title: taskTitle }),
       destination: taskDestination,
     }))
     .with(P.union('email_received', 'email_labeled'), (type) => {
       const from = attribute(email, 'from');
       const labeled = type === 'email_labeled';
-      const fallback = labeled ? '· email labeled' : '· email received';
-      const what = labeled ? 'labeled email' : 'email';
       return {
-        tail: from ? `· ${what} from ${senderName(from)}` : fallback,
+        tail: from
+          ? labeled
+            ? t('agentOrigin.labeledEmailFrom', { name: senderName(from) })
+            : t('agentOrigin.emailFrom', { name: senderName(from) })
+          : labeled
+            ? t('agentOrigin.emailLabeled')
+            : t('agentOrigin.emailReceived'),
         destination: email
           ? {
               kind: 'email_thread' as const,
@@ -292,7 +302,9 @@ function readFiring(trigger: Element): Firing {
     .with('channel_created', () => {
       const name = attribute(channel, 'name');
       return {
-        tail: name ? `· #${name} created` : '· channel created',
+        tail: name
+          ? t('agentOrigin.namedChannelCreated', { name })
+          : t('agentOrigin.channelCreated'),
         destination: channel
           ? {
               kind: 'channel_message' as const,
@@ -311,26 +323,30 @@ function readFiring(trigger: Element): Firing {
       ),
       (type) => {
         const what = match(type)
-          .with('channel_message_posted', () => 'message')
-          .with('channel_mentioned', () => 'mention')
-          .with('channel_message_patched', () => 'edit')
+          .with('channel_message_posted', () => t('agentOrigin.message'))
+          .with('channel_mentioned', () => t('agentOrigin.mention'))
+          .with('channel_message_patched', () => t('agentOrigin.edit'))
           .exhaustive();
         return {
-          tail: read ? `· ${what} in ${read.place}` : `· ${what}`,
+          tail: read
+            ? t('agentOrigin.whatIn', { what, place: read.place })
+            : `· ${what}`,
           destination: read?.destination,
         };
       }
     )
     .with('channel_message_attachment_created', () => ({
-      tail: sender ? `· file from ${sender}` : '· file shared',
+      tail: sender
+        ? t('agentOrigin.fileFrom', { name: sender })
+        : t('agentOrigin.fileShared'),
       destination: read?.destination,
     }))
     .with('call_started', () => ({
-      tail: `· ${callTitle} started`,
+      tail: t('agentOrigin.callStarted', { title: callTitle }),
       destination: callDestination,
     }))
     .with('call_ended', () => ({
-      tail: `· ${callTitle} ended`,
+      tail: t('agentOrigin.callEnded', { title: callTitle }),
       destination: callDestination,
     }))
     .with('github', () => {
@@ -341,7 +357,7 @@ function readFiring(trigger: Element): Firing {
       const repository = attribute(delivery, 'repository');
       return {
         tail: repository
-          ? `· GitHub ${name} in ${repository}`
+          ? t('agentOrigin.githubIn', { event: name, repository })
           : `· GitHub ${name}`,
         destination: undefined,
       };
@@ -387,33 +403,40 @@ export function promptOrigin(contextText: string): PromptOrigin | undefined {
   const asker = discussion && attribute(child(discussion, 'sender'), 'name');
   const person = attribute(request && child(request, 'on_behalf_of'), 'name');
   const agentLead =
-    request && asker && person
-      ? (verb: string) => `${verb} by ${asker} for ${person} in`
-      : undefined;
+    request && asker && person ? { agent: asker, person } : undefined;
 
   return match(attribute(trigger, 'kind'))
     .with('mentioned', () =>
-      fromDiscussion(agentLead?.('Started') ?? 'via @mention in')
+      fromDiscussion(
+        agentLead
+          ? t('agentOrigin.startedBy', agentLead)
+          : t('agentOrigin.viaMention')
+      )
     )
     .with('follow_up', () =>
       agentLead
-        ? fromDiscussion(agentLead('Asked'))
+        ? fromDiscussion(t('agentOrigin.askedBy', agentLead))
         : match(attribute(trigger, 'addressed_by'))
-            .with('explicit_reply', () => fromDiscussion('via reply in'))
-            .with('inferred', () =>
-              fromDiscussion('via message in', '(inferred)')
+            .with('explicit_reply', () =>
+              fromDiscussion(t('agentOrigin.viaReply'))
             )
-            .otherwise(() => fromDiscussion('via @mention in'))
+            .with('inferred', () =>
+              fromDiscussion(
+                t('agentOrigin.viaMessage'),
+                t('agentOrigin.inferred')
+              )
+            )
+            .otherwise(() => fromDiscussion(t('agentOrigin.viaMention')))
     )
-    .with('conversation', () => fromDiscussion('via message in'))
+    .with('conversation', () => fromDiscussion(t('agentOrigin.viaMessage')))
     .with('task_assigned', () => {
       const task = child(trigger, 'task');
       const assigned = child(trigger, 'assigned');
       const by = attribute(assigned, 'by');
       return {
-        lead: 'via task',
+        lead: t('agentOrigin.viaTask'),
         place: attribute(task, 'title'),
-        tail: by ? `from ${by}` : undefined,
+        tail: by ? t('agentOrigin.fromPerson', { name: by }) : undefined,
         destination: task
           ? { kind: 'task' as const, taskId: attribute(task, 'id') ?? '' }
           : undefined,
@@ -423,7 +446,9 @@ export function promptOrigin(contextText: string): PromptOrigin | undefined {
       const requested = child(trigger, 'requested');
       const repo = attribute(requested, 'repo');
       return {
-        lead: repo ? 'via composer in' : 'via composer',
+        lead: repo
+          ? t('agentOrigin.viaComposerIn')
+          : t('agentOrigin.viaComposer'),
         place: repo ? repoName(repo) : undefined,
         tail: undefined,
         destination: repo
@@ -436,9 +461,9 @@ export function promptOrigin(contextText: string): PromptOrigin | undefined {
       const by = attribute(dispatched, 'by');
       const session = attribute(dispatched, 'from_session');
       return {
-        lead: 'via handoff from',
-        place: 'another agent',
-        tail: by ? `for ${by}` : undefined,
+        lead: t('agentOrigin.viaHandoff'),
+        place: t('agentOrigin.anotherAgent'),
+        tail: by ? t('agentOrigin.forPerson', { name: by }) : undefined,
         destination: session
           ? { kind: 'agent_session' as const, sessionId: session }
           : undefined,
@@ -449,7 +474,7 @@ export function promptOrigin(contextText: string): PromptOrigin | undefined {
       const firing = readFiring(trigger);
       const routineId = attribute(routine, 'id');
       return {
-        lead: 'via routine',
+        lead: t('agentOrigin.viaRoutine'),
         place: attribute(routine, 'name'),
         tail: firing.tail,
         destination:

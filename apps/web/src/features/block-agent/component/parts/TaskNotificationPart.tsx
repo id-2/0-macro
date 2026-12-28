@@ -5,6 +5,7 @@
  * the agent's reply, never as something a person said.
  */
 
+import { t } from '@app/lib/i18n';
 import type { MessagePart } from '@service-agent-fold/generated/types';
 import { ActionLine } from '../../ui';
 
@@ -15,7 +16,7 @@ type TaskNotificationPartData = Extract<
 
 /** The summary already names the task and its outcome; a monitor adds what it saw. */
 export function taskNotificationLabel(part: TaskNotificationPartData): string {
-  const summary = part.summary || 'Background task update';
+  const summary = part.summary || t('agentSession.backgroundUpdate');
   return part.event ? `${summary} · ${part.event}` : summary;
 }
 

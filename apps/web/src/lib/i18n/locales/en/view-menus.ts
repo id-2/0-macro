@@ -306,4 +306,10 @@ export default {
   any: 'Any',
   unavailableTag: 'Unavailable tag',
   unavailableOption: 'Unavailable option',
+  bucketOlder: 'Older',
+  bucketToday: 'Today',
+  bucketYesterday: 'Yesterday',
+  bucketLast7: 'Last 7 days',
+  bucketEarlierMonth: 'Earlier this month',
+  bucketLastMonth: 'Last month',
 };
