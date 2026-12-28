@@ -27,6 +27,10 @@ import type {
   CheckoutSessionV2Response,
   CursorApiKeyStatus,
   CursorModelsResponse,
+  DailyBriefSettings,
+  DailyBriefShownRequest,
+  DailyBriefShownResponse,
+  DailyBriefState,
   EmailConnectionProviders,
   EnrichGithubPullRequestsProxyRequest,
   EnrichGithubPullRequestsResponse,
@@ -587,6 +591,25 @@ export const authServiceClient = {
     return fetchWithAuth<EmptyResponse>(`${authHost}/user/home-layout`, {
       method: 'DELETE',
     });
+  },
+  /** The caller's daily brief settings, and the day it last opened by itself. */
+  async getDailyBrief() {
+    return fetchWithAuth<DailyBriefState>(`${authHost}/user/daily-brief`, {
+      method: 'GET',
+    });
+  },
+  async saveDailyBriefSettings(settings: DailyBriefSettings) {
+    return fetchWithAuth<DailyBriefSettings>(`${authHost}/user/daily-brief`, {
+      method: 'PUT',
+      body: JSON.stringify(settings),
+    });
+  },
+  /** Claims the day for this window: only the first to ask gets it. */
+  async markDailyBriefShown(request: DailyBriefShownRequest) {
+    return fetchWithAuth<DailyBriefShownResponse>(
+      `${authHost}/user/daily-brief/shown`,
+      { method: 'POST', body: JSON.stringify(request) }
+    );
   },
   /** The default for the caller's team, which they must administer. */
   async saveTeamHomeLayout(layout: HomeLayout) {

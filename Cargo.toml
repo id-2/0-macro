@@ -20,6 +20,9 @@ members = [
   "crates/accounts/account_manager/core",
   "crates/accounts/account_manager/inbound",
   "crates/accounts/account_manager/outbound",
+  "crates/accounts/daily_briefs/core",
+  "crates/accounts/daily_briefs/inbound",
+  "crates/accounts/daily_briefs/outbound",
   "crates/accounts/enterprise",
   "crates/accounts/gtm_invite/core",
   "crates/accounts/gtm_invite/inbound",
@@ -1299,6 +1302,9 @@ cursor_api_key = { path = "crates/ai/cloud_agents/cursor_api_key" }
 cursor_cloud_agents_core = { path = "crates/ai/cloud_agents/cursor_cloud_agents/core", default-features = false }
 cursor_cloud_agents_inbound = { path = "crates/ai/cloud_agents/cursor_cloud_agents/inbound", default-features = false }
 cursor_cloud_agents_outbound = { path = "crates/ai/cloud_agents/cursor_cloud_agents/outbound", default-features = false }
+daily_briefs_core = { path = "crates/accounts/daily_briefs/core", default-features = false }
+daily_briefs_inbound = { path = "crates/accounts/daily_briefs/inbound", default-features = false }
+daily_briefs_outbound = { path = "crates/accounts/daily_briefs/outbound", default-features = false }
 database_id = { path = "crates/types/ids/database_id" }
 database_sql_engine = { path = "crates/databases/database_sql/database_sql_engine" }
 database_sql_runner_core = { path = "crates/databases/database_sql/database_sql_runner/core", default-features = false }

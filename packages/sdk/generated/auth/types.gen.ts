@@ -1006,6 +1006,59 @@ export type CursorModelsResponse = {
 };
 
 /**
+ * What a person chose for their daily brief.
+ */
+export type DailyBriefSettings = {
+    /**
+     * Whether the brief opens by itself once a day.
+     */
+    enabled: boolean;
+    /**
+     * The web app's ids of the sources the brief leaves out.
+     */
+    hiddenSources: Array<string>;
+    /**
+     * The earliest time it opens, in minutes after midnight where the person
+     * is.
+     */
+    showAt: number;
+};
+
+/**
+ * The day a client wants to open the brief on.
+ */
+export type DailyBriefShownRequest = {
+    /**
+     * Today's date where the person is.
+     */
+    day: string;
+};
+
+/**
+ * Whether the client opens the brief.
+ */
+export type DailyBriefShownResponse = {
+    /**
+     * True for the one client that opens it that day.
+     */
+    claimed: boolean;
+};
+
+/**
+ * A person's settings and the last day the brief opened by itself.
+ */
+export type DailyBriefState = {
+    /**
+     * The last day it opened, in the person's time zone then.
+     */
+    lastShownOn?: string | null;
+    /**
+     * What the person chose, or the defaults.
+     */
+    settings: DailyBriefSettings;
+};
+
+/**
  * One day's consumption.
  */
 export type DayConsumption = {
@@ -7667,6 +7720,68 @@ export type AgentSetupResponses = {
 };
 
 export type AgentSetupResponse2 = AgentSetupResponses[keyof AgentSetupResponses];
+
+export type GetDailyBriefData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/user/daily-brief';
+};
+
+export type GetDailyBriefErrors = {
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type GetDailyBriefError = GetDailyBriefErrors[keyof GetDailyBriefErrors];
+
+export type GetDailyBriefResponses = {
+    200: DailyBriefState;
+};
+
+export type GetDailyBriefResponse = GetDailyBriefResponses[keyof GetDailyBriefResponses];
+
+export type PutDailyBriefData = {
+    body: DailyBriefSettings;
+    path?: never;
+    query?: never;
+    url: '/user/daily-brief';
+};
+
+export type PutDailyBriefErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type PutDailyBriefError = PutDailyBriefErrors[keyof PutDailyBriefErrors];
+
+export type PutDailyBriefResponses = {
+    200: DailyBriefSettings;
+};
+
+export type PutDailyBriefResponse = PutDailyBriefResponses[keyof PutDailyBriefResponses];
+
+export type PostDailyBriefShownData = {
+    body: DailyBriefShownRequest;
+    path?: never;
+    query?: never;
+    url: '/user/daily-brief/shown';
+};
+
+export type PostDailyBriefShownErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type PostDailyBriefShownError = PostDailyBriefShownErrors[keyof PostDailyBriefShownErrors];
+
+export type PostDailyBriefShownResponses = {
+    200: DailyBriefShownResponse;
+};
+
+export type PostDailyBriefShownResponse = PostDailyBriefShownResponses[keyof PostDailyBriefShownResponses];
 
 export type GetUserNamesData = {
     body: PostGetNamesRequestBody;
