@@ -1,0 +1,112 @@
+# Run with just -f tooling/definition_index/justfile index <command> ...
+set positional-arguments
+
+index +args:
+    bun --no-install ./index.mjs "$@"
+
+# Exercise the CLI on a disposable tracked tree, including a stale preview.
+verify:
+    #!/usr/bin/env python3
+    import hashlib
+    import json
+    import os
+    from pathlib import Path
+    import subprocess
+    import tempfile
+
+    root = Path.cwd()
+    with tempfile.TemporaryDirectory() as private:
+        store = Path(private)
+        checkout = store / 'checkout'
+        checkout.mkdir()
+        os.chdir(checkout)
+        subprocess.run(['git', 'init', '-q'], check=True)
+        Path('schema.sql').write_text("""
+        CREATE TABLE public.notes (id int);
+        CREATE VIEW available AS SELECT id FROM notes;
+        """)
+        Path('read.rs').write_text('''
+        // fn hidden() {}
+        impl Local {
+            pub fn load() { query!(r#"SELECT * FROM available"#); }
+        }
+        ''')
+        Path('amount.ts').write_text("export function value() { return 5; }\n")
+        Path('card.tsx').write_text("import {value as get} from './amount'; export const Card = () => <span>{get()}</span>;\n")
+        Path('page.tsx').write_text("import {Card} from './card'; export function Page() { return <Card/>; }\n")
+        Path('cycle.ts').write_text("function left() { right() } function right() { left(); ext.call() }\n")
+        subprocess.run(['git','add','.'],check=True)
+
+        def run(command,*args,proposal='',reject=False):
+            result = subprocess.run(['bun','--no-install',root / 'index.mjs',command,store,*args],
+                                    text=True,input=proposal,capture_output=True)
+            if reject:
+                assert result.returncode and not result.stdout, result
+                return
+            assert not result.returncode, result.stderr
+            return result.stdout if command == 'patch' else json.loads(result.stdout)
+
+        base = run('snapshot')
+        assert base['definitions'] == 8 and not base['issues'], base
+        rev = base['id']
+        assert rev == run('snapshot','--previous',rev)['id']
+        table = run('find', rev,'table:public.notes')[0]
+        assert 'read.rs#fn:impl Local::load' in run('trace', rev,table['key'])['affectedDefinitions']
+        assert len(run('trace',rev,'cycle.ts#function:left')['affectedDefinitions']) == 2
+        assert run('show',rev,'cycle.ts#function:right')['boundaries'] == ['member:call']
+        item, = run('find',rev,'function:value')
+        bridges = store / 'bridges.json'
+        reader = 'read.rs#fn:impl Local::load'
+        rust = run('show',rev,reader)
+        assert rust['source'].startswith('pub fn load')
+        assert '+        ' in run('patch',rev,reader,rust['hash'],proposal='pub fn load() {}')
+        bridge = {'from':item['key'], 'to':reader,
+                  'fromHash':run('show',rev,item['key'])['sourceHash'],
+                  'toHash':run('show',rev,reader)['sourceHash']}
+        bridges.write_text(json.dumps([bridge]))
+        combined = run('snapshot','--bridges',bridges)
+        assert combined['declared'] == 1
+        assert 'page.tsx#function:Page' in run('trace',combined['id'],table['key'])['affectedDefinitions']
+        view = run('slice',combined['id'],'page.tsx#function:Page')
+        assert table['key'] in view['definitions'] and len(view['definitions']) == 6
+        bridges.write_text(json.dumps([bridge,bridge]))
+        run('snapshot','--bridges',bridges,reject=True)
+        bridges.write_text(json.dumps([bridge]))
+        old = (rev,item['key'],item['hash'])
+        run('patch',rev,table['key'],table['hash'],proposal='CREATE TABLE public.notes (n text);',reject=True)
+        updated = "export function value() { return 8; }"
+        run('patch',*old,proposal=updated + ' function injected(){}',reject=True)
+        run('patch',rev,item['key'],'0'*64,proposal=updated,reject=True)
+        patch = run('patch',*old,proposal=updated)
+        assert Path('amount.ts').read_text()=="export function value() { return 5; }\n"
+        subprocess.run(['git','apply','-'],input=patch,text=True,check=True)
+        run('snapshot','--bridges',bridges,reject=True)
+        run('patch',*old,proposal=updated,reject=True)
+        new = run('snapshot','--previous',rev)['id']
+        assert run('diff',rev,new)['affected']['definitions']==[
+            'amount.ts#function:value', 'card.tsx#binding:Card', 'page.tsx#function:Page']
+        assert len(run('history',new,item['key']))==2
+        Path('amount.ts').write_text('\n\n'+updated+'\n')
+        assert run('snapshot','--previous',new)['id']==new
+        Path('amount.ts').unlink()
+        Path('amount.ts').symlink_to('cycle.ts')
+        assert run('snapshot')['issues'][0]['file']=='amount.ts'
+        run('patch',*old,proposal=updated,reject=True)
+
+        # A compiler-produced SDK snapshot can contribute shared definitions
+        # without re-parsing the same files or changing their operation names.
+        def put(record):
+            data = json.dumps(record,separators=(',',':')).encode()
+            key = hashlib.sha256(data).hexdigest()
+            (store / 'objects' / key).write_bytes(data)
+            return key
+
+        target = put(dict(source='fixture',calls=[],routes=[],boundaries=[]))
+        sdk = put(dict(graph=dict(version=1,operations={'Document.content':'sdk-target'},
+                                   definitions={'sdk-target':target}),parents=[]))
+        Path('cycle.ts').write_text('function left() { sdk.Document.content() }')
+        combined = run('snapshot','--sdk',sdk,'--path','cycle.ts')['id']
+        assert run('show',combined,'cycle.ts#function:left')['calls']==['sdk-target']
+        assert run('trace',combined,'sdk-target')['affectedDefinitions']==[
+            'cycle.ts#function:left','sdk-target']
+        print('Definition index verification passed')
