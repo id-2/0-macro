@@ -18,6 +18,7 @@ just tooling/factory/run preview "$period" "$period/input.json"
 just tooling/factory/run apply "$period" "$period/input.json"
 just tooling/factory/run report "$period" --at 5
 just tooling/factory/run report "$period"
+just tooling/factory/run report "$period" --html > "$period/overview.html"
 just tooling/factory/check
 ```
 
@@ -63,6 +64,11 @@ smallest roster example. The first two events can also be supplied alone.
   flushing it. Invalid batches add no events. Exact redeliveries are ignored.
   Reusing an event ID with a different payload is an error.
 - `report PERIOD [--at N]` reconstructs assignments and funnel metrics.
+  Add `--html` to print a standalone Russian dashboard of budget, review
+  capacity, workload, evidence and stage priorities at that event. Open it
+  locally or print to PDF. It has no scripts, remote assets, task or group
+  identifiers. Keep aggregate financial data private. The priority counts
+  show readiness before checking offers. They do not reserve capacity.
   The `assign` projection matches the existing factory role tool's input.
   The roster uses roles from its [manifest](../../extensions/rox.factory/rox-extension.json).
   Replay with a compatible manifest and version of this tool.

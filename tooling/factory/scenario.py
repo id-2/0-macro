@@ -7,6 +7,7 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 
+from dashboard import summary
 from factory import read_events, transact
 from ledger import require
 
@@ -74,6 +75,19 @@ def verify():
         assert forecast["tasks"]["idea-29-explore"]["state"] == "rejected"
         assert transact(period, batch, commit=True) == forecast
         assert transact(period, batch, commit=True) == forecast
+        view = summary(forecast, batch[0]["data"])
+        assert view["accepted"] == 38 and view["rejected"] == 1 and view["slots"] == 6
+        assert view["passed"] == {"explore": 29, "pilot": 6, "scale": 2}
+        assert view["ready"] == {"explore": 1} and view["waiting"] == 27
+        assert view["net"] == -720 and view["paid"] == 4 and view["repeat"] == 12
+        assert summary(transact(period, [], at=4), batch[0]["data"])["review"] == 1
+        assert summary(transact(period, [], at=1), batch[0]["data"])["waiting"] == 0
+        raw = (period / "factory-v1.json").read_bytes()
+        html = transact(period, [], html=True)
+        assert html.startswith("<!doctype html>") and "<script" not in html
+        assert all(name not in html for name in ("idea-0", "agent-1", "group-one", "proof-"))
+        assert transact(period, [], html=True, at=4) != html
+        assert (period / "factory-v1.json").read_bytes() == raw
         replay = transact(period, [], at=5)
         assert replay["spent"] == 40 and replay["reserved"] == 110
         assert replay["tasks"]["idea-0-explore"]["available"] == 40

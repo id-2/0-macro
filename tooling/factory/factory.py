@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 from tempfile import NamedTemporaryFile
 
+from dashboard import dashboard
 from ledger import Ledger, require
 
 
@@ -38,8 +39,9 @@ def replace(path, ledger, directory):
         Path(temp.name).unlink(missing_ok=True)
 
 
-def transact(period, events, *, commit=False, at=None, queue=False):
+def transact(period, events, *, commit=False, at=None, queue=False, html=False):
     """A directory lock survives atomic journal replacement by another process."""
+    require(not html or not (commit or events or queue), "HTML is for committed reports only")
     require(not queue or not commit, "queue is read only")
     require(not commit or at is None, "only a preview can fork from an earlier event")
     if commit:
@@ -60,6 +62,8 @@ def transact(period, events, *, commit=False, at=None, queue=False):
             return ledger.queue(events)
         ledger = fold(journal, events, at)
         report = ledger.report()
+        if html:
+            return dashboard(report, ledger.policy)
         if commit and len(ledger.events) > len(journal):
             replace(path, ledger, directory)
         return report
@@ -90,6 +94,8 @@ def main():
         sub.add_argument("period", type=Path, help="operator-controlled period directory")
         if command != "report":
             sub.add_argument("batch", help="JSON event array or - for standard input")
+        if command == "report":
+            sub.add_argument("--html", action="store_true", help="aggregate-only offline report")
         if command != "apply":
             sub.add_argument("--at", type=int, help="fork after this many committed events")
     args = parser.parse_args()
@@ -98,6 +104,9 @@ def main():
         raw = sys.stdin.read() if args.batch == "-" else Path(args.batch).read_text(encoding="utf-8")
         events = read_events(raw)
         require(events, "empty batch")
+    if args.command == "report" and args.html:
+        print(transact(args.period, [], at=args.at, html=True))
+        return
     if args.command == "queue":
         result, skipped = transact(args.period, events, at=args.at, queue=True)
         for key, reason in skipped:
