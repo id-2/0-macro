@@ -234,8 +234,11 @@ function createEditor(
     )
       return;
     camera = Object.freeze(next);
-    cancelShape();
-    cancelTransform();
+    // Moving the camera ends a gesture. With none under way there is nothing to
+    // tell the session's listeners, who would recompute the scene every frame.
+    if (preview || drawing.kind()) cancelShape();
+    const { transform, box } = selection.getState();
+    if (transform || box) cancelTransform();
     for (const listener of listeners) listener(camera);
   }
 
