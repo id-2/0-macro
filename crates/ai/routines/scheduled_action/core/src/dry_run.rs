@@ -79,6 +79,70 @@ pub struct NewDryRun {
     pub event: Option<AuthorizedEventRun>,
 }
 
+/// A versioned preview, independent of the action's legacy activation trial.
+#[derive(Debug, Clone, Copy, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TrialRequest {
+    #[schema(value_type = i64, minimum = 1)]
+    pub expected_revision: crate::event_runs::ConfigurationRevision,
+    #[schema(value_type = String, format = Uuid)]
+    pub idempotency_key: Uuid,
+}
+
+/// A new claim already has its run log entry. A replay must not run or release it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrialAdmission {
+    Started(crate::event_runs::ClaimToken),
+    Replay(Uuid),
+}
+
+#[derive(Debug, Clone, Copy, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum TrialMode {
+    DryRun,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct TrialReceipt {
+    #[schema(value_type = String, format = Uuid)]
+    pub run_id: Uuid,
+    pub revision: i64,
+    pub mode: TrialMode,
+}
+
+/// The run's own state, not whichever trial happens to be newest.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct TrialView {
+    #[serde(flatten)]
+    pub receipt: TrialReceipt,
+    pub status: RunStatus,
+    pub started_at: DateTime<Utc>,
+    pub finished_at: Option<DateTime<Utc>>,
+    pub drafts: Vec<TrialDraft>,
+}
+
+/// The board shows one line per action. Its projection never contains the
+/// structured payload or a list of recipients.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct TrialDraft {
+    pub summary: String,
+}
+
+impl From<DraftedAction> for TrialDraft {
+    fn from(draft: DraftedAction) -> Self {
+        // The original summary can itself name a recipient. For addressed
+        // actions expose only their kind, even for a new summary format.
+        let summary = if draft.recipients.is_empty() {
+            draft.summary
+        } else {
+            draft.action_type.unwrap_or_else(|| "action".into())
+        };
+        Self { summary }
+    }
+}
+
 /// Something a trial would have done outside Rox.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 pub struct DraftedAction {

@@ -71,8 +71,10 @@ use {
 };
 
 mod app_refusal;
+pub(crate) mod flow;
 #[cfg(test)]
 pub(crate) mod test;
+pub(crate) mod trials;
 
 pub use app_refusal::{RoutineAppsCode, RoutineAppsErrorBody};
 
@@ -317,6 +319,14 @@ where
                 .delete(delete_action::<S, Svc, Auth>),
         )
         .route(
+            "/scheduled-actions/{id}/flow",
+            get(flow::get_flow::<S, Svc, Auth>).put(flow::set_flow_layout::<S, Svc, Auth>),
+        )
+        .route(
+            "/scheduled-actions/{id}/flow/program",
+            put(flow::reorder_flow::<S, Svc, Auth>),
+        )
+        .route(
             "/scheduled-actions/{id}/appearance",
             put(set_appearance::<S, Svc, Auth>),
         )
@@ -343,6 +353,14 @@ where
         .route(
             "/scheduled-actions/{id}/plan/execute",
             post(execute_routine_plan::<S, Svc, Auth>),
+        )
+        .route(
+            "/scheduled-actions/{id}/trials",
+            get(trials::get_trial::<S, Svc, Auth>).post(trials::start_trial::<S, Svc, Auth>),
+        )
+        .route(
+            "/scheduled-actions/{id}/trials/stop",
+            post(trials::stop_trial::<S, Svc, Auth>),
         )
         .route(
             "/scheduled-actions/{id}/dry-run",
@@ -1584,6 +1602,12 @@ impl IntoResponse for ScheduledActionApiError {
             }
             Self::Service(error) => error,
         };
+        if let Some(conflict) = error.downcast_ref::<scheduled_action_core::flow::FlowConflict>() {
+            return (StatusCode::CONFLICT, Json(conflict)).into_response();
+        }
+        if let Some(invalid) = error.downcast_ref::<scheduled_action_core::flow::InvalidFlow>() {
+            return (StatusCode::BAD_REQUEST, invalid.to_string()).into_response();
+        }
         if let Some(admission) = error.downcast_ref::<AiAdmissionError>() {
             return (*admission).into_response();
         }

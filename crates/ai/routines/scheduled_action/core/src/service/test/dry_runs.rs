@@ -320,3 +320,77 @@ async fn saving_a_bots_routine_reviews_its_owners_limit() {
 
     assert_eq!(world.reasons(held), [BlockReason::DailyLimit]);
 }
+
+#[tokio::test]
+async fn a_versioned_preview_checks_the_saved_target_before_starting_a_run() {
+    use crate::dry_run::TrialRequest;
+
+    let trials = Arc::new(Trials::default());
+    let service = trying(&trials);
+    let id = created(&service, bots_routine()).await;
+    let action = service.repo.get_action(&id).await.unwrap().unwrap();
+    let request = TrialRequest {
+        expected_revision: action.configuration_revision,
+        idempotency_key: RUN,
+    };
+    assert_policy(
+        service
+            .start_trial(
+                owner_receipt(id),
+                TrialRequest {
+                    expected_revision: request.expected_revision.next().unwrap(),
+                    ..request
+                },
+            )
+            .await,
+        ActionPolicyError::UpdateConflict,
+    );
+    block(&service, id, &[BlockReason::DailyLimit]);
+    assert_policy(
+        service.start_trial(owner_receipt(id), request).await,
+        ActionPolicyError::Blocked(vec![BlockReason::DailyLimit]),
+    );
+    block(&service, id, &[]);
+    service.repo.actions.lock().unwrap()[0].task = code_routine().task;
+    assert_policy(
+        service.start_trial(owner_receipt(id), request).await,
+        ActionPolicyError::BotRoutineOnlyAsksBot,
+    );
+    assert!(service.executor.trials.lock().unwrap().is_empty());
+    assert!(service.executor.calls.lock().unwrap().is_empty());
+    assert!(trials.allowed.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_preview_receives_no_instructions_or_execution_mode_from_the_editor() {
+    use crate::dry_run::TrialRequest;
+    use serde_json::json;
+
+    let mut input = json!({ "expectedRevision": 1, "idempotencyKey": RUN });
+    assert!(serde_json::from_value::<TrialRequest>(input.clone()).is_ok());
+    input["mode"] = json!("live");
+    assert!(serde_json::from_value::<TrialRequest>(input).is_err());
+    for invalid in [
+        json!({ "expectedRevision": 0, "idempotencyKey": RUN }),
+        json!({ "expectedRevision": 1 }),
+        json!({ "expectedRevision": 1, "idempotencyKey": RUN, "task": {} }),
+    ] {
+        assert!(serde_json::from_value::<TrialRequest>(invalid).is_err());
+    }
+}
+
+#[test]
+fn an_addressed_preview_exposes_only_the_action_kind() {
+    let draft = DraftedAction {
+        action_type: Some("send_email".into()),
+        summary: "Send email to ada@example.com".into(),
+        recipients: vec!["ada@example.com".into()],
+        details: Default::default(),
+        content: Some(serde_json::json!({"body": "private"})),
+    };
+    let view = crate::dry_run::TrialDraft::from(draft);
+    assert_eq!(
+        serde_json::to_value(view).unwrap(),
+        serde_json::json!({"summary": "send_email"})
+    );
+}

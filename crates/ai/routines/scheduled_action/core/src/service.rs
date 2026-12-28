@@ -28,6 +28,7 @@ use super::confirmed_plan::{ConfirmRoutinePlan, RoutinePlan};
 use super::event_rollout::{EventRoutineRollout, EventRoutinesOn};
 use super::event_runs::ConfigurationRevision;
 use super::event_trigger::{ActionTrigger, EventFilters};
+use super::flow::{FlowBinding, FlowLayoutUpdate, FlowOrder};
 use super::models::{
     ActionConfiguration, ActionConfigurationUpdate, ActionPolicyError, CheckedStepProblems,
     CreatedItem, DispatchEvent, InProgressExecution, ListScope, ListedAction, ListedRun,
@@ -62,6 +63,12 @@ use sub_routines::check_definitions;
 #[cfg(any(test, feature = "test-utils"))]
 #[doc(hidden)]
 pub mod test;
+
+/// A keyed spawn may supply a run ID. Only a visual permutation supplies node IDs.
+enum Replacement {
+    Standard(Option<Uuid>),
+    Order(FlowOrder),
+}
 
 pub struct ScheduledActionServiceImpl<
     Rpo,
@@ -867,6 +874,7 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         action: ScheduledAction,
         input: ActionConfiguration,
         actor: Actor,
+        order: Option<FlowOrder>,
     ) -> Result<ScheduledAction>
     where
         Rpo: SubRoutines,
@@ -914,8 +922,11 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         // replaces the task whole, so it never inherits them.
         let mut input = input;
         input.task = keep_inputs(&action.task, std::mem::take(&mut input.task));
+        let source = order
+            .map(Replacement::Order)
+            .unwrap_or(Replacement::Standard(None));
         let updated = self
-            .replace_one(action, input, false, None, actor, Consent::Needed)
+            .replace_one(action, input, false, source, actor, Consent::Needed)
             .await?;
         if updated.sub_routine.is_none() && updated.enabled != was_enabled {
             self.follow_parent(&updated, actor).await;
@@ -1009,7 +1020,7 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         mut action: ScheduledAction,
         mut input: ActionConfiguration,
         with_parent: bool,
-        spawned_by: Option<Uuid>,
+        source: Replacement,
         actor: Actor,
         consent: Consent,
     ) -> Result<ScheduledAction>
@@ -1126,7 +1137,12 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
                 .sub_routine
                 .as_ref()
                 .is_some_and(|link| !link.paused_by_parent);
-        if !configuration_changed && action.enabled == input.enabled && !newly_held {
+        // Swapping equal steps still changes which node a run refers to.
+        if !configuration_changed
+            && action.enabled == input.enabled
+            && !newly_held
+            && !matches!(&source, Replacement::Order(_))
+        {
             return Ok(action);
         }
         action.configuration_revision = action.configuration_revision.next()?;
@@ -1169,10 +1185,18 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         if change.enables && action.enabled && actor.is_person() {
             self.allow_what_was_tried(&action).await?;
         }
-        let mut updated = self
-            .repo
-            .update_action(action, activation, spawned_by)
-            .await?;
+        let mut updated = match source {
+            Replacement::Standard(spawned_by) => {
+                self.repo
+                    .update_action(action, activation, spawned_by)
+                    .await?
+            }
+            Replacement::Order(order) => {
+                self.repo
+                    .update_ordered_action(action, activation, order)
+                    .await?
+            }
+        };
         if actor.is_person()
             && (change.work || change.enables)
             && let Some(bot) = &mut updated.bot
@@ -1761,7 +1785,9 @@ where
         if let Some(pick) = &pick {
             check_pick(pick)?;
         }
-        let mut updated = self.replace_configuration(action, input, actor).await?;
+        let mut updated = self
+            .replace_configuration(action, input, actor, None)
+            .await?;
         // Only an agent acting for the owner picks the look of their routine.
         let for_owner = receipt
             .acting_user_id()
@@ -1772,6 +1798,60 @@ where
             updated.appearance = self.pick_appearance(&updated, pick, attribution).await?;
         }
         Ok(updated)
+    }
+
+    async fn get_flow(
+        &self,
+        receipt: &EntityAccessReceipt<ViewAccessLevel>,
+        revision: Option<i64>,
+    ) -> Result<FlowBinding> {
+        let action = self.load_granted(receipt).await?;
+        self.repo
+            .get_flow(action.id.ok_or(ActionPolicyError::NotFound)?, revision)
+            .await
+    }
+
+    async fn set_flow_layout(
+        &self,
+        receipt: &EntityAccessReceipt<EditAccessLevel>,
+        update: FlowLayoutUpdate,
+    ) -> Result<FlowBinding> {
+        let action = self.load_granted(receipt).await?;
+        self.repo
+            .set_flow_layout(action.id.ok_or(ActionPolicyError::NotFound)?, update)
+            .await
+    }
+
+    async fn reorder_flow(
+        &self,
+        receipt: EntityAccessReceipt<EditAccessLevel>,
+        order: FlowOrder,
+        caller: impl Into<RunCaller> + Send,
+    ) -> Result<ScheduledAction> {
+        let action = self.load_granted(&receipt).await?;
+        let id = action.id.ok_or(ActionPolicyError::NotFound)?;
+        let current = self.repo.get_flow(id, None).await?;
+        current.check_version(order.expected_revision, order.expected_layout_revision)?;
+        if action.enabled || current.revision != action.configuration_revision.get() {
+            return Err(ActionPolicyError::UpdateConflict.into());
+        }
+        let task = current.reordered_task(&order, &action.task)?;
+        if current.node_ids == order.node_ids {
+            return Ok(action);
+        }
+        let actor = self.actor(action.owner_user()?, caller.into()).await?;
+        let input = ActionConfiguration {
+            name: action.name.clone(),
+            trigger: action.trigger.clone(),
+            kind: action.kind.clone(),
+            task,
+            enabled: action.enabled,
+            run_visibility: action.run_visibility,
+            description: action.description.clone(),
+            appearance: None,
+        };
+        self.replace_configuration(action, input, actor, Some(order))
+            .await
     }
 
     #[tracing::instrument(err, skip_all)]
@@ -1841,7 +1921,7 @@ where
             description: action.description.clone(),
             appearance: None,
         };
-        self.replace_configuration(action, input, actor).await
+        self.replace_configuration(action, input, actor, None).await
     }
 
     #[tracing::instrument(name = "routine.set_preferences", skip_all, err)]
@@ -1925,6 +2005,74 @@ where
         let action = self.load_granted(&receipt).await?;
         let actor = self.actor(action.owner_user()?, caller.into()).await?;
         self.try_out(action, actor).await
+    }
+
+    async fn start_trial(
+        &self,
+        receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        request: crate::dry_run::TrialRequest,
+    ) -> Result<crate::dry_run::TrialReceipt> {
+        let action = self.load_granted(&receipt).await?;
+        if request.expected_revision != action.configuration_revision {
+            return Err(ActionPolicyError::UpdateConflict.into());
+        }
+        bot_binding::check_trial_target(&action)?;
+        // This is a preview, not the owner's activation consent. In particular
+        // it must never lift AwaitingDryRun or allow the actions it drafts.
+        let trial = self.prepare_trial(&action, false).await?;
+        let started = self.executor.execute_trial(action, trial, request).await?;
+        let Some(run_id) = started.run_id else {
+            bail!("missing trial run id");
+        };
+        Ok(crate::dry_run::TrialReceipt {
+            run_id,
+            revision: request.expected_revision.get(),
+            mode: crate::dry_run::TrialMode::DryRun,
+        })
+    }
+
+    async fn trial(
+        &self,
+        receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        run: Option<Uuid>,
+    ) -> Result<Option<crate::dry_run::TrialView>> {
+        let action = self.load_granted(&receipt).await?;
+        let id = action.id.ok_or(ActionPolicyError::NotFound)?;
+        let Some(mut trial) = self.repo.find_trial(id, run).await? else {
+            if run.is_some() {
+                return Err(ActionPolicyError::NotFound.into());
+            }
+            return Ok(None);
+        };
+        let Some(dry_runs) = &self.dry_runs else {
+            bail!("trial drafts unavailable");
+        };
+        trial.drafts = dry_runs
+            .permissions
+            .drafts(trial.receipt.run_id)
+            .await?
+            .into_iter()
+            .map(crate::dry_run::TrialDraft::from)
+            .collect();
+        Ok(Some(trial))
+    }
+
+    async fn stop_trial(
+        &self,
+        receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        run: Uuid,
+    ) -> Result<()> {
+        let action = self.load_granted(&receipt).await?;
+        let id = action.id.ok_or(ActionPolicyError::NotFound)?;
+        let trial = self
+            .repo
+            .find_trial(id, Some(run))
+            .await?
+            .ok_or(ActionPolicyError::NotFound)?;
+        if trial.finished_at.is_none() {
+            self.stops.request(run).await?;
+        }
+        Ok(())
     }
 
     async fn latest_dry_run(

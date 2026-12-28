@@ -399,3 +399,95 @@ async fn a_run_put_off_leaves_its_firing_due_a_little_later(pool: PgPool) {
     assert!(polled().await, "the same firing is still due");
     assert_eq!(f.begin(RunKey::Planned(due)).await.1, BeginRun::Started);
 }
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn competing_previews_claim_once_and_never_authorize_the_routine(pool: PgPool) {
+    use scheduled_action_core::dry_run::{TrialAdmission, TrialRequest};
+    use scheduled_action_core::models::{ActionPolicyError, AlreadyRunningError};
+
+    let f = fixture(pool).await;
+    let repo = test_repo(f.pool.clone());
+    let action = repo.get_action(&f.routine).await.unwrap().unwrap();
+    let definition = DefinitionDigest::of(&action.task, &action.trigger).unwrap();
+    let request = TrialRequest {
+        expected_revision: action.configuration_revision,
+        idempotency_key: generate_uuid_v7(),
+    };
+    assert!(repo.find_trial(f.routine, None).await.unwrap().is_none());
+    let (a, b) = tokio::join!(
+        repo.admit_trial(f.routine, request, definition, Utc::now()),
+        repo.admit_trial(f.routine, request, definition, Utc::now()),
+    );
+    let (token, replay) = match (a.unwrap(), b.unwrap()) {
+        (TrialAdmission::Started(token), TrialAdmission::Replay(id))
+        | (TrialAdmission::Replay(id), TrialAdmission::Started(token)) => (token, id),
+        _ => panic!("one start and one replay expected"),
+    };
+    assert_eq!(replay, token.as_uuid());
+    assert_eq!(f.statuses().await.len(), 1);
+    let view = repo.find_trial(f.routine, None).await.unwrap().unwrap();
+    assert_eq!(view.receipt.run_id, replay);
+    assert_eq!(view.receipt.revision, request.expected_revision.get());
+    assert_eq!(view.status, RunStatus::Running);
+    assert!(!f.log.latest(f.routine).await.unwrap().unwrap().by_person);
+    assert!(
+        repo.find_trial(generate_uuid_v7(), Some(replay))
+            .await
+            .unwrap()
+            .is_none()
+    );
+
+    let other = TrialRequest {
+        idempotency_key: generate_uuid_v7(),
+        ..request
+    };
+    assert!(
+        repo.admit_trial(f.routine, other, definition, Utc::now())
+            .await
+            .unwrap_err()
+            .is::<AlreadyRunningError>()
+    );
+    f.log
+        .finish(replay, RunStatus::Completed, Utc::now())
+        .await
+        .unwrap();
+    repo.release_action(&f.routine, token).await.unwrap();
+    assert_eq!(f.log.tried_out(f.routine, definition).await.unwrap(), None);
+    assert_eq!(
+        repo.admit_trial(f.routine, request, definition, Utc::now())
+            .await
+            .unwrap(),
+        TrialAdmission::Replay(replay)
+    );
+
+    // An edit between loading the action and claiming it fences both a
+    // fresh request on the old revision and key reuse for the new revision.
+    sqlx::query!(
+        "UPDATE scheduled_action SET configuration_revision = configuration_revision + 1 WHERE id = $1",
+        f.routine
+    )
+    .execute(&f.pool)
+    .await
+    .unwrap();
+    let changed = TrialRequest {
+        expected_revision: request.expected_revision.next().unwrap(),
+        ..request
+    };
+    for invalid in [other, changed] {
+        let error = repo
+            .admit_trial(f.routine, invalid, definition, Utc::now())
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            error.downcast_ref::<ActionPolicyError>(),
+            Some(ActionPolicyError::UpdateConflict)
+        ));
+    }
+    assert_eq!(f.statuses().await.len(), 1);
+    let view = repo
+        .find_trial(f.routine, Some(replay))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(view.status, RunStatus::Completed);
+}
