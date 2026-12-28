@@ -141,9 +141,9 @@ export const RoutePartners: Component = () => {
           margin-top: 28px;
         }
         .posts-article-header .posts-title {
-          font-family: display, Georgia, serif;
+          font-family: var(--site-heading-font);
           font-size: clamp(22px, 2.8vw, 28px);
-          font-weight: calc(370 + var(--cream-slab-weight-increase, 0));
+          font-weight: var(--site-heading-weight);
           letter-spacing: -0.012em;
           line-height: 1.25;
           margin-left: 0;

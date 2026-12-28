@@ -1,6 +1,6 @@
 # docs
 
-Customer-facing reference for feature pages and `rox.one/docs`, built and styled by
+Customer-facing reference for `rox.one/docs`, built and styled by
 `apps/marketing` (`src/features/documentation`). Keep one content source here; never
 duplicate guides in the website.
 
@@ -10,7 +10,7 @@ duplicate guides in the website.
   publication and the ordered host cutover.
 - Rename, move or remove a page or heading: update app links to
   `https://docs.rox.one/<page>#<heading>` in the same change.
-- Consolidate a page: keep its useful details, add permanent redirects to `docs.json` and
+- Consolidate a page: keep its details, add permanent redirects to `docs.json` and
   `apps/marketing/seo/page-redirects.json`, and run the redirect check.
 
 ## Checks
@@ -20,9 +20,11 @@ links, assets and prerendered pages); `bun run check:docs-redirects`.
 
 ## Gotchas
 
-- Feature guides render in the feature page's expandable reference section; never publish
-  a duplicate standalone page.
-- Keep the Main benefits navigation in order: Company graph, AI tagging, Automatic
+- Every guide has one page, `/docs/<slug>`; the feature page links to it and never repeats
+  it. A guide with a feature page leaves out its videos and drawn demos.
+- The menu is nine sections in `docs.json`, each with an `icon`. A page's `sidebarTitle` is
+  its Russian name in the menu and its heading; `keywords` adds the words people search for.
+- Keep the «Как всё связано» section in order: Company graph, AI tagging, Automatic
   permissions, Workspace events, Unified search. Keep guide URLs when renaming them.
 - Retired pages stay unpublished with redirects: the MCP tool reference → MCP setup, the
   billing guide → `/pricing`, the web keyboard shortcut guide → Support.
@@ -40,10 +42,9 @@ links, assets and prerendered pages); `bun run check:docs-redirects`.
   answer check; **@mention**, **channel**, **agent**, **workspace**, **personal memory**
   and **team memory**; **Signal** and **Noise** capitalized; third-party names as their
   owners write them.
-- Active voice, second person, one idea per sentence, sentence-case headings.
-- Bold UI elements, code-format files, commands and paths, and `<kbd>` for keys.
+- Active voice, second person, one idea per sentence, sentence-case headings; bold UI
+  elements, code-format files, commands and paths, `<kbd>` for keys.
 - Tutorial videos embed from `https://rox.one/video/tutorials/<id>.mp4` with
   `<id>-poster.jpg`, published from `apps/marketing/public/video/tutorials/`.
 - Illustrate with `<GuideGraphic kind="…" label="…" />` from the registered feature-page
-  scenes, never product screenshots; existing external-service captures and diagrams may
-  stay.
+  scenes, never product screenshots; existing external captures and diagrams may stay.

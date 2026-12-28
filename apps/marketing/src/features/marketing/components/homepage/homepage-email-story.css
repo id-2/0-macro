@@ -1,7 +1,5 @@
 /* Keep the live site's open chat and full composer, with no enclosing window. */
 .macro-feature-tile#email .macro-tile-art { height: auto; min-height: 0; overflow: visible; }
-.macro-tile-email .macro-product-preview { position: relative; inset: auto; padding: 24px 0 32px; }
-.macro-tile-email .macro-tile-art > [data-deferred-demo] { height: auto; overflow: visible; }
 .macro-email-conversation { width: min(680px, 100%); margin: 0 auto 40px; display: grid; gap: 28px; }
 .macro-product-email .macro-email-story .homepage-conversation { width: 100%; font-size: 16px; line-height: 1.65; }
 .macro-email-story .homepage-message { grid-template-columns: 32px minmax(0, 1fr); gap: 6px 10px; max-width: 94%; }
@@ -24,7 +22,6 @@
 .macro-product-email .macro-email-story .homepage-email-body p:first-child { margin-top: 6px; }
 .macro-email-story .homepage-email-toolbar { margin-right: -6.625px; }
 @media (max-width: 700px) {
-  .macro-tile-email .macro-product-preview { padding: 16px 0 36px; }
   .macro-email-conversation { gap: 24px; margin-bottom: 28px; }
   .macro-product-email .macro-email-story .homepage-conversation { font-size: 15px; }
   .macro-email-story .homepage-message { max-width: 100%; }

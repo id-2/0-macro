@@ -114,6 +114,7 @@ export * from './githubPullRequestReviewState.ts';
 export * from './githubPullRequestState.ts';
 export * from './githubPullRequestStatus.ts';
 export * from './githubPullRequestUser.ts';
+export * from './globalDefaults.ts';
 export * from './gmailLinkStatusResponse.ts';
 export * from './gtmInviteLink.ts';
 export * from './gtmInviteLinkList.ts';

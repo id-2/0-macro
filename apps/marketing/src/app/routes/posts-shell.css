@@ -436,9 +436,9 @@
 
 .posts-index-hero h1 {
   color: var(--c1);
-  font-family: 'display', Georgia, serif;
+  font-family: var(--site-heading-font);
   font-size: clamp(38px, 9vw, 56px);
-  font-weight: calc(315 + var(--cream-slab-weight-increase, 0));
+  font-weight: var(--site-heading-weight);
   letter-spacing: normal;
   line-height: 1.12;
   margin: 0;

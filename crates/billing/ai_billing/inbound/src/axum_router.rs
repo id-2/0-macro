@@ -5,7 +5,7 @@ use ai_billing_core::{
     AUTO_RELOAD_DEFAULT_MINIMUM_CENTS, AUTO_RELOAD_DEFAULT_TARGET_CENTS,
     AUTO_RELOAD_TARGET_MAX_CENTS, AiPricing, AutoReloadThresholds, BillingError, BillingService,
     CREDIT_PACKS_CENTS, CreditPurchaseStatus, OVERAGE_LIMIT_MAX_CENTS, OVERAGE_LIMIT_MIN_CENTS,
-    PlanTier, UsageSnapshot,
+    PlanTermsByTier, PlanTermsSource, PlanTier, UsageSnapshot,
 };
 use axum::{
     Json, Router,
@@ -49,6 +49,18 @@ pub struct PlanCatalogEntry {
     /// Monthly automatic reload limit a payer on this plan starts from,
     /// cents. Absent for plans that cannot reload.
     pub auto_reload_default_monthly_limit_cents: Option<i64>,
+    /// How many routines a person on this plan may keep active at once.
+    pub max_active_routines: u32,
+    /// Personal storage of the plan, bytes. Absent until the owner sets it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub storage_quota_bytes: Option<i64>,
+    /// The owner's description of the plan. Absent until set.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// The owner's list of what the plan gives, replacing the client's own.
+    /// Absent until set.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub benefits: Option<Vec<String>>,
 }
 
 /// The plan catalog and the knobs the billing UI offers.
@@ -215,6 +227,8 @@ pub struct AiBillingRouterState<B, Auth> {
     pub service: Arc<B>,
     /// The pricing the host composed the billing service with.
     pub pricing: AiPricing,
+    /// The owner's changes to the plans the catalog publishes.
+    pub plan_terms: Arc<dyn PlanTermsSource>,
     /// Authorization state for the request extractors.
     pub authorization_state: RoxAuthorizationState<Auth>,
 }
@@ -224,6 +238,7 @@ impl<B, Auth> Clone for AiBillingRouterState<B, Auth> {
         Self {
             service: self.service.clone(),
             pricing: self.pricing,
+            plan_terms: self.plan_terms.clone(),
             authorization_state: self.authorization_state.clone(),
         }
     }
@@ -232,6 +247,12 @@ impl<B, Auth> Clone for AiBillingRouterState<B, Auth> {
 impl<B, Auth> FromRef<AiBillingRouterState<B, Auth>> for AiPricing {
     fn from_ref(state: &AiBillingRouterState<B, Auth>) -> Self {
         state.pricing
+    }
+}
+
+impl<B, Auth> FromRef<AiBillingRouterState<B, Auth>> for Arc<dyn PlanTermsSource> {
+    fn from_ref(state: &AiBillingRouterState<B, Auth>) -> Self {
+        state.plan_terms.clone()
     }
 }
 
@@ -341,11 +362,24 @@ pub async fn get_summary_handler<B: BillingService, Auth: RoxAuthorizationServic
     operation_id = "get_ai_billing_plans",
     responses(
         (status = 200, description = "Plan catalog", body = PlanCatalogResponse),
+        (status = 500, description = "Internal server error", body = AiBillingErrorBody),
     ),
     tag = "ai_billing"
 )]
-pub async fn get_plans_handler(State(pricing): State<AiPricing>) -> Json<PlanCatalogResponse> {
-    Json(PlanCatalogResponse {
+pub async fn get_plans_handler(
+    State(pricing): State<AiPricing>,
+    State(plan_terms): State<Arc<dyn PlanTermsSource>>,
+) -> Response {
+    // Without the terms the catalog could offer a plan the owner took off
+    // sale, so it fails and clients keep their built-in copy.
+    match plan_terms.plan_terms().await {
+        Ok(terms) => Json(plan_catalog(pricing, &terms)).into_response(),
+        Err(e) => error_response(e),
+    }
+}
+
+fn plan_catalog(pricing: AiPricing, terms: &PlanTermsByTier) -> PlanCatalogResponse {
+    PlanCatalogResponse {
         plans: [
             PlanTier::Free,
             PlanTier::Premium,
@@ -353,13 +387,24 @@ pub async fn get_plans_handler(State(pricing): State<AiPricing>) -> Json<PlanCat
             PlanTier::Max,
         ]
         .into_iter()
-        .map(|tier| PlanCatalogEntry {
-            tier,
-            monthly_price_cents: tier.monthly_price_cents(),
-            annual_price_per_month_cents: tier.annual_price_per_month_cents(),
-            included_ai_cents_per_seat: tier.included_ai_cents_per_seat(pricing),
-            purchasable: tier.is_paid(),
-            auto_reload_default_monthly_limit_cents: tier.default_auto_reload_monthly_limit_cents(),
+        .map(|tier| {
+            let terms = terms.of(tier);
+            PlanCatalogEntry {
+                tier,
+                // What is charged today, never the price the owner plans.
+                monthly_price_cents: tier.monthly_price_cents(),
+                annual_price_per_month_cents: tier.annual_price_per_month_cents(),
+                included_ai_cents_per_seat: tier.included_ai_cents_per_seat(pricing),
+                purchasable: terms.on_sale(tier),
+                auto_reload_default_monthly_limit_cents: tier
+                    .default_auto_reload_monthly_limit_cents(),
+                max_active_routines: terms
+                    .max_active_routines
+                    .unwrap_or(tier.default_max_active_routines()),
+                storage_quota_bytes: terms.storage_quota_bytes,
+                description: terms.description,
+                benefits: terms.benefits,
+            }
         })
         .collect(),
         credit_packs_cents: CREDIT_PACKS_CENTS.to_vec(),
@@ -370,7 +415,7 @@ pub async fn get_plans_handler(State(pricing): State<AiPricing>) -> Json<PlanCat
             minimum_balance_cents: AUTO_RELOAD_DEFAULT_MINIMUM_CENTS,
             target_balance_cents: AUTO_RELOAD_DEFAULT_TARGET_CENTS,
         },
-    })
+    }
 }
 
 /// Retired direct-usage opt-in. Enabling is rejected; disabling remains supported.

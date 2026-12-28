@@ -1,5 +1,6 @@
 import { t } from '@app/lib/i18n';
 import {
+  type PlanCatalog,
   type PlanTier,
   planActiveRoutines,
   planModels,
@@ -14,7 +15,7 @@ type ComparisonRow = { feature: string; values: Record<PlanTier, string> };
  * Feature comparison shown below the unchanged trial offer, in the interface
  * language. Phones show the same copy in a table that scrolls sideways.
  */
-export function planComparison(): ComparisonRow[] {
+export function planComparison(catalog?: PlanCatalog): ComparisonRow[] {
   const included = t('onboardingPlans.included');
   const notIncluded = t('onboardingPlans.notIncluded');
   const unlimited = t('onboardingPlans.unlimited');
@@ -35,11 +36,11 @@ export function planComparison(): ComparisonRow[] {
     { feature: t('onboardingPlans.featureModels'), values: planModels() },
     {
       feature: t('onboardingPlans.featureRoutines'),
-      values: planActiveRoutines(),
+      values: planActiveRoutines(catalog),
     },
     {
       feature: t('onboardingPlans.featureStorage'),
-      values: planStorageLabels(),
+      values: planStorageLabels(catalog),
     },
     {
       feature: t('onboardingPlans.featureCalls'),

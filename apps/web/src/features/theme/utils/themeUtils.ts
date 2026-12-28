@@ -2,7 +2,7 @@ import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { Telemetry } from '@rox-one/observability';
 import { batch, createEffect, on } from 'solid-js';
-import { DEFAULT_DARK_THEME, DEFAULT_LIGHT_THEME } from '../constants';
+import { DEFAULT_DARK_THEME } from '../constants';
 import {
   currentThemeId,
   darkModeTheme,
@@ -310,13 +310,13 @@ export function updateTheme(id: string, name: string): void {
 
 export function deleteTheme(id: string): void {
   setUserThemes(userThemes().filter((theme) => theme.id !== id));
-  // A deleted theme can no longer serve as a per-mode default; fall back to the
-  // current built-in defaults (Rox Sky and Rox Dark).
+  // A deleted theme can no longer serve a mode, which goes back to its
+  // starting theme.
   if (lightModeTheme() === id) {
-    setLightModeTheme(DEFAULT_LIGHT_THEME);
+    setLightModeTheme(null);
   }
   if (darkModeTheme() === id) {
-    setDarkModeTheme(DEFAULT_DARK_THEME);
+    setDarkModeTheme(null);
   }
   if (currentThemeId() === id) {
     // Keep the live tokens in place so the picker still shows this theme's

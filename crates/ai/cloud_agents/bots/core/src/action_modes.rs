@@ -34,7 +34,7 @@ use models::{
     ActionGrant, ActionModeSetting, ActionOutcome, ActionRequest, AutomationAction, Caller,
     ExternalAction, NewActionRequest, REQUEST_LIFETIME, RequestStatus, SessionBot,
 };
-use ports::{ActionModesRepo, AutomationRuns, BotRun, Skills, mode_or_default};
+use ports::{ActionModesRepo, AutomationRuns, BotRun, HeldCalls, Skills, mode_or_default};
 use rootcause::Report;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -180,6 +180,7 @@ pub struct ActionModes<Repo> {
     runs: Arc<dyn AutomationRuns>,
     pauses: Arc<dyn BotPauses>,
     skills: Option<Arc<dyn Skills>>,
+    held: Option<Arc<dyn HeldCalls>>,
 }
 
 /// What the hosts of bots' sessions need of [`ActionModes`]. Object-safe, so
@@ -191,6 +192,8 @@ pub trait BotActions: Send + Sync + 'static {
     async fn is_personal(&self, session: Uuid) -> Result<bool>;
     /// See [`ActionModes::review`].
     async fn review(&self, session: Uuid, action: &Action, origin: Origin) -> Result<Review>;
+    /// See [`ActionModes::answer_to`].
+    async fn answer_to(&self, request: &ActionRequest) -> Result<Option<HeldAnswer>>;
     /// See [`ActionModes::set_waiting`].
     async fn set_waiting(&self, session: Uuid, waiting: bool) -> Result<()>;
     /// See [`ActionModes::answered`].
@@ -221,6 +224,10 @@ impl<Repo: ActionModesRepo> BotActions for ActionModes<Repo> {
 
     async fn review(&self, session: Uuid, action: &Action, origin: Origin) -> Result<Review> {
         ActionModes::review(self, session, action, origin).await
+    }
+
+    async fn answer_to(&self, request: &ActionRequest) -> Result<Option<HeldAnswer>> {
+        ActionModes::answer_to(self, request).await
     }
 
     async fn set_waiting(&self, session: Uuid, waiting: bool) -> Result<()> {
@@ -262,7 +269,17 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
             runs,
             pauses,
             skills: None,
+            held: None,
         }
+    }
+
+    /// Let `held` hear what the owner answers through
+    /// [`Self::answer_request`]. The host that takes those answers needs it,
+    /// or a turn that waits for one goes on waiting.
+    #[must_use]
+    pub fn with_held_calls(mut self, held: Arc<dyn HeldCalls>) -> Self {
+        self.held = Some(held);
+        self
     }
 
     /// Refuse whatever a bot does with a skill turned off for it, and ask
@@ -384,6 +401,22 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
         Ok(Review::Ask(Box::new(request)))
     }
 
+    /// How `request` ended, once it did: its owner may answer between the
+    /// question and the moment a call waits on it.
+    pub async fn answer_to(&self, request: &ActionRequest) -> Result<Option<HeldAnswer>> {
+        let stored = self.repo.request(request.bot_id, request.id).await?;
+        Ok(match stored.map(|stored| stored.status) {
+            Some(RequestStatus::Pending) => None,
+            Some(RequestStatus::Approved) => Some(HeldAnswer::Approved),
+            Some(RequestStatus::Denied) => Some(HeldAnswer::Denied),
+            Some(RequestStatus::Expired) => Some(HeldAnswer::Unanswered),
+            // Executed: another call of the same content used the approval up.
+            Some(RequestStatus::Executed | RequestStatus::Cancelled) | None => {
+                Some(HeldAnswer::Withdrawn)
+            }
+        })
+    }
+
     /// Say that a tool call began or stopped waiting for its owner.
     pub async fn set_waiting(&self, session: Uuid, waiting: bool) -> Result<()> {
         if self.runs.run_of(session).await?.automation.is_some() {
@@ -431,8 +464,7 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
                 }));
             }
         };
-        self.repo
-            .resolve(request.id, status, Some(&bot.owner), now)
+        self.record_answer(request, status, Some(&bot.owner), now)
             .await?;
         if answer != HeldAnswer::Approved {
             return Ok(Review::Stop(Stop {
@@ -533,9 +565,25 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
             HeldAnswer::Unanswered => return Ok(()),
         };
         let owner = self.repo.owner_of(request.bot_id).await?;
-        self.repo
-            .resolve(request.id, status, owner.as_ref(), Utc::now())
-            .await?;
+        self.record_answer(request, status, owner.as_ref(), Utc::now())
+            .await
+    }
+
+    /// Record how the call that waited on `request` ended. Without the owner's
+    /// yes it also ends an approval given through the request meanwhile, which
+    /// would let the next such call through unasked.
+    async fn record_answer(
+        &self,
+        request: &ActionRequest,
+        status: RequestStatus,
+        by: Option<&rox_user_id::user_id::RoxUserIdStr<'static>>,
+        now: DateTime<Utc>,
+    ) -> Result<()> {
+        if status == RequestStatus::Approved {
+            self.repo.resolve(request.id, status, by, now).await?;
+        } else {
+            self.repo.take_back(request.id, status, by, now).await?;
+        }
         Ok(())
     }
 
@@ -637,7 +685,8 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
         Ok(self.repo.open_requests(bot, Utc::now()).await?)
     }
 
-    /// Answer a request. Only a person approves; a program may decline.
+    /// Answer a request, and let the call that waits on it go on. Only a
+    /// person approves; a program may decline.
     pub async fn answer_request(
         &self,
         caller: &Caller,
@@ -668,15 +717,18 @@ impl<Repo: ActionModesRepo> ActionModes<Repo> {
         } else {
             RequestStatus::Denied
         };
-        if self
+        let answered = self
             .repo
             .resolve(id, status, Some(&caller.user), now)
-            .await?
-        {
-            Ok(())
-        } else {
-            Err(ActionModesError::AlreadyAnswered)
+            .await?;
+        // The same answer again reaches a call that missed it the first time.
+        if !answered && request.status != status {
+            return Err(ActionModesError::AlreadyAnswered);
         }
+        if let Some(held) = &self.held {
+            held.answer(&request, approve, &caller.user).await?;
+        }
+        Ok(())
     }
 
     /// Withdraw everything the bot still waits for, as a pause does.

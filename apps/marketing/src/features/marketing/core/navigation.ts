@@ -27,11 +27,6 @@ export const FEATURE_PAGES = [
   { guide: '/docs/product/skills', href: '/skills', label: 'Skills' },
 ] as const;
 
-export const RESOURCE_PAGES = [
-  { href: '/docs', label: 'Documentation' },
-  { href: '/migrate', label: 'Migration guide' },
-] as const;
-
 export const DEMO_REQUEST_PATH =
   '/app/form/01a25258-3fe6-7267-8c8a-8eb015c51852/respond';
 
@@ -60,17 +55,4 @@ export function journeyHref() {
     // An old or unavailable storage record must not prevent navigation.
   }
   return '/app/signup';
-}
-
-/** Detailed guides remain directly accessible; each product appears once in navigation. */
-export const FEATURE_GUIDE_ALIASES: Record<string, string> = {
-  '/docs/product/projects': '/tasks',
-  '/docs/product/folders': '/drive',
-  '/docs/product/reviews': '/github',
-};
-export function featureHrefForGuide(href: string) {
-  return (
-    FEATURE_PAGES.find((page) => page.guide === href)?.href ??
-    FEATURE_GUIDE_ALIASES[href]
-  );
 }

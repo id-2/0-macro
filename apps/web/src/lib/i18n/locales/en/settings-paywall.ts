@@ -81,7 +81,7 @@ export default {
   continue: 'Continue to checkout',
   projectLimit:
     'Upgrade to create more folders and keep organizing your workspace.',
-  fileLimit: 'Upgrade for more storage and room for all of your documents.',
+  fileLimit: 'Upgrade to keep adding documents.',
   chatLimit:
     'Upgrade to keep creating agent chats with access to every AI model.',
   smartModels: 'Upgrade to use Rox’s most capable AI models.',

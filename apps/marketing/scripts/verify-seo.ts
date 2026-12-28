@@ -149,13 +149,14 @@ for (const route of routes.filter(
     `${route}: expected one H1`
   );
   assert(
-    (doc.querySelector('.documentation-body')?.textContent.length ?? 0) > 40,
+    (doc.querySelector('.documentation-body, .docs-home')?.textContent.length ??
+      0) > 40,
     `${route}: missing guide content`
   );
   assert(
     !doc
       .querySelector('.documentation-body')
-      ?.textContent.includes('Loading guide…'),
+      ?.textContent.includes('Загружаем страницу…'),
     `${route}: unresolved guide`
   );
   assert.equal(
