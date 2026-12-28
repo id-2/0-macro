@@ -299,14 +299,10 @@ function followAgentOutput(
   host: HTMLElement,
   smooth = false
 ) {
-  const vignette = document.querySelector('.site-page-vignette');
-  const fade = vignette
-    ? Number.parseFloat(getComputedStyle(vignette, '::after').height) || 0
-    : 0;
   const viewport = scroller.getBoundingClientRect();
-  const bottom = Math.min(viewport.bottom, window.innerHeight - fade) - 24;
+  const bottom = Math.min(viewport.bottom, window.innerHeight) - 24;
   // Reserve space when the demo extends below the visible part of the page.
-  // Otherwise scrollTop clamps before the reply can clear the page fade.
+  // Otherwise scrollTop clamps before the reply is in view.
   host.style.setProperty(
     '--agent-scroll-reserve',
     `${Math.max(0, viewport.bottom - bottom)}px`

@@ -7,10 +7,10 @@ import './theme-toggle.css';
 /**
  * Switches the website between its dark and light palettes.
  * Both icons are always rendered and CSS shows the one for the palette on
- * <html>, so prerendered dark markup needs no change for a light visitor.
+ * <html>, so the prerendered light markup needs no change for a dark visitor.
  */
 export function ThemeToggle() {
-  // Hydration keeps the prerendered (dark) attributes and skips the first
+  // Hydration keeps the prerendered (light) attributes and skips the first
   // attribute write, so the label only follows the palette once mounted.
   const [mounted, setMounted] = createSignal(false);
   onMount(() => setMounted(true));
@@ -22,9 +22,7 @@ export function ThemeToggle() {
       type="button"
       class="site-theme-toggle"
       aria-label={
-        mounted() && nextPalette() === 'dark'
-          ? 'Switch to dark theme'
-          : 'Switch to light theme'
+        mounted() && nextPalette() === 'cream' ? 'Светлая тема' : 'Тёмная тема'
       }
       onClick={() => choosePalette(nextPalette())}
     >

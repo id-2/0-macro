@@ -6,9 +6,9 @@ describe('documentation URLs', () => {
   it('moves legacy guide links while retaining queries and headings', () => {
     expect(
       docsHref('https://docs.rox.one/product/tasks?from=guide#status')
-    ).toBe('/tasks?from=guide#guide-status');
-    expect(docsHref('/')).toBe('/docs/switch-to-macro');
-    expect(docsHref('/index')).toBe('/docs/switch-to-macro');
+    ).toBe('/docs/product/tasks?from=guide#status');
+    expect(docsHref('/')).toBe('/docs');
+    expect(docsHref('/index')).toBe('/docs');
     expect(docsHref('../concepts/mentions.mdx#sharing', 'product/email')).toBe(
       '/docs/concepts/mentions#sharing'
     );
@@ -22,9 +22,9 @@ describe('documentation URLs', () => {
     ])
       expect(docsHref(url)).toBe(url);
   });
-  it('prefixes embedded reference anchors', () => {
-    expect(docsHref('#sharing', 'product/email')).toBe('#guide-sharing');
-    expect(docsHref('/product/folders')).toBe('/drive#guide');
+  it('keeps page anchors and follows moved pages', () => {
+    expect(docsHref('#sharing', 'product/email')).toBe('#sharing');
+    expect(docsHref('/product/folders')).toBe('/docs/product/drive');
     expect(docsHref('/permissions#tasks')).toBe('/docs/product/sharing#tasks');
   });
   it('uses the same asset paths for dev and production', () => {

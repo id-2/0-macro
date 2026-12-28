@@ -29,6 +29,8 @@ export interface PageSeo {
    * signup steps — not as a landing page.
    */
   noindex?: boolean;
+  /** Language of the page, for `<html lang>`. Defaults to English. */
+  lang?: 'ru';
 }
 
 export const SITE_NAME = 'Rox';
@@ -171,6 +173,7 @@ export function setPageSeo(page: PageSeo): void {
   const type = seo.type ?? 'website';
 
   document.title = seo.title;
+  document.documentElement.lang = seo.lang ?? 'en';
   upsertMeta('name', 'description', seo.description);
   upsertCanonical(url);
 

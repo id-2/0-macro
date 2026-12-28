@@ -3,25 +3,18 @@ import path from 'node:path';
 import ts from 'typescript6';
 import type { SearchPage } from '../src/features/documentation/core/page-search';
 import { FEATURE_PAGES } from '../src/features/marketing/core/navigation';
+import { PRODUCT_GROUPS } from '../src/features/marketing/core/site-links';
 import { workspaceFeatures } from '../src/features/marketing/core/workspace-features';
 
 const root = path.resolve(import.meta.dirname, '../src');
 
-/** Keep discovery focused, and combine reference text with its feature page. */
+/** Keep discovery focused: no release notes, tool references or legal texts. */
 export function curateSearchPages(pages: SearchPage[]): SearchPage[] {
-  const merged = new Map<string, SearchPage>();
-  for (const page of pages) {
-    if (
-      /\/changelog(?:\/|$)|\/AI\/mcp\/tools(?:\/|$)/.test(page.href) ||
-      /^(Legal|Company)$/.test(page.context)
-    )
-      continue;
-    const href = page.href.replace(/#guide(?:-.*)?$/, '');
-    const existing = merged.get(href);
-    if (existing) existing.text += ` ${page.text}`;
-    else merged.set(href, { ...page, href });
-  }
-  return [...merged.values()];
+  return pages.filter(
+    (page) =>
+      !/\/changelog(?:\/|$)|\/AI\/mcp\/tools(?:\/|$)/.test(page.href) &&
+      !/^(Legal|Company)$/.test(page.context)
+  );
 }
 
 /** Index human text at build time; never ship source code or article components. */
@@ -57,6 +50,12 @@ export function sourceSearchText(source: string): string {
   return text.join(' ').replace(/\s+/g, ' ');
 }
 
+const productTitles = new Map(
+  PRODUCT_GROUPS.flatMap((group) => group.items).map((item) => [
+    item.href,
+    item.title,
+  ])
+);
 const featureSources: Record<string, string> = {
   '/email': 'app/routes/RouteEmail.tsx',
   '/tasks': 'app/routes/RouteTasks.tsx',
@@ -69,25 +68,20 @@ const featureSources: Record<string, string> = {
   '/forms': 'features/marketing/views/ProductFormsPage.tsx',
 };
 const otherPages = [
-  ['/', 'Home', 'Website', 'features/setup/Homepage.tsx'],
-  ['/pricing', 'Pricing', 'Website', 'app/routes/RoutePricing.tsx'],
+  ['/', 'Главная', 'Сайт', 'features/marketing/views/HomePage.tsx'],
+  ['/pricing', 'Тарифы', 'Сайт', 'app/routes/RoutePricing.tsx'],
   [
     '/replace-apps',
-    'Replace 27+ apps',
-    'Main benefits',
+    'Что заменяет Rox',
+    'Сайт',
     'features/marketing/views/ReplaceAppsPage.tsx',
   ],
-  ['/download', 'Download Rox', 'Website', 'app/routes/RouteDownload.tsx'],
-  ['/demo', 'Try Rox', 'Website', 'app/routes/RouteDemo.tsx'],
-  [
-    '/tour',
-    'Product tour',
-    'Website',
-    'features/marketing/views/SalesPage.tsx',
-  ],
-  ['/sdk', 'Rox SDK', 'Agent setup', 'features/marketing/views/SdkPage.tsx'],
-  ['/partners', 'Partners', 'Company', 'app/routes/RoutePartners.tsx'],
-  ['/legal', 'Legal', 'Website', 'app/routes/RouteLegal.tsx'],
+  ['/download', 'Скачать Rox', 'Сайт', 'app/routes/RouteDownload.tsx'],
+  ['/demo', 'Попробовать Rox', 'Сайт', 'app/routes/RouteDemo.tsx'],
+  ['/tour', 'Обзор продукта', 'Сайт', 'features/marketing/views/SalesPage.tsx'],
+  ['/sdk', 'Rox SDK', 'Разработчикам', 'features/marketing/views/SdkPage.tsx'],
+  ['/partners', 'Партнёрам', 'Company', 'app/routes/RoutePartners.tsx'],
+  ['/legal', 'Юридические документы', 'Сайт', 'app/routes/RouteLegal.tsx'],
   ['/terms', 'Terms of service', 'Legal', 'app/routes/RouteTerms.tsx'],
   ['/privacy', 'Privacy policy', 'Legal', 'app/routes/RoutePrivacy.tsx'],
   ['/dpa', 'Data processing agreement', 'Legal', 'app/routes/RouteDpa.tsx'],
@@ -117,9 +111,8 @@ export function publicSearchPages(
   const features = FEATURE_PAGES.map(
     (page): SearchPage => ({
       href: page.href,
-      title: page.label,
-      context: 'Features',
-      iconHref: page.guide,
+      title: productTitles.get(page.href) ?? page.label,
+      context: 'Продукт',
       text: featureSources[page.href]
         ? sourceSearchText(read(featureSources[page.href]))
         : JSON.stringify(workspaceFeatures[page.href.slice(1)]),
@@ -130,7 +123,6 @@ export function publicSearchPages(
       href,
       title,
       context,
-      iconHref: href,
       text: sourceSearchText(read(source)),
     })
   );
