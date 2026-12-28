@@ -238,7 +238,7 @@ export const FOOTER_GROUPS: readonly {
       { title: 'Rox Directory' },
       { title: 'Rox Security' },
       { title: 'Rox Media' },
-      { title: 'Rox Ventures' },
+      { title: 'Rox Ventures', href: 'https://rox.ventures' },
     ],
   },
   {
