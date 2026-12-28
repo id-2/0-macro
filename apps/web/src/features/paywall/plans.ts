@@ -150,14 +150,9 @@ const ACTIVE_ROUTINES: Record<PlanTier, number> = {
   max: 10_000,
 };
 
-/** The storage each plan is sold with, in GB, until the operator sets one: the
- * server's catalog then carries it. This is copy, not a limit. */
-const PLAN_STORAGE_GB: Record<PlanTier, number> = {
-  free: 5,
-  premium: 100,
-  business: 500,
-  max: 1000,
-};
+/** Everyone's storage on any plan, in GB, until the operator raises a plan's:
+ * the server's catalog then carries it. Mirrors `PERSONAL_QUOTA_BYTES`. */
+const BUILT_IN_STORAGE_GB = 1000;
 
 const byTier = (
   value: (tier: PlanTier) => string
@@ -181,7 +176,7 @@ const activeRoutines = (tier: PlanTier, catalog?: PlanCatalog): number =>
 
 const storageGb = (tier: PlanTier, catalog?: PlanCatalog): number => {
   const bytes = catalog?.[tier]?.storageBytes;
-  return bytes === undefined ? PLAN_STORAGE_GB[tier] : bytes / 1e9;
+  return bytes === undefined ? BUILT_IN_STORAGE_GB : bytes / 1e9;
 };
 
 function storageBenefit(tier: PlanTier, catalog?: PlanCatalog): string {
@@ -329,10 +324,7 @@ export function planBenefits(
       t('settingsPlans.security'),
       t('settingsPlans.invoicing'),
       t('settingsPlans.support'),
-      // Not advertised for this plan until the operator sets it.
-      ...(catalog?.business?.storageBytes === undefined
-        ? []
-        : [storageBenefit('business', catalog)]),
+      storageBenefit('business', catalog),
     ])
     .with('max', () => [
       t('settingsPlans.everythingIn', { plan: BUSINESS_PLAN.name }),
