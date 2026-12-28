@@ -1,5 +1,8 @@
 use super::*;
-use crate::{models::SupportTeam, ports::SupportChannelName};
+use crate::{
+    models::{SupportClient, SupportOwner},
+    ports::SupportChannelName,
+};
 use std::{collections::HashSet, sync::Mutex};
 
 const CHANNEL: Uuid = Uuid::from_u128(1);
@@ -10,25 +13,17 @@ fn user(name: &str) -> RoxUserIdStr<'static> {
 }
 
 /// One support channel, with its support user and two members.
+#[derive(Default)]
 struct Repo {
-    support_exists: bool,
+    account_fails: bool,
+    accounts: Mutex<Vec<String>>,
     created: Mutex<Vec<String>>,
     renamed: Mutex<Vec<String>>,
 }
 
-impl Default for Repo {
-    fn default() -> Self {
-        Self {
-            support_exists: true,
-            created: Mutex::default(),
-            renamed: Mutex::default(),
-        }
-    }
-}
-
-fn team(id: u128, name: &str, slug: &str) -> SupportTeam {
-    SupportTeam {
-        id: Uuid::from_u128(id),
+fn team(id: u128, name: &str, slug: &str) -> SupportClient {
+    SupportClient {
+        owner: SupportOwner::Team(Uuid::from_u128(id)),
         name: name.into(),
         slug: slug.into(),
     }
@@ -57,19 +52,34 @@ impl SupportRepo for Repo {
     async fn record_reply(&self, _: Uuid, _: &RoxUserIdStr<'_>) -> anyhow::Result<()> {
         Ok(())
     }
-    async fn user_exists(&self, _: &RoxUserIdStr<'_>) -> anyhow::Result<bool> {
-        Ok(self.support_exists)
+    async fn ensure_account(&self, user: &RoxUserIdStr<'_>, name: &str) -> anyhow::Result<bool> {
+        anyhow::ensure!(!self.account_fails, "no account");
+        self.accounts.lock().unwrap().push(format!("{user} {name}"));
+        Ok(true)
     }
-    async fn teams_without_channel(&self, _: i64) -> anyhow::Result<Vec<SupportTeam>> {
-        Ok(vec![team(1, "Broken", "BROKEN"), team(2, "Acme", "ACME")])
+    async fn clients_without_channel(
+        &self,
+        staff: &[RoxUserIdStr<'static>],
+        _: i64,
+    ) -> anyhow::Result<Vec<SupportClient>> {
+        assert_eq!(staff, [user("olga"), user("support")]);
+        Ok(vec![
+            team(1, "Broken", "BROKEN"),
+            team(2, "Acme", "ACME"),
+            SupportClient {
+                owner: SupportOwner::Person(user("sam").to_string()),
+                name: "Sam Lee".into(),
+                slug: "sam".into(),
+            },
+        ])
     }
     async fn create_channel(
         &self,
-        team: &SupportTeam,
+        client: &SupportClient,
         _: &RoxUserIdStr<'_>,
     ) -> anyhow::Result<Option<Uuid>> {
-        anyhow::ensure!(team.slug != "BROKEN", "broken");
-        self.created.lock().unwrap().push(team.channel_name());
+        anyhow::ensure!(client.slug != "BROKEN", "broken");
+        self.created.lock().unwrap().push(client.channel_name());
         Ok(Some(CHANNEL))
     }
     async fn add_missing_members(&self, _: &RoxUserIdStr<'_>) -> anyhow::Result<u64> {
@@ -79,7 +89,7 @@ impl SupportRepo for Repo {
         Ok(vec![SupportChannelName {
             channel_id: CHANNEL,
             stored: "Служба поддержки x OLD".into(),
-            team: team(3, "Renamed", "NEW"),
+            client: team(3, "Renamed", "NEW"),
         }])
     }
     async fn rename_channel(&self, _: Uuid, name: &str) -> anyhow::Result<()> {
@@ -240,19 +250,23 @@ async fn operators_are_notified_in_place_of_the_support_user() {
 }
 
 #[tokio::test]
-async fn provisioning_passes_a_broken_workspace_and_follows_renames() {
+async fn provisioning_makes_the_account_passes_a_broken_client_and_follows_renames() {
     let desk = desk(absent());
     assert_eq!(
         desk.provision().await.unwrap(),
         ProvisionOutcome {
-            created: 1,
+            created: 2,
             joined: 3,
             renamed: 1
         }
     );
     assert_eq!(
         *desk.repo.created.lock().unwrap(),
-        ["Служба поддержки x ACME"]
+        ["Служба поддержки x ACME", "Служба поддержки x sam"]
+    );
+    assert_eq!(
+        *desk.repo.accounts.lock().unwrap(),
+        [format!("{} Служба поддержки Rox", user("support"))]
     );
     assert_eq!(
         *desk.repo.renamed.lock().unwrap(),
@@ -263,7 +277,7 @@ async fn provisioning_passes_a_broken_workspace_and_follows_renames() {
 #[tokio::test]
 async fn provisioning_refuses_without_the_support_account() {
     let repo = Repo {
-        support_exists: false,
+        account_fails: true,
         ..Repo::default()
     };
     let desk = SupportDeskService::new(Some(settings()), repo, NoPresence);

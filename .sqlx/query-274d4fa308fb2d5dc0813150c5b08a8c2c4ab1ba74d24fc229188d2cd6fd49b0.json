@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT channel_id FROM support_channel WHERE team_id = $1",
+  "query": "SELECT channel_id FROM support_channel WHERE team_id = $1 OR user_id = $2",
   "describe": {
     "columns": [
       {
@@ -11,12 +11,13 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "Uuid",
+        "Text"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "b17ba1fe286e7baf43d2da2522abd47f481d448599c0fefe845187b802c0db34"
+  "hash": "274d4fa308fb2d5dc0813150c5b08a8c2c4ab1ba74d24fc229188d2cd6fd49b0"
 }

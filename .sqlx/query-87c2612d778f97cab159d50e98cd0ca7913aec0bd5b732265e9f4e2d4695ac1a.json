@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT sc.channel_id\n            FROM support_channel sc\n            JOIN comms_channel_participants p\n                ON p.channel_id = sc.channel_id\n               AND p.user_id = $1\n               AND p.left_at IS NULL\n            LEFT JOIN team t ON t.id = sc.team_id\n            LEFT JOIN team_user tu ON tu.team_id = sc.team_id AND tu.user_id = $1\n            WHERE (tu.user_id IS NOT NULL AND t.archived_at IS NULL) OR sc.user_id = $1\n            -- Someone who joined a workspace later keeps their own channel.\n            ORDER BY sc.team_id IS NULL\n            LIMIT 1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "channel_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "87c2612d778f97cab159d50e98cd0ca7913aec0bd5b732265e9f4e2d4695ac1a"
+}
