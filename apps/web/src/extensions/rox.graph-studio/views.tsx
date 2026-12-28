@@ -18,6 +18,7 @@ import {
   NODE_KINDS,
   recordSimulatedRun,
   saveGraph,
+  separateDuplicates,
   validateWorkflowGraph,
   type WorkflowGraph,
   type WorkflowNodeKind,
@@ -133,6 +134,7 @@ export function StudioPanel(props: ComponentProps): JSX.Element {
     }
     const current = graphState();
     if (current.edges.some((edge) => edge.from === from && edge.to === to)) {
+      toast.alert(t('validation_duplicate_edge', { nodes: `${from} → ${to}` }));
       return;
     }
     await persistGraph({
@@ -151,6 +153,8 @@ export function StudioPanel(props: ComponentProps): JSX.Element {
       current.entryNodeId === nodeId
         ? (nodes[0]?.id ?? '')
         : current.entryNodeId;
+    if (edgeFrom() === nodeId) setEdgeFrom('');
+    if (edgeTo() === nodeId) setEdgeTo('');
     await persistGraph({ ...current, entryNodeId, nodes, edges });
   };
 
@@ -232,6 +236,7 @@ export function StudioPanel(props: ComponentProps): JSX.Element {
           fallback={
             <div
               class="flex flex-col gap-2"
+              role="region"
               data-testid="graph-runs-timeline"
               aria-label={t('aria_timeline')}
             >
@@ -296,18 +301,36 @@ export function StudioPanel(props: ComponentProps): JSX.Element {
                   <For each={validation().issues}>
                     {(issue) => (
                       <span>
-                        {issue.code === 'cycle'
-                          ? t('validation_cycle', {
-                              nodes: issue.nodeIds.join(', '),
-                            })
-                          : issue.code === 'unreachable'
-                            ? t('validation_unreachable', {
-                                nodes: issue.nodeIds.join(', '),
-                              })
-                            : t('validation_empty')}
+                        {t(`validation_${issue.code}`, {
+                          nodes: issue.nodeIds
+                            .map((id) => id || '?')
+                            .join(
+                              issue.code === 'cycle' ||
+                                issue.code === 'unreachable'
+                                ? ', '
+                                : ' → '
+                            ),
+                        })}
                       </span>
                     )}
                   </For>
+                  <Show
+                    when={validation().issues.some(
+                      ({ code }) =>
+                        code === 'duplicate_edge' || code === 'duplicate_node'
+                    )}
+                  >
+                    <p>{t('repair_explanation')}</p>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        void persistGraph(separateDuplicates(graphState()));
+                      }}
+                    >
+                      {t('repair_duplicates')}
+                    </Button>
+                  </Show>
                 </Card.Body>
               </Card>
             }
@@ -470,6 +493,10 @@ export function StudioPanel(props: ComponentProps): JSX.Element {
                   <Button
                     size="xs"
                     variant="ghost"
+                    disabled={
+                      graphState().nodes.filter((item) => item.id === node.id)
+                        .length > 1
+                    }
                     onClick={() => {
                       void handleRemoveNode(node.id);
                     }}

@@ -31,7 +31,16 @@ export interface WorkflowGraph {
 }
 
 export interface ValidationIssue {
-  readonly code: 'empty' | 'cycle' | 'unreachable';
+  readonly code:
+    | 'empty'
+    | 'invalid_node_id'
+    | 'duplicate_node'
+    | 'missing_entry'
+    | 'missing_source'
+    | 'missing_target'
+    | 'duplicate_edge'
+    | 'cycle'
+    | 'unreachable';
   readonly nodeIds: readonly string[];
 }
 
@@ -113,25 +122,41 @@ export function validateWorkflowGraph(graph: WorkflowGraph): ValidationResult {
       issues: [{ code: 'empty', nodeIds: [] }],
     };
   }
-  const nodeIds = new Set(graph.nodes.map((node) => node.id));
-  const adjacency = new Map<string, string[]>();
-  for (const node of graph.nodes) {
-    adjacency.set(node.id, []);
-  }
-  for (const edge of graph.edges) {
-    if (nodeIds.has(edge.from) && nodeIds.has(edge.to)) {
-      adjacency.get(edge.from)?.push(edge.to);
+  const issues: ValidationIssue[] = [];
+  const adjacency = new Map<string, Set<string>>();
+  for (const { id } of graph.nodes) {
+    if (typeof id !== 'string' || !id.trim()) {
+      issues.push({ code: 'invalid_node_id', nodeIds: [] });
+    } else if (adjacency.has(id)) {
+      issues.push({ code: 'duplicate_node', nodeIds: [id] });
+    } else {
+      adjacency.set(id, new Set());
     }
   }
 
-  const issues: ValidationIssue[] = [];
-  const entry = nodeIds.has(graph.entryNodeId)
-    ? graph.entryNodeId
-    : (graph.nodes[0]?.id ?? '');
+  const entry = graph.entryNodeId;
+  if (!adjacency.has(entry)) {
+    issues.push({ code: 'missing_entry', nodeIds: [entry] });
+  }
+  for (const { from, to } of graph.edges) {
+    const targets = adjacency.get(from);
+    const nodeIds = [from, to];
+    if (!targets) issues.push({ code: 'missing_source', nodeIds });
+    if (!adjacency.has(to)) {
+      issues.push({ code: 'missing_target', nodeIds });
+    } else if (targets?.has(to)) {
+      issues.push({ code: 'duplicate_edge', nodeIds });
+    } else {
+      targets?.add(to);
+    }
+  }
+
+  // Reachability and cycle reports require unambiguous node identities.
+  if (issues.length > 0) return { valid: false, issues };
 
   // Reachability BFS from entry node.
   const reachable = new Set<string>();
-  const queue: string[] = entry ? [entry] : [];
+  const queue = [entry];
   while (queue.length > 0) {
     const current = queue.shift();
     if (!current || reachable.has(current)) continue;
@@ -182,6 +207,33 @@ export function validateWorkflowGraph(graph: WorkflowGraph): ValidationResult {
     valid: issues.length === 0,
     issues,
   };
+}
+
+// Explicit repair for documents saved by the previous, permissive editor.
+// Existing links continue to point to the first occurrence. Never guess which
+// edge should reach a newly separated node. Validation will flag it for wiring.
+export function separateDuplicates(graph: WorkflowGraph): WorkflowGraph {
+  const used = new Set(graph.nodes.map((node) => node.id));
+  const seen = new Set<string>();
+  const nodes = graph.nodes.map((node) => {
+    if (!seen.has(node.id)) {
+      seen.add(node.id);
+      return node;
+    }
+    let suffix = 2;
+    while (used.has(`${node.id}-${suffix}`)) suffix++;
+    const id = `${node.id}-${suffix}`;
+    used.add(id);
+    return { ...node, id };
+  });
+  const pairs = new Set<string>();
+  const edges = graph.edges.filter(({ from, to }) => {
+    const key = JSON.stringify([from, to]);
+    if (pairs.has(key)) return false;
+    pairs.add(key);
+    return true;
+  });
+  return { ...graph, nodes, edges };
 }
 
 export function computeGraphLayout(graph: WorkflowGraph): GraphLayout {
@@ -302,6 +354,10 @@ export async function recordSimulatedRun(
   host: Host,
   graph: WorkflowGraph
 ): Promise<WorkflowRunRecord> {
+  if (!validateWorkflowGraph(graph).valid) {
+    throw new Error('Cannot simulate an invalid workflow graph');
+  }
+
   const nowIso = new Date().toISOString();
   const runId = `run-${Date.now()}`;
   const timeline: TimelineEntry[] = graph.nodes.map((node, idx) => ({
