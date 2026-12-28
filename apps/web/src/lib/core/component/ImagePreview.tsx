@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { DialogClosesOnNavigation } from '@components/app/mobile/close-on-navigation';
 import { internalDrag } from '@core/directive/internalDragState';
 
@@ -7,12 +8,12 @@ import { SERVER_HOSTS } from '@core/constant/servers';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { throwOnErr } from '@core/util/result';
 import ExpandIcon from '@icon/system/regular/arrows-out-simple.svg';
-import ThreeDotsIcon from '@icon/system/regular/dots-three-vertical.svg';
+import ThreeDotsIcon from '@icon/system/regular/dots-three.svg';
 import DownloadIcon from '@icon/system/regular/download-simple.svg';
 import TrashIcon from '@icon/system/regular/trash.svg';
 import { Dialog } from '@kobalte/core/dialog';
-import { constrainImageDimensions } from '@rox-one/lexical-core/utils/media';
 import { fetchBinaryDocumentData } from '@queries/storage/binary-document';
+import { constrainImageDimensions } from '@rox-one/lexical-core/utils/media';
 import { fetchBinary } from '@service-storage/util/fetchBinary';
 import { Button, cn, Dropdown } from '@ui';
 import { Spinner } from '@ui/components/Spinner';
@@ -158,6 +159,7 @@ export function ImagePreview(props: ImagePreviewProps) {
             </Dialog.Trigger>
             <Dropdown>
               <Dropdown.Trigger
+                aria-label={t('markdownImage.more')}
                 variant="ghost"
                 size="icon-md"
                 disabled={props.isContext}
