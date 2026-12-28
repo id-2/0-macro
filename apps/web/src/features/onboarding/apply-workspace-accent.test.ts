@@ -14,10 +14,11 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('@theme/constants', () => ({
   DEFAULT_DARK_THEME: 'Macro Dark',
-  DEFAULT_LIGHT_THEME: 'Macro Light',
+  DEFAULT_LIGHT_THEME: 'Rox Sky',
 }));
 vi.mock('@theme/signals/themeSignals', () => ({
   currentThemeId: () => mocks.id,
+  resolvedThemeColors: () => ({ page: { l: 0.96, c: 0.02, h: 240, alpha: 1 } }),
   themeMode: () => mocks.mode,
   systemMode: () => mocks.system,
   userThemes: () => mocks.themes,
@@ -48,9 +49,12 @@ describe('workspace palette', () => {
       applyWorkspaceAccent('#65d8ac', 'person');
       expect(mocks.apply).toHaveBeenNthCalledWith(
         1,
-        `Macro ${mode === 'dark' ? 'Dark' : 'Light'}`
+        mode === 'dark' ? 'Macro Dark' : 'Rox Sky'
       );
-      expect(mocks.token).toHaveBeenCalledWith('accent', '#65d8ac');
+      expect(mocks.token).toHaveBeenCalledWith(
+        'accent',
+        mode === 'dark' ? '#65d8ac' : expect.stringMatching(/^oklch/)
+      );
       expect(mocks.save).toHaveBeenCalledOnce();
       expect(mode === 'dark' ? mocks.dark : mocks.light).toHaveBeenCalledWith(
         'new-theme'
