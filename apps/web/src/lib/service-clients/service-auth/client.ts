@@ -51,6 +51,7 @@ import type {
   SetGithubPullRequestDraftResponse,
   SetGithubPullRequestStateRequest,
   SetGithubPullRequestStateResponse,
+  TeamUsage,
   TrialEligibility,
   UserQuota,
   WorkspaceLayout,
@@ -596,6 +597,12 @@ export const authServiceClient = {
   async deleteTeamHomeLayout() {
     return fetchWithAuth<EmptyResponse>(`${authHost}/team/home-layout`, {
       method: 'DELETE',
+    });
+  },
+  /** What the team used; for a plain member, only their own row. */
+  async getTeamUsage() {
+    return fetchWithAuth<TeamUsage>(`${authHost}/team/usage`, {
+      method: 'GET',
     });
   },
   async getUserNames(args: PostGetNamesRequestBody) {

@@ -16,6 +16,7 @@ import {
 import { debouncedDependent } from '@core/util/debounce';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { fuzzyFilter } from '@core/util/fuzzy';
+import { useOpenDirectMessage } from '@core/util/open-direct-message';
 import PlusIcon from '@icon/system/regular/plus.svg';
 import {
   useAiBillingSummaryQuery,
@@ -23,6 +24,10 @@ import {
 } from '@queries/auth';
 import { useComputersQuery } from '@queries/computers/computers';
 import { queryReadyGate } from '@queries/gate';
+import {
+  useTeamPresenceQuery,
+  useTeamUsageQuery,
+} from '@queries/team/activity';
 import {
   useDeleteTeamInviteMutation,
   useResendTeamInviteMutation,
@@ -33,6 +38,7 @@ import {
   useSetTeamMemberPlanMutation,
 } from '@queries/team/members';
 import {
+  useCurrentTeamQuery,
   usePatchTeamMutation,
   useToggleAutoJoinDomainMutation,
   useToggleNonAdminInvitesMutation,
@@ -59,7 +65,15 @@ import { AgentVoiceDialog } from './components/agent-voice-dialog';
 import { SettingsRowsSkeleton } from './components/settings-skeletons';
 import { TeamAgentRow } from './components/team-agent-row';
 import { TeamInviteRow } from './components/team-invite-row';
-import { TeamMemberRow } from './components/team-member-row';
+import {
+  type MemberStats,
+  TeamMemberDetails,
+} from './components/team-member-details';
+import {
+  type MemberPresence,
+  TeamMemberRow,
+} from './components/team-member-row';
+import { TeamUsageSection } from './components/team-usage-section';
 import { teamAgentComputer, teamAgentSetupStep } from './core/team-agent-setup';
 import { raiseEndsTrial, seatRaiseConfirmation } from './plan-raise';
 import {
@@ -166,6 +180,12 @@ export function TeamMemberRoster(props: {
     pending: boolean;
     onChange: (member: TeamMember, enabled: boolean) => void;
   };
+  /** Online state and statistics; left out where they aren't read. */
+  activity?: {
+    presenceOf: (member: TeamMember) => MemberPresence | undefined;
+    statsOf: (member: TeamMember) => MemberStats;
+    onMessage: (member: TeamMember) => void;
+  };
   /** Removes a confirmed member; the dialog closes once it succeeds. */
   remove: { pending: boolean; run: (member: TeamMember) => Promise<void> };
 }) {
@@ -260,6 +280,24 @@ export function TeamMemberRoster(props: {
             isCurrentUser={member().user_id === props.viewerId}
             isAgent={isAgentAccount(tryRoxId(member().user_id))}
             summary={memberSummary(member())}
+            presence={props.activity?.presenceOf(member())}
+            details={
+              props.activity &&
+              (() => (
+                <Show when={props.activity}>
+                  {(activity) => (
+                    <TeamMemberDetails
+                      stats={activity().statsOf(member())}
+                      onMessage={
+                        member().user_id === props.viewerId
+                          ? undefined
+                          : () => activity().onMessage(member())
+                      }
+                    />
+                  )}
+                </Show>
+              ))
+            }
             menu={
               <Show when={isAdminOrOwner()}>
                 <MemberMenu
@@ -503,6 +541,49 @@ export function TeamMembers(props: { team: TeamSummary }) {
     };
   };
 
+  // The server answers these for the viewer's current team only.
+  const currentTeam = useCurrentTeamQuery();
+  const currentTeamId = () => {
+    const current = queryReadyGate(currentTeam)
+      ? currentTeam.data?.team.id
+      : undefined;
+    return current === props.team.id ? current : undefined;
+  };
+  const presenceQuery = useTeamPresenceQuery(currentTeamId);
+  const usageQuery = useTeamUsageQuery(currentTeamId);
+  const usage = () =>
+    queryReadyGate(usageQuery) ? usageQuery.data : undefined;
+  const presenceById = createMemo(
+    () =>
+      new Map(
+        queryReadyGate(presenceQuery)
+          ? presenceQuery.data.members.map((member) => [member.userId, member])
+          : []
+      )
+  );
+  const statsOf = (member: TeamMember): MemberStats => {
+    if (member.user_id !== userId() && !isAdminOrOwner())
+      return { status: 'private' };
+    const known = usage();
+    if (!known)
+      return usageQuery.isError
+        ? { status: 'error', retry: () => usageQuery.refetch() }
+        : { status: 'loading' };
+    const own = known.members.find(({ userId }) => userId === member.user_id);
+    return own
+      ? { status: 'ready', since: known.since, usage: own }
+      : { status: 'private' };
+  };
+  const openDirectMessage = useOpenDirectMessage();
+  // Someone on a free team is billed on their own, so their summary says
+  // nothing about the team.
+  const teamBilling = () => {
+    if (!queryReadyGate(billingSummary)) return;
+    const shared =
+      billingSummary.data.credits_shared_with_team ?? showSeatPlans();
+    return shared ? billingSummary.data : null;
+  };
+
   const handleCancelInvite = () => {
     const invite = showCancelInviteModal();
     if (!props.team.id || !invite) return;
@@ -562,7 +643,30 @@ export function TeamMembers(props: { team: TeamSummary }) {
           </Show>
         }
       >
+        <Show when={isAdminOrOwner() && currentTeamId()}>
+          <TeamUsageSection
+            usage={usage()}
+            failed={usageQuery.isError}
+            onRetry={() => usageQuery.refetch()}
+            billing={teamBilling()}
+          />
+        </Show>
         <SettingsSection>
+          <Show when={presenceQuery.isError}>
+            <div
+              class="flex items-center gap-2 text-xs text-ink-muted"
+              role="status"
+            >
+              <span>{t('teamMembers.presenceFailed')}</span>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => presenceQuery.refetch()}
+              >
+                {t('teamMembers.retry')}
+              </Button>
+            </div>
+          </Show>
           <Show when={showMemberSearch()}>
             <SearchBar
               size="sm"
@@ -631,6 +735,20 @@ export function TeamMembers(props: { team: TeamSummary }) {
                   viewerRole={currentUserRole()}
                   isOwner={isOwner()}
                   seats={rosterSeats()}
+                  activity={
+                    currentTeamId()
+                      ? {
+                          presenceOf: (member) =>
+                            presenceById().get(member.user_id),
+                          statsOf,
+                          onMessage: (member) =>
+                            fireAndForget(
+                              openDirectMessage(member.user_id),
+                              'team-settings'
+                            ),
+                        }
+                      : undefined
+                  }
                   onRoleChange={(member, role) => {
                     if (!props.team.id) return;
                     patchTeamMutation.mutate({
@@ -715,6 +833,11 @@ export function TeamMembers(props: { team: TeamSummary }) {
                 </For>
               </SettingsCard>
             </Show>
+          </Show>
+          <Show when={presenceQuery.isSuccess}>
+            <p class="text-xs text-ink-muted">
+              {t('teamMembers.presenceHint')}
+            </p>
           </Show>
           <Show when={canManageCrm()}>
             <p class="text-xs text-ink-muted">{t('crm.memberAccessAlways')}</p>

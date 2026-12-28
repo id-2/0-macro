@@ -395,6 +395,18 @@ every settings row. **Default link sharing** shows its three options side by
 side on a settings page at least 720px wide, and as a dropdown below that,
 phones included.
 
+#### Presence and statistics
+
+**Team → Members** says under each person's name whether they are **Online** (Rox
+is open now) or when they were last seen, which is not their last sign-in. The
+arrow on a row opens **Send a message** and their statistics: tokens, agent sessions
+and routine runs over 30 days, disk space, and which model accounts of their own are
+connected (names only, never keys). Admins and the owner see everyone's, plus a
+**Team usage** section with totals, the plan allowance used and the credit
+balance. Other members see only their own. An agent teammate's usage counts
+towards the person who created it, and usage from before someone joined the team
+is included.
+
 #### Agent teammates
 
 **Team → Members** has **+ Invite Human** (the people invite dialog) and,

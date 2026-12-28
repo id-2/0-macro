@@ -17,4 +17,10 @@ pub trait LastOnlineRepo: Send + Sync + 'static {
         &self,
         user: RoxUserIdStr<'_>,
     ) -> impl Future<Output = Result<Option<DateTime<Utc>>, Report>> + Send;
+
+    /// When each of `users` was last online, in the same order.
+    fn get_last_online_many(
+        &self,
+        users: &[RoxUserIdStr<'static>],
+    ) -> impl Future<Output = Result<Vec<Option<DateTime<Utc>>>, Report>> + Send;
 }
