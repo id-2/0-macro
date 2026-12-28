@@ -123,3 +123,36 @@ it.each([
     expect(usesLocalStackProxy()).toBe(expected);
   }
 );
+
+it('routes a self-hosted production bundle through its one public origin', async () => {
+  vi.stubEnv('MODE', 'production');
+  vi.stubEnv('VITE_ROX_SELF_HOSTED_ORIGIN', 'https://app.example.test');
+  vi.stubGlobal('location', new URL('tauri://localhost/app/login'));
+  vi.resetModules();
+  const {
+    SERVER_HOSTS,
+    SYNC_SERVICE_HOSTS,
+    SYNC_PERMISSION_TOKEN_DSS_HOST,
+    NATIVE_SESSION_SERVICE_URLS,
+  } = await import('./servers');
+
+  const hosts = [
+    ...Object.values(SERVER_HOSTS),
+    ...Object.values(SYNC_SERVICE_HOSTS),
+    ...NATIVE_SESSION_SERVICE_URLS,
+  ].map((url) => new URL(url).host);
+  expect(new Set(hosts)).toEqual(new Set(['app.example.test']));
+  expect(SERVER_HOSTS['connection-gateway']).toBe(
+    'wss://app.example.test/connection-gateway'
+  );
+  expect(SYNC_PERMISSION_TOKEN_DSS_HOST).toBe('https://app.example.test/dss');
+});
+
+it('rejects a self-hosted origin that carries a path', async () => {
+  vi.stubEnv('MODE', 'production');
+  vi.stubEnv('VITE_ROX_SELF_HOSTED_ORIGIN', 'https://app.example.test/app');
+  vi.resetModules();
+  await expect(import('./servers')).rejects.toThrow(
+    /VITE_ROX_SELF_HOSTED_ORIGIN must be/
+  );
+});
