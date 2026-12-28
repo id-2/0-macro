@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 107
 title: "fix(kb): run a rule over every record"
 date: 2026-12-27
 area: "kb"
