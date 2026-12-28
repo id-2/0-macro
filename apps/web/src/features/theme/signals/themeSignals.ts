@@ -5,6 +5,7 @@ import {
   DEFAULT_DARK_THEME,
   DEFAULT_LIGHT_THEME,
   DEFAULT_THEMES,
+  NEUTRAL_LIGHT_THEME,
   ROX_EXTENDED_THEMES,
 } from '../constants';
 import type {
@@ -13,6 +14,7 @@ import type {
   ThemeV1,
   ThemeV3,
 } from '../types/themeTypes';
+import { hasNoThemeSettings } from '../utils/firstVisit';
 import { resolveThemeColors } from '../utils/resolvedThemeColors';
 import { normalizeThemeColorTokens } from '../utils/themeColorTokens';
 import {
@@ -21,6 +23,11 @@ import {
   convertThemev2v3,
 } from '../utils/themeMigrations';
 import { isThemeV2, isThemeV3 } from '../utils/themeValidation';
+
+// Read before the signals below: creating and applying them writes these keys.
+const firstVisit = hasNoThemeSettings(
+  typeof localStorage === 'undefined' ? undefined : localStorage
+);
 
 export const [isThemeSaved, setIsThemeSaved] = createSignal<boolean>(true);
 
@@ -32,6 +39,9 @@ export const [htmlColor, setHtmlColor] = makePersisted(
     ink?: string;
     muted?: string;
     input?: string;
+    /** CSS colors of the theme's backdrop gradient, when it has one. */
+    backdropTop?: string;
+    backdropBottom?: string;
   }>({ color: '' }),
   { name: 'html-color-theme' }
 );
@@ -114,6 +124,13 @@ const [ownDarkTheme, setDarkModeTheme] = makePersisted(
 
 export { setDarkModeTheme, setLightModeTheme };
 
+/** The built-in light theme this browser started with. Apart from the person's
+ *  own pick, so the platform owner's theme still reaches people who made none. */
+const [builtInLightTheme, setBuiltInLightTheme] = makePersisted(
+  createSignal<string>(NEUTRAL_LIGHT_THEME),
+  { name: 'rox-built-in-light-theme' }
+);
+
 const startingTheme = (
   mode: ThemeV3['mode'],
   ownerChoice: string | null | undefined,
@@ -124,7 +141,7 @@ const startingTheme = (
 
 export const lightModeTheme = () =>
   ownLightTheme() ??
-  startingTheme('light', globalDefaults().lightTheme, DEFAULT_LIGHT_THEME);
+  startingTheme('light', globalDefaults().lightTheme, builtInLightTheme());
 
 export const darkModeTheme = () =>
   ownDarkTheme() ??
@@ -162,6 +179,13 @@ export const [themeMode, setThemeMode] = makePersisted(
   createSignal<ThemeMode>(initialThemeMode()),
   { name: 'macro-theme-mode' }
 );
+
+// A new person starts in the light-blue theme whatever the OS prefers. Stored at
+// once, because the next visit no longer counts as the first.
+if (firstVisit) {
+  setBuiltInLightTheme(DEFAULT_LIGHT_THEME);
+  setThemeMode('light');
+}
 
 const supportsMatchMedia =
   typeof window !== 'undefined' && typeof window.matchMedia === 'function';

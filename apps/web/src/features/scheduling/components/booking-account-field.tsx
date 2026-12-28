@@ -62,7 +62,6 @@ export function BookingAccountField(props: {
       <SelectInput
         label={t('scheduling.calendarAccount')}
         value={shownAccountId()}
-        class="h-9 rounded-lg px-3 text-sm"
         disabled={props.disabled}
         error={props.error}
         options={options()}

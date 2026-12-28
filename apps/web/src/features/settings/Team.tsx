@@ -27,7 +27,7 @@ import {
 } from '@queries/team/teams';
 import type { Team as TeamSummary } from '@service-auth/generated/schemas/team';
 import type { TeamInviteDetails } from '@service-auth/generated/schemas/teamInviteDetails';
-import { Button, cn, Dialog, Panel, Tooltip } from '@ui';
+import { Button, cn, Dialog, OptionSelect, Panel, Tooltip } from '@ui';
 import { Spinner } from '@ui/components/Spinner';
 import {
   type Accessor,
@@ -564,19 +564,18 @@ export function CreateTeamDialog(props: {
             <label class="text-sm text-ink-muted">
               {t('settingsTeam.storageShare')}
             </label>
-            <select
-              class="settings-input w-full"
+            <OptionSelect
+              label={t('settingsTeam.storageShare')}
+              class="w-full"
+              options={TEAM_STORAGE_CONTRIBUTION_OPTIONS.map((option) => ({
+                value: String(option.bytes),
+                label: option.label,
+              }))}
               value={String(storageContributionCapBytes())}
-              onChange={(e) =>
-                setStorageContributionCapBytes(Number(e.currentTarget.value))
+              onChange={(bytes) =>
+                setStorageContributionCapBytes(Number(bytes))
               }
-            >
-              <For each={TEAM_STORAGE_CONTRIBUTION_OPTIONS}>
-                {(option) => (
-                  <option value={String(option.bytes)}>{option.label}</option>
-                )}
-              </For>
-            </select>
+            />
             <p class="text-xs text-ink-muted">
               {t('settingsTeam.storageShareText')}
             </p>

@@ -171,6 +171,7 @@ export default {
   factAccess: 'Доступ и разрешения',
   factSync: 'Синхронизация',
   factHistory: 'История',
+  factLimits: 'Ограничения',
   factDisconnect: 'Если отключить',
   factCategories: 'Категории',
   ownerInbox:

@@ -15,7 +15,7 @@ import type {
   CalendarShare,
   CalendarShareRole,
 } from '@service-email/calendar-sharing';
-import { Button, cn, Dialog, Panel, ToggleSwitch } from '@ui';
+import { Button, cn, Dialog, OptionSelect, Panel, ToggleSwitch } from '@ui';
 import { createEffect, createMemo, createSignal, For, Show } from 'solid-js';
 import {
   useCalendarShareSettingsQuery,
@@ -156,6 +156,12 @@ export function ShareCalendarDialog(props: {
     );
   };
 
+  const roleOptions = (): { value: CalendarShareRole; label: string }[] => [
+    { value: 'free_busy', label: t('calendar.shareRoleFreeBusy') },
+    { value: 'view', label: t('calendar.shareRoleView') },
+    { value: 'edit', label: t('calendar.shareRoleEdit') },
+  ];
+
   const handleRoleChange = (share: CalendarShare, role: CalendarShareRole) => {
     updateRole.mutate(
       { shareId: share.id, role },
@@ -259,20 +265,18 @@ export function ShareCalendarDialog(props: {
           <Show when={ownedCalendars().length > 1}>
             <label class="flex flex-col gap-1.5 text-xs font-medium text-ink-muted">
               <span>{t('calendar.shareCalendarSelect')}</span>
-              <select
-                value={selectedCalendarId() ?? ''}
-                onChange={(e) => setSelectedCalendarId(e.currentTarget.value)}
-                class="h-9 rounded-lg border border-edge bg-surface px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent"
-              >
-                <For each={ownedCalendars()}>
-                  {(cal) => (
-                    <option value={cal.id}>
-                      {cal.name}
-                      {cal.emailAddress ? ` (${cal.emailAddress})` : ''}
-                    </option>
-                  )}
-                </For>
-              </select>
+              <OptionSelect
+                label={t('calendar.shareCalendarSelect')}
+                class="w-full"
+                options={ownedCalendars().map((cal) => ({
+                  value: cal.id,
+                  label: cal.emailAddress
+                    ? `${cal.name} (${cal.emailAddress})`
+                    : cal.name,
+                }))}
+                value={selectedCalendarId()}
+                onChange={setSelectedCalendarId}
+              />
             </label>
           </Show>
 
@@ -326,20 +330,13 @@ export function ShareCalendarDialog(props: {
                 aria-label={t('calendar.shareEmailPlaceholder')}
                 class="h-9 flex-1 rounded-lg border border-edge bg-surface px-3 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-accent"
               />
-              <select
+              <OptionSelect
+                label={t('calendar.shareRoleLabel')}
+                class="shrink-0"
+                options={roleOptions()}
                 value={inviteRole()}
-                onChange={(e) =>
-                  setInviteRole(e.currentTarget.value as CalendarShareRole)
-                }
-                aria-label={t('calendar.shareRoleLabel')}
-                class="h-9 rounded-lg border border-edge bg-surface px-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent"
-              >
-                <option value="free_busy">
-                  {t('calendar.shareRoleFreeBusy')}
-                </option>
-                <option value="view">{t('calendar.shareRoleView')}</option>
-                <option value="edit">{t('calendar.shareRoleEdit')}</option>
-              </select>
+                onChange={setInviteRole}
+              />
               <Button
                 type="submit"
                 variant="primary"
@@ -382,28 +379,14 @@ export function ShareCalendarDialog(props: {
                         </div>
                       </div>
                       <div class="flex items-center gap-1.5 shrink-0">
-                        <select
+                        <OptionSelect
+                          label={t('calendar.shareRoleLabel')}
+                          size="row"
+                          options={roleOptions()}
                           value={share.role}
                           disabled={updateRole.isPending}
-                          aria-label={t('calendar.shareRoleLabel')}
-                          onChange={(e) =>
-                            handleRoleChange(
-                              share,
-                              e.currentTarget.value as CalendarShareRole
-                            )
-                          }
-                          class="h-8 rounded-md border border-edge bg-surface px-2 text-xs text-ink"
-                        >
-                          <option value="free_busy">
-                            {t('calendar.shareRoleFreeBusy')}
-                          </option>
-                          <option value="view">
-                            {t('calendar.shareRoleView')}
-                          </option>
-                          <option value="edit">
-                            {t('calendar.shareRoleEdit')}
-                          </option>
-                        </select>
+                          onChange={(role) => handleRoleChange(share, role)}
+                        />
                         <Button
                           type="button"
                           variant="ghost"

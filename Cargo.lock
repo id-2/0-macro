@@ -10717,6 +10717,9 @@ dependencies = [
  "messages_core",
  "messages_inbound",
  "messages_outbound",
+ "messenger_bot_core",
+ "messenger_bot_inbound",
+ "messenger_bot_outbound",
  "mockall",
  "model_notifications",
  "model_owner",
@@ -20410,6 +20413,80 @@ dependencies = [
  "system_properties_core",
  "tokio",
  "tracing",
+ "uuid",
+ "wiremock",
+ "workspace-hack",
+]
+
+[[package]]
+name = "messenger_bot_core"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "external_chat_core",
+ "infer 0.19.0",
+ "rootcause",
+ "rox_kms",
+ "rox_user_id",
+ "serde",
+ "strum 0.27.2",
+ "thiserror 2.0.18",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "utoipa",
+ "uuid",
+ "workspace-hack",
+]
+
+[[package]]
+name = "messenger_bot_inbound"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "external_chat_core",
+ "external_chat_inbound",
+ "messenger_bot_core",
+ "rox_authorization_core",
+ "rox_authorization_inbound",
+ "serde",
+ "utoipa",
+ "workspace-hack",
+]
+
+[[package]]
+name = "messenger_bot_outbound"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "chrono",
+ "egress_guard",
+ "entity_access_core",
+ "entity_access_db_utils",
+ "entity_kind",
+ "entity_registry_db_utils",
+ "external_chat_core",
+ "external_chat_outbound",
+ "messenger_bot_core",
+ "model_owner",
+ "reqwest 0.13.4",
+ "rootcause",
+ "rox_db_migrator",
+ "rox_kms",
+ "rox_tower_layers",
+ "rox_user_id",
+ "serde",
+ "serde_json",
+ "service_urls",
+ "sha2 0.10.9",
+ "share_permission_db_utils",
+ "sqlx",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "url",
  "uuid",
  "wiremock",
  "workspace-hack",

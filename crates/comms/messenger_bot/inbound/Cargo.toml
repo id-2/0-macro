@@ -1,0 +1,16 @@
+[package]
+edition = "2024"
+name = "messenger_bot_inbound"
+publish = false
+version = "0.1.0"
+
+[dependencies]
+workspace-hack = { version = "0.1", path = "../../../workspace_hack" }
+axum = { workspace = true }
+external_chat_core = { workspace = true, features = ["schema"], default-features = false }
+external_chat_inbound = { workspace = true, default-features = false }
+messenger_bot_core = { workspace = true, features = ["schema"], default-features = false }
+rox_authorization_core = { workspace = true, default-features = false }
+rox_authorization_inbound = { workspace = true, default-features = false }
+serde = { workspace = true }
+utoipa = { workspace = true }

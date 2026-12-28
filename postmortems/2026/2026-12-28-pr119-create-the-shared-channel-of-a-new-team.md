@@ -6,7 +6,7 @@ area: auth
 crates:
   - authentication_service
 paths:
-  - services/authentication_service/src/service/provisioning.rs
+  - "services/authentication_service/src/service/provisioning.rs"
 severity: user-facing
 source: written
 ---

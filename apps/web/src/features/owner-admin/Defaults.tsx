@@ -291,7 +291,7 @@ function ThemesEditor(props: EditorProps<'themes'>) {
       <DefaultsCommand
         draft={themesDraft(props.current, form)}
         reason={props.reason}
-        consequences="Начальную тему увидят те, кто не выбирал свою. Тема без отметки пропадёт из выбора, но останется у тех, кто ею уже пользуется."
+        consequences="Начальную тему увидят те, кто не выбирал свою. Новые пользователи открывают Rox в светлой теме, тёмная начальная видна при тёмном или системном режиме. Тема без отметки пропадёт из выбора, но останется у тех, кто ею уже пользуется."
         onApplied={props.onApplied}
       />
     </>

@@ -717,7 +717,7 @@ its checkbox to place it on the rail, then reorder or hide it like other apps.
 Showing Scheduling removes its duplicate from More; the choice survives reload.
 Activity appears in Customize sidebar only when the `enable-activity-feed` flag
 is on and, like Scheduling, starts hidden in More (also for existing preferences)
-until enabled on the rail.
+until enabled on the rail. Examples ([guide](examples.md)) also starts hidden in More.
 Notifications (bell, `g i`) follows Home in the default order and is shown on
 the rail by default; Home answers `g h`. Its unread dot follows Home's unread dot.
 

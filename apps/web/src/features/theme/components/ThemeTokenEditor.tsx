@@ -20,6 +20,7 @@ import {
   contentTokens,
   edgeTokens,
   inputColorTokens,
+  optionalTokens,
   paletteTokens,
   surfaceTokens,
 } from '../types/themeTypes';
@@ -85,20 +86,24 @@ const tokenSections = [
     get label() {
       return t('settingsAppearance.sectionSemantic');
     },
-    tokens: [
-      'surface',
-      'inset',
-      'page',
-      'panel',
-      'dialog',
-      'menu',
-      'tooltip',
-      'toast',
-      'input',
-      'input-focus',
-      'message',
-      'chrome',
-    ] as const,
+    get tokens() {
+      return [
+        'surface',
+        'inset',
+        'page',
+        'panel',
+        'dialog',
+        'menu',
+        'tooltip',
+        'toast',
+        'input',
+        'input-focus',
+        'message',
+        'chrome',
+        // A copy of a theme with a backdrop can recolor it too.
+        ...optionalTokens.filter((token) => token in themeColorTokens()),
+      ];
+    },
     defaultOpen: true,
   },
   {

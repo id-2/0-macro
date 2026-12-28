@@ -121,7 +121,6 @@ function MobileStatusPage(props: {
                       categoryRows(card.draft(), category).length
                     );
                   }}
-                  triggerClass="settings-input"
                 />
               }
             >

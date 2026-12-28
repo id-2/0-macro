@@ -2,7 +2,13 @@ import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { chat, messages } from '../tests/fake-capabilities';
 import { attachmentProblem } from './attachments';
-import { canChangeMessage, composerNote } from './chat';
+import {
+  canChangeMessage,
+  composerNote,
+  composerPlaceholder,
+  fitsCaption,
+  tooLong,
+} from './chat';
 
 beforeEach(() => setInterfaceLanguage('en'));
 afterEach(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
@@ -79,4 +85,41 @@ it('explains a refused file by type, then by size', () => {
       'WhatsApp'
     )
   ).toBeUndefined();
+});
+
+describe('a chat reached through a bot', () => {
+  const bot = { ...chat, provider: 'telegram' as const, phone: undefined };
+  it('says the bot is the author, and that only its owner writes', () => {
+    expect(composerNote(bot)).toBe('Sending as your Telegram bot');
+    expect(composerPlaceholder(bot)).toContain('as the bot');
+    expect(
+      composerNote(
+        {
+          ...bot,
+          canSend: false,
+          accessLevel: 'view',
+          sendReason: 'no_account',
+        },
+        'Ana'
+      )
+    ).toBe('Only Ana can reply in this chat');
+    expect(
+      composerNote({
+        ...bot,
+        canSend: false,
+        accessLevel: 'owner',
+        sendReason: 'disconnected',
+      })
+    ).toBe('Connect your Telegram bot to reply');
+  });
+  it('measures text in the unit the service limits', () => {
+    expect(tooLong('я'.repeat(6), { textBytes: 10 })).toBe(true);
+    expect(tooLong('яя', { textBytes: 10, textChars: 1 })).toBe(true);
+    expect(tooLong('яя', { textBytes: 10, textChars: 2 })).toBe(false);
+  });
+  it('sends text on its own when a file takes no caption that long', () => {
+    expect(fitsCaption('long', {})).toBe(true);
+    expect(fitsCaption('long', { captionChars: 3 })).toBe(false);
+    expect(fitsCaption('a', { captionChars: 0 })).toBe(false);
+  });
 });

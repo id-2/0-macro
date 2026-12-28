@@ -36,26 +36,24 @@
     -->
     <style>
       #boot-shell {
-        --bs-page: #15191E;
-        --bs-panel: #121212;
-        --bs-ink: oklch(1 0 0);
+        /* The default theme, Rox Sky; a saved theme replaces these below. */
+        --bs-page: #eaf5fe;
+        --bs-top: #89b9df;
+        --bs-bottom: #eaf5fe;
+        --bs-panel: #f6fbff;
+        --bs-ink: #0d1824;
         --bs-edge: color-mix(in oklch, var(--bs-ink) 8%, transparent);
         position: fixed;
         inset: 0;
         z-index: 2147483000;
         display: flex;
         box-sizing: border-box;
-        background: var(--bs-page);
+        /* Apart from the gradient, so one the browser rejects leaves the color. */
+        background-color: var(--bs-page);
+        background-image: linear-gradient(var(--bs-top), var(--bs-bottom));
         color: var(--bs-ink);
         transition: opacity 180ms ease-out;
         pointer-events: none;
-      }
-      @media (prefers-color-scheme: light) {
-        #boot-shell {
-          --bs-page: oklch(0.964 0 0);
-          --bs-panel: oklch(1 0 0);
-          --bs-ink: oklch(0.16 0 0);
-        }
       }
       html[data-site-color-scheme="light"] #boot-shell {
         --bs-page: oklch(0.964 0 0);
@@ -172,6 +170,8 @@
           document.body.style.backgroundColor = theme.color;
           shell.style.setProperty("--bs-page", theme.color);
           shell.style.setProperty("--bs-panel", theme.panel || theme.color);
+          shell.style.setProperty("--bs-top", theme.backdropTop || "transparent");
+          shell.style.setProperty("--bs-bottom", theme.backdropBottom || "transparent");
           // Saves from older builds have no ink; infer it from page lightness.
           const lightness = parseFloat(/oklch\(\s*([\d.]+)/.exec(theme.color)?.[1]);
           const ink = theme.ink || (lightness > 0.6 ? "oklch(0.16 0 0)" : lightness >= 0 ? "oklch(1 0 0)" : "");

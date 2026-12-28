@@ -2,7 +2,8 @@
 
 `/app/external` lists outside messaging accounts a person links into Rox and
 the chats added from them (entity type `external_chat`, one provider per
-chat). WhatsApp is the only provider today. The view, its rail button, its More-views entry on
+chat): WhatsApp, and Telegram, MAX, VK Teams, Bitrix24 and Lark through a bot
+of the person's own ([below](#messenger-bot-pages)). The view, its rail button, its More-views entry on
 mobile and the `g x` shortcut exist only with the `enable-whatsapp-linked-v2`
 flag, on by default; a deep link with the flag off goes to Home once the flag resolves.
 The WhatsApp page opens with the WhatsApp `TutorialSidebarItem` (from `features/video-tutorials`, shaped like the page's chat rows) once that video is in its catalog, above the chats whether or not an account is linked.
@@ -59,6 +60,29 @@ Cancel sends `DELETE /whatsapp/pairing/<id>`; closing after the phone links
 does not; closing while a new code is starting cancels that pairing too.
 Disconnect results show as a toast; one WhatsApp did not confirm tells the
 person to remove Rox under Linked devices on their phone.
+
+## Messenger bot pages
+
+`/app/external/bot/<messenger>` (`telegram`, `max`, `vk_teams`, `bitrix24`,
+`lark`). The sidebar lists a messenger while this server has it on
+(`MESSENGER_BOT_PROVIDERS`, empty by default, see the
+[runbook](../runbooks/messenger-bots.md)), while a chat added from it can be
+read, or while a bot of it is connected. If the list can't be read, the sidebar says **Couldn't check the other
+messengers** with **Try again**. On phones the pages open from **Show
+navigation**; **Back to External** returns.
+
+| State | What shows |
+| --- | --- |
+| Not read | **Couldn't check the <messenger> connection, so its state is unknown.** with **Try again**. |
+| Off | **<messenger> is off** and who can turn it on; no form. A bot connected before that is named with **Disconnect**. |
+| Not connected / Signed out | **How to connect** (numbered steps), the fields the server lists (`token`; `server_url` and `token`; `webhook_url`; `app_id` and `app_secret`), **Connect** / **Reconnect** (disabled until every field is filled), and **What to know before connecting**: owner, access, sync, history, limits, disconnecting. A refusal is an alert under the fields; secrets are cleared after each attempt. |
+| Connected | The bot's name, when it last synced, and a **<messenger> bot options** menu (**About this connection**, **Disconnect**, which states what stays before it asks). Notes say when the bot doesn't get every group message or why reading stopped. Then the bot's chats in **Direct messages** and **Groups**, each with **Add to Rox** or **Open**. Telegram, MAX, VK Teams and Bitrix24 don't list a bot's chats, so one appears after something happens in it. |
+
+An added chat opens in the same view as a WhatsApp chat. What the owner sends
+appears under the bot's name; everyone else reads. Members are unknown to a
+bot, and there are no reactions or mentions.
+`apps/web/tests/functional/messenger-bots.spec.ts` is the reference mock of
+`/messenger-bots`. Never connect a real bot from an automated run.
 
 ## Driving it without a WhatsApp backend
 

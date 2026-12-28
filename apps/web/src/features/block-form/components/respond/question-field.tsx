@@ -16,7 +16,7 @@ import { percentagePointsText } from '@app/features/database/core/column-inferen
 import Paperclip from '@icon/system/regular/paperclip.svg';
 import UploadSimple from '@icon/system/regular/upload-simple.svg';
 import X from '@icon/system/regular/x.svg';
-import { Button, Checkbox, cn, RadioGroup } from '@ui';
+import { Button, Checkbox, cn, OptionSelect, RadioGroup } from '@ui';
 import { Spinner } from '@ui/components/Spinner';
 import { createSignal, For, type JSX, Match, Show, Switch } from 'solid-js';
 import {
@@ -617,40 +617,36 @@ export function QuestionField(props: {
             props.widget === 'dropdown'
           }
         >
-          <select
+          <OptionSelect
             id={id()}
+            label={
+              props.question.required
+                ? `${props.column.name} (required)`
+                : props.column.name
+            }
+            // An answer whose option was deleted since.
+            placeholder="Choose"
+            class="w-full max-w-sm"
             disabled={props.disabled}
-            aria-describedby={describedBy()}
-            aria-invalid={invalid()}
-            aria-required={props.question.required}
-            class={cn(
-              'w-full rounded-md border bg-input px-3 text-sm text-ink outline-none placeholder:text-ink-placeholder focus:border-edge-focus disabled:opacity-60',
-              'h-10 max-w-sm',
-              invalid() ? 'border-failure' : 'border-edge-muted'
-            )}
-            onChange={(event) => {
-              const optionId = event.currentTarget.value;
+            describedBy={describedBy()}
+            invalid={invalid()}
+            required={props.question.required}
+            options={[
+              { value: '', label: 'Choose' },
+              ...props.column.options.map((option) => ({
+                value: option.id,
+                label: option.label,
+              })),
+            ]}
+            value={optionIds(props.value)[0] ?? ''}
+            onChange={(optionId) =>
               props.onChange(
                 optionId
                   ? { type: 'options', value: [{ id: optionId }] }
                   : undefined
-              );
-            }}
-          >
-            <option value="" selected={optionIds(props.value).length === 0}>
-              Choose
-            </option>
-            <For each={props.column.options}>
-              {(option) => (
-                <option
-                  value={option.id}
-                  selected={optionIds(props.value).includes(option.id)}
-                >
-                  {option.label}
-                </option>
-              )}
-            </For>
-          </select>
+              )
+            }
+          />
         </Match>
         <Match
           when={

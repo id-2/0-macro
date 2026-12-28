@@ -68,6 +68,7 @@ describe('sidebar visibility preferences', () => {
       'reviews',
       'activity',
       'booking-links',
+      'examples',
     ]);
   });
 

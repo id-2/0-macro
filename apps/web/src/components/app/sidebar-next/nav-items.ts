@@ -34,6 +34,7 @@ import PhoneCallIcon from '@icon/system/regular/phone-call.svg';
 import PlugIcon from '@icon/system/regular/plug.svg';
 import PulseIcon from '@icon/system/regular/pulse.svg';
 import PuzzlePieceIcon from '@icon/system/regular/puzzle-piece.svg';
+import ShapesIcon from '@icon/system/regular/shapes.svg';
 import AgentIcon from '@icon/system/regular/sparkle.svg';
 import UsersIcon from '@icon/system/regular/users.svg';
 import BooksIcon from '@phosphor/books.svg';
@@ -41,6 +42,7 @@ import BlueprintFillIcon from '@phosphor-fill/blueprint-fill.svg';
 import BooksFillIcon from '@phosphor-fill/books-fill.svg';
 import PulseFillIcon from '@phosphor-fill/pulse-fill.svg';
 import PuzzlePieceFillIcon from '@phosphor-fill/puzzle-piece-fill.svg';
+import ShapesFillIcon from '@phosphor-fill/shapes-fill.svg';
 import type { NavIcon } from './nav-glyph';
 import type { SidebarPrefs } from './use-sidebar-prefs';
 
@@ -298,6 +300,15 @@ export const SIDEBAR_NEXT_NAV_ITEMS = [
     iconActive: PlugFillIcon,
     hotkey: 'x',
     hotkeyToken: TOKENS.sidebar.goTo.external,
+  },
+  {
+    id: 'examples',
+    get label() {
+      return t('examples.navLabel');
+    },
+    href: '/examples',
+    icon: ShapesIcon,
+    iconActive: ShapesFillIcon,
   },
 ] satisfies SidebarNextNavItem[];
 

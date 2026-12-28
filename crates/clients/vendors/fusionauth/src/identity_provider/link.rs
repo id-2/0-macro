@@ -174,7 +174,7 @@ pub(crate) async fn link_user(
         .as_ref()
         .is_some_and(FusionAuthErrorBody::is_already_linked)
     {
-        tracing::info!(body=%body, "fusionauth idp link already exists");
+        tracing::info!("fusionauth idp link already exists");
         return Err(FusionAuthClientError::IdentityProviderLinkAlreadyExists);
     }
 

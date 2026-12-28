@@ -784,8 +784,11 @@ body.tauri-ios {
   /* Button materials. */
   --button-primary-bg: white;
   --button-primary-ink: black;
-  --button-primary-hover: color-mix(in srgb, var(--button-primary-bg) 82%, var(--button-primary-ink));
-  --button-primary-pressed: color-mix(in srgb, var(--button-primary-bg) 72%, var(--button-primary-ink));
+  /* Hover and pressed move the face away from its ink: a black face lightens,
+     and a white or colored one darkens, so the label keeps its contrast. */
+  --button-primary-state-mix: oklch(from var(--button-primary-bg) clamp(0, (0.3 - l) * 1000, 1) 0 0);
+  --button-primary-hover: color-mix(in srgb, var(--button-primary-bg) 82%, var(--button-primary-state-mix));
+  --button-primary-pressed: color-mix(in srgb, var(--button-primary-bg) 72%, var(--button-primary-state-mix));
   --button-accent-bg: var(--color-accent);
   --button-accent-ink: white;
   --button-accent-state-mix: black;
@@ -874,7 +877,7 @@ body.tauri-ios {
   --divider: oklch(0 0 0 / 4%);
 
   /* Button materials. */
-  --button-primary-bg: black;
+  --button-primary-bg: var(--color-button-primary, black);
   --button-primary-ink: white;
   /* Keep hover and pressed shading neutral over the lightly tinted face. */
   --button-secondary-bg: var(--button-secondary-face);
@@ -1055,6 +1058,20 @@ html:not([data-touch-device='true']) {
    (e.g. `size-10 rounded-full` or `h-10 rounded-full px-3`). Defined as a
    utility so it composes with variants — `mobile:island` — instead of
    hand-prefixing each part. */
+/* A theme's optional gradient over the element's own fill; transparent in the
+   themes that set no `backdrop-*` color. On desktop it is laid out against the
+   window, so the rail, the frame, and Home show one continuous gradient. */
+@utility theme-backdrop {
+  background-image: linear-gradient(
+    to bottom,
+    var(--color-backdrop-top, transparent),
+    var(--color-backdrop-bottom, transparent)
+  );
+  @variant not-touch {
+    background-attachment: fixed;
+  }
+}
+
 @utility island {
   /* Both themes share the flat glass edge; light mode keeps a soft cast shadow. */
   @apply min-h-[40px] min-w-[40px] bg-chrome text-ink glass light-mode:shadow-[0_4px_20px_8px_oklch(0.15_0_0/0.07)];

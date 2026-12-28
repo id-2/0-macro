@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { chooseSelectOption } from '@app/features/settings/tests/select-helpers';
 import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import type { KbBootstrapResponse } from '@service-storage/generated/schemas/kbBootstrapResponse';
 import { cleanup, render, screen } from '@solidjs/testing-library';
@@ -422,9 +423,9 @@ describe('KbSmartRulesManager', () => {
     await user.click(
       screen.getByTestId('kb-smart-rule-group-action-replicate_to_group')
     );
-    await user.selectOptions(
+    chooseSelectOption(
       screen.getByTestId('kb-smart-rule-target-group-select'),
-      'grp-ops'
+      'Operations'
     );
     await user.click(screen.getByTestId('kb-smart-rule-create-submit'));
 
@@ -537,9 +538,9 @@ describe('KbSmartRulesManager', () => {
       screen.getByTestId('kb-smart-rule-filter-input'),
       'invoice'
     );
-    await user.selectOptions(
+    chooseSelectOption(
       screen.getByTestId('kb-smart-rule-routine-select'),
-      'routine-1'
+      'Invoice digest'
     );
     await user.click(screen.getByTestId('kb-smart-rule-create-submit'));
 
