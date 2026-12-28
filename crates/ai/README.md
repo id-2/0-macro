@@ -2,7 +2,7 @@
 
 ## What it is
 
-AI and agents, in one group with eight subgroups and the direct `roxd/` crate:
+AI and agents, in one group with nine subgroups and the direct `roxd/` crate:
 
 - `primitives/`: the LLM loop (`agent_loop`), the AI tool registry and toolsets, attachments, embeddings, image generation, yes/no classification (`jev_classifier`), the shown-text check, memory, MCP toolsets, universal input, dictation and web search.
 - `sessions/`: agent sessions and their realtime fan-out, the harness that runs agents, the egress proxy for their tool calls, prompts, previews, changes, triggers, the runtime protocol and dynamic UI.
@@ -12,6 +12,7 @@ AI and agents, in one group with eight subgroups and the direct `roxd/` crate:
 - `routines/`: routines, routine programs and scheduled actions.
 - `suggestions/`: suggestions and the hidden sessions that write them.
 - `cloud_agents/`: Codex and Cursor cloud agents, harness registrations and bots.
+- `local_services/`: the services of a RoxD installation on a person's computer, behind `roxd local`.
 
 Direct crate: `roxd/` (the `macrod` daemon and its installers, run on a person's machine or Macro computer).
 
@@ -67,6 +68,7 @@ lists what this group may depend on. `just hakari` reports edges that break it.
 | [`folds/agent_fold_wasm`](folds/agent_fold_wasm/AGENTS.md) | The browser build of `agent_fold` (the agent transcript fold the web app runs in a worker). |
 | [`folds/claude_fold`](folds/claude_fold/AGENTS.md) |  |
 | [`folds/codex_fold`](folds/codex_fold/AGENTS.md) |  |
+| [`local_services`](local_services/AGENTS.md) (packages `local_services_core`, `local_services_outbound`) | The services of a RoxD installation on a person's computer: catalog, chosen modules, addresses, links and status, run with Docker Compose. |
 | [`roxd`](roxd/AGENTS.md) (packages `macrod_core`, `macrod_cli`) | Part of agent sessions: `macrod`, the agent harness daemon operators run on their own machine — serves a registered harness's agent sessions, bridges the local ACP … |
 | [`primitives/agent_loop`](primitives/agent_loop/AGENTS.md) | Part of AI: the model-agnostic turn runner every AI surface in the product builds on — agent sessions, document AI, and background AI features all run a turn through … |
 | [`primitives/agent_tools`](primitives/agent_tools/AGENTS.md) | Part of AI: assembles every domain crate's AI tool implementations into the one `AsyncToolCollection` every AI surface (chat, agent sessions, MCP) calls through, plus … |

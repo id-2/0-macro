@@ -1,6 +1,7 @@
 import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
+  type CalendarOccurrencesData,
   createCalendarOccurrenceQueryRange,
   useCalendarOccurrencesQuery,
 } from '@queries/calendar/occurrences';
@@ -44,6 +45,29 @@ type OccurrenceWindow = {
   calendarEvents: Accessor<CalendarEvent[]>;
 };
 
+/** The occurrences a person's agenda shows: visible, still on, not declined. */
+export function agendaCalendarEvents(
+  items: CalendarOccurrencesData['items'],
+  options: Pick<SourceOptions, 'isSourceVisible'> & {
+    sourceById: ReadonlyMap<string, CalendarSource>;
+  }
+): CalendarEvent[] {
+  return items.flatMap((item): CalendarEvent[] => {
+    const event = mapCalendarOccurrence(item, options);
+    if (
+      event.eventType === 'working_location' ||
+      event.isCancelled ||
+      !isCalendarEventVisible(event, options.isSourceVisible) ||
+      event.attendees.some(
+        (person) => person.isSelf && person.responseStatus === 'declined'
+      )
+    ) {
+      return [];
+    }
+    return [event];
+  });
+}
+
 /** A rolling agenda independent of the date currently shown in the grid. */
 export function useUpcomingCalendarEventsSource(options: SourceOptions) {
   const today = createMemo(() => {
@@ -77,23 +101,9 @@ export function useUpcomingCalendarEventsSource(options: SourceOptions) {
     const calendarEvents = createMemo(() => {
       // A failed refresh retains this account/window's last complete response.
       if (query.isPlaceholderData || !queryReadyGate(query)) return [];
-      const sources = options.sourceById();
-      return query.data.items.flatMap((item): CalendarEvent[] => {
-        const event = mapCalendarOccurrence(item, {
-          sourceById: sources,
-          isSourceVisible: options.isSourceVisible,
-        });
-        if (
-          event.eventType === 'working_location' ||
-          event.isCancelled ||
-          !isCalendarEventVisible(event, options.isSourceVisible) ||
-          event.attendees.some(
-            (person) => person.isSelf && person.responseStatus === 'declined'
-          )
-        ) {
-          return [];
-        }
-        return [event];
+      return agendaCalendarEvents(query.data.items, {
+        sourceById: options.sourceById(),
+        isSourceVisible: options.isSourceVisible,
       });
     });
     const events = createMemo(() =>

@@ -4522,3 +4522,13 @@ fn a_resync_label_event_reindexes_the_thread_the_request_did() {
         }
     );
 }
+
+/// An event published while no task runs, on a partition that has never
+/// committed an offset, must be indexed by the next task.
+#[test]
+fn a_partition_without_a_committed_offset_is_read_from_its_start() {
+    assert_eq!(
+        SearchProcessingConsumerGroup::INITIAL_OFFSET,
+        InitialOffset::Earliest
+    );
+}

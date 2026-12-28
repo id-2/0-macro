@@ -10,7 +10,7 @@
 //! Every deny is audited. The first allow per `(install, capability)` per hour is audited.
 
 use super::capability::{Capability, ObjectKind, Target, Validity};
-use super::ids::{DecisionId, InstallId, PackageId, ProfileId};
+use super::ids::{DecisionId, InstallId, PackageId, ProfileId, TeamId};
 use super::model::{Actor, ActorKind, AuditAction, AuditEntry, AuthorityError, Grant, InstallView};
 use super::ports::{
     AdapterAvailability, AuthorityAudit, AuthorityStore, CallerRights, Clock, EffectiveInstalls,
@@ -443,7 +443,14 @@ impl Broker {
         }
 
         let grant_code = self
-            .use_grant(&snapshot.grants, actor, capability, target, now)
+            .use_grant(
+                &snapshot.grants,
+                install.team,
+                actor,
+                capability,
+                target,
+                now,
+            )
             .await?;
         if let Some(code) = grant_code {
             return Ok(Evaluated::deny(code, ids));
@@ -466,14 +473,15 @@ impl Broker {
     async fn use_grant(
         &self,
         grants: &[Grant],
+        team: Option<TeamId>,
         actor: &Actor,
         capability: Capability,
         target: &Target,
         now: DateTime<Utc>,
     ) -> Result<Option<DenyCode>, AuthorityError> {
-        let covering = grants
-            .iter()
-            .filter(|grant| grant.capability == capability && grant.scope.covers(target));
+        let covering = grants.iter().filter(|grant| {
+            grant.capability == capability && grant.scope.covers_from(team, target)
+        });
 
         let mut revoked = false;
         for grant in covering {
