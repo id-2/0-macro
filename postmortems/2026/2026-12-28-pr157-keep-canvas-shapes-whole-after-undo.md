@@ -1,10 +1,11 @@
 ---
-pr: 0
+pr: 157
 title: "fix(canvas): keep shapes whole when undo returns them from a deleted group"
 date: 2026-12-28
 area: "canvas"
 crates:
-  - "web"
+  - "graphics"
+  - "loro-mirror"
 paths:
   - "packages/graphics/src/loro/history-registers.ts"
   - "packages/graphics/src/loro/backend.ts"
@@ -15,7 +16,7 @@ source: written
 
 # fix(canvas): keep shapes whole when undo returns them from a deleted group
 
-[#0](https://github.com/rox-one/rox/pull/0)
+[#157](https://github.com/rox-one/rox/pull/157)
 
 ## Symptom
 
