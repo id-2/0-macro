@@ -103,6 +103,7 @@ CREATE TABLE messenger_bot_send (
 );
 CREATE INDEX messenger_bot_send_due ON messenger_bot_send(retry_at) WHERE state IN ('pending', 'sending');
 CREATE INDEX messenger_bot_send_order ON messenger_bot_send(chat_id, chat_sequence) WHERE state IN ('pending', 'sending');
+CREATE INDEX messenger_bot_send_busy ON messenger_bot_send(account_id) WHERE state = 'sending';
 CREATE INDEX messenger_bot_send_account ON messenger_bot_send(account_id, state);
 CREATE INDEX messenger_bot_send_open ON messenger_bot_send(chat_id, user_id, chat_sequence DESC) WHERE state <> 'accepted';
 CREATE INDEX messenger_bot_send_message ON messenger_bot_send(message_id, user_id, created_at DESC) WHERE message_id IS NOT NULL;

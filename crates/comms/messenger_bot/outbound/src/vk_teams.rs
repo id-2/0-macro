@@ -17,7 +17,10 @@ use messenger_bot_core::bot::{
 use reqwest::multipart::{Form, Part};
 use rox_kms::SecretString;
 use serde::de::DeserializeOwned;
-use std::{collections::HashMap, time::Duration};
+use std::{
+    collections::HashMap,
+    time::{Duration, Instant},
+};
 use wire::{Answer, Done, Events, FileInfo, Me, Sent};
 
 #[cfg(test)]
@@ -31,6 +34,10 @@ const TOKEN: &str = "token";
 const SERVER: &str = "server_url";
 /// Path of the API on every server.
 const API_PATH: &str = "/bot/v1";
+
+/// How long one read may ask for the names of files; the others are told by
+/// their bytes.
+const DESCRIBING: Duration = Duration::from_secs(20);
 
 /// The adapter.
 pub struct VkTeamsMessenger {
@@ -184,11 +191,12 @@ impl BotMessenger for VkTeamsMessenger {
         // The download asks again: a server that does not describe files now
         // must not hold up the events after them.
         let mut describes = true;
+        let started = Instant::now();
         for event in read.known() {
             // An event names a file by its id only.
             let mut files = HashMap::new();
-            for id in event.file_ids() {
-                if !describes {
+            for id in event.file_ids(request.added) {
+                if !describes || started.elapsed() >= DESCRIBING {
                     break;
                 }
                 match self.file_info(bot, id).await {
@@ -196,7 +204,7 @@ impl BotMessenger for VkTeamsMessenger {
                         files.insert(id.to_owned(), info);
                     }
                     Err(error) => match error.current_context() {
-                        BotError::Unauthorized | BotError::RateLimited { .. } => return Err(error),
+                        BotError::Unauthorized => return Err(error),
                         BotError::Rejected { .. } => {}
                         _ => describes = false,
                     },

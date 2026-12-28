@@ -124,7 +124,11 @@ impl Resolve for PublicOnly {
 
 /// Request a file of at most `limit` bytes.
 pub(crate) async fn file(request: RequestBuilder, limit: usize) -> BotResult<Vec<u8>> {
-    let response = send(request.timeout(TRANSFER_TIMEOUT)).await?;
+    file_body(send(request.timeout(TRANSFER_TIMEOUT)).await?, limit).await
+}
+
+/// Read the file a request answered with.
+pub(crate) async fn file_body(response: Response, limit: usize) -> BotResult<Vec<u8>> {
     match response.status().as_u16() {
         200 => read(response, limit).await?.ok_or_else(|| {
             BotError::Rejected {

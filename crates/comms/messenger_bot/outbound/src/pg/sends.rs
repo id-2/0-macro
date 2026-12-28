@@ -372,17 +372,20 @@ impl PgBotRepository {
         // Only the first open send of a chat: messages arrive in the order
         // they were sent, whichever replica sends them.
         let rows = sqlx::query!(
-            r#"UPDATE messenger_bot_send s SET state = 'sending', claimed_until = now() + make_interval(secs => $3), updated_at = now()
-            FROM messenger_bot_account a, messenger_bot_chat c
-            WHERE s.id IN (SELECT w.id FROM messenger_bot_send w
+            r#"WITH busy AS MATERIALIZED (SELECT account_id FROM messenger_bot_send
+                WHERE state = 'sending' GROUP BY account_id HAVING count(*) >= $4),
+            picked AS MATERIALIZED (SELECT w.id FROM messenger_bot_send w
                 JOIN messenger_bot_account wa ON wa.id = w.account_id
+                JOIN messenger_bot_chat wc ON wc.account_id = w.account_id AND wc.chat_id = w.chat_id
                 WHERE w.state = 'pending' AND w.retry_at <= now()
                   AND wa.state = 'connected' AND wa.generation = w.generation AND wa.provider = ANY($1)
                   AND NOT EXISTS (SELECT 1 FROM messenger_bot_send earlier WHERE earlier.chat_id = w.chat_id
                     AND earlier.state IN ('pending', 'sending') AND earlier.chat_sequence < w.chat_sequence)
-                  AND (SELECT count(*) FROM messenger_bot_send busy
-                    WHERE busy.account_id = w.account_id AND busy.state = 'sending') < $4
+                  AND NOT EXISTS (SELECT 1 FROM busy WHERE busy.account_id = w.account_id)
                 ORDER BY w.retry_at LIMIT $2 FOR UPDATE OF w SKIP LOCKED)
+            UPDATE messenger_bot_send s SET state = 'sending', claimed_until = now() + make_interval(secs => $3), updated_at = now()
+            FROM picked, messenger_bot_account a, messenger_bot_chat c
+            WHERE s.id = picked.id
               AND a.id = s.account_id AND a.state = 'connected' AND c.account_id = a.id AND c.chat_id = s.chat_id
             RETURNING s.id, s.chat_id, s.payload, s.traceparent, c.remote_id, a.id AS account_id, a.provider, a.base_url, a.bot_id,
                 a.token_ciphertext AS "token_ciphertext!", a.encryption_version AS "encryption_version!",
@@ -454,6 +457,11 @@ impl PgBotRepository {
         outcome: &SendOutcome,
     ) -> ExternalChatResult<()> {
         let mut tx = self.pool.begin().await.map_err(failure)?;
+        // The account before the chat, as every other writer.
+        let gone = match outcome {
+            SendOutcome::NotSent { .. } => gone_in(&mut tx, send).await?,
+            _ => None,
+        };
         lock_chat_in(&mut tx, send.chat_id).await?;
         // `unknown`: the claim ended while the messenger was still answering.
         let Some(user) = sqlx::query_scalar!(
@@ -473,16 +481,10 @@ impl PgBotRepository {
                 None,
                 0.0,
             ),
-            SendOutcome::NotSent { after } if still_connected(&mut tx, send).await? => {
-                (DeliveryState::Pending, None, None, after.as_secs_f64())
-            }
-            // Its token is gone, and no other one may send it.
-            SendOutcome::NotSent { .. } => (
-                DeliveryState::Failed,
-                None,
-                Some("account_disconnected"),
-                0.0,
-            ),
+            SendOutcome::NotSent { after } => match gone {
+                None => (DeliveryState::Pending, None, None, after.as_secs_f64()),
+                Some(code) => (DeliveryState::Failed, None, Some(code), 0.0),
+            },
             SendOutcome::Unknown => (DeliveryState::Unknown, None, None, 0.0),
             SendOutcome::Rejected { code } => (DeliveryState::Failed, None, Some(*code), 0.0),
         };
@@ -505,19 +507,33 @@ impl PgBotRepository {
     }
 }
 
-/// The bot still has the connection the send was claimed with.
-async fn still_connected(
+/// Why a send that was given back can't wait for another turn: the token it was
+/// claimed with is gone, or its chat was detached. Locks the account, so that
+/// neither happens before the send is stored.
+async fn gone_in(
     tx: &mut Transaction<'_, Postgres>,
     send: &ClaimedSend,
-) -> ExternalChatResult<bool> {
-    sqlx::query_scalar!(
-        r#"SELECT EXISTS (SELECT 1 FROM messenger_bot_account WHERE id = $1 AND generation = $2 AND state = 'connected') AS "connected!""#,
+) -> ExternalChatResult<Option<&'static str>> {
+    let connected = sqlx::query_scalar!(
+        "SELECT id FROM messenger_bot_account WHERE id = $1 AND generation = $2 AND state = 'connected' FOR SHARE",
         send.account.id,
         send.account.generation
     )
-    .fetch_one(&mut **tx)
+    .fetch_optional(&mut **tx)
     .await
-    .map_err(failure)
+    .map_err(failure)?;
+    if connected.is_none() {
+        return Ok(Some("account_disconnected"));
+    }
+    let attached = sqlx::query_scalar!(
+        "SELECT chat_id FROM messenger_bot_chat WHERE account_id = $1 AND chat_id = $2",
+        send.account.id,
+        send.chat_id
+    )
+    .fetch_optional(&mut **tx)
+    .await
+    .map_err(failure)?;
+    Ok(attached.is_none().then_some("chat_detached"))
 }
 
 /// Show an accepted send in the chat. Returns the chat's message.

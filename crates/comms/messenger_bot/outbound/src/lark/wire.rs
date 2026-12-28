@@ -107,7 +107,8 @@ impl<T> Page<T> {
 
 pub(super) type Chats = Page<Chat>;
 pub(super) type Members = Page<Member>;
-pub(super) type Messages = Page<Item>;
+/// Read one by one: a message of an unknown shape must not hold up the rest.
+pub(super) type Messages = Page<Value>;
 
 #[derive(Deserialize)]
 pub(super) struct Chat {
@@ -219,11 +220,12 @@ struct Mention {
     name: String,
 }
 
-impl Page<Item> {
+impl Page<Value> {
     /// The start of the range is in whole seconds, so it repeats messages.
     pub(super) fn after(self, last: i64) -> impl Iterator<Item = Item> {
         self.items
             .into_iter()
+            .filter_map(|item| serde_json::from_value::<Item>(item).ok())
             .filter(move |item| item.created() > last)
     }
 }

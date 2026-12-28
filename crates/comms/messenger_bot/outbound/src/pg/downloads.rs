@@ -8,6 +8,9 @@ use sha2::{Digest as _, Sha256};
 
 /// Attempts before an attachment is shown as unavailable.
 const MAX_ATTEMPTS: i32 = 5;
+/// Downloads of one account in flight, so that a slow server leaves room for
+/// the others.
+const ACCOUNT_DOWNLOADS: i64 = 2;
 
 fn column(value: Option<u32>) -> Option<i32> {
     value
@@ -22,22 +25,29 @@ impl PgBotRepository {
         limit: i64,
     ) -> ExternalChatResult<Vec<ClaimedDownload>> {
         let rows = sqlx::query!(
-            r#"UPDATE external_chat_attachment t SET claimed_until = now() + interval '5 minutes'
-            FROM messenger_bot_chat c JOIN messenger_bot_account a ON a.id = c.account_id
-            WHERE (t.chat_id, t.person_id, t.source_id, t.ordinal) IN (
-                SELECT w.chat_id, w.person_id, w.source_id, w.ordinal FROM external_chat_attachment w
+            r#"WITH busy AS MATERIALIZED (SELECT bc.account_id FROM external_chat_attachment b
+                JOIN messenger_bot_chat bc ON bc.chat_id = b.chat_id
+                WHERE b.account_id IS NULL AND b.state = 'pending' AND b.claimed_until >= now()
+                GROUP BY bc.account_id HAVING count(*) >= $3),
+            picked AS MATERIALIZED (SELECT w.chat_id, w.person_id, w.source_id, w.ordinal FROM external_chat_attachment w
                 JOIN messenger_bot_chat wc ON wc.chat_id = w.chat_id
                 JOIN messenger_bot_account wa ON wa.id = wc.account_id
                 WHERE w.account_id IS NULL AND w.state = 'pending' AND w.retry_at <= now()
                   AND (w.claimed_until IS NULL OR w.claimed_until < now())
                   AND wa.state = 'connected' AND wa.provider = ANY($1)
+                  AND NOT EXISTS (SELECT 1 FROM busy WHERE busy.account_id = wa.id)
                 ORDER BY w.retry_at LIMIT $2 FOR UPDATE OF w SKIP LOCKED)
+            UPDATE external_chat_attachment t SET claimed_until = now() + interval '5 minutes'
+            FROM picked p, messenger_bot_chat c JOIN messenger_bot_account a ON a.id = c.account_id
+            WHERE t.chat_id = p.chat_id AND t.person_id = p.person_id AND t.source_id = p.source_id AND t.ordinal = p.ordinal
               AND c.chat_id = t.chat_id AND a.state = 'connected'
             RETURNING t.chat_id, t.person_id, t.source_id, t.ordinal, t.locator AS "locator!", t.mime AS "mime!",
                 a.id AS account_id, a.provider, a.base_url, a.bot_id, a.token_ciphertext AS "token_ciphertext!",
                 a.encryption_version AS "encryption_version!", a.kms_key_id AS "kms_key_id!", a.generation"#,
             providers,
-            limit
+            // A claim sees none of its own downloads, so it is kept small too.
+            limit.min(ACCOUNT_DOWNLOADS),
+            ACCOUNT_DOWNLOADS
         )
         .fetch_all(&self.pool)
         .await

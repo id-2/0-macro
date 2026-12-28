@@ -1,5 +1,5 @@
 use super::*;
-use messenger_bot_core::bot::{BotEvent, UNKNOWN_MIME};
+use messenger_bot_core::bot::{AddedChat, BotEvent, UNKNOWN_MIME};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use uuid::Uuid;
@@ -94,7 +94,10 @@ async fn events_are_read_after_the_last_one() {
             &bot,
             PollRequest {
                 cursor: Some("4"),
-                added: &[],
+                added: &[AddedChat {
+                    id: "1@chat".to_owned(),
+                    since: Utc::now(),
+                }],
                 wait: Duration::from_secs(1),
             },
         )
@@ -133,7 +136,7 @@ async fn a_file_whose_name_is_unreadable_does_not_hold_the_rest() {
     .await;
     Mock::given(method("GET"))
         .and(path("/bot/v1/files/getInfo"))
-        .respond_with(ResponseTemplate::new(200).set_body_string("<html>"))
+        .respond_with(ResponseTemplate::new(429))
         .mount(&server)
         .await;
     let batch = messenger
@@ -141,7 +144,10 @@ async fn a_file_whose_name_is_unreadable_does_not_hold_the_rest() {
             &bot,
             PollRequest {
                 cursor: None,
-                added: &[],
+                added: &[AddedChat {
+                    id: "1@chat".to_owned(),
+                    since: Utc::now(),
+                }],
                 wait: Duration::from_secs(1),
             },
         )

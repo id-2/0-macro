@@ -789,6 +789,28 @@ async fn a_send_given_back_after_a_reconnect_does_not_hold_up_the_next(pool: PgP
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_send_given_back_after_its_chat_was_detached_does_not_wait(pool: PgPool) {
+    let desk = desk(pool).await;
+    let chat = desk.added().await;
+    let send = desk.send(&chat, text("One")).await.unwrap();
+    let claimed = desk.worker.claim_sends(16).await.unwrap();
+    desk.chats
+        .detach(&receipt(chat.id), SendAuthority::Human)
+        .await
+        .unwrap();
+    desk.messenger
+        .answers
+        .lock()
+        .unwrap()
+        .push_back(BotError::Unreachable);
+    desk.worker.send(&claimed[0]).await.unwrap();
+    assert_eq!(
+        desk.state(send.id).await,
+        ("failed".to_owned(), Some("chat_detached".to_owned()))
+    );
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn an_event_that_cannot_be_stored_does_not_hold_up_the_others(pool: PgPool) {
     let desk = desk(pool).await;
     let chat = desk.added().await;

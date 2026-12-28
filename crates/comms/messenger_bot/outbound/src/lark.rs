@@ -426,6 +426,7 @@ impl BotMessenger for LarkMessenger {
                 text_limit_chars: Some(TEXT_LIMIT),
                 // A file is a message of its own, without a text.
                 caption_limit_chars: Some(0),
+                attachment_limit_bytes: FILE_LIMIT_BYTES as u32,
                 mutations: vec![Mutation::Edit, Mutation::Delete],
                 ..Capabilities::default()
             },
@@ -507,9 +508,20 @@ impl BotMessenger for LarkMessenger {
                     events.extend(messages);
                     after.read.insert(chat.clone(), latest);
                 }
-                // One group's refusal does not hold up the others.
-                Err(error) if matches!(error.current_context(), BotError::Rejected { .. }) => {
+                // One group's refusal or strange answer does not hold up the
+                // others; it is read again in the next round.
+                Err(error)
+                    if matches!(
+                        error.current_context(),
+                        BotError::Rejected { .. } | BotError::Unclear
+                    ) =>
+                {
                     refused = Some(error);
+                }
+                // What was read is kept, and reading goes on from here.
+                Err(error) if read > 0 && *error.current_context() != BotError::Unauthorized => {
+                    after.next = Some(chat.clone());
+                    break;
                 }
                 Err(error) => return Err(error),
             }
@@ -595,13 +607,26 @@ impl BotMessenger for LarkMessenger {
     ) -> BotResult<Vec<u8>> {
         let (kind, message, key) =
             wire::parse_locator(locator).ok_or(BotError::Invalid("this is not a Lark file"))?;
-        let token = self.tokens.get(&Credentials::open(&bot.secret)?).await?;
+        let credentials = Credentials::open(&bot.secret)?;
+        let token = self.tokens.get(&credentials).await?;
         let request = self
             .client
             .get(self.url(&["im", "v1", "messages", message, "resources", key])?)
             .query(&[("type", kind)])
             .bearer_auth(token.expose());
-        http::file(request, limit).await
+        let response = http::send(request.timeout(http::TRANSFER_TIMEOUT)).await?;
+        let status = response.status().as_u16();
+        if status == 200 || status >= 500 {
+            return http::file_body(response, limit).await;
+        }
+        // The answer says whether asking again can help.
+        let answer: Answer<Nothing> = http::json(response).await?;
+        if answer.token_expired() {
+            self.tokens.forget(&credentials);
+        }
+        answer
+            .result(status)
+            .and_then(|_| Err(BotError::Unclear.into()))
     }
 }
 

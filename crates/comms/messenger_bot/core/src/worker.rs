@@ -16,9 +16,17 @@ use external_chat_core::{
     ports::ExternalChatResult,
     shape::measure,
 };
-use std::{sync::Arc, time::Duration};
-use tokio::{sync::Semaphore, time::Instant};
+use std::{
+    collections::HashSet,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+use tokio::{
+    sync::{OwnedSemaphorePermit, Semaphore},
+    time::Instant,
+};
 use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
 
 /// How long one replica may read an account without giving the lease back;
 /// after a crash another one takes over then.
@@ -34,9 +42,9 @@ const RECORD_QUIET: Duration = Duration::from_secs(20);
 /// Files being sent at once per replica: each is held in memory, encoded
 /// again by some adapters.
 const FILES: usize = 4;
-/// How long a file waits for its turn before its send is given back; well
-/// within a claim.
-const FILE_TURN: Duration = Duration::from_secs(30);
+/// When a file that found no turn is tried again. It gives its send back at
+/// once: waiting here would hold up the texts of others.
+const FILE_AGAIN: Duration = Duration::from_secs(3);
 
 /// The workers' use cases.
 #[derive(Clone)]
@@ -46,6 +54,23 @@ pub struct BotWorker {
     work: Arc<dyn BotWork>,
     cipher: Arc<dyn TokenCipher>,
     files: Arc<Semaphore>,
+    /// Accounts sending a file: one each, so that a slow server leaves turns.
+    uploading: Arc<Mutex<HashSet<Uuid>>>,
+}
+
+/// An account's turn to send a file; dropping it ends the turn.
+struct FileTurn {
+    account: Uuid,
+    uploading: Arc<Mutex<HashSet<Uuid>>>,
+    _permit: OwnedSemaphorePermit,
+}
+
+impl Drop for FileTurn {
+    fn drop(&mut self) {
+        if let Ok(mut uploading) = self.uploading.lock() {
+            uploading.remove(&self.account);
+        }
+    }
 }
 
 impl BotWorker {
@@ -61,7 +86,18 @@ impl BotWorker {
             work,
             cipher,
             files: Arc::new(Semaphore::new(FILES)),
+            uploading: Arc::default(),
         }
+    }
+
+    fn file_turn(&self, account: Uuid) -> Option<FileTurn> {
+        let permit = Arc::clone(&self.files).try_acquire_owned().ok()?;
+        let free = self.uploading.lock().ok()?.insert(account);
+        free.then(|| FileTurn {
+            account,
+            uploading: Arc::clone(&self.uploading),
+            _permit: permit,
+        })
     }
 
     async fn open(
@@ -250,11 +286,8 @@ impl BotWorker {
                 caption,
                 reply_to,
             } => {
-                let turn = tokio::time::timeout(FILE_TURN, self.files.acquire()).await;
-                let Ok(Ok(_turn)) = turn else {
-                    return SendOutcome::NotSent {
-                        after: Duration::from_secs(2),
-                    };
+                let Some(_turn) = self.file_turn(send.account.id) else {
+                    return SendOutcome::NotSent { after: FILE_AGAIN };
                 };
                 let bytes = match self.work.staged_bytes(*blob).await {
                     Ok(Some(bytes)) => bytes,
@@ -351,7 +384,12 @@ fn actual_type<'a>(declared: &'a str, bytes: &[u8]) -> Option<(&'a str, MediaKin
         })
         .and_then(|found| Some((found, MediaKind::of(found)?)));
     if declared == UNKNOWN_MIME {
-        return found;
+        // Plain text has no signature.
+        let text = || !bytes.contains(&0) && std::str::from_utf8(bytes).is_ok();
+        return match infer::get(bytes) {
+            None if text() => Some(("text/plain", MediaKind::of("text/plain")?)),
+            _ => found,
+        };
     }
     let kind = MediaKind::of(declared)?;
     Some(match found {

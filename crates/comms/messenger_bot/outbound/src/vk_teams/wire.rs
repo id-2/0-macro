@@ -4,7 +4,7 @@ use crate::media::mime_of;
 use chrono::{DateTime, Utc};
 use external_chat_core::models::{ExternalChatKind, MediaPresentation, MediaShape};
 use messenger_bot_core::bot::{
-    BotError, BotEvent, BotMessage, BotPerson, BotResult, RemoteFile, UNKNOWN_MIME,
+    AddedChat, BotError, BotEvent, BotMessage, BotPerson, BotResult, RemoteFile, UNKNOWN_MIME,
 };
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -288,11 +288,14 @@ impl FilePart {
 }
 
 impl Event {
-    /// The files whose names have to be asked for.
-    pub(super) fn file_ids(&self) -> Vec<&str> {
+    /// The files of added chats, whose names have to be asked for.
+    pub(super) fn file_ids(&self, added: &[AddedChat]) -> Vec<&str> {
         let Self::NewMessage(message) = self else {
             return vec![];
         };
+        if !added.iter().any(|chat| chat.id == message.chat.chat_id) {
+            return vec![];
+        }
         message
             .parts
             .iter()

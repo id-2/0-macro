@@ -124,6 +124,7 @@ async fn added_groups_are_read_after_their_last_message() {
             .is_some_and(|query| query.contains("container_id=oc_1&start_time=1700000000&"))
     };
     answer_when(from_the_last, "GET", "im/v1/messages", json!({ "has_more": false, "items": [
+        { "message_id": "om_0", "msg_type": "system" },
         item("om_1", 1_700_000_000_100, "ou_1", "text", &json!({ "text": "Old" })),
         item("om_2", 1_700_000_000_200, "ou_1", "text", &json!({ "text": "Hi @_user_1" })),
         item("om_3", 1_700_000_000_300, "cli_1", "text", &json!({ "text": "Mine" })),
@@ -269,4 +270,61 @@ async fn a_file_is_downloaded_from_its_message() {
         .await;
     let file = messenger.download(&bot, "file om_4 k", 4).await.unwrap();
     assert_eq!(file.len(), 4);
+    // A refusal that passes is not the end of the file.
+    for (code, passes) in [(99_991_400, true), (234_006, false), (99_991_663, true)] {
+        Mock::given(method("GET"))
+            .and(path("/open-apis/im/v1/messages/om_5/resources/k"))
+            .respond_with(ResponseTemplate::new(400).set_body_json(json!({ "code": code })))
+            .up_to_n_times(1)
+            .mount(&server)
+            .await;
+        let error = messenger.download(&bot, "file om_5 k", 4).await;
+        let error = error.err().unwrap();
+        let rejected = matches!(error.current_context(), BotError::Rejected { .. });
+        assert_eq!(rejected, !passes, "{code}");
+    }
+}
+
+#[tokio::test]
+async fn a_failure_after_the_first_group_keeps_what_was_read() {
+    let (server, messenger, bot) = lark().await;
+    answer(
+        "GET",
+        "im/v1/chats",
+        json!({ "has_more": false, "items": [] }),
+    )
+    .mount(&server)
+    .await;
+    let of = |chat: &'static str| {
+        move |request: &Request| {
+            let query = request.url.query().unwrap_or_default();
+            query.contains(&format!("container_id={chat}&"))
+        }
+    };
+    let messages = json!({ "has_more": false, "items": [
+        item("om_1", 1_700_000_000_100, "cli_2", "text", &json!({ "text": "Kept" })) ] });
+    answer_when(of("oc_1"), "GET", "im/v1/messages", messages)
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(of("oc_2"))
+        .respond_with(
+            ResponseTemplate::new(400).set_body_json(json!({ "code": wire::RATE_LIMITED })),
+        )
+        .mount(&server)
+        .await;
+    let since = at("1700000000000").unwrap();
+    let added = ["oc_1", "oc_2"].map(|id| AddedChat {
+        id: id.to_owned(),
+        since,
+    });
+    let request = PollRequest {
+        cursor: None,
+        added: &added,
+        wait: Duration::from_secs(1),
+    };
+    let batch = messenger.poll(&bot, request).await.unwrap();
+    assert!(matches!(batch.events.last(), Some(BotEvent::Message(kept)) if kept.text == "Kept"));
+    let cursor: Cursor = serde_json::from_str(&batch.next_cursor.unwrap()).unwrap();
+    assert_eq!(cursor.next.as_deref(), Some("oc_2"));
 }
