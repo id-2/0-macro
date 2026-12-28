@@ -6,6 +6,9 @@
  */
 import type { PlanCatalogEntryAnnualPricePerMonthCents } from './planCatalogEntryAnnualPricePerMonthCents';
 import type { PlanCatalogEntryAutoReloadDefaultMonthlyLimitCents } from './planCatalogEntryAutoReloadDefaultMonthlyLimitCents';
+import type { PlanCatalogEntryBenefits } from './planCatalogEntryBenefits';
+import type { PlanCatalogEntryDescription } from './planCatalogEntryDescription';
+import type { PlanCatalogEntryStorageQuotaBytes } from './planCatalogEntryStorageQuotaBytes';
 import type { PlanTier } from './planTier';
 
 /**
@@ -18,13 +21,25 @@ not sold annually. */
   /** Monthly automatic reload limit a payer on this plan starts from,
 cents. Absent for plans that cannot reload. */
   auto_reload_default_monthly_limit_cents?: PlanCatalogEntryAutoReloadDefaultMonthlyLimitCents;
+  /** The owner's list of what the plan gives, replacing the client's own.
+Absent until set. */
+  benefits?: PlanCatalogEntryBenefits;
+  /** The owner's description of the plan. Absent until set. */
+  description?: PlanCatalogEntryDescription;
   /** Included AI per seat per period, in cents at provider cost. For the
 free plan this is its monthly hard cap. */
   included_ai_cents_per_seat: number;
+  /**
+   * How many routines a person on this plan may keep active at once.
+   * @minimum 0
+   */
+  max_active_routines: number;
   /** Month-to-month subscription price per seat, cents. */
   monthly_price_cents: number;
   /** Whether a new purchase or plan move may pick this plan today. */
   purchasable: boolean;
+  /** Personal storage of the plan, bytes. Absent until the owner sets it. */
+  storage_quota_bytes?: PlanCatalogEntryStorageQuotaBytes;
   /** The tier. */
   tier: PlanTier;
 }

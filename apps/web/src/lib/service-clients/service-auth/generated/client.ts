@@ -697,11 +697,21 @@ export type getAiBillingPlansResponse200 = {
   status: 200;
 };
 
+export type getAiBillingPlansResponse500 = {
+  data: AiBillingErrorBody;
+  status: 500;
+};
+
 export type getAiBillingPlansResponseSuccess = getAiBillingPlansResponse200 & {
   headers: Headers;
 };
+export type getAiBillingPlansResponseError = getAiBillingPlansResponse500 & {
+  headers: Headers;
+};
 
-export type getAiBillingPlansResponse = getAiBillingPlansResponseSuccess;
+export type getAiBillingPlansResponse =
+  | getAiBillingPlansResponseSuccess
+  | getAiBillingPlansResponseError;
 
 export const getGetAiBillingPlansUrl = () => {
   return `/ai-billing/plans`;
