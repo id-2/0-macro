@@ -38,7 +38,7 @@ impl MacArch {
         }
     }
 
-    /// The architecture in release file names (`Macro-<version>-<arch>-darwin.dmg`).
+    /// The architecture in release file names (`Rox-<version>-<arch>-darwin.dmg`).
     fn file_arch(self) -> &'static str {
         match self {
             MacArch::Aarch64 => "aarch64",

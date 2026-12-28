@@ -72,7 +72,7 @@ export function createManifest(directory, tag, repository, macosMinimum) {
     if (!metadata.enabled || metadata.version !== identity.version || metadata.nativeBuild !== identity.nativeBuild) {
       throw new Error(`Packaged identity disagrees with release tag for ${target}`);
     }
-    const matches = files.filter((name) => name === `Macro-${identity.version}${suffix}`);
+    const matches = files.filter((name) => name === `Rox-${identity.version}${suffix}`);
     if (matches.length !== 1) throw new Error(`Missing updater artifact for ${target}`);
     const name = matches[0];
     const signature = readFileSync(join(directory, `${name}.sig`), 'utf8').trim();
@@ -84,7 +84,7 @@ export function createManifest(directory, tag, repository, macosMinimum) {
     };
   }
   if (Object.keys(platforms).length === 0) throw new Error('No desktop platform to publish');
-  return { version: identity.version, notes: `Macro ${identity.tag}`, platforms };
+  return { version: identity.version, notes: `Rox ${identity.tag}`, platforms };
 }
 
 /** The Tauri config a non-Nix release build merges over `tauri.conf.json`;

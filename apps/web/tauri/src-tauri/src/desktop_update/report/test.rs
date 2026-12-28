@@ -21,7 +21,7 @@ fn pending(failure: Option<Failure>) -> PendingInstall {
 fn updater_errors_become_closed_failure_kinds() {
     let denied = Error::Io(std::io::Error::new(
         std::io::ErrorKind::PermissionDenied,
-        "/Users/someone/Applications/Macro.app",
+        "/Users/someone/Applications/Rox.app",
     ));
     assert_eq!(
         Failure::from(&denied),
@@ -70,21 +70,21 @@ fn failures_never_carry_error_text() {
 fn bundle_locations_name_where_the_app_runs() {
     let location = |path: &str| BundleLocation::of_executable(Path::new(path));
     assert_eq!(
-        location("/Applications/Macro.app/Contents/MacOS/Macro"),
+        location("/Applications/Rox.app/Contents/MacOS/Rox"),
         Some(BundleLocation::Applications)
     );
     assert_eq!(
         location(
-            "/private/var/folders/xy/T/AppTranslocation/0A1B/d/Macro.app/Contents/MacOS/Macro"
+            "/private/var/folders/xy/T/AppTranslocation/0A1B/d/Rox.app/Contents/MacOS/Rox"
         ),
         Some(BundleLocation::Translocated)
     );
     assert_eq!(
-        location("/Volumes/Macro/Macro.app/Contents/MacOS/Macro"),
+        location("/Volumes/Rox/Rox.app/Contents/MacOS/Rox"),
         Some(BundleLocation::MountedVolume)
     );
     assert_eq!(
-        location("/Users/someone/Applications/Macro.app/Contents/MacOS/Macro"),
+        location("/Users/someone/Applications/Rox.app/Contents/MacOS/Rox"),
         Some(BundleLocation::Elsewhere)
     );
     assert_eq!(location("/usr/bin/macro"), None);

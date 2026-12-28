@@ -303,7 +303,7 @@ fn renderer_dump() -> Vec<u8> {
     );
     let thread = Thread::new(endian, 7, &stack, &context);
     let name = DumpString::new(
-        "/Users/someone/Applications/Macro.app/Contents/Frameworks/Chromium Embedded Framework.framework/Versions/A/Chromium Embedded Framework",
+        "/Users/someone/Applications/Rox.app/Contents/Frameworks/Chromium Embedded Framework.framework/Versions/A/Chromium Embedded Framework",
         endian,
     );
     let cv_record = Section::with_endian(endian)

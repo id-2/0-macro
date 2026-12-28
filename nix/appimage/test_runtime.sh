@@ -29,7 +29,7 @@ if env GSETTINGS_SCHEMA_DIR="$PWD/missing-schemas" "$settings_smoke"; then
   exit 1
 fi
 
-appdir="$PWD/Macro.AppDir"
+appdir="$PWD/Rox.AppDir"
 mkdir -p "$appdir/usr/share/X11" "$appdir/usr/share/glib-2.0" "$appdir/usr/lib/gio" "$appdir/usr/bin" "$appdir/usr/libexec/macro"
 cp "$source_dir/host-environment.sh" "$appdir/usr/libexec/macro/host-environment.sh"
 cp -r "$data" "$appdir/usr/share/X11/xkb"
@@ -85,8 +85,8 @@ run_smokes() {
 run_smokes -u XKB_CONFIG_ROOT -u GSETTINGS_SCHEMA_DIR APPDIR="$appdir"
 
 # Relocating the bundle (including spaces) must override stale inherited paths.
-mv "$appdir" "$PWD/Relocated Macro.AppDir"
-appdir="$PWD/Relocated Macro.AppDir"
+mv "$appdir" "$PWD/Relocated Rox.AppDir"
+appdir="$PWD/Relocated Rox.AppDir"
 run_smokes XKB_CONFIG_ROOT="$PWD/missing-xkb-data" GSETTINGS_SCHEMA_DIR="$PWD/missing-schemas" APPDIR="$appdir"
 # linuxdeploy's standalone AppRun also works without the runtime environment.
 run_smokes -u APPDIR -u XKB_CONFIG_ROOT -u GSETTINGS_SCHEMA_DIR
