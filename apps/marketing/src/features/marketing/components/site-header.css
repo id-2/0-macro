@@ -142,7 +142,7 @@ a.rx-menu-link[aria-current] {
   gap: 8px;
 }
 
-@media (min-width: 900px) {
+@media (min-width: 1080px) {
   .rx-burger {
     display: none;
   }
@@ -178,7 +178,7 @@ a.rx-menu-link[aria-current] {
   }
 }
 
-@media (max-width: 899px) {
+@media (max-width: 1079px) {
   .rx-nav {
     display: none;
   }

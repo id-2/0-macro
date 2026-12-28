@@ -70,6 +70,22 @@ it('closes an open menu on a press outside the header', () => {
   expect(menuButton('Продукт').getAttribute('aria-expanded')).toBe('false');
 });
 
+it('closes an open menu when keyboard focus leaves the header', () => {
+  render(() => (
+    <>
+      <SiteHeader />
+      <button type="button">Дальше по странице</button>
+    </>
+  ));
+  const products = menuButton('Продукт');
+  fireEvent.click(products);
+  products.focus();
+  menuButton('Ресурсы').focus();
+  expect(products.getAttribute('aria-expanded')).toBe('true');
+  menuButton('Дальше по странице').focus();
+  expect(products.getAttribute('aria-expanded')).toBe('false');
+});
+
 it('marks the section of the current page, not only the exact address', () => {
   render(() => <SiteHeader currentPath="/docs/product/email" />);
   const current = screen.getAllByRole('link', { current: 'page' });
@@ -91,17 +107,22 @@ it.each(['metaKey', 'ctrlKey'])(
   'opens search with %s and K, and walks its results',
   async (modifier) => {
     render(() => <SiteHeader />);
-    const event = new KeyboardEvent('keydown', {
+    const opener = menuButton('Ресурсы');
+    opener.focus();
+    const press = {
       key: 'k',
       code: 'KeyK',
       [modifier]: true,
       bubbles: true,
       cancelable: true,
-    });
+    };
+    const event = new KeyboardEvent('keydown', press);
     window.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
 
     const search = await screen.findByRole('searchbox');
+    window.dispatchEvent(new KeyboardEvent('keydown', press));
+    expect(screen.getAllByRole('searchbox')).toHaveLength(1);
     fireEvent.focus(search);
     fireEvent.input(search, { target: { value: 'календрь' } });
     await screen.findByRole('link', { name: 'Календарь Продукт' });
@@ -115,6 +136,7 @@ it.each(['metaKey', 'ctrlKey'])(
     expect(search).toHaveProperty('value', '');
     fireEvent.keyDown(search, { key: 'Escape' });
     expect(screen.queryByRole('searchbox')).toBeNull();
+    await vi.waitFor(() => expect(document.activeElement).toBe(opener));
   }
 );
 

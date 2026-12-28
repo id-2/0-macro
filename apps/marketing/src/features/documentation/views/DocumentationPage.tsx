@@ -22,6 +22,7 @@ import { DocsHome } from '../components/DocsHome';
 import { DocsSections } from '../components/DocsSections';
 import { documentationComponents } from '../components/DocumentationContent';
 import { PageOutline } from '../components/PageOutline';
+import { ScrollToHash } from '../components/ScrollToHash';
 import { findPage, neighbors, sectionOf } from '../core/sections';
 import '../components/docs-layout.css';
 import '../components/documentation.css';
@@ -96,6 +97,7 @@ function Article(props: { page: DocPage }) {
             component={components[props.page.slug]}
             components={documentationComponents}
           />
+          <ScrollToHash />
         </Suspense>
       </article>
       <nav class="documentation-pagination" aria-label="Соседние страницы">

@@ -42,7 +42,7 @@ function preloadLinkedPage(event: Event) {
   if (link) preloadTutorialPreview(new URL(link.href).pathname);
 }
 
-/** The website's one header. Below 900px its menu opens over the whole page. */
+/** The website's one header. Below 1080px its menu opens over the whole page. */
 export function SiteHeader(props: {
   currentPath?: string;
   /** Draws the line under the header once the page is scrolled beneath it. */
@@ -70,6 +70,8 @@ export function SiteHeader(props: {
       if (!(event.metaKey || event.ctrlKey)) return;
       if (event.code !== 'KeyK') return;
       event.preventDefault();
+      // A page can have opened the same search from a button of its own.
+      if (document.querySelector('.rx-search-dialog')) return;
       closeAll();
       setSearching(true);
     };
@@ -78,7 +80,7 @@ export function SiteHeader(props: {
         closeAll();
     };
     // The open phone menu would stay on top of the page at a desktop width.
-    const wide = window.matchMedia('(min-width: 900px)');
+    const wide = window.matchMedia('(min-width: 1080px)');
     wide.addEventListener('change', closeAll);
     window.addEventListener('keydown', shortcut);
     document.addEventListener('pointerdown', outside);
@@ -150,6 +152,10 @@ export function SiteHeader(props: {
       data-open={phoneOpen()}
       data-scrolled={props.scrolled || undefined}
       onKeyDown={onKeyDown}
+      onFocusOut={(event) => {
+        const next = event.relatedTarget;
+        if (next instanceof Node && !header.contains(next)) closeAll();
+      }}
     >
       <div class="rx-header-bar">
         <SiteLogo />

@@ -61,7 +61,7 @@ Something planned but not available is shown with a «Скоро» label and no 
 
 `SiteHeader` and `SiteFooter` are the same on every page. Their links, titles and
 icons live in `core/site-links.ts`; change a menu there and nowhere else. Below
-900px the menu opens over the page. The header never intercepts scrolling. Keep
+1080px the menu opens over the page. The header never intercepts scrolling. Keep
 every menu link in the prerendered HTML, hidden until opened. Page actions use
 `.rx-button`; `site-cta.css` gives the older `site-nav-start` and `site-nav-demo`
 links the same look.
@@ -133,7 +133,7 @@ rather than changing font size. Phone copy remains free to wrap.
 
 The Email hero uses side-by-side Google and Microsoft signup links, matching the onboarding provider buttons and retaining the shared signup journey and CTA tracking. On phones, shorten the visible labels to provider names while keeping full accessible labels. Omit the separate provider compatibility caption and duplicated provider illustration section.
 
-`/sdk` introduces the TypeScript SDK (`@rox-one/sdk` on npm): what it is, what people build with it, and three setup steps, linking to npm for the rest. It is not an API reference. It is listed under Agent setup in the sidebar. Its code windows stay dark on both palettes through the `--sdk-code-*` tokens in `sdk-page.css`.
+`/sdk` introduces the TypeScript SDK (`@rox-one/sdk` on npm): what it is, what people build with it, and three setup steps, linking to npm for the rest. It is not an API reference. It is listed in the header and the footer. Its code windows stay dark on both palettes through the `--sdk-code-*` tokens in `sdk-page.css`.
 
 Email is the visual reference for product pages. Tasks, Channels, Documents,
 Agents, Calls, and Reviews use `ProductPage` on top of `FeaturePage`: centered
@@ -162,7 +162,7 @@ the one or two concrete benefits of Macro. Keep comparisons specific, distinguis
 product goals from shipped integrations, and preserve the founder's emphasis on
 agents in Chat, prioritization in Mail, writing and collaboration in Docs, and the
 unified event system in Routines.
-Include all five benefit overviews and Save money; place the Save money note below its hero, before the calculator, since that page has no video.
+On `/replace-apps`, place the note below the hero, before the calculator, since that page has no video.
 Use a subtle increase in text brightness for emphasis in these introductions;
 keep the surrounding 370 font weight rather than rendering bold text.
 Use 33px type and -0.5px letter spacing for body slab headings on every non-homepage
@@ -306,9 +306,7 @@ installers, a Mobile app section shows the phone apps' QR codes behind an
 iPhone / Android toggle that starts on Android for Android visitors and on
 iPhone otherwise; the artwork in `src/assets/mobile-qr/` is copied from the
 app's Settings → Downloads page (`apps/web/src/lib/design/`), so update both.
-Phones are not offered the desktop download page: the main navigation hides
-its link below 768px, and the homepage rail that holds “Download for Desktop”
-only shows at 1440px and wider. A phone that opens `/download` (below 768px)
+A phone that opens `/download` (below 768px)
 sees “Download Macro” with App Store and Google Play buttons, its own platform
 first, and no desktop installers, release link, or QR codes.
 Check the installer link, keyboard navigation, and desktop/mobile layouts.

@@ -105,7 +105,7 @@ export const PRODUCT_GROUPS: readonly {
       {
         icon: 'crm',
         title: 'CRM',
-        description: 'Клиенты и сделки из переписки',
+        description: 'Клиенты из переписки и сделки',
         href: '/crm',
       },
       {
