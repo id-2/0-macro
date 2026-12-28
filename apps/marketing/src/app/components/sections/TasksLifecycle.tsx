@@ -626,8 +626,7 @@ export function TasksLifecycle(props: {
                         color: active() === i() ? 'var(--c1)' : 'var(--c2)',
                         'font-family': 'display',
                         'font-size': '18px',
-                        'font-weight':
-                          'calc(315 + var(--cream-slab-weight-increase, 0))',
+                        'font-weight': 'var(--site-heading-weight)',
                         'letter-spacing': '-0.01em',
                         'line-height': 1.15,
                         transition: 'color 160ms ease',

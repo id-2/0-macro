@@ -4507,6 +4507,8 @@ dependencies = [
  "sfs_types",
  "sha2 0.10.9",
  "shared_types",
+ "skills_registry_core",
+ "skills_registry_outbound",
  "sqlx",
  "sqs_client",
  "static_file_service_client",
@@ -11078,6 +11080,7 @@ dependencies = [
  "aws-sdk-sqs",
  "aws_lambda_events",
  "bots_outbound",
+ "document_storage_service_client",
  "documents_core",
  "documents_outbound",
  "entity_registry_core",
@@ -11102,6 +11105,7 @@ dependencies = [
  "tokio",
  "tracing",
  "urlencoding",
+ "wiremock",
  "workspace-hack",
 ]
 

@@ -1,4 +1,5 @@
 import { createMemo, createSignal, For, Show } from 'solid-js';
+import { PersonName } from './controls';
 import {
   formatUnknown,
   ObjectSplit,
@@ -87,9 +88,7 @@ export function Keys(props: { search: string }) {
             onSelect={setSelected}
             renderRow={(item) => (
               <div>
-                <div>
-                  {item.display_name ?? item.handle ?? <OwnerUnknown />}
-                </div>
+                <PersonName person={item} />
                 <div class="owner-note">
                   ключей: {(item.application_keys ?? []).length} · операций:{' '}
                   {(item.key_operations ?? []).length}

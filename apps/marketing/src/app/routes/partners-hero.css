@@ -11,7 +11,7 @@
 .partners-article .partners-hero .posts-title {
   margin: 0;
   font-size: clamp(36px, 3.2vw, 46px);
-  font-weight: calc(315 + var(--cream-slab-weight-increase, 0));
+  font-weight: var(--site-heading-weight);
   line-height: 1.12;
   letter-spacing: -.035em;
   color: var(--post-ink);
@@ -42,12 +42,12 @@
   font-weight: 500;
   text-decoration: none;
 }
-.posts-shell .partners-action-primary { background: #faf8f3; color: #1d1c1a; }
+.posts-shell .partners-action-primary { background: #faf8f3; color: #0b0f14; }
 .posts-shell .partners-action-primary:hover { background: #eae7e0; color: #000; }
 .posts-shell .partners-action-secondary { color: var(--post-muted); padding-inline: 0; }
 .posts-shell .partners-action-secondary:hover { color: var(--post-ink); }
 .partners-action:focus-visible { outline: 2px solid var(--post-ink); outline-offset: 5px; }
-html[data-palette='cream'] .partners-action-primary { background: #1d1c1a; color: #f8f6f3; }
+html[data-palette='cream'] .partners-action-primary { background: #0b0f14; color: #f3f6f9; }
 html[data-palette='cream'] .partners-action-primary:hover { background: #38352f; color: #fff; }
 @media (max-width: 899px) {
   .posts-shell.partners-article { padding: 124px 24px 0; }
@@ -60,7 +60,7 @@ html[data-palette='cream'] .partners-action-primary:hover { background: #38352f;
   .posts-shell .partners-action { font-size: 13px; gap: 8px; }
 }
 
-html[data-palette='cream'] .partners-article .partners-hero .partners-subtitle { color: var(--site-body-ink, #373532); }
+html[data-palette='cream'] .partners-article .partners-hero .partners-subtitle { color: var(--site-body-ink, #2a333c); }
 
 /* Keep the sequence aligned with the reading column, not nested inside it. */
 .partners-article .post-body .partners-steps {
@@ -96,9 +96,9 @@ html[data-palette='cream'] .partners-article .partners-hero .partners-subtitle {
 .partners-closing-cta h2 {
   margin: 0;
   color: var(--post-ink);
-  font-family: 'Roboto Slab Variable', Georgia, serif;
+  font-family: var(--site-heading-font);
   font-size: clamp(28px, 3.2vw, 40px);
-  font-weight: calc(315 + var(--cream-slab-weight-increase, 0));
+  font-weight: var(--site-heading-weight);
   line-height: 1.2;
   letter-spacing: -.025em;
   text-wrap: balance;

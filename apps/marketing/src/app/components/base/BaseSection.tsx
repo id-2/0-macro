@@ -43,7 +43,7 @@ export function BaseSection(props: SectionProps) {
             'font-size': breakpoint() ? '20px' : '30px',
             'letter-spacing': '-0.02em',
             'font-family': 'display',
-            'font-weight': 'calc(315 + var(--cream-slab-weight-increase, 0))',
+            'font-weight': 'var(--site-heading-weight)',
             margin: '0',
           }}
         >

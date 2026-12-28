@@ -39,9 +39,9 @@ const comparisons: readonly FeatureComparison[] = [
       },
     ],
     sources: [
-      '/calls#guide',
+      '/docs/product/calls',
       'https://pipedream.com/apps/granola/integrations/slack-v2',
-      '/agents#guide',
+      '/docs/product/agents',
       'https://support.google.com/meet/answer/9308681',
       'https://support.google.com/meet/answer/18481437',
       'https://support.google.com/meet/answer/14754931',

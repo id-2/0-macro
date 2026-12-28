@@ -52,3 +52,22 @@ it('limits broad queries to the eight highest-ranked results', () => {
   );
   expect(search('shared')).toHaveLength(8);
 });
+
+it('answers a question asked in Russian, whatever the word endings', () => {
+  const ask = createPageSearch([
+    {
+      href: '/docs/account/teams',
+      title: 'Команда и права',
+      context: 'Команда и безопасность',
+      text: 'пригласить участника роль',
+    },
+    {
+      href: '/docs/product/email',
+      title: 'Почта',
+      context: 'Общение и встречи',
+      text: 'подключить ящик',
+    },
+  ]);
+  expect(ask('как пригласить команду')[0]?.href).toBe('/docs/account/teams');
+  expect(ask('где подключить почту')[0]?.href).toBe('/docs/product/email');
+});

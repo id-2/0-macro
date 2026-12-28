@@ -1,0 +1,50 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT bot.id, bot.owner_user_id AS \"owner!\", bot.name, agent.instructions,\n                   initiative.last_day, initiative.last_proposal\n            FROM bot_background_initiative AS initiative\n            JOIN bots AS bot ON bot.id = initiative.bot_id\n            JOIN agent_configs AS agent ON agent.bot_id = bot.id\n            WHERE initiative.enabled AND bot.personal AND bot.owner_user_id IS NOT NULL\n              AND bot.deleted_at IS NULL AND bot.paused_at IS NULL\n              AND NOT EXISTS (\n                  SELECT 1 FROM account_user_links link JOIN accounts account ON account.id = link.account_id\n                  WHERE account.status = 'closed'\n                    AND (link.user_profile_id = bot.owner_user_id\n                         OR link.rox_user_id = (SELECT p.rox_user_id FROM \"User\" p WHERE p.id = bot.owner_user_id))\n              )\n            ORDER BY bot.id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "owner!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "instructions",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "last_day",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 5,
+        "name": "last_proposal",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "aee458d91a6cde1be8c3d77235ad26246ba94ac6aac0aed268da122c4f811531"
+}

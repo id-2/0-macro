@@ -19,7 +19,10 @@ import {
 import { formatPoolAmount, overcommitBadgeClass } from './SupplyPools';
 
 const PAGE_LIMIT = 50;
-type MatrixPool = AllocationsMatrixResponse['pools'][number];
+/** Plans an account can be on. A preset for any other name reaches nobody. */
+const PRESET_TIERS = ['free', 'rox_pilot', 'premium', 'business', 'max'];
+const isPresetTier = (tier: string) => PRESET_TIERS.includes(tier);
+export type MatrixPool = AllocationsMatrixResponse['pools'][number];
 type AllocationPreset = AllocationsMatrixResponse['presets'][number];
 type AllocationIntent =
   | { view: 'pool'; id: string }
@@ -692,7 +695,8 @@ export function AllocationsMatrix(props: {
   );
 }
 
-function AllocationPresets(props: {
+/** The limit each plan gives in a pool. Shown here and with the plans. */
+export function AllocationPresets(props: {
   pools: MatrixPool[];
   reason: OwnerReason;
 }) {
@@ -785,7 +789,7 @@ function AllocationPresets(props: {
                       <div class="owner-card-head">
                         <h4>
                           {selection.preset
-                            ? `Тариф ${selection.preset.tier}`
+                            ? `Тариф ${planName(selection.preset.tier)}`
                             : 'Новый шаблон'}
                         </h4>
                         <Button
@@ -839,7 +843,14 @@ function AllocationPresets(props: {
                             const pool = () => poolById().get(preset.pool_id);
                             return (
                               <tr>
-                                <th scope="row">{preset.tier}</th>
+                                <th scope="row">
+                                  {planName(preset.tier)}
+                                  <Show when={!isPresetTier(preset.tier)}>
+                                    <div class="owner-note">
+                                      Не действует: такого тарифа нет
+                                    </div>
+                                  </Show>
+                                </th>
                                 <td>{pool()?.name ?? preset.pool_id}</td>
                                 <td>
                                   {pool()
@@ -860,7 +871,7 @@ function AllocationPresets(props: {
                                     size="sm"
                                     variant="secondary"
                                     disabled={!pool()}
-                                    aria-label={`Изменить шаблон ${preset.tier} · ${pool()?.name ?? preset.pool_id}`}
+                                    aria-label={`Изменить шаблон ${planName(preset.tier)} · ${pool()?.name ?? preset.pool_id}`}
                                     onClick={(event) =>
                                       open(event.currentTarget, preset)
                                     }
@@ -912,7 +923,7 @@ function PresetForm(props: {
         (item) => item.tier === normalizedTier && item.pool_id === poolId()
       );
     const error = !normalizedTier
-      ? 'Укажите идентификатор тарифа.'
+      ? 'Выберите тариф.'
       : !activePool()
         ? 'Выберите основной пул.'
         : limit === undefined
@@ -945,12 +956,22 @@ function PresetForm(props: {
     <>
       <div class="owner-form owner-form-grid">
         <label>
-          Идентификатор тарифа
-          <input
+          Тариф
+          <select
             value={tier()}
-            readOnly={!!props.preset}
-            onInput={(event) => setTier(event.currentTarget.value)}
-          />
+            disabled={!!props.preset}
+            onChange={(event) => setTier(event.currentTarget.value)}
+          >
+            <option value="">Выберите тариф</option>
+            <For each={PRESET_TIERS}>
+              {(name) => <option value={name}>{planName(name)}</option>}
+            </For>
+            <Show when={props.preset && !isPresetTier(props.preset.tier)}>
+              <option value={props.preset?.tier}>
+                {planName(props.preset?.tier ?? '')}
+              </option>
+            </Show>
+          </select>
         </label>
         <label>
           Пул для шаблона

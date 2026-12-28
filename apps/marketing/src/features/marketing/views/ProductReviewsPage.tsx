@@ -101,7 +101,7 @@ export function RouteGithub() {
           product="GitHub"
         />
         <FeaturePageFaq
-          guide={{ href: '/github#guide', label: 'GitHub' }}
+          guide={{ href: '/docs/integrations/github', label: 'GitHub' }}
           id="github-faq"
           title="Questions about Rox for GitHub"
           items={githubFaq}

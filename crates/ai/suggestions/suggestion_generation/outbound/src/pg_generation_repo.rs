@@ -151,6 +151,8 @@ impl GenerationRepo for PgGenerationRepo {
         // second onboarding one of the same attempt; the guard refuses one
         // started since admission read (with none read, any). The bound stays
         // a range on (user_id, trigger, started_at), not a filter.
+        // Every generation starts here, so a closed account's is refused here:
+        // the nightly pass still finds whoever was seen in the last week.
         let inserted = sqlx::query!(
             r#"INSERT INTO suggestion_generation
                  (id, user_id, trigger, status, attempt, started_at, heartbeat_at)
@@ -159,6 +161,11 @@ impl GenerationRepo for PgGenerationRepo {
                    SELECT 1 FROM suggestion_generation
                    WHERE user_id = $2 AND trigger = $3
                      AND started_at > coalesce($7::timestamptz, '-infinity'::timestamptz))
+                 AND NOT EXISTS (
+                     SELECT 1 FROM account_user_links link JOIN accounts account ON account.id = link.account_id
+                     WHERE account.status = 'closed'
+                       AND (link.user_profile_id = $2
+                            OR link.rox_user_id = (SELECT p.rox_user_id FROM "User" p WHERE p.id = $2)))
                ON CONFLICT DO NOTHING"#,
             generation.id,
             generation.user.as_ref(),

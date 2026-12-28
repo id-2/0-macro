@@ -1,10 +1,10 @@
-/* Keep the original feature-page type sizes with the homepage's Slab weight. */
+/* Keep the original feature-page type sizes. */
 .tasks-h1,
 .tasks-h2,
 .tasks-h3 {
   color: var(--c1);
-  font-family: 'display';
-  font-weight: calc(315 + var(--cream-slab-weight-increase, 0));
+  font-family: var(--site-heading-font);
+  font-weight: var(--site-heading-weight);
   margin: 0;
 }
 .tasks-h1 {

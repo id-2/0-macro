@@ -2,13 +2,11 @@ import ArrowDownIcon from '@icon/system/regular/arrow-down.svg';
 import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
 import { cn } from '@ui/utils/classname';
 import { children, createMemo, createUniqueId, type JSX, Show } from 'solid-js';
-import { PageVignette } from '../../marketing/components/PageVignette';
-import { SiteHeader } from '../../marketing/components/SiteHeader';
 import { NoiseBackground } from '../flow/shared';
+import './onboarding-header.css';
 
 export function OnboardingShell(props: {
   wide?: boolean;
-  landing?: boolean;
   hideHeader?: boolean;
   onBack?: () => void;
   children: JSX.Element;
@@ -25,7 +23,6 @@ export function OnboardingShell(props: {
   return (
     <div
       class="onboarding-flow relative size-full overflow-hidden bg-surface font-sans text-ink"
-      data-landing={props.landing || undefined}
       style={{
         '--color-surface': '#000',
         '--color-ink': '#fff',
@@ -42,7 +39,7 @@ export function OnboardingShell(props: {
           from { opacity: 0; }
           to   { opacity: 1; }
         }
-        .onboarding-flow:not([data-landing]) .obf-card { animation: obf-card-in 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+        .onboarding-flow .obf-card { animation: obf-card-in 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 
         @keyframes ob-orbit-in { from { opacity: 0; transform: translate(-50%, -40%) scale(.8); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
         .ob-orbit-tile { animation: ob-orbit-in 900ms cubic-bezier(.22,1,.36,1) both; }
@@ -64,42 +61,30 @@ export function OnboardingShell(props: {
 
       <NoiseBackground />
       <Show when={!props.hideHeader}>
-        <Show
-          when={props.landing}
-          fallback={
-            <header class="site-header">
-              <Show
-                when={props.onBack}
-                fallback={
-                  <a
-                    href="/"
-                    aria-label="Back to home"
-                    class="site-menu-trigger pointer-events-auto"
-                  >
-                    <ArrowLeftIcon class="size-7" aria-hidden="true" />
-                  </a>
-                }
-              >
-                <button
-                  type="button"
-                  aria-label="Back to previous step"
-                  onClick={() => props.onBack?.()}
-                  class="site-menu-trigger pointer-events-auto"
-                >
-                  <ArrowLeftIcon class="size-7" aria-hidden="true" />
-                </button>
-              </Show>
-            </header>
-          }
-        >
-          <SiteHeader />
-        </Show>
+        <header class="onboarding-header">
+          <Show
+            when={props.onBack}
+            fallback={
+              <a href="/" aria-label="Back to home" class="onboarding-back">
+                <ArrowLeftIcon class="size-7" aria-hidden="true" />
+              </a>
+            }
+          >
+            <button
+              type="button"
+              aria-label="Back to previous step"
+              onClick={() => props.onBack?.()}
+              class="onboarding-back"
+            >
+              <ArrowLeftIcon class="size-7" aria-hidden="true" />
+            </button>
+          </Show>
+        </header>
       </Show>
 
       {/* Keep long connector catalogs and summaries inside the fixed frame. */}
       <div
         data-onboarding-scroll
-        role={props.landing ? 'main' : undefined}
         class="relative z-10 size-full overflow-x-hidden overflow-y-auto overscroll-contain"
       >
         <div
@@ -149,7 +134,6 @@ export function OnboardingShell(props: {
         </Show>
         {props.below}
       </div>
-      {props.landing && <PageVignette />}
       {props.overlay}
     </div>
   );

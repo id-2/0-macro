@@ -154,10 +154,10 @@ describe('native browser authentication', () => {
   });
 
   // The deep-link bridge maps this to a `/login` router navigation, and only
-  // an empty host parses that way — `macro://login` would arrive as a host.
+  // an empty host parses that way — `rox://login` would arrive as a host.
   it('points the desktop callback at a route that redeems a session code', () => {
     const callback = new URL(DESKTOP_AUTH_CALLBACK_URL);
-    expect(callback.protocol).toBe('macro:');
+    expect(callback.protocol).toBe('rox:');
     expect(callback.host).toBe('');
     expect(callback.pathname).toBe('/login');
   });

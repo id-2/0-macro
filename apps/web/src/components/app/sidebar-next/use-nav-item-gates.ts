@@ -2,6 +2,7 @@ import { useActivityFeedFlag } from '@app/features/activity/use-activity-feed-fl
 import { useCustomersEntry } from '@app/features/crm/customers-entry';
 import { useSuggestionsFlag } from '@app/features/suggestions/use-suggestions-flag';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { isSpaceHidden } from '@app/signal/global-defaults';
 import {
   ENABLE_CALLS,
   enableTasksReviews,
@@ -31,6 +32,7 @@ export function useNavItemGates(): Accessor<NavItemGates> {
     showReviews: reviews().enabled,
     showActivity: activity(),
     showExternal: external().enabled,
+    isHiddenForAll: isSpaceHidden,
     prefs: prefs(),
   }));
 }

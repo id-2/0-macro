@@ -486,6 +486,7 @@ export default function PluginsPage() {
         title: `${current.name} · Расширения Rox`,
         description: current.summary,
         path: packagePath(current),
+        lang: 'ru',
         noindex,
       });
     else
@@ -496,6 +497,7 @@ export default function PluginsPage() {
         description:
           'Расширения и боты для почты, документов, задач и кода. У каждого видно, к чему он получит доступ.',
         path: LIST_PATH,
+        lang: 'ru',
         noindex,
       });
   });

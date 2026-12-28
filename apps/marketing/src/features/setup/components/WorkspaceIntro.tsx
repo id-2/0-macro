@@ -49,7 +49,7 @@ export function WorkspaceIntro(props: {
     >
       <h1
         tabindex="-1"
-        class="font-[Roboto_Slab_Variable] text-[30px] font-[315] leading-[1.2] tracking-[-.025em] outline-none [text-wrap:balance] sm:text-[36px]"
+        class="font-[family-name:var(--site-heading-font)] text-[30px] font-normal leading-[1.2] tracking-[-.025em] outline-none [text-wrap:balance] sm:text-[36px]"
       >
         Create your workspace
       </h1>

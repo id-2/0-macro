@@ -16,15 +16,15 @@ import { unsetTokenPromise } from '@core/util/fetchWithToken';
 import { isPlatform } from '@core/util/platform';
 import { setPostLoginRedirect } from '@core/util/postLoginRedirect';
 import { holdAutomaticReload } from '@core/util/reloadForNewerBuild';
-import { type Span, Telemetry } from '@rox-one/observability';
 import { invalidateAllAfterLogin } from '@queries/auth/user-info';
+import { type Span, Telemetry } from '@rox-one/observability';
 import { authServiceClient } from '@service-auth/client';
 import { useLocation } from '@solidjs/router';
 import { DEVELOPMENT_PROXY_PREFIX } from '../../lib/core/constant/developmentProxy';
 import { desktopAuthCallbackUrl } from './core/post-auth-target';
 
 /**
- * Run the hosted flow in the system browser and return through the `macro://`
+ * Run the hosted flow in the system browser and return through the `rox://`
  * deep link.
  *
  * The callback is pinned rather than derived from the current page by the
@@ -202,16 +202,14 @@ export function useSsoLogin(opts?: {
       return;
     }
 
-    if (location.state?.originalLocation) {
-      const { pathname, search, hash } = location.state.originalLocation;
-
-      authUrl.searchParams.set(
-        'original_url',
-        `${window.location.origin}${pathname}${search}${hash}`
-      );
-    } else {
-      authUrl.searchParams.set('original_url', window.location.href);
-    }
+    const from = location.state?.originalLocation;
+    const returnUrl = from
+      ? `${window.location.origin}${from.pathname}${from.search}${from.hash}`
+      : window.location.href;
+    // Encoded once more: the auth service URL-decodes `original_url` again
+    // after reading it from the query (`UrlEncoded<Url>`), which would split a
+    // `?redirect=` that has its own `&` or `#`.
+    authUrl.searchParams.set('original_url', encodeURIComponent(returnUrl));
 
     analytics.track(analyticsEvent, { method: idp_name }, analyticsProviders);
 

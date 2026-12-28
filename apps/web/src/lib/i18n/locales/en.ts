@@ -257,6 +257,7 @@ import settingsTags from './en/settings-tags';
 import settingsTasks from './en/settings-tasks';
 import settingsTeam from './en/settings-team';
 import settingsUsage from './en/settings-usage';
+import signIn from './en/sign-in';
 import skills from './en/skills';
 import slashMenu from './en/slash-menu';
 import splitMenu from './en/split-menu';
@@ -499,6 +500,7 @@ export default {
   settingsNativeApp,
   settingsNav,
   settingsTasks,
+  signIn,
   skills,
   splitMenu,
   subRoutines,

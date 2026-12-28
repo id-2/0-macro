@@ -774,6 +774,12 @@ pub struct SuggestionOrigin {
 pub trait RoutinePlans: Send + Sync + 'static {
     /// `owner`'s plan. Enterprise teams count as Max.
     fn plan(&self, owner: &RoxUserIdStr<'static>) -> impl Future<Output = Result<PlanTier>> + Send;
+
+    /// How many routines `plan` keeps active at once: the built-in number,
+    /// unless the platform owner set another.
+    fn limit(&self, plan: PlanTier) -> impl Future<Output = Result<RoutineLimit>> + Send {
+        async move { Ok(RoutineLimit::for_plan(plan)) }
+    }
 }
 
 /// The inboxes (email link ids) an owner receives mail in: their own and those

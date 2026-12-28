@@ -25,6 +25,10 @@ use {
     documents_core::upload_finalize::UploadFinalizeDocumentPort,
 };
 
+mod content_upload_relay;
+
+pub use content_upload_relay::ContentUploadRelay;
+
 use crate::ports::{DocumentObjectReader, DocumentUploadMetadataPort};
 
 /// S3-backed object reader for uploaded document bytes.
