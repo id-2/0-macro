@@ -2207,4 +2207,7 @@ pub(crate) const CATALOG: &[(&str, &str, Requirement)] = &[
     ("DELETE", "/user/home-layout", NEVER),
     ("PUT", "/team/home-layout", NEVER),
     ("DELETE", "/team/home-layout", NEVER),
+    ("GET", "/user/home-widgets", NEVER),
+    ("PATCH", "/user/home-widgets", NEVER),
+    ("POST", "/user/home-widgets/report", NEVER),
 ];

@@ -15,6 +15,7 @@ pub const MAX_WIDGET_ID_BYTES: usize = 64;
 
 /// How much of Home's width a widget takes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[cfg_attr(feature = "toolset", derive(schemars::JsonSchema))]
 pub enum HomeWidgetSpan {
     /// A third of the width.
     #[serde(rename = "1/3")]
@@ -66,6 +67,58 @@ pub struct ApplicableHomeLayouts {
     pub can_edit_team: bool,
 }
 
+impl ApplicableHomeLayouts {
+    /// The layout in effect with one widget shown or hidden, or `None` when it
+    /// already is as asked. A widget keeps its place, and a new one goes last.
+    /// With only the built-in layout in effect the result names just this
+    /// widget: the web app fills in the others.
+    #[must_use]
+    pub fn with_widget(
+        &self,
+        id: &str,
+        shown: bool,
+        span: Option<HomeWidgetSpan>,
+    ) -> Option<HomeLayout> {
+        let current = self
+            .personal
+            .as_ref()
+            .or(self.team.as_ref())
+            .or(self.global.as_ref());
+        let mut widgets = current.map_or_else(Vec::new, |layout| layout.widgets.clone());
+        match widgets.iter_mut().find(|widget| widget.id == id) {
+            Some(widget) => {
+                widget.enabled = shown;
+                widget.span = span.unwrap_or(widget.span);
+            }
+            None if shown => widgets.push(HomeWidgetPlacement {
+                id: id.to_string(),
+                enabled: true,
+                span: span.unwrap_or(HomeWidgetSpan::Half),
+            }),
+            // Off unless a layout says otherwise.
+            None => return None,
+        }
+        let unchanged = current.is_some_and(|layout| layout.widgets == widgets);
+        (!unchanged).then_some(HomeLayout { widgets })
+    }
+
+    /// Whether the layout in effect shows the widget. A widget that no layout
+    /// names is off.
+    #[must_use]
+    pub fn shows(&self, id: &str) -> bool {
+        self.personal
+            .as_ref()
+            .or(self.team.as_ref())
+            .or(self.global.as_ref())
+            .is_some_and(|layout| {
+                layout
+                    .widgets
+                    .iter()
+                    .any(|widget| widget.id == id && widget.enabled)
+            })
+    }
+}
+
 /// Errors returned by the Home layouts service.
 #[derive(Debug, thiserror::Error)]
 pub enum HomeLayoutError {
@@ -77,7 +130,7 @@ pub enum HomeLayoutError {
     Internal(rootcause::Report),
 }
 
-fn is_widget_id(id: &str) -> bool {
+pub(crate) fn is_widget_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= MAX_WIDGET_ID_BYTES
         && id

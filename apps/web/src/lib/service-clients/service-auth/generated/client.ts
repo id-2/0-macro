@@ -75,6 +75,10 @@ import type {
   GtmInviteOfferStatus,
   HandleErrorResponse,
   HomeLayout,
+  HomeSurfaceReport,
+  HomeWidgetSettings,
+  HomeWidgetSettingsPatch,
+  HomeWidgets,
   InitGithubLinkParams,
   InitGithubLinkResponse,
   InitGmailLinkParams,
@@ -6541,10 +6545,6 @@ export const sendTeamDomainNotice = async (
   } as sendTeamDomainNoticeResponse;
 };
 
-/**
- * @summary Set the Home layout that members of the caller's team start with. Members
-who saved their own keep it. Requires a team Admin or Owner.
- */
 export type putTeamHomeLayoutResponse200 = {
   data: HomeLayout;
   status: 200;
@@ -6584,15 +6584,17 @@ export const getPutTeamHomeLayoutUrl = () => {
   return `/team/home-layout`;
 };
 
+/**
+ * @summary Set the Home layout that members of the caller's team start with. Members
+who saved their own keep it. Requires a team Admin or Owner.
+ */
 export const putTeamHomeLayout = async (
   homeLayout: HomeLayout,
   options?: RequestInit
 ): Promise<putTeamHomeLayoutResponse> => {
   const res = await fetch(getPutTeamHomeLayoutUrl(), {
     ...options,
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(homeLayout),
+    ...jsonRequestOptions('PUT', homeLayout, options?.headers),
   });
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
@@ -6605,9 +6607,6 @@ export const putTeamHomeLayout = async (
   } as putTeamHomeLayoutResponse;
 };
 
-/**
- * @summary Drop the team's default Home layout. Requires a team Admin or Owner.
- */
 export type deleteTeamHomeLayoutResponse204 = {
   data: void;
   status: 204;
@@ -6642,6 +6641,9 @@ export const getDeleteTeamHomeLayoutUrl = () => {
   return `/team/home-layout`;
 };
 
+/**
+ * @summary Drop the team's default Home layout. Requires a team Admin or Owner.
+ */
 export const deleteTeamHomeLayout = async (
   options?: RequestInit
 ): Promise<deleteTeamHomeLayoutResponse> => {
@@ -6654,7 +6656,7 @@ export const deleteTeamHomeLayout = async (
 
   const data: deleteTeamHomeLayoutResponse['data'] = body
     ? JSON.parse(body)
-    : {};
+    : undefined;
   return {
     data,
     status: res.status,
@@ -6662,9 +6664,6 @@ export const deleteTeamHomeLayout = async (
   } as deleteTeamHomeLayoutResponse;
 };
 
-/**
- * @summary Invites a user to a team.
- */
 export type inviteToTeamResponse201 = {
   data: void;
   status: 201;
@@ -9789,10 +9788,6 @@ export const claimHandle = async (
   } as claimHandleResponse;
 };
 
-/**
- * @summary Every Home layout that can apply to the caller: their own, their team's
-default and the installation's.
- */
 export type getHomeLayoutsResponse200 = {
   data: ApplicableHomeLayouts;
   status: 200;
@@ -9826,6 +9821,10 @@ export const getGetHomeLayoutsUrl = () => {
   return `/user/home-layout`;
 };
 
+/**
+ * @summary Every Home layout that can apply to the caller: their own, their team's
+default and the installation's.
+ */
 export const getHomeLayouts = async (
   options?: RequestInit
 ): Promise<getHomeLayoutsResponse> => {
@@ -9844,9 +9843,6 @@ export const getHomeLayouts = async (
   } as getHomeLayoutsResponse;
 };
 
-/**
- * @summary Save the caller's own Home layout.
- */
 export type putPersonalHomeLayoutResponse200 = {
   data: HomeLayout;
   status: 200;
@@ -9887,15 +9883,16 @@ export const getPutPersonalHomeLayoutUrl = () => {
   return `/user/home-layout`;
 };
 
+/**
+ * @summary Save the caller's own Home layout.
+ */
 export const putPersonalHomeLayout = async (
   homeLayout: HomeLayout,
   options?: RequestInit
 ): Promise<putPersonalHomeLayoutResponse> => {
   const res = await fetch(getPutPersonalHomeLayoutUrl(), {
     ...options,
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(homeLayout),
+    ...jsonRequestOptions('PUT', homeLayout, options?.headers),
   });
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
@@ -9910,9 +9907,6 @@ export const putPersonalHomeLayout = async (
   } as putPersonalHomeLayoutResponse;
 };
 
-/**
- * @summary Drop the caller's own Home layout. One that is already gone succeeds.
- */
 export type deletePersonalHomeLayoutResponse204 = {
   data: void;
   status: 204;
@@ -9947,6 +9941,9 @@ export const getDeletePersonalHomeLayoutUrl = () => {
   return `/user/home-layout`;
 };
 
+/**
+ * @summary Drop the caller's own Home layout. One that is already gone succeeds.
+ */
 export const deletePersonalHomeLayout = async (
   options?: RequestInit
 ): Promise<deletePersonalHomeLayoutResponse> => {
@@ -9959,7 +9956,7 @@ export const deletePersonalHomeLayout = async (
 
   const data: deletePersonalHomeLayoutResponse['data'] = body
     ? JSON.parse(body)
-    : {};
+    : undefined;
   return {
     data,
     status: res.status,
@@ -9967,9 +9964,187 @@ export const deletePersonalHomeLayout = async (
   } as deletePersonalHomeLayoutResponse;
 };
 
+export type getHomeWidgetsResponse200 = {
+  data: HomeWidgets;
+  status: 200;
+};
+
+export type getHomeWidgetsResponse401 = {
+  data: ErrorResponse;
+  status: 401;
+};
+
+export type getHomeWidgetsResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type getHomeWidgetsResponseSuccess = getHomeWidgetsResponse200 & {
+  headers: Headers;
+};
+export type getHomeWidgetsResponseError = (
+  | getHomeWidgetsResponse401
+  | getHomeWidgetsResponse500
+) & {
+  headers: Headers;
+};
+
+export type getHomeWidgetsResponse =
+  | getHomeWidgetsResponseSuccess
+  | getHomeWidgetsResponseError;
+
+export const getGetHomeWidgetsUrl = () => {
+  return `/user/home-widgets`;
+};
+
 /**
- * @summary Get the caller's interface language.
+ * @summary The caller's Home widget settings, and what is remembered about their use.
  */
+export const getHomeWidgets = async (
+  options?: RequestInit
+): Promise<getHomeWidgetsResponse> => {
+  const res = await fetch(getGetHomeWidgetsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getHomeWidgetsResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getHomeWidgetsResponse;
+};
+
+export type patchHomeWidgetsResponse200 = {
+  data: HomeWidgetSettings;
+  status: 200;
+};
+
+export type patchHomeWidgetsResponse400 = {
+  data: ErrorResponse;
+  status: 400;
+};
+
+export type patchHomeWidgetsResponse401 = {
+  data: ErrorResponse;
+  status: 401;
+};
+
+export type patchHomeWidgetsResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type patchHomeWidgetsResponseSuccess = patchHomeWidgetsResponse200 & {
+  headers: Headers;
+};
+export type patchHomeWidgetsResponseError = (
+  | patchHomeWidgetsResponse400
+  | patchHomeWidgetsResponse401
+  | patchHomeWidgetsResponse500
+) & {
+  headers: Headers;
+};
+
+export type patchHomeWidgetsResponse =
+  | patchHomeWidgetsResponseSuccess
+  | patchHomeWidgetsResponseError;
+
+export const getPatchHomeWidgetsUrl = () => {
+  return `/user/home-widgets`;
+};
+
+/**
+ * @summary Change the caller's Home widget settings. What the body leaves out stays.
+Turning a tracking choice off deletes what it had collected.
+ */
+export const patchHomeWidgets = async (
+  homeWidgetSettingsPatch: HomeWidgetSettingsPatch,
+  options?: RequestInit
+): Promise<patchHomeWidgetsResponse> => {
+  const res = await fetch(getPatchHomeWidgetsUrl(), {
+    ...options,
+    ...jsonRequestOptions('PATCH', homeWidgetSettingsPatch, options?.headers),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: patchHomeWidgetsResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as patchHomeWidgetsResponse;
+};
+
+export type reportHomeWidgetsResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type reportHomeWidgetsResponse400 = {
+  data: ErrorResponse;
+  status: 400;
+};
+
+export type reportHomeWidgetsResponse401 = {
+  data: ErrorResponse;
+  status: 401;
+};
+
+export type reportHomeWidgetsResponse500 = {
+  data: ErrorResponse;
+  status: 500;
+};
+
+export type reportHomeWidgetsResponseSuccess = reportHomeWidgetsResponse204 & {
+  headers: Headers;
+};
+export type reportHomeWidgetsResponseError = (
+  | reportHomeWidgetsResponse400
+  | reportHomeWidgetsResponse401
+  | reportHomeWidgetsResponse500
+) & {
+  headers: Headers;
+};
+
+export type reportHomeWidgetsResponse =
+  | reportHomeWidgetsResponseSuccess
+  | reportHomeWidgetsResponseError;
+
+export const getReportHomeWidgetsUrl = () => {
+  return `/user/home-widgets/report`;
+};
+
+/**
+ * @summary Take what one of the caller's surfaces saw: which widgets it shows, in
+what order and state. Action counts and the workspace are kept only when
+the caller lets them be.
+ */
+export const reportHomeWidgets = async (
+  homeSurfaceReport: HomeSurfaceReport,
+  options?: RequestInit
+): Promise<reportHomeWidgetsResponse> => {
+  const res = await fetch(getReportHomeWidgetsUrl(), {
+    ...options,
+    ...jsonRequestOptions('POST', homeSurfaceReport, options?.headers),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: reportHomeWidgetsResponse['data'] = body
+    ? JSON.parse(body)
+    : undefined;
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as reportHomeWidgetsResponse;
+};
+
 export type getUserLanguageResponse200 = {
   data: UserLanguage;
   status: 200;

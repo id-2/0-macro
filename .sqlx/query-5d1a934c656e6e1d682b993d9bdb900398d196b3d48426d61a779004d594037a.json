@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                surface,\n                widgets as \"widgets: Json<Vec<HomeWidgetSighting>>\",\n                workspace as \"workspace: Json<HomeWorkspace>\",\n                seen_at\n            FROM home_widget_surface WHERE user_id = $1\n            ORDER BY seen_at DESC, surface\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "surface",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "widgets: Json<Vec<HomeWidgetSighting>>",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 2,
+        "name": "workspace: Json<HomeWorkspace>",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 3,
+        "name": "seen_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "5d1a934c656e6e1d682b993d9bdb900398d196b3d48426d61a779004d594037a"
+}
