@@ -701,7 +701,9 @@ export const createAppViteConfig = (): UserConfigFn => {
         },
       },
       plugins: [
-        sameOriginLocalBundle && stripSameOriginPreconnect(),
+        (sameOriginLocalBundle ||
+          process.env.VITE_ROX_SELF_HOSTED_ORIGIN === 'same-origin') &&
+          stripSameOriginPreconnect(),
         devHttps(),
         devCompression(),
         devExternalSourcemaps(),

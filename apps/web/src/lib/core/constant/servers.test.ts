@@ -148,6 +148,15 @@ it('routes a self-hosted production bundle through its one public origin', async
   expect(SYNC_PERMISSION_TOKEN_DSS_HOST).toBe('https://app.example.test/dss');
 });
 
+it('resolves a same-origin production bundle to the page it is served from', async () => {
+  vi.stubEnv('MODE', 'production');
+  vi.stubEnv('VITE_ROX_SELF_HOSTED_ORIGIN', 'same-origin');
+  vi.stubGlobal('location', new URL('https://app.example.test/app'));
+  vi.resetModules();
+  const { SERVER_HOSTS } = await import('./servers');
+  expect(SERVER_HOSTS['auth-service']).toBe('https://app.example.test/auth');
+});
+
 it('rejects a self-hosted origin that carries a path', async () => {
   vi.stubEnv('MODE', 'production');
   vi.stubEnv('VITE_ROX_SELF_HOSTED_ORIGIN', 'https://app.example.test/app');

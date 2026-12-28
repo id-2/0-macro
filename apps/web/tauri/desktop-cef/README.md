@@ -48,7 +48,7 @@ Put `~/.cargo/bin` first on `PATH` so `wasm-pack` finds rustup's compiler.
    build downloads CEF that cannot play H.264, HEVC, or AAC.
 3. With the `macro-cef` Tauri CLI (above), run here:
    ```sh
-   RUSTUP_TOOLCHAIN=1.95.0 cargo tauri build --bundles app \
+   RUSTUP_TOOLCHAIN=1.95.0 <cli>/cargo-tauri build --bundles app \
      --features tauri/custom-protocol \
      --config '{"bundle":{"externalBin":["binaries/roxd"],"cef":{"embed":true},"macOS":{"signingIdentity":"-"}}}'
    ```

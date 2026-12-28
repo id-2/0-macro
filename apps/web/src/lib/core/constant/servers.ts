@@ -88,7 +88,8 @@ const wsProxyOrigin = proxyOrigin?.replace(/^http/, 'ws');
 
 // A production bundle served from its own origin (the desktop app on
 // `tauri://`) for a deployment that puts every service behind one public
-// origin. Unset => the hosted gateway.
+// origin. 'same-origin' is the origin a web bundle is served from. Unset =>
+// the hosted gateway.
 const selfHostedOrigin =
   import.meta.env.MODE === 'production'
     ? parseSelfHostedOrigin(import.meta.env.VITE_ROX_SELF_HOSTED_ORIGIN)
@@ -177,9 +178,10 @@ function parseSelfHostedOrigin(
   configured: string | undefined
 ): string | undefined {
   if (!configured) return undefined;
+  if (configured === 'same-origin') return globalThis.location?.origin;
   if (!/^https?:\/\/[^/?#@\\\s]+$/i.test(configured)) {
     throw new Error(
-      'VITE_ROX_SELF_HOSTED_ORIGIN must be an HTTP(S) origin without credentials, a path, a query, or a fragment.'
+      'VITE_ROX_SELF_HOSTED_ORIGIN must be same-origin or an HTTP(S) origin without credentials, a path, a query, or a fragment.'
     );
   }
   return new URL(configured).origin;
