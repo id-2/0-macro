@@ -256,12 +256,20 @@ impl ApprovalRepository for PgApprovalRepository {
         answered_by: &RoxUserIdStr<'static>,
     ) -> Result<Option<StoredApprovalRequest>, ApprovalError> {
         let mut transaction = self.bounded_transaction().await?;
+        // Sample wall-clock time only after acquiring the row lock.
         let status = ApprovalStatus::from(answer).as_str();
         let answered = sqlx::query_as!(
             Row,
-            r#"UPDATE agent_approval_requests
-            SET status=$2,answered_by=$3,answered_at=now()
-            WHERE id=$1 AND status='open' AND expires_at>now()
+            r#"WITH locked AS MATERIALIZED (
+                SELECT id AS locked_id FROM agent_approval_requests
+                WHERE id=$1 AND status='open' AND expires_at>statement_timestamp() FOR NO KEY UPDATE
+            ), decision AS MATERIALIZED (
+                SELECT locked_id,clock_timestamp() AS decision_at FROM locked
+            )
+            UPDATE agent_approval_requests
+            SET status=$2,answered_by=$3,answered_at=decision.decision_at
+            FROM decision
+            WHERE id=$1 AND id=decision.locked_id AND status='open' AND expires_at>decision.decision_at
             RETURNING id,team_id,agent_user_id,channel_id,danger,purpose,screenshot_file_id,screenshot_width,screenshot_height,addressed_to,status,answered_by,answered_at,created_at,expires_at,used_at"#,
             id,
             status,
@@ -286,10 +294,19 @@ impl ApprovalRepository for PgApprovalRepository {
         id: Uuid,
         danger: AgentApprovalDanger,
     ) -> Result<Option<StoredApprovalRequest>, ApprovalError> {
+        // The lock precedes both the expiry check and the recorded use time.
         let used = sqlx::query_as!(
             Row,
-            r#"UPDATE agent_approval_requests SET used_at=now()
-            WHERE id=$1 AND danger=$2 AND status='approved' AND used_at IS NULL AND expires_at>now()
+            r#"WITH locked AS MATERIALIZED (
+                SELECT id AS locked_id FROM agent_approval_requests
+                WHERE id=$1 AND danger=$2 AND status='approved' AND used_at IS NULL
+                    AND expires_at>statement_timestamp() FOR NO KEY UPDATE
+            ), decision AS MATERIALIZED (
+                SELECT locked_id,clock_timestamp() AS decision_at FROM locked
+            )
+            UPDATE agent_approval_requests SET used_at=decision.decision_at
+            FROM decision
+            WHERE id=$1 AND id=decision.locked_id AND danger=$2 AND status='approved' AND used_at IS NULL AND expires_at>decision.decision_at
             RETURNING id,team_id,agent_user_id,channel_id,danger,purpose,screenshot_file_id,screenshot_width,screenshot_height,addressed_to,status,answered_by,answered_at,created_at,expires_at,used_at"#,
             id,
             danger.as_str()
