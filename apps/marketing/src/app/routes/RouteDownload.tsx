@@ -76,15 +76,13 @@ export function RouteDownload() {
     <FeaturePage>
       <div class="downloads-page">
         <header class="downloads-header">
-          {/* Some browsers ignore motion preferences inside an external SVG. */}
-          <picture class="downloads-app-icon" aria-hidden="true">
-            <source
-              media="(prefers-reduced-motion: no-preference)"
-              type="image/svg+xml"
-              srcset="/rox-intro.svg"
-            />
-            <img src="/logo-rox-256.png" alt="" width="88" height="88" />
-          </picture>
+          <img
+            class="downloads-app-icon"
+            src="/rox-intro.svg?v=311d42b2e31e"
+            alt=""
+            width="88"
+            height="88"
+          />
           {/* Phones get the mobile apps, never the desktop installers. */}
           <h1>
             Download Rox

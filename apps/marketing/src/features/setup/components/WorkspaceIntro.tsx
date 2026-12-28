@@ -33,8 +33,8 @@ export function WorkspaceIntro(props: {
   };
   onCleanup(() => burstAnimation?.cancel());
 
-  // The accent swaps in one frame and the burst is the only motion. Easing
-  // `--intro-accent` restyles the slide and repaints the glow, dot grid, icon
+  // Change the accent in one frame, independently of the mark loop. Easing
+  // `--intro-accent` restyles the slide and repaints the glow, dot grid, shadow
   // and burst on every frame, which made picking a color lag on phones.
   const changeAccent = (color: string) => {
     if (color === accent().name) return;
@@ -105,16 +105,9 @@ export function WorkspaceIntro(props: {
           type="button"
           aria-label="Play accent burst"
           onClick={celebrateAccent}
-          class="workspace-intro-icon base-header-logo relative flex size-20 items-center justify-center rounded-[22px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
-          style={{
-            color: 'var(--intro-accent)',
-            background:
-              'linear-gradient(145deg, color-mix(in srgb, var(--intro-accent) 7%, #171717), #090909 65%)',
-            'box-shadow':
-              'inset .5px .5px 1px #ffffff1c, inset -.5px -.5px 1px #0008, 0 1px 1px #131313, 0 4px 10px #0005',
-          }}
+          class="workspace-intro-icon relative flex size-20 items-center justify-center rounded-[22%] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
         >
-          <RoxMarkIcon class="h-7 w-10 overflow-visible" />
+          <RoxMarkIcon class="size-full" />
         </button>
       </div>
       <fieldset class="mt-6 w-full max-w-[270px]">

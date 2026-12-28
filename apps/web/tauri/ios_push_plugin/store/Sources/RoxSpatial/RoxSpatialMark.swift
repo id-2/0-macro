@@ -61,8 +61,46 @@ private struct SymbolShape: Shape {
     }
 }
 
-/// A still image by default for WidgetKit. Interactive hosts supply their
-/// own symbol and tap semantics. No timer, global pointer or gaze callbacks.
+/// A shared outline for the full-color tile and monochrome system surfaces.
+/// With no supplied pose the foreground view follows the three-letter loop.
+/// WidgetKit and ActivityKit provide poses on their own update schedule.
+@available(iOS 17, macOS 14, visionOS 1, *)
+public struct RoxSpatialGlyph: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    private let size: CGFloat
+    private let symbol: RoxSymbol?
+
+    public init(size: CGFloat, symbol: RoxSymbol? = nil) {
+        self.size = size
+        self.symbol = symbol
+    }
+
+    private func outline(_ pose: RoxSymbol) -> some View {
+        SymbolShape(animatableData: Contour(points: pose.points))
+            .stroke(style: StrokeStyle(lineWidth: size * RoxOptics.pen / 100,
+                                       lineCap: .round, lineJoin: .round))
+            .frame(width: size, height: size)
+    }
+
+    public var body: some View {
+        if let symbol {
+            outline(symbol)
+                .animation(reduceMotion ? nil : .easeInOut(duration: RoxOptics.move), value: symbol)
+        } else if reduceMotion || scenePhase != .active {
+            outline(.r)
+        } else {
+            PhaseAnimator([RoxSymbol.r, .o, .x]) { pose in
+                outline(pose)
+            } animation: { _ in
+                .easeInOut(duration: RoxOptics.move).delay(RoxOptics.hold)
+            }
+        }
+    }
+}
+
+/// A single continuous plate with solid ink. Hover and depth affect only the
+/// plate and can be disabled independently of the automatic contour loop.
 @available(iOS 17, macOS 14, visionOS 1, *)
 public struct RoxSpatialMark: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -71,10 +109,10 @@ public struct RoxSpatialMark: View {
     @State private var pointer = CGPoint.zero
     private let size: CGFloat
     private let material: RoxMaterial
-    private let symbol: RoxSymbol
+    private let symbol: RoxSymbol?
     private let interactive: Bool
 
-    public init(size: CGFloat, material: RoxMaterial = .clear, symbol: RoxSymbol = .r,
+    public init(size: CGFloat, material: RoxMaterial = .clear, symbol: RoxSymbol? = nil,
                 interactive: Bool = false) {
         self.size = size
         self.material = material
@@ -95,12 +133,7 @@ public struct RoxSpatialMark: View {
         let glass = material.glass
         let scale = size / 100
         let border = RoundedRectangle(cornerRadius: scale * RoxOptics.radius, style: .continuous)
-        let ink = LinearGradient(
-            colors: flat ? [glass.shade, glass.shade] :
-                [glass.ink, glass.specular, glass.ink, glass.shade, glass.ink],
-            startPoint: point(29, 16, depth: RoxOptics.glyphDepth),
-            endPoint: point(63, 85, depth: RoxOptics.glyphDepth)
-        )
+        let ink = flat ? glass.shade : glass.ink
         return ZStack {
             border.fill(material.glassBackground)
                 .background(.white.opacity(flat ? 1 : glass.opacity), in: border)
@@ -115,7 +148,7 @@ public struct RoxSpatialMark: View {
                         .init(color: .white.opacity(0), location: 0.28),
                         .init(color: .white.opacity(0.55), location: 0.4),
                         .init(color: .white.opacity(0), location: 0.60),
-                        .init(color: glass.specular.opacity(0.2), location: 0.93),
+                        .init(color: glass.specular.opacity(0.05), location: 0.93),
                     ],
                     startPoint: point(23, 4, depth: RoxOptics.sheenDepth),
                     endPoint: point(72, 83, depth: RoxOptics.sheenDepth)
@@ -124,14 +157,8 @@ public struct RoxSpatialMark: View {
                 .offset(z: moves ? scale * 5 * RoxOptics.sheenDepth : 0)
                 #endif
             }
-            border.strokeBorder(LinearGradient(colors: [.white, glass.rim, .white, glass.rim],
-                                                startPoint: .topLeading, endPoint: .bottomTrailing),
-                                lineWidth: max(0.75, scale * 1.25))
-            SymbolShape(animatableData: Contour(points: symbol.points))
-                .stroke(ink, style: StrokeStyle(lineWidth: scale * RoxOptics.pen,
-                                                lineCap: .round, lineJoin: .round))
-                .shadow(color: glass.shade.opacity(flat ? 0 : 0.22), radius: scale, y: scale)
-                .animation(moves ? .snappy(duration: 0.35) : nil, value: symbol)
+            RoxSpatialGlyph(size: size, symbol: symbol)
+                .foregroundStyle(ink)
                 #if os(visionOS)
                 .offset(z: moves ? scale * 5 * RoxOptics.glyphDepth : 0)
                 #endif
@@ -154,8 +181,8 @@ public struct RoxSpatialMark: View {
                 }
             }
             #elseif os(iOS)
-            // Listen on the interactive tile only. WidgetKit renders a still
-            // mark, and a parent button retains its own tap gesture.
+            // Listen on the interactive tile only. A parent button retains
+            // its own tap gesture.
             tile.hoverEffect(.highlight)
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 0, coordinateSpace: .local)
@@ -178,15 +205,17 @@ public struct RoxSpatialMark: View {
 @available(iOS 17, macOS 14, visionOS 1, *)
 private struct GlassPreview: View {
     private let sequence = RoxSymbol.playSequence
-    @State private var index = 0
+    @State private var index: Int?
 
     var body: some View {
         HStack(spacing: 22) {
             ForEach([RoxMaterial.clear, .frost, .prism], id: \.self) { finish in
                 Button {
-                    index = (index + 1) % sequence.count
+                    let next = (index ?? -1) + 1
+                    index = next < sequence.count ? next : nil
                 } label: {
-                    RoxSpatialMark(size: 108, material: finish, symbol: sequence[index], interactive: true)
+                    RoxSpatialMark(size: 108, material: finish,
+                                   symbol: index.map { sequence[$0] }, interactive: true)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Rox")

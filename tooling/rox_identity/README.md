@@ -6,6 +6,23 @@ Clear, Frost or Prism. Installed launchers and system monochrome templates
 remain stable. Explicit palette choices for the four-cell mark take precedence
 over the material. Select “Match the material” to follow the main icon.
 
+## Shared mark
+
+The default logo loops R → O → X → R without hover. Each letter holds for
+620 ms and changes shape for 580 ms. Boot, sign-in, onboarding, the workspace,
+the live mark’s first cell, browser tab, running desktop icons and website
+artwork share the same 3.6 s sequence. The Clear glyph uses a solid #4F91BC
+stroke with round ends, 9.2 units wide in a 100-unit tile. Only the background
+catches light. The tile itself draws its continuous 26-unit radius. Avoid
+wrapping it in a second rounded clip, outline or inset shadow.
+
+Browser components share a clock and sleep during holds and while hidden.
+The favicon advances separately, throttled in the background. Unread and
+transfer signals sit beside the letters. System reduced motion, explicit
+pause, editor scrubbing and snapshot-only surfaces can show a single pose.
+Browsers can throttle tab updates or cache the first frame. Installed app
+icons, pinned shortcuts, push icons and widget snapshots use the same geometry.
+
 ## Edit a sequence
 
 Open **Appearance → Rox icon**. Choose Clear, Frost or Prism. Under Loading
@@ -45,7 +62,7 @@ export the current sequence as SVG.
   or failed session. The same commands are exposed in the Dock menu when
   the runtime's application delegate has no existing Dock menu. They do
   not change task state. The colored Dock mark can show up to three
-  measured progress values. Older builds negotiate fewer fields.
+  measured progress values in independent lanes below the glyph. Older builds negotiate fewer fields.
 - On macOS open **Rox Control Center** from the menu bar. Pin one group
   to the bar and select it again to hide it. Counters clear at sign-out.
   Active work and transfers run at 1.125×, 1.25× or 1.375× for 1–2, 3–7 or
@@ -57,7 +74,7 @@ export the current sequence as SVG.
 
 From an installed checkout run `node tooling/rox_identity/check.mjs`.
 It runs generation checks, scoped unit tests, the desktop and touch
-Playwright scenarios, and both web typechecks sequentially. It reports
+Playwright scenarios, the website build and the web typechecks sequentially. It reports
 all failed or missing checks and returns a nonzero status on any failure.
 The browser suite requires the web build toolchain, Chromium and Just.
 The Apple checks remain separate. On a Mac run
@@ -66,7 +83,14 @@ widget build, use `--signed PATH.app` to check the embedded extensions.
 
 ## Generate assets
 
-Use `apps/web/tauri/src-tauri/icons/regenerate.sh --check` to verify the
+Run `bun tooling/rox_identity/export.ts` first. It writes the no-script
+animated SVGs, the website tab controller, the loading preview and the
+launcher master. When mark bytes change, refresh the version on public SVG
+references in the entry HTML, marketing components, prerenderer and tests
+using the first 12 hex characters of the file SHA-256. Propagate matching
+assets to the standalone rox.one and screens.rox.one repositories.
+
+Use `node apps/web/tauri/src-tauri/icons/regenerate.cjs --check` to verify the
 installed art without replacing assets. It compares decoded pixels for
 PNG files so compression alone cannot invalidate an icon. Omit the flag
 to regenerate the set from the Clear master.
@@ -76,7 +100,6 @@ with an empty output directory. It creates six main loops, one base SVG per mate
 still and animated SVG for every section, indexed by `manifest.json`. The
 Appearance panel uses the same renderer to export a single section. The
 product set is for export and does not overwrite navigation preferences.
-Copy `OUTPUT/clear/rox-play.motion.svg` here after changing the default loop.
 A new section must have a motion track, product glyph and localized name.
 
 Run `bun tooling/rox_identity/desktop.ts --check` and
@@ -84,8 +107,9 @@ Run `bun tooling/rox_identity/desktop.ts --check` and
 and site artwork. The static web notification PNGs are 256px idle frames
 from the desktop renderer. Re-export them if a material changes.
 Run `bun tooling/rox_identity/spatial.ts --check` to compare the Swift data.
-The desktop renderer uses `desktop-mask.svg` solely for its region masks.
-It applies the selected glass colors at runtime. See the [remaining checks](../../TODO.md).
+Omit `--check` to update generated tracks and shared data. The desktop
+renderer separates the contour from the tile and the status overlay.
+It applies the selected colors at runtime. See the [remaining checks](../../TODO.md).
 
 See [iOS extensions](../../apps/web/docs/ios-releases.md) for the simulator,
 entitlements and signing. The widget starts with sharing disabled. Users

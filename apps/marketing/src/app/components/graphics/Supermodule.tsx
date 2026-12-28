@@ -1,6 +1,5 @@
 import { createUniqueId, onCleanup, onMount } from 'solid-js';
 import { createOrthoPerspectiveTransform } from './orthoPerspective';
-import { ROX_PATH } from './RoxMarkIcon';
 
 const BOB_KEYFRAMES: Keyframe[] = [
   { transform: 'translateY(4px)', easing: 'ease-in-out' },
@@ -167,20 +166,14 @@ export function Supermodule(props: {
           <path d="M376.3,394.8c7.1-26.4,30.2-52.9,57.5-63.8,1.9-.8,3.9-1.5,5.8-2.1" />
           <path d="M528.3,383.9l-1.6-11.9-1-6.2-1.7-5.8-7.8-17.6-.3-.4c-11.6-21.2-38.9-28.4-70.6-15.7-42.3,17-76.6,62.7-76.6,102.5s10.9,38.1,28,44.5q17.6,6.6,36.3,8.5" />
           <path d="M528.7,389.6c0,33.7-29.1,72.7-65,87.1-35.9,14.4-65-1.3-65-35.1s29.1-72.7,65-87.1c35.9-14.4,65,1.3,65,35.1Z" />
-          <g
-            class="supermodule-macro-logo"
+          <image
+            href="/rox-intro.svg?v=311d42b2e31e"
             transform={FRONT_CAP_MACRO_TRANSFORM}
-          >
-            <path
-              d={ROX_PATH}
-              transform="translate(31 0) scale(5)"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="3.74"
-              stroke-linejoin="round"
-              stroke-linecap="round"
-            />
-          </g>
+            x="31"
+            y="0"
+            width="120"
+            height="120"
+          />
         </g>
       </g>
     </g>

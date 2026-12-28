@@ -1,18 +1,11 @@
 import { type Flow, flowFrame, presets, type Step } from './flow';
-import {
-  frame,
-  holdMs,
-  initial,
-  introMs,
-  type MarkState,
-  still,
-} from './motion';
+import { frame, holdMs, type MarkState, still } from './motion';
 
 // Repeated loaders share one clock and one path calculation per state.
 function createPlayer() {
   const active = new Map<
     SVGPathElement,
-    { state: MarkState; start: number; flow?: Flow }
+    { state: MarkState; flow?: Flow }
   >();
   const visible = new Set<SVGPathElement>();
   const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -49,13 +42,8 @@ function createPlayer() {
     for (const path of visible) {
       const item = active.get(path);
       if (!item) continue;
-      const { state, start, flow } = item;
-      const ms = state === 'intro' ? Math.max(0, now - start) : now;
-      if (state === 'intro' && ms >= introMs) {
-        path.setAttribute('d', initial);
-        remove(path);
-        continue;
-      }
+      const { state, flow } = item;
+      const ms = now;
       if (state === 'loading' || state === 'sync') {
         const steps =
           state === 'sync' ? presets.Bubble : (flow?.steps ?? presets.Play);
@@ -69,7 +57,7 @@ function createPlayer() {
       let d = paths.get(state);
       if (!d) {
         d = frame(state, ms);
-        if (state !== 'intro') paths.set(state, d);
+        paths.set(state, d);
         if (delay > 0) delay = Math.min(delay, holdMs(state, ms));
       }
       if (path.getAttribute('d') !== d) path.setAttribute('d', d);
@@ -110,19 +98,17 @@ function createPlayer() {
     if (motion?.matches) {
       for (const [path, { state }] of active) {
         path.setAttribute('d', still(state));
-        if (state === 'intro') remove(path);
       }
     }
     schedule();
   }
 
   return (path: SVGPathElement, state: MarkState, flow?: Flow) => {
-    if (state === 'intro' && motion?.matches) return;
     if (!active.size) {
       motion?.addEventListener?.('change', resume);
       document.addEventListener('visibilitychange', resume);
     }
-    active.set(path, { state, flow, start: performance.now() });
+    active.set(path, { state: state === 'intro' ? 'idle' : state, flow });
     if (observer) observer.observe(path);
     else visible.add(path);
     schedule();
@@ -137,7 +123,6 @@ export function animateMark(
 ) {
   path.setAttribute('d', still(state));
   if (
-    state === 'idle' ||
     state === 'error' ||
     state === 'success' ||
     typeof requestAnimationFrame === 'undefined'
