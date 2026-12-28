@@ -146,14 +146,14 @@ def _get(url: str, trace_id: str) -> tuple[int, str | None, str | None]:
             return response.status, None, hashlib.sha256(body).hexdigest()
 
 
-def probe(scenario: dict, *, trace_id: str | None = None) -> dict:
+def probe(scenario: dict, *, trace_id: str | None = None, timeout: float = DEADLINE) -> dict:
     validate_scenarios([scenario])
     started = time.monotonic()
     trace_id = trace_id or secrets.token_hex(16)
     url, target = scenario["url"], scenario["target"]
     result = {"id": scenario["id"], "verdict": "BLOCKED", "traceId": trace_id}
     try:
-        with http_deadline(DEADLINE):
+        with http_deadline(min(timeout, DEADLINE)):
             first, location, digest = _get(url, trace_id)
             result["first"] = first
             redirect = url != target

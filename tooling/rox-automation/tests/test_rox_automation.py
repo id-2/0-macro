@@ -2847,14 +2847,14 @@ class ReleaseQAFlowTests(unittest.TestCase):
         self.control = self.root / "qa"
         self.control.mkdir(mode=0o700)
         self.policy = {"tenant": "team", "evaluator_uid": os.geteuid(),
-                       "worker_uid": os.geteuid()+1, "max_open": 1, "max_running": 1}
+                       "worker_uid": pwd.getpwnam("nobody").pw_uid, "max_open": 1, "max_running": 1}
         self.save("policy", self.policy)
         self.save("release", json.loads(self.config_path().read_text()))
         self.hash = hashlib.sha256(b"article").hexdigest()
         self.job = {
             "attempt": "first", "revision": 1, "order": "order", "owner": "qa",
             "tenant": "team", "session_id": "model-free", "release_id": "r1",
-            "sha": self.sha, "deadline": int(time.time()) + 1800,
+            "sha": self.sha, "deadline": int(time.time()) + 3600,
             "scenarios": [{"id": f"s{i}", "url": f"https://docs.example.com/{i}",
                            "target": "https://app.example.com/news", "sha256": self.hash}
                           for i in range(5)],
@@ -2976,10 +2976,65 @@ class ReleaseQAFlowTests(unittest.TestCase):
     def test_expired_job_blocks_without_network(self):
         self.save("job-first", {**self.job, "deadline": 1})
         with patch.object(release, "verify") as verify:
-            result = self.invoke("run", "first", code=1)
+            result = self.invoke("run", "first", code=3)
             verify.assert_not_called()
         self.assertFalse(result["attempts"][0]["receipt"]["accepted"])
         self.assertEqual(self.invoke("status")["open"][0]["reason"], "deadline")
+
+    def test_control_rejected_before_any_database_write(self):
+        original = json.loads((self.control / "release.json").read_text())
+        for key in ("live", "releases"):
+            self.save("release", {**original, key: str(self.root)})
+            for command in (("status",), ("run", "first"), ("report", "first"),
+                            ("price", "first"), ("resolve", "issue", "1")):
+                self.invoke(*command, code=2)
+            self.assertFalse((self.control / "outcomes.sqlite3").exists())
+
+    def test_deferred_deadline_and_no_late_work(self):
+        with patch.object(self.qa.qa_probe, "_get", side_effect=TimeoutError()):
+            self.invoke("run", "first", code=1)
+        self.save("job-wait", {**self.job, "attempt": "wait", "order": "other",
+                               "deadline": int(time.time())+60})
+        self.invoke("run", "wait", code=3)
+        self.assertEqual(len(self.invoke("status")["queue"]), 1)
+        with patch("time.time", return_value=time.time()+61):
+            self.assertEqual(self.invoke("status")["queue"], [])
+        with patch.object(release, "verify") as verify:
+            receipt = self.invoke("run", "wait", code=3)["attempts"][0]["receipt"]
+            verify.assert_not_called()
+        self.assertIsNone(receipt["started"])
+        self.assertFalse(receipt["accepted"])
+
+    def test_probe_inherits_remaining_publication_lock_deadline(self):
+        def verify(*args, additional_checks):
+            additional_checks(time.monotonic()+2)
+            raise frontend_release.ReleaseError("static verification incomplete")
+
+        with patch.object(release, "verify", side_effect=verify), \
+                patch.object(self.qa.qa_probe, "_get", side_effect=self.get), \
+                patch.object(self.qa.qa_probe, "http_deadline", wraps=release.http_deadline) as limit:
+            assessment = self.invoke("run", "first", code=1)
+            self.assertEqual(len(limit.call_args_list), 5)
+            self.assertTrue(all(0 < call.args[0] <= 2 for call in limit.call_args_list))
+            self.assertFalse(assessment["attempts"][0]["receipt"]["accepted"])
+
+    def test_same_usage_cannot_pay_for_another_session(self):
+        sample = ReleaseQACostTests()
+        sample.setUp()
+        self.save("job-first", {**self.job, "session_id": "S"})
+        self.save("job-next", {**self.job, "session_id": "T", "order": "next", "attempt": "next"})
+        with patch.object(self.qa.qa_probe, "_get", side_effect=self.get):
+            first = self.invoke("run", "first")["attempts"][0]
+            second = self.invoke("run", "next")["attempts"][0]
+        self.save("cost-first", {"receipt_digest": first["digest"], "cost": sample.cost})
+        self.assertEqual(self.invoke("price", "first")["total_micros"], 5_103_031)
+        sample.report["sessionId"] = "T"
+        for call in sample.report["calls"]:
+            if call["sessionId"] == "S":
+                call["sessionId"] = "T"
+        self.save("cost-next", {"receipt_digest": second["digest"], "cost": sample.cost})
+        self.invoke("price", "next", code=2)
+        self.assertIsNone(self.invoke("report", "next")["total_micros"])
 
     def test_two_controllers_one_slot_and_late_completion(self):
         from concurrent.futures import ThreadPoolExecutor

@@ -47,7 +47,11 @@ def require(condition: bool, message: str) -> None:
 
 def load_config(path: Path) -> tuple[ReleaseTarget, str]:
     """Read the one local configuration; no environment-variable fallbacks."""
-    data = read_json(path.absolute())
+    return parse_config(read_json(path.absolute()))
+
+
+def parse_config(data: dict) -> tuple[ReleaseTarget, str]:
+    """Validate the same snapshot that the caller bound to its evidence."""
     required_keys = {"live", "releases", "lock", "container", "mount", "origin"}
     optional_keys = {"state"}
     require(isinstance(data, dict) and required_keys <= set(data) <= (required_keys | optional_keys),
@@ -168,7 +172,7 @@ def selected_assets(root: Path, files: dict) -> dict[str, set[str]]:
 
 
 def verify(target: ReleaseTarget, source: Path, sha: str, origin: str, *,
-           additional_checks: Callable[[], None] | None = None) -> dict:
+           additional_checks: Callable[[float], None] | None = None) -> dict:
     """Verify public release identity, not authenticated product acceptance."""
     started = time.monotonic()
     require(validate_origin(origin) == target.origin, "Verification origin differs from target")
@@ -213,7 +217,7 @@ def verify(target: ReleaseTarget, source: Path, sha: str, origin: str, *,
             # Hold the same release lock while the independent QA controller
             # observes its routes. The static receipt retains its original scope.
             if additional_checks is not None and phase == "published":
-                additional_checks()
+                additional_checks(deadline)
             require(digest(target.live / "index.html") == expected_index, "Index changed during verification")
             require(time.monotonic() < deadline, "Public verification deadline exceeded")
         except (ReleaseError, OSError, ValueError, KeyError) as exc:

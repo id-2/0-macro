@@ -6,6 +6,7 @@ import argparse
 from contextlib import closing
 import json
 import os
+import pwd
 from pathlib import Path
 import re
 import sqlite3
@@ -63,6 +64,10 @@ def load_policy(root):
         require(type(policy[field]) is int and 0 <= policy[field] < 2**32 - 1, "Invalid system identity")
     require(policy["evaluator_uid"] == os.geteuid() and policy["worker_uid"] not in (0, os.geteuid()),
             "Separate worker and evaluator accounts required")
+    try:
+        pwd.getpwuid(policy["worker_uid"])
+    except (KeyError, OverflowError):
+        raise ValueError("Worker account unavailable") from None
     for field in ("max_open", "max_running"):
         require(type(policy[field]) is int and 1 <= policy[field] <= 10000, "Invalid capacity")
     return policy
@@ -89,11 +94,12 @@ def evaluate(job, target, origin, trace):
     result = {"verification": None, "checks": checks, "release": "BLOCKED",
               "verifier": VERIFIER, "deadline": job["deadline"]}
 
-    def observe():
+    def observe(end):
         for case in scenarios:
-            if time.time() >= job["deadline"]:
+            remaining = min(end - time.monotonic(), job["deadline"] - time.time())
+            if remaining <= 0:
                 break
-            checks.append(qa_probe.probe(case, trace_id=trace))
+            checks.append(qa_probe.probe(case, trace_id=trace, timeout=remaining))
 
     if time.time() >= job["deadline"]:
         return result, [(origin, "deadline")]
@@ -130,14 +136,9 @@ def evaluate(job, target, origin, trace):
     return result, issues
 
 
-def run(root, ledger, key):
+def run(root, ledger, key, target_config, target, origin):
     job = _read(root / f"job-{key}.json")
     validate_job(job, ledger.policy, key)
-    config = root / "release.json"
-    target_config = _read(config)
-    target, origin = release.load_config(config)
-    require(not root.is_relative_to(target.live) and not root.is_relative_to(target.releases),
-            "Control files must be outside served and release directories")
     suite = fingerprint([VERIFIER, target_config, job["scenarios"]])
     if not ledger.claim(job, suite):
         # A successful replay is historical evidence only. Never release on it.
@@ -151,6 +152,11 @@ def run(root, ledger, key):
 def dispatch(args):
     root = args.control
     policy = load_policy(root)
+    target_config = _read(root / "release.json")
+    target, origin = release.parse_config(target_config)
+    for base in (target.live, target.releases):
+        require(not root.is_relative_to(base.resolve()) and not base.resolve().is_relative_to(root),
+                "Control files must be separate from served and release directories")
     db = root / "outcomes.sqlite3"
     try:
         db.touch(mode=0o600, exist_ok=False)
@@ -165,7 +171,7 @@ def dispatch(args):
             return ledger.status(), 0
         key = token(args.attempt)
         if args.command == "run":
-            return run(root, ledger, key)
+            return run(root, ledger, key, target_config, target, origin)
         if args.command == "price":
             data = _read(root / f"cost-{key}.json")
             require(data.keys() == {"receipt_digest", "cost"}, "Invalid metering envelope")

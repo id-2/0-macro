@@ -43,11 +43,12 @@ class Ledger:
                 id TEXT PRIMARY KEY, order_id TEXT NOT NULL, revision INTEGER NOT NULL,
                 release_id TEXT NOT NULL, sha TEXT NOT NULL, suite TEXT NOT NULL,
                 owner TEXT NOT NULL, session TEXT NOT NULL, request TEXT NOT NULL,
-                trace TEXT UNIQUE NOT NULL, created INTEGER NOT NULL, started INTEGER,
+                trace TEXT UNIQUE NOT NULL, created INTEGER NOT NULL, started INTEGER, deadline INTEGER NOT NULL,
                 status TEXT NOT NULL CHECK(status IN ('deferred','running','done')),
                 receipt TEXT, price_hash TEXT, price TEXT, UNIQUE(order_id,revision)
             );
             CREATE INDEX IF NOT EXISTS active ON attempts(status,started);
+            CREATE INDEX IF NOT EXISTS waiting ON attempts(status,deadline);
             CREATE UNIQUE INDEX IF NOT EXISTS billed_session ON attempts(session)
                 WHERE session <> 'model-free';
             CREATE TABLE IF NOT EXISTS usage(
@@ -86,12 +87,14 @@ class Ledger:
             self.db.execute("BEGIN IMMEDIATE")
             now = int(time.time())
             expired = self.db.execute(
-                "SELECT * FROM attempts WHERE status='running' AND started<=?",
-                (now - LEASE_SECONDS,),
+                "SELECT * FROM attempts WHERE (status='running' AND started<=?) "
+                "OR (status IN ('running','deferred') AND deadline<=?)",
+                (now - LEASE_SECONDS, now),
             ).fetchall()
             for row in expired:
+                reason = "deadline" if row["deadline"] <= now else "lease_expired"
                 self._finish(row, {"release": "BLOCKED", "checks": [], "verification": None},
-                             [("controller", "lease_expired")], now)
+                             [("controller", reason)], now)
             yield now
 
     def _attempt(self, key):
@@ -125,17 +128,20 @@ class Ledger:
                     require(job["revision"] == 1, "Missing initial attempt")
                 self.db.execute("""
                     INSERT INTO attempts(id,order_id,revision,release_id,sha,suite,owner,session,
-                                         request,trace,created,status)
-                    VALUES(?,?,?,?,?,?,?,?,?,?,?,'deferred')
+                                         request,trace,created,deadline,status)
+                    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'deferred')
                 """, (key, job["order"], job["revision"], job["release_id"], job["sha"], suite,
-                      job["owner"], job["session_id"], digest, uuid.uuid4().hex, now))
+                      job["owner"], job["session_id"], digest, uuid.uuid4().hex, now, job["deadline"]))
                 self._event(key, "queued", {"request": digest})
             open_count = self.db.execute("SELECT count(*) FROM incidents WHERE closed IS NULL").fetchone()[0]
             active = self.db.execute("SELECT count(*) FROM attempts WHERE status='running'").fetchone()[0]
             # Retests can repair the issue holding the queue. They still need a worker slot.
-            if active >= self.policy["max_running"] or (
-                job["revision"] == 1 and open_count >= self.policy["max_open"]
-            ):
+            intake_closed = job["revision"] == 1 and open_count >= self.policy["max_open"]
+            if job["deadline"] <= now:
+                self._finish(self._attempt(key), {"release": "BLOCKED", "checks": [], "verification": None},
+                             [("controller", "deadline")], now)
+                return False
+            if active >= self.policy["max_running"] or intake_closed:
                 return False
             self.db.execute("UPDATE attempts SET status='running', started=? WHERE id=?", (now, key))
             self._event(key, "started", {"suite": suite})
@@ -167,7 +173,7 @@ class Ledger:
             "attempt": key, "revision": row["revision"], "owner": row["owner"],
             "sha": row["sha"], "release_id": row["release_id"], "suite": row["suite"],
             "trace": row["trace"], "request": row["request"], "started": row["started"],
-            "finished": now, "incidents": links, "evaluator_uid": self.policy["evaluator_uid"],
+            "deadline": row["deadline"], "finished": now, "incidents": links, "evaluator_uid": self.policy["evaluator_uid"],
             "worker_uid": self.policy["worker_uid"],
             "accepted": result["release"] in ("PASS", "FAIL"),
         }
