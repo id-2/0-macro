@@ -1750,6 +1750,9 @@ team_agents_inbound = { path = "crates/ai/teammates/team_agents/inbound", defaul
 team_agents_outbound = { path = "crates/ai/teammates/team_agents/outbound", default-features = false }
 team_id = { path = "crates/types/ids/team_id" }
 team_types = { path = "crates/types/models/team_types" }
+team_usage_core = { path = "crates/accounts/team_usage/core", default-features = false }
+team_usage_inbound = { path = "crates/accounts/team_usage/inbound", default-features = false }
+team_usage_outbound = { path = "crates/accounts/team_usage/outbound", default-features = false }
 teammate_billing_core = { path = "crates/billing/teammate_billing/core", default-features = false }
 teammate_billing_outbound = { path = "crates/billing/teammate_billing/outbound", default-features = false }
 teammate_events_core = { path = "crates/ai/teammates/teammate_events/core" }
@@ -1760,9 +1763,6 @@ teammate_work_log_outbound = { path = "crates/ai/teammates/teammate_work_log/out
 teammates_control_core = { path = "crates/ai/teammates/teammates_control/core" }
 teammates_control_inbound = { path = "crates/ai/teammates/teammates_control/inbound" }
 teammates_control_outbound = { path = "crates/ai/teammates/teammates_control/outbound" }
-team_usage_core = { path = "crates/accounts/team_usage/core", default-features = false }
-team_usage_inbound = { path = "crates/accounts/team_usage/inbound", default-features = false }
-team_usage_outbound = { path = "crates/accounts/team_usage/outbound", default-features = false }
 teams_core = { path = "crates/accounts/teams/core", default-features = false }
 teams_inbound = { path = "crates/accounts/teams/inbound", default-features = false }
 teams_outbound = { path = "crates/accounts/teams/outbound", default-features = false }
