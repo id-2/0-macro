@@ -109,7 +109,7 @@ export function SwitchGraphic(props: {
 
   return (
     <div
-      aria-label={`${brand().label} to Macro`}
+      aria-label={`${brand().label} to Rox`}
       role="img"
       style={{
         'align-items': 'flex-start',
@@ -166,7 +166,7 @@ export function SwitchGraphic(props: {
             }}
           />
         </div>
-        <span style={{ ...captionStyle, color: 'var(--a0)' }}>Macro</span>
+        <span style={{ ...captionStyle, color: 'var(--a0)' }}>Rox</span>
       </div>
     </div>
   );

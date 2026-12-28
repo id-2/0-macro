@@ -3,10 +3,10 @@ import { observeDemoTakeover } from './observeDemoTakeover';
 
 export type EmailDemoToken = string | { kind: 'pdf' | 'md'; label: string };
 const parts: EmailDemoToken[] = [
-  'Hi Austin Barron,\n',
+  'Hi Austin Baker,\n',
   'Thanks for joining the demo on September 14. Great meeting your team!\n',
   'Here’s our ',
-  { kind: 'pdf', label: 'Macro sales overview.pdf' },
+  { kind: 'pdf', label: 'Rox sales overview.pdf' },
   ' and the ',
   { kind: 'md', label: 'Team rollout plan' },
   '.\n',

@@ -3,7 +3,6 @@ import { Show } from 'solid-js';
 import { FeatureGuide } from '../../documentation/components/FeatureGuide';
 import { FEATURE_PAGES } from '../core/navigation';
 import { FeaturePageCta } from './FeaturePage';
-import { HomepageReassurance } from './HomepageReassurance';
 import './workspace-story.css';
 
 /** Static signup ending for product and marketing pages. */
@@ -23,7 +22,6 @@ export function HomepageClosing() {
         <div class="homepage-closing-signup">
           <FeaturePageCta name="page_bottom_signup" label="Sign Up" />
         </div>
-        <HomepageReassurance />
       </footer>
     </>
   );

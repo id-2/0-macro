@@ -10,8 +10,9 @@ triggers, the runtime protocol), [`folds`](folds/AGENTS.md) (transcript folds),
 [`skills_registry`](skills_registry/AGENTS.md) (standalone versioned Skills
 service, runtime toggles, bindings, and durable session journal) and
 [`cloud_agents`](cloud_agents/AGENTS.md) (Codex and Cursor cloud agents,
-harness registrations, bots). Direct crate: [`roxd`](roxd/AGENTS.md) (the
-harness daemon on a person's machine or computer).
+harness registrations, bots) and [`local_services`](local_services/AGENTS.md)
+(Rox's own services on a person's computer). Direct crate:
+[`roxd`](roxd/AGENTS.md) (the harness daemon on a person's machine or computer).
 
 Layer: `domain` in [`.config/layers.toml`](../../.config/layers.toml), which
 lists what this group may depend on. `just hakari` reports edges that break it.

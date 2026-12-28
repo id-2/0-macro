@@ -2,7 +2,7 @@
 :is(
 	main.feature-page,
 	.page-aura,
-	.marketing-content:not(:has(.feature-page, .wall-of-love))
+	.marketing-content:not(:has(.feature-page))
 ) {
 	position: relative;
 	isolation: isolate;
@@ -11,12 +11,12 @@
 :is(
 	main.feature-page,
 	.page-aura,
-	.marketing-content:not(:has(.feature-page, .wall-of-love))
+	.marketing-content:not(:has(.feature-page))
 )::before,
 :is(
 	main.feature-page,
 	.page-aura,
-	.marketing-content:not(:has(.feature-page, .wall-of-love))
+	.marketing-content:not(:has(.feature-page))
 )::after {
 	content: "";
 	position: absolute;
@@ -37,7 +37,7 @@
 :is(
 	main.feature-page,
 	.page-aura,
-	.marketing-content:not(:has(.feature-page, .wall-of-love))
+	.marketing-content:not(:has(.feature-page))
 )::before {
 	/* The cream palette lowers this in cream-preview.css: a tint that sinks
 	   into black shifts a pale page's hue. */
@@ -73,7 +73,7 @@
 :is(
 	main.feature-page,
 	.page-aura,
-	.marketing-content:not(:has(.feature-page, .wall-of-love))
+	.marketing-content:not(:has(.feature-page))
 )::after {
 	opacity: 0.045;
 	background-size: 180px 180px;

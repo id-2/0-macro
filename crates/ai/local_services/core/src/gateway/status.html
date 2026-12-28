@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rox</title>
+<style>
+:root { color-scheme: light dark; --line: light-dark(#e4e4e7, #2e2e32); --quiet: light-dark(#5f5f66, #a3a3ab);
+  --good: light-dark(#15803d, #4ade80); --part: light-dark(#a16207, #facc15); --bad: light-dark(#b91c1c, #f87171); }
+body { font: 15px/1.5 system-ui, sans-serif; max-width: 44rem; margin: 0 auto; padding: 2rem 1rem; }
+h1 { font-size: 1.25rem; margin: 0; }
+h2, summary { font-size: 1rem; font-weight: 600; margin: 2rem 0 .25rem; }
+summary { cursor: pointer; }
+p { margin: .25rem 0; color: var(--quiet); }
+ul { list-style: none; margin: 0; padding: 0; }
+li { display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr); gap: .25rem 1rem; padding: .6rem 0; border-top: 1px solid var(--line); }
+li small { display: block; color: var(--quiet); font-size: .85rem; overflow-wrap: anywhere; }
+.available { color: var(--good); } .limited, .starting { color: var(--part); } .unavailable, .unknown { color: var(--bad); }
+.stopped, .not-installed, .not-chosen { color: var(--quiet); }
+#notice:empty { display: none; }
+#notice { color: var(--bad); }
+</style>
+</head>
+<body>
+<h1 id="title"></h1>
+<p id="notice" role="status"></p>
+<h2 id="modules-title"></h2>
+<ul id="modules"></ul>
+<details>
+<summary id="services-title"></summary>
+<ul id="services"></ul>
+</details>
+<script>
+const RU = {
+  title: "Rox на этом компьютере", modules: "Разделы", list: "Все сервисы",
+  old: "Сведения устарели: программа, которая следит за сервисами, не запущена.",
+  silent: "Программа, которая запускает сервисы, не отвечает.", missing: "Локальные сервисы не установлены.",
+  states: { "not-chosen": "Не выбран", "not-installed": "Не установлен", stopped: "Остановлен", starting: "Запускается",
+    available: "Работает", limited: "Работает частично", unavailable: "Недоступен", unknown: "Состояние неизвестно" },
+  names: { notes: "Заметки", tasks: "Задачи", projects: "Проекты", files: "Файлы", search: "Поиск", agent: "Агент",
+    extensions: "Расширения", mail: "Почта", calendar: "Календарь" },
+  services: { database: "База данных", cache: "Быстрая память", queues: "Очереди", events: "Журнал событий",
+    identity: "Проверка входа", vault: "Ключи шифрования", "object-store": "Хранилище файлов", "search-index": "Поисковый указатель",
+    "sign-in-mail": "Письма с кодом входа", gateway: "Адреса", accounts: "Вход и учётные записи", documents: "Документы, задачи и проекты",
+    "live-text": "Текст заметок", "text-format": "Формат заметок", "live-updates": "Мгновенные обновления",
+    "search-indexer": "Пополнение поиска", "file-intake": "Приём файлов", pictures: "Картинки", links: "Предпросмотр ссылок",
+    people: "Контакты", notifications: "Уведомления", agent: "Агент", "agent-editing": "Правки агента в заметках", mail: "Почта", calendar: "Календарь" },
+  offline: { yes: "Интернет не нужен", partly: "Без интернета работает частично", no: "Нужен интернет" },
+  reasons: { "stopped-by-hand": () => "Остановлен командой", ended: (r) => `Завершился с кодом ${r.code}`,
+    restarting: () => "Постоянно перезапускается", "not-answering": () => "Запущен, но не отвечает",
+    needs: (r) => `Не работает: ${RU.services[r.service] ?? r.service}`, without: (r) => `Не работает: ${r.losses.map((l) => RU.services[l.service] ?? l.service).join(", ")}`,
+    "not-checked": () => "Запущен, ответ не проверяется" },
+};
+const EN = {
+  title: "Rox on this computer", modules: "Modules", list: "All services", services: {},
+  old: "This is old: the program that watches the services is not running.",
+  silent: "The program that runs the services does not answer.", missing: "No local services are installed.",
+  states: { "not-chosen": "Not chosen", "not-installed": "Not installed", stopped: "Stopped", starting: "Starting",
+    available: "Works", limited: "Works in part", unavailable: "Unavailable", unknown: "State unknown" },
+  names: { notes: "Notes", tasks: "Tasks", projects: "Projects", files: "Files", search: "Search", agent: "Agent",
+    extensions: "Extensions", mail: "Mail", calendar: "Calendar" },
+  offline: { yes: "Needs no internet", partly: "Works in part without the internet", no: "Needs the internet" },
+  reasons: { "stopped-by-hand": () => "Stopped by a command", ended: (r) => `Ended with code ${r.code}`,
+    restarting: () => "Keeps restarting", "not-answering": () => "Runs and does not answer",
+    needs: (r) => `${r.service} does not work`, without: (r) => r.losses.map((l) => `No ${l.lost}`).join("; "),
+    "not-checked": () => "Runs, its answer is not checked" },
+};
+const russian = navigator.language.startsWith("ru");
+const T = russian ? RU : EN;
+const OLD_AFTER_SECONDS = 20, ASK_EVERY_MS = 3000;
+let last;
+const el = (id) => document.getElementById(id);
+document.documentElement.lang = russian ? "ru" : "en";
+document.title = el("title").textContent = T.title;
+el("modules-title").textContent = T.modules;
+el("services-title").textContent = T.list;
+
+function why({ reason }) {
+  if (!reason) return undefined;
+  const text = T.reasons[reason.kind]?.(reason);
+  // Say what is wrong with the service that holds the others up.
+  const cause = reason.kind === "needs" && last.services.find((item) => item.name === reason.service)?.reason;
+  return cause && cause.kind !== "needs" ? `${text}. ${T.reasons[cause.kind]?.(cause) ?? ""}` : text;
+}
+
+function row(item, names, known, details) {
+  const li = document.createElement("li"), name = document.createElement("div"), state = document.createElement("div");
+  name.textContent = names[item.name] ?? item.name;
+  const shown = known || item.state === "not-chosen" ? item.state : "unknown";
+  const word = document.createElement("span");
+  word.className = shown;
+  word.textContent = T.states[shown] ?? T.states.unknown;
+  state.append(word);
+  for (const text of [known && why(item), ...details].filter(Boolean)) {
+    const small = document.createElement("small");
+    small.textContent = text;
+    state.append(small);
+  }
+  li.append(name, state);
+  return li;
+}
+
+function show(report) {
+  const fresh = Date.now() / 1000 - report.checkedAt < OLD_AFTER_SECONDS;
+  const known = fresh && report.runtimeAnswers;
+  el("notice").textContent = !fresh ? T.old : !report.runtimeAnswers ? T.silent : !report.version ? T.missing : "";
+  el("modules").replaceChildren(...report.modules.map((item) => row(item, T.names, known, item.state === "not-chosen" ? [] : [T.offline[item.worksOffline.level]])));
+  const chosen = report.services.filter((item) => item.state !== "not-chosen");
+  el("services").replaceChildren(...chosen.map((item) => row(item, T.services, known, [T.offline[item.worksOffline.level], item.host ?? item.name])));
+}
+
+async function ask() {
+  try {
+    const response = await fetch("status.json", { cache: "no-store" });
+    if (response.ok) last = await response.json();
+  } catch { /* The page stays open while the gateway restarts. */ }
+  if (last) show(last); else el("notice").textContent = T.old;
+}
+ask();
+setInterval(ask, ASK_EVERY_MS);
+</script>
+</body>
+</html>

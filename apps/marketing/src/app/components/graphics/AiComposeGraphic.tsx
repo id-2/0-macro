@@ -4,7 +4,7 @@ import IconSearch from '@icon/system/regular/magnifying-glass.svg';
 import IconSparkle from '@icon/system/regular/sparkle.svg';
 import { createSignal, For, type JSX, onCleanup, Show } from 'solid-js';
 import IconPaperPlaneTilt from '../../../assets/icons/phosphor/paper-plane-tilt-fill.svg';
-import avatarJacobWork from '../../../assets/people/jacob-work.webp';
+import avatarJacobWork from '../../../assets/people/jacob-initials.svg?url';
 import { PhoneFrame, PhoneScreenContent } from '../utils/UtilPhoneFrame';
 
 const appFont =
@@ -272,7 +272,7 @@ export function AiComposeGraphic(props: { onExpand?: () => void } = {}) {
                 'white-space': 'nowrap',
               }}
             >
-              Jacob Beckerman
+              Jacob Brown
             </span>
             <ChevronGlyph size={10} />
             <span
@@ -315,7 +315,7 @@ export function AiComposeGraphic(props: { onExpand?: () => void } = {}) {
                 'white-space': 'nowrap',
               }}
             >
-              Macro launches on Product Hunt: July 1
+              Rox launches on Product Hunt: July 1
             </span>
           </div>
           <div style={{ position: 'relative' }}>
@@ -338,11 +338,11 @@ export function AiComposeGraphic(props: { onExpand?: () => void } = {}) {
             >
               <p style={bodyText}>Hey,</p>
               <p style={bodyText}>
-                Quick heads up: we're launching Macro on Product Hunt on{' '}
+                Quick heads up: we're launching Rox on Product Hunt on{' '}
                 <strong style={{ color: 'var(--c1)' }}>July 1</strong>.
               </p>
               <p style={bodyText}>
-                This is the V1 launch: Macro as the open source company OS, one
+                This is the V1 launch: Rox as the open source company OS, one
                 platform replacing Slack + Notion + Linear + Superhuman.
               </p>
               <p

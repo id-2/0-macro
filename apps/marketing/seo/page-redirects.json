@@ -724,5 +724,21 @@
 	"/keyboard-shortcuts": "/docs/support",
 	"/keyboard-shortcuts.md": "/docs/support",
 	"/docs/keyboard-shortcuts": "/docs/support",
-	"/docs/keyboard-shortcuts.md": "/docs/support"
+	"/docs/keyboard-shortcuts.md": "/docs/support",
+	"/posts/clickup-alternative": "/docs/switch-to-macro",
+	"/posts/linear-alternative": "/docs/switch-to-macro",
+	"/posts/notion-alternative": "/docs/switch-to-macro",
+	"/posts/slack-alternative": "/docs/switch-to-macro",
+	"/posts/superhuman-alternative": "/docs/switch-to-macro",
+	"/posts": "/",
+	"/jobs": "/",
+	"/wall-of-love": "/",
+	"/posts/ai-editing-agents": "/",
+	"/posts/code-reviews-report": "/",
+	"/posts/desync-customer-story": "/",
+	"/posts/doppler-config": "/",
+	"/posts/gmail-rate-limits": "/",
+	"/posts/graphql-cache": "/",
+	"/posts/mfs-sharing": "/",
+	"/posts/why-macro-is-open-source": "/"
 }

@@ -1,63 +1,63 @@
 import claude from '@icon/wide-claude.svg?url';
 import cursor from '@icon/wide-cursor-ide.svg?url';
-import austin from '../../../assets/people/austin.jpeg';
-import eric from '../../../assets/people/eric.jpeg';
-import gabriel from '../../../assets/people/gabriel.webp';
-import jacob from '../../../assets/people/jacob-work.webp';
-import julia from '../../../assets/people/julia.webp';
+import austin from '../../../assets/people/austin-initials.svg?url';
+import eric from '../../../assets/people/eric-initials.svg?url';
+import gabriel from '../../../assets/people/gabriel-initials.svg?url';
+import jacob from '../../../assets/people/jacob-initials.svg?url';
+import julia from '../../../assets/people/julia-initials.svg?url';
 import macro from '../../../assets/people/macro-agent.svg?url';
-import peter from '../../../assets/people/peter.jpeg';
+import peter from '../../../assets/people/peter-initials.svg?url';
 import rahul from '../../../assets/people/rahul-initials.svg?url';
-import teo from '../../../assets/people/teo.webp';
-import wolf from '../../../assets/people/wolf.jpeg';
+import teo from '../../../assets/people/teo-initials.svg?url';
+import wolf from '../../../assets/people/wolf-initials.svg?url';
 
 /** Local participants in the homepage's launch example. */
 export const homepagePeople = {
   jacob: {
-    name: 'Jacob Beckerman',
+    name: 'Jacob Brown',
     shortName: 'Jacob',
     initials: 'JB',
     photo: jacob,
   },
   julia: {
-    name: 'Julia Westphal',
+    name: 'Julia Wagner',
     shortName: 'Julia',
     initials: 'JW',
     photo: julia,
   },
   gabriel: {
-    name: 'Gabriel Birman',
+    name: 'Gabriel Bauer',
     shortName: 'Gabriel',
     initials: 'GB',
     photo: gabriel,
   },
   austin: {
-    name: 'Austin Barron',
+    name: 'Austin Baker',
     shortName: 'Austin',
     initials: 'AB',
     photo: austin,
   },
-  teo: { name: 'Teo Nys', shortName: 'Teo', initials: 'TN', photo: teo },
+  teo: { name: 'Teo Novak', shortName: 'Teo', initials: 'TN', photo: teo },
   peter: {
-    name: 'Peter Chinman',
+    name: 'Peter Clark',
     shortName: 'Peter',
     initials: 'PC',
     photo: peter,
   },
   wolf: {
-    name: 'Wolf Mermelstein',
+    name: 'Wolf Meyer',
     shortName: 'Wolf',
     initials: 'WM',
     photo: wolf,
   },
-  eric: { name: 'Eric Hayes', shortName: 'Eric', initials: 'EH', photo: eric },
+  eric: { name: 'Eric Holm', shortName: 'Eric', initials: 'EH', photo: eric },
   rahul: {
-    name: 'Rahul Batra',
+    name: 'Rahul Bose',
     shortName: 'Rahul',
     initials: 'RB',
     photo: rahul,
   },
-  macro: { name: 'Macro', shortName: 'Macro', initials: 'M', photo: macro },
+  macro: { name: 'Rox', shortName: 'Rox', initials: 'M', photo: macro },
   claude: { name: 'Claude', shortName: 'Claude', initials: 'C', photo: claude },
   cursor: { name: 'Cursor', shortName: 'Cursor', initials: 'C', photo: cursor },
 } as const;

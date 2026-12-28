@@ -3,7 +3,6 @@ import { setPageSeo } from '../../../app/utils/utilSeo';
 import { FeatureConstellation } from '../../setup/components/FeatureOverview';
 import { WelcomeStep } from '../../setup/components/WelcomeSteps';
 import { FeaturePage } from '../components/FeaturePage';
-import { HomepageTrustBadges } from '../components/HomepageTrustBadges';
 import { DemoBookingInline } from '../components/sales/DemoBookingInline';
 import { SalesCalculator } from '../components/sales/SalesCalculator';
 import { formatWholeUsd } from '../core/sales-savings';
@@ -56,7 +55,7 @@ function bookDemo(event: MouseEvent, buttonName: string) {
 
 export function RouteTour() {
   setPageSeo({
-    title: 'Macro — Email, Docs, Tasks, and Agents in One App',
+    title: 'Rox — Email, Docs, Tasks, and Agents in One App',
     description:
       'Replace Notion, Linear, and Superhuman with one workspace for email, chat, documents, tasks, CRM, and agents. Request a demo.',
     path: '/tour',
@@ -138,7 +137,7 @@ export function RouteTour() {
             <TourHeading
               id="savings-title"
               title="One subscription instead of many."
-              description="Choose your team size and the tools you pay for today. Every Macro plan includes every module."
+              description="Choose your team size and the tools you pay for today. Every Rox plan includes every module."
             />
             <SalesCalculator
               onBook={(event) => bookDemo(event, 'tour_calculator_book_demo')}
@@ -157,10 +156,6 @@ export function RouteTour() {
             />
             <DemoBookingInline />
           </section>
-
-          <footer class="tour-footer">
-            <HomepageTrustBadges />
-          </footer>
         </div>
       </div>
     </FeaturePage>

@@ -159,7 +159,7 @@ export function ItemPill(props: {
           {content}
           <span class="flex shrink-0 items-center gap-1 text-xs text-ink-extra-muted">
             <CheckIcon class="size-3 shrink-0" />
-            in Macro
+            in Rox
           </span>
         </button>
       )}

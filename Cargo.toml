@@ -99,6 +99,8 @@ members = [
   "crates/ai/folds/agent_fold_wasm",
   "crates/ai/folds/claude_fold",
   "crates/ai/folds/codex_fold",
+  "crates/ai/local_services/core",
+  "crates/ai/local_services/outbound",
   "crates/ai/primitives/agent_loop",
   "crates/ai/primitives/cognition/core",
   "crates/ai/primitives/cognition/inbound",
@@ -1527,6 +1529,8 @@ last_online_tracker_outbound = { path = "crates/accounts/last_online_tracker/out
 lexical_client = { path = "crates/clients/services/lexical_client" }
 lexical_mention_extractor = { path = "crates/documents/lexical_mention_extractor" }
 local_e2e_test_support = { path = "crates/testing/local_e2e_test_support" }
+local_services_core = { path = "crates/ai/local_services/core" }
+local_services_outbound = { path = "crates/ai/local_services/outbound" }
 local_telemetry_config = { path = "tooling/local_telemetry_config" }
 loops_client = { path = "crates/clients/vendors/loops_client" }
 macrod_core = { path = "crates/ai/roxd/core" }
