@@ -62,7 +62,7 @@ settings after a rollback.
 | --- | --- |
 | `schema` | Version of the file |
 | `mode` | The mode in force: `local`, `cloud` or `hybrid` |
-| `state`, `target` | `settled`, or `switching` and where to |
+| `state`, `target`, `move` | `settled`, or `switching`, where to, and which confirmed plan |
 | `revision` | Grows by one with each write; a writer names the one it read |
 | `account` | Opaque fingerprint of the account, never an email |
 | `storeId` | The data file this choice belongs to |
@@ -89,7 +89,8 @@ settled choice, and the data file remembers that a mode was once in force.
 Every send passes one check that reads the account, the data file, the mode, the
 item's scope and the person's choice. No other code path may send local data. Each
 step of a move passes it too, so a move started by one account cannot be continued
-or cancelled by another.
+or cancelled by another. The check runs again after every wait for the network: if
+the record changed meanwhile, the round stops and nothing more is sent.
 
 The order is pull, resolve, push. A write names the cloud revision it started from
 and has an operation id made from its content, so a repeated request changes
@@ -122,13 +123,16 @@ was deleted": only an explicit deletion by a person deletes in the cloud.
 3. **Copy.** The old mode stays in force and people can keep working. Unsent edits
    are delivered first; without a network the move does not start.
 4. **Compare** every item here with its copy in the cloud. An edit made during the
-   copy sends the move back to step 3; a new personal item sends it back to step 2.
+   copy sends the move back to step 3. A new personal item, or access withdrawn so
+   that read-only copies would go away, sends it back to step 2.
 5. **Change.** One atomic write of the record sets the new mode. The last check and
    this write happen with no edits accepted in between.
 
 The source is not deleted. Removing the old copies is a separate action with its
 own list. A move that is interrupted continues from its journal after a restart,
-and can be cancelled until step 5. Cancelling lists the personal items that already
+and can be cancelled until step 5. Turning an item off during a move also takes it
+out of the move. If two windows start a move, only the recorded one goes on.
+Cancelling lists the personal items that already
 have a copy in the cloud and offers to delete those copies.
 
 | Move | What is particular |
@@ -137,7 +141,7 @@ have a copy in the cloud and offers to delete those copies.
 | Cloud → hybrid | Personal items already in the cloud stay synchronised until the person turns that off; new ones are local |
 | Cloud or hybrid → local | Shared data becomes a read-only copy that cannot be edited or removed item by item; every earlier agreement to upload ends |
 | Local → hybrid | The shared workspace is downloaded; personal data stays local, except items the list names |
-| Local or hybrid → cloud | Uploads all personal data, so the list of names is shown first. Personal items removed only here come back from the cloud |
+| Local or hybrid → cloud | Uploads all personal data, so the list of names is shown first. Personal items removed only here, before or during the move, come back from the cloud, and the person is told |
 
 ## Setting up the local services
 
@@ -208,10 +212,12 @@ to tell a person that an older version will not show their local data.
 
 A prototype outside the repository runs them on synthetic data: a file-backed
 store, an HTTP server on the same machine and the collaboration package from this
-repository. It covers the first choice, all six moves, edits made and an account
-changed during a move, a process killed at five points of three moves, a damaged or
-deleted record, lost answers, withdrawn access and every row of the conflict table.
-Thirty-two rules were also broken on purpose, one at a time; each time a scenario failed.
+repository. It covers the first choice, all six moves, edits, cancellation, a second
+window and another account during a move, a process killed at five points of three
+moves, a damaged or deleted record, lost answers, withdrawn access and every row of
+the conflict table. Two independent reviews found 18 gaps in earlier versions; those
+in the prototype now have a scenario each.
+Forty-one rules were also broken on purpose, one at a time; each time a scenario failed.
 
 It does not cover the real RoxD, the desktop app, the real sync service, large
 data, two people typing at once, or system link handling on macOS, Windows and
