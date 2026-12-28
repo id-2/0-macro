@@ -2,7 +2,7 @@ use std::borrow::Cow;
 
 use crate::{
     AuthedClient, Result,
-    error::{FusionAuthClientError, GenericErrorResponse},
+    error::{FusionAuthClientError, GenericErrorResponse, safe},
 };
 
 #[derive(serde::Serialize, serde::Deserialize, Debug)]
@@ -57,10 +57,9 @@ pub(crate) async fn get_idp_id_by_domain(
 
             let response = serde_json::from_value::<IdentityProviderLookupResponse>(response)
                 .map_err(|e| {
-                    tracing::error!(error=?e, "unable to parse response");
-                    FusionAuthClientError::Generic(GenericErrorResponse {
-                        message: e.to_string(),
-                    })
+                    let reason = safe::json_failure(&e);
+                    tracing::error!(error=%reason, "unable to parse response");
+                    FusionAuthClientError::Generic(GenericErrorResponse { message: reason })
                 })?;
 
             tracing::trace!(identity_provider=?response.identity_provider, "identity provider found");
