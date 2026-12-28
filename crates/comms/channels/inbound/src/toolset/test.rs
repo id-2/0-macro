@@ -1974,6 +1974,7 @@ fn channel_message(
             resolved: false,
             deleted_at: None,
             anchor: None,
+            detached_text: None,
         },
         thread: messages_core::models::MessageThreadPreview {
             reply_count: preview.len() as i64,
