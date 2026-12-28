@@ -118,6 +118,7 @@ const AUDIT_ACTIONS = {
   allocations: 'Лимиты аккаунтов',
   plans: 'Тарифы',
   team_limits: 'Лимиты команд',
+  defaults: 'Настройки по умолчанию',
   admins: 'Доступ в эту панель',
   feed: 'Новостная лента',
 } as const;

@@ -152,3 +152,25 @@ for (const width of [390, 1280]) {
     await expect(check).toBeDisabled();
   });
 }
+
+for (const width of [390, 1280]) {
+  test(`edits what everyone starts with at ${width}px`, async ({ page }) => {
+    await openConsole(page, 'defaults', width);
+    const spaces = page.getByRole('article', { name: 'Пространства в меню' });
+    await expect(spaces.getByText('Скрыты: Звонки')).toBeVisible();
+    await spaces.getByRole('button', { name: /^Изменить/ }).click();
+    const check = spaces.getByRole('button', { name: 'Проверить изменения' });
+    await expect(check).toBeDisabled();
+    await spaces.getByRole('checkbox', { name: 'Почта' }).uncheck();
+    await check.scrollIntoViewIfNeeded();
+    await expect(check).toBeInViewport();
+    await expect(check).toBeEnabled();
+
+    // An install count that was not made is said to be unknown.
+    const plugins = page.getByRole('article', { name: 'Плагины' });
+    await plugins.getByRole('button', { name: /^Изменить/ }).click();
+    await expect(
+      plugins.getByText('число установок не подсчитано')
+    ).toBeVisible();
+  });
+}

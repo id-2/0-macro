@@ -550,6 +550,35 @@ const plans = {
   ],
 };
 
+const untouched = { revision: 1, changed_at: null };
+const defaults = {
+  areas: {
+    spaces: {
+      revision: 2,
+      changed_at: '2026-12-27T18:00:00Z',
+      value: { hidden: ['calls'] },
+    },
+    plugins: { ...untouched, value: {} },
+    themes: { ...untouched, value: {} },
+    models: { ...untouched, value: {} },
+    skills: { ...untouched, value: {} },
+    home: { ...untouched, value: { widgets: null } },
+  },
+  skills: [
+    {
+      id: id(71),
+      slug: 'summary',
+      title: 'Краткое содержание',
+      description: 'Сжимает длинный текст',
+      source: 'built_in',
+      chose_on: 4,
+      chose_off: 2,
+    },
+  ],
+  plugins: null,
+  generated_at: '2026-12-27T21:00:00Z',
+};
+
 export function answer(
   domain: string,
   query: Record<string, unknown>
@@ -558,6 +587,7 @@ export function answer(
   if (domain === 'services') return services;
   if (domain === 'supply') return supply;
   if (domain === 'plans') return plans;
+  if (domain === 'defaults') return defaults;
   if (domain === 'policy') return policy(query.version);
   if (domain === 'allocations')
     return query.view === 'presets' ? { presets: [] } : allocations;

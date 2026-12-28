@@ -1,4 +1,5 @@
 import { For, type JSX, Show } from 'solid-js';
+import { anyName, modelName, widgetName } from './defaults-names';
 import { planName, saleName } from './labels';
 import { OwnerUnknown, useOwnerAdmin } from './OwnerAdmin';
 
@@ -221,6 +222,18 @@ const FIELD_LABELS: Record<string, string> = {
   annual_price_per_month_cents: 'Цена при оплате за год, в месяц',
   max_active_routines: 'Активных автоматизаций, не больше',
   storage_quota_bytes: 'Хранилище на человека',
+  area: 'Настройка',
+  unavailable: 'Убрано для всех',
+  off: 'Выключено, пока человек не включит сам',
+  light: 'Начальная светлая тема',
+  dark: 'Начальная тёмная тема',
+  chat: 'Модель нового чата',
+  widgets: 'Виджеты главной',
+  published: 'Навык для всех',
+  title: 'Название',
+  slug: 'Имя для вызова',
+  tags: 'Метки',
+  sha256: 'Отпечаток текста',
 };
 
 /** Fields whose raw value needs its unit or name to be read. */
@@ -234,10 +247,36 @@ const FIELD_FORMATS: Readonly<
   tier: (value) => (typeof value === 'string' ? planName(value) : undefined),
   sale: (value) => (typeof value === 'string' ? saleName(value) : undefined),
   benefits: (value) => (Array.isArray(value) ? value.join('; ') : undefined),
+  tags: (value) => (Array.isArray(value) ? value.join(', ') : undefined),
+  hidden: idsText,
+  unavailable: idsText,
+  off: idsText,
+  light: (value) => (typeof value === 'string' ? anyName(value) : undefined),
+  dark: (value) => (typeof value === 'string' ? anyName(value) : undefined),
+  chat: (value) => (typeof value === 'string' ? modelName(value) : undefined),
+  widgets: widgetsText,
 };
 
 function centsText(value: unknown): string | undefined {
   return typeof value === 'number' ? formatUsd(value / 100) : undefined;
+}
+
+const SKILL_ID = /^[0-9a-f]{8}-[0-9a-f-]{27}$/;
+
+/** Names for ids. Skills have none here, so they are counted. */
+function idsText(value: unknown): string | undefined {
+  if (!Array.isArray(value)) return undefined;
+  if (value.length === 0) return 'ничего';
+  const ids = value.map(String);
+  return ids.every((id) => SKILL_ID.test(id))
+    ? `навыков: ${formatCount(ids.length)}`
+    : ids.map(anyName).join(', ');
+}
+
+function widgetsText(value: unknown): string | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const shown = value.filter((widget) => widget?.enabled);
+  return shown.map((widget) => widgetName(String(widget.id))).join(', ');
 }
 
 function fieldValue(row: DiffRow, value: unknown): string {

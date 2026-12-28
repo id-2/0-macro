@@ -34,6 +34,7 @@ export type OwnerDomain =
   | 'allocations'
   | 'plans'
   | 'team_limits'
+  | 'defaults'
   | 'admins'
   | 'feed';
 

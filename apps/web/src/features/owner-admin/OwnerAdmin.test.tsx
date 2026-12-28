@@ -21,7 +21,8 @@ import {
 import { Services } from './Services';
 import { Usage } from './Usage';
 
-vi.mock('@queries/auth/ai-billing', () => ({
+vi.mock('@queries/auth/ai-billing', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useAiBillingPlansQuery: () => ({
     data: {
       plans: [

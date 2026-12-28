@@ -9,11 +9,13 @@ import {
   createSignal,
   For,
   type JSX,
+  lazy,
   Match,
   on,
   onCleanup,
   type ParentProps,
   Show,
+  Suspense,
   Switch,
   untrack,
   useContext,
@@ -54,12 +56,18 @@ import './owner-admin.css';
 // opaque in-memory keys and never touches the URL (no personal data in URL).
 // ---------------------------------------------------------------------------
 
+// Loaded on demand: it brings the Home editor and the plugin list along.
+const Defaults = lazy(async () => ({
+  default: (await import('./Defaults')).Defaults,
+}));
+
 export const OWNER_SECTIONS = [
   'overview',
   'supply',
   'plans',
   'allocations',
   'team_limits',
+  'defaults',
   'admins',
   'people',
   'companies',
@@ -83,6 +91,7 @@ const SECTION_LABELS: Record<OwnerSection, string> = {
   plans: 'Тарифы',
   allocations: 'Лимиты моделей',
   team_limits: 'Лимиты команд',
+  defaults: 'Настройки по умолчанию',
   admins: 'Доступ в эту панель',
   people: 'Люди',
   companies: 'Компании',
@@ -115,6 +124,7 @@ const OWNER_NAVIGATION: readonly [
     label: 'Тарифы и лимиты',
     sections: ['plans', 'allocations', 'team_limits', 'rules'],
   },
+  { label: SECTION_LABELS.defaults, sections: ['defaults'] },
   { label: 'Модели и расход', sections: ['supply', 'spend', 'capacity'] },
   { label: 'Мониторинг', sections: ['services', 'grafana'] },
   { label: SECTION_LABELS.audit, sections: ['audit'] },
@@ -1349,6 +1359,11 @@ export function OwnerAdminRoot() {
               </Match>
               <Match when={owner.section() === 'team_limits'}>
                 <TeamLimits search={search()} />
+              </Match>
+              <Match when={owner.section() === 'defaults'}>
+                <Suspense fallback={<OwnerLoading />}>
+                  <Defaults />
+                </Suspense>
               </Match>
               <Match when={owner.section() === 'admins'}>
                 <Admins />
