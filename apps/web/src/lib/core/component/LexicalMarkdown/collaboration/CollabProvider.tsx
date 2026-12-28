@@ -1,3 +1,4 @@
+import { useAccountCopy } from '@core/collab-surface/account-copy';
 import {
   $convertLexicalSelectionToCursors,
   $createSelectionFromPeerAwareness,
@@ -30,10 +31,6 @@ import { createAwareness } from '@rox-one/collaboration/collab/awareness';
 import { createSyncEngine } from '@rox-one/collaboration/collab/engine';
 import { logSyncService } from '@rox-one/collaboration/collab/logger';
 import type { LoroManager } from '@rox-one/collaboration/collab/manager';
-import {
-  IDBSnapshotStore,
-  LORO_SNAPSHOT_DB_NAME,
-} from '@rox-one/collaboration/collab/snapshot-store';
 import type { LiveSyncSource } from '@rox-one/collaboration/collab/source';
 import { createWALSyncSource } from '@rox-one/collaboration/collab/wal';
 import {
@@ -71,9 +68,9 @@ import {
   onCleanup,
   type Setter,
 } from 'solid-js';
+import { deliverEditorState, FLUSH_COLLABORATION_COMMAND } from './flush';
 import { registerListWriter } from './list-insertion';
 import { publishDocumentActivity } from './workspace-presence';
-import { deliverEditorState, FLUSH_COLLABORATION_COMMAND } from './flush';
 
 type MutatedNodes = UpdateListenerPayload['mutatedNodes'];
 type LoroState = Parameters<LoroManager['syncToLoro']>[0];
@@ -149,7 +146,12 @@ export function CollabProvider(props: CollabProviderProps) {
   // forever. Comment marks are published from a separate peer instead.
   const readOnly = () => !props.canEdit();
 
-  const walSyncer = createWALSyncSource(syncSource()!);
+  const copy = useAccountCopy({
+    documentId: syncSource()!.documentId,
+    account: userId(),
+    canEdit: () => props.canEdit() === true,
+  });
+  const walSyncer = createWALSyncSource(syncSource()!, copy.wal);
   const syncEngine = createSyncEngine({
     loroManager,
     parentSpan: props.span,
@@ -160,10 +162,8 @@ export function CollabProvider(props: CollabProviderProps) {
         syncStateToLexical(state as unknown as SerializedEditorState),
     },
     readonly: readOnly,
-    snapshotStore: new IDBSnapshotStore(
-      LORO_SNAPSHOT_DB_NAME,
-      syncSource()!.documentId
-    ),
+    snapshotStore: copy.snapshots,
+    makeChatter: copy.makeChatter,
   });
   onCleanup(
     registerListWriter(

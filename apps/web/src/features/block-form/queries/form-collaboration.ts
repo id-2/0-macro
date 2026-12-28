@@ -6,6 +6,7 @@
  * respondents see, at most once per pause in editing.
  */
 
+import { useAccountCopy } from '@core/collab-surface/account-copy';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { schema } from '@loro-mirror/core';
 import { createAwareness } from '@rox-one/collaboration/collab/awareness';
@@ -14,8 +15,6 @@ import { createSyncEngine } from '@rox-one/collaboration/collab/engine';
 import { LoroManager } from '@rox-one/collaboration/collab/manager';
 import type { RawUpdate } from '@rox-one/collaboration/collab/shared';
 import {
-  IDBSnapshotStore,
-  LORO_SNAPSHOT_DB_NAME,
   loadCachedState,
   type SnapshotStore,
 } from '@rox-one/collaboration/collab/snapshot-store';
@@ -26,12 +25,7 @@ import {
   type SyncSourceEvent,
   SyncSourceStatus,
 } from '@rox-one/collaboration/collab/source';
-import {
-  BrowserWALStore,
-  LORO_WAL_DB_NAME,
-  type WALStore,
-  WALSyncer,
-} from '@rox-one/collaboration/collab/wal';
+import { type WALStore, WALSyncer } from '@rox-one/collaboration/collab/wal';
 import type { FilterGroup } from '@service-storage/generated/schemas/filterGroup';
 import type { FormLayout as WireFormLayout } from '@service-storage/generated/schemas/formLayout';
 import type { FormSection } from '@service-storage/generated/schemas/formSection';
@@ -325,12 +319,15 @@ export function createFormCollaborationSession(
     documentId: options.formId,
     mirror: false,
   });
-  const snapshotStore =
-    options.persistence?.snapshots ??
-    new IDBSnapshotStore<Uint8Array>(LORO_SNAPSHOT_DB_NAME, options.formId);
-  const walStore =
-    options.persistence?.wal ??
-    new BrowserWALStore<Uint8Array>(LORO_WAL_DB_NAME, options.formId);
+  const copy =
+    options.persistence ??
+    useAccountCopy({
+      documentId: options.formId,
+      account: options.userId,
+      canEdit: () => true,
+    });
+  const snapshotStore: SnapshotStore<Uint8Array> = copy.snapshots;
+  const walStore: WALStore<Uint8Array> = copy.wal;
   const [state, setState] = createSignal<FormCollaborationState>({
     kind: 'loading',
   });
@@ -541,7 +538,7 @@ export function createFormCollaborationSession(
     bindings: { onRemoteState: () => {} },
     readonly: () => false,
     snapshotStore: snapshots,
-    makeChatter: options.persistence?.makeChatter,
+    makeChatter: copy.makeChatter,
   });
 
   function refresh() {

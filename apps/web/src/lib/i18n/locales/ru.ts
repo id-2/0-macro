@@ -159,6 +159,7 @@ import teammateSidebar from './ru/teammate-sidebar';
 import themeNames from './ru/theme-names';
 import timeTracking from './ru/time-tracking';
 import tutorials from './ru/tutorials';
+import unsentEdits from './ru/unsent-edits';
 import video from './ru/video';
 import viewMenus from './ru/view-menus';
 import workspaceLayouts from './ru/workspace-layouts';
@@ -318,6 +319,7 @@ export default {
   themeNames,
   timeTracking,
   tutorials,
+  unsentEdits,
   video,
   viewMenus,
   workspaceLayouts,

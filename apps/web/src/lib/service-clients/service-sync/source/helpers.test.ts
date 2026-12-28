@@ -1,3 +1,5 @@
+import { authKeys } from '@queries/auth/keys';
+import { queryClient } from '@queries/client';
 import {
   type UrlResolver,
   WebsocketBuilder,
@@ -5,6 +7,7 @@ import {
 } from '@rox-one/collaboration/websocket';
 import { createWebsocketStateSignal } from '@rox-one/collaboration/websocket/solid/state-signal';
 import { NOOP_SPAN } from '@rox-one/observability';
+import { UnsecuredJWT } from 'jose';
 import { createRoot } from 'solid-js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -32,6 +35,18 @@ import {
   createTokenRefreshingSocket,
 } from './helpers';
 
+function signIn(id: string) {
+  queryClient.setQueryData(authKeys.userInfo.queryKey, { id });
+}
+
+function tokenFor(account: string) {
+  return new UnsecuredJWT({ user_id: account }).encode();
+}
+
+async function connectToken() {
+  return new URL(await resolveUrl()).searchParams.get('token');
+}
+
 function resolveUrl() {
   const resolver = mocks.socket.mock.calls.at(-1)![0];
   if (typeof resolver !== 'function')
@@ -39,7 +54,10 @@ function resolveUrl() {
   return resolver();
 }
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  queryClient.clear();
+});
 
 describe('deferred document authorization', () => {
   it('reports failed authorization as disconnected rather than waiting for a nonexistent close event', async () => {
@@ -101,6 +119,42 @@ describe('deferred document authorization', () => {
       'initial-token'
     );
     expect(getToken).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a page connects only as the account it is open under', () => {
+  it('stays disconnected while the browser is signed in to someone else, and returns with its own account', async () => {
+    signIn('owner@example.com');
+    const mine = tokenFor('Owner@example.com');
+    const getToken = vi
+      .fn<() => Promise<string | undefined>>()
+      .mockResolvedValueOnce(tokenFor('other@example.com'))
+      .mockResolvedValueOnce(mine);
+    createTokenRefreshingSocket('doc', undefined, getToken);
+    // The page may learn of the new sign-in; its editor still holds the
+    // first account's edits.
+    signIn('other@example.com');
+    await expect(resolveUrl()).rejects.toThrow('another account');
+    expect(await connectToken()).toBe(mine);
+  });
+
+  it('asks for a fresh token instead of using one issued to someone else', async () => {
+    signIn('owner@example.com');
+    const mine = tokenFor('owner@example.com');
+    const theirs = tokenFor('other@example.com');
+    createTokenRefreshingSocket('doc', theirs, async () => mine);
+    expect(await connectToken()).toBe(mine);
+  });
+
+  it('checks the authorization of a document opened from the device', async () => {
+    signIn('owner@example.com');
+    createSyncServiceSocket('doc', undefined, {
+      getToken: async () => tokenFor('other@example.com'),
+      isCurrent: () => true,
+      canWrite: () => true,
+      onInvalidated: () => () => {},
+    });
+    await expect(resolveUrl()).rejects.toThrow('another account');
   });
 });
 

@@ -1,3 +1,4 @@
+import { useAccountCopy } from '@core/collab-surface/account-copy';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { thrownResultErrorHasCode } from '@core/util/result';
 import { schema } from '@loro-mirror/core';
@@ -9,8 +10,6 @@ import {
   LoroManagerError,
 } from '@rox-one/collaboration/collab/manager';
 import {
-  IDBSnapshotStore,
-  LORO_SNAPSHOT_DB_NAME,
   loadCachedState,
   type SnapshotStore,
 } from '@rox-one/collaboration/collab/snapshot-store';
@@ -21,12 +20,7 @@ import {
   type SyncSourceEvent,
   SyncSourceStatus,
 } from '@rox-one/collaboration/collab/source';
-import {
-  BrowserWALStore,
-  LORO_WAL_DB_NAME,
-  type WALStore,
-  WALSyncer,
-} from '@rox-one/collaboration/collab/wal';
+import { type WALStore, WALSyncer } from '@rox-one/collaboration/collab/wal';
 import type { PeerPresence } from '@rox-one/graphics/loro';
 import type { Span } from '@rox-one/observability';
 import type { LoroDoc } from 'loro-crdt';
@@ -204,12 +198,15 @@ export function createCanvasSession(options: CanvasSessionOptions) {
   let validationDoc: LoroDoc | undefined;
   let stopValidation = () => {};
   let lastAppend = Promise.resolve();
-  const walStore =
-    options.persistence?.wal ??
-    new BrowserWALStore<Uint8Array>(LORO_WAL_DB_NAME, options.documentId);
-  const snapshotStore =
-    options.persistence?.snapshots ??
-    new IDBSnapshotStore<Uint8Array>(LORO_SNAPSHOT_DB_NAME, options.documentId);
+  const copy =
+    options.persistence ??
+    useAccountCopy({
+      documentId: options.documentId,
+      account: options.userId,
+      canEdit: options.canEdit,
+    });
+  const snapshotStore: SnapshotStore<Uint8Array> = copy.snapshots;
+  const walStore: WALStore<Uint8Array> = copy.wal;
   // Finish writes already in progress before releasing the document at teardown.
   let snapshotWork = Promise.resolve();
   const snapshots: SnapshotStore<Uint8Array> = {
@@ -315,7 +312,7 @@ export function createCanvasSession(options: CanvasSessionOptions) {
     bindings: { onRemoteState: () => {} },
     readonly: () => !options.canEdit(),
     snapshotStore: snapshots,
-    makeChatter: options.persistence?.makeChatter,
+    makeChatter: copy.makeChatter,
   });
   const unsubscribeManager = manager.onStateChange(() => {
     if (!started || disposed || resetting) return;

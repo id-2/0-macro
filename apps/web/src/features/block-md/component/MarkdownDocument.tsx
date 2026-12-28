@@ -8,22 +8,17 @@ import { fireAndForget } from '@core/util/fireAndForget';
 import type { DocumentEntity } from '@entity';
 import SidebarSimple from '@icon/system/regular/sidebar-simple.svg';
 import {
+  type AccountCopy,
+  openAccountCopy,
+} from '@rox-one/collaboration/collab/account-copy';
+import {
   createLoroManager,
   type LoroManager,
 } from '@rox-one/collaboration/collab/manager';
-import type { RawUpdate } from '@rox-one/collaboration/collab/shared';
-import {
-  IDBSnapshotStore,
-  LORO_SNAPSHOT_DB_NAME,
-} from '@rox-one/collaboration/collab/snapshot-store';
 import type {
   InitialSync,
   SyncError,
 } from '@rox-one/collaboration/collab/source';
-import {
-  BrowserWALStore,
-  LORO_WAL_DB_NAME,
-} from '@rox-one/collaboration/collab/wal';
 import { MARKDOWN_LORO_SCHEMA } from '@rox-one/lexical-core/markdown-loro-schema';
 import type { Span } from '@rox-one/observability';
 import { createElementSize } from '@solid-primitives/resize-observer';
@@ -140,12 +135,11 @@ function startSnapshotIngest(
 
 async function ingestLocalSnapshot(
   loroManager: MarkdownLoroManager,
-  snapshotStore: IDBSnapshotStore<RawUpdate>,
-  walStore: BrowserWALStore<RawUpdate>
+  copy: AccountCopy
 ): Promise<SnapshotResult> {
-  const localSnapshot = await snapshotStore.load();
+  const localSnapshot = await copy.snapshots.load();
   if (!localSnapshot) return { outcome: 'unavailable' };
-  const walEntries = await walStore.getAll();
+  const walEntries = await copy.wal.getAll();
   const seeded = await loroManager.ingest({
     kind: 'local',
     snapshot: localSnapshot,
@@ -158,7 +152,7 @@ async function ingestLocalSnapshot(
       mode: 'shallow-snapshot',
       frontiers: doc.oplogFrontiers(),
     });
-    await snapshotStore.save(snapshot);
+    await copy.snapshots.save(snapshot);
   }
   return {
     outcome: seeded ? 'seeded' : 'discarded',
@@ -266,11 +260,7 @@ function useMarkdownSnapshotIngest(
   const { documentId: getDocumentId } = useMarkdownDocument();
   const documentId = getDocumentId();
   const flow = useFlow();
-  const snapshotStore = new IDBSnapshotStore<RawUpdate>(
-    LORO_SNAPSHOT_DB_NAME,
-    documentId
-  );
-  const walStore = new BrowserWALStore<RawUpdate>(LORO_WAL_DB_NAME, documentId);
+  const userId = useUserId();
 
   createEffect(
     on(
@@ -293,7 +283,10 @@ function useMarkdownSnapshotIngest(
           });
         }
         startSnapshotIngest(span, 'local', loroManager, () =>
-          ingestLocalSnapshot(loroManager, snapshotStore, walStore)
+          ingestLocalSnapshot(
+            loroManager,
+            openAccountCopy(documentId, userId())
+          )
         );
         startSnapshotIngest(span, 's3', loroManager, () =>
           ingestS3Snapshot(

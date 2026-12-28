@@ -1,11 +1,10 @@
+import { useAccountCopy } from '@core/collab-surface/account-copy';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { createAwareness } from '@rox-one/collaboration/collab/awareness';
 import type { Chatter } from '@rox-one/collaboration/collab/chatter';
 import { createSyncEngine } from '@rox-one/collaboration/collab/engine';
 import { LoroManager } from '@rox-one/collaboration/collab/manager';
 import {
-  IDBSnapshotStore,
-  LORO_SNAPSHOT_DB_NAME,
   loadCachedState,
   type SnapshotStore,
 } from '@rox-one/collaboration/collab/snapshot-store';
@@ -15,12 +14,7 @@ import {
   type SyncError,
   SyncSourceStatus,
 } from '@rox-one/collaboration/collab/source';
-import {
-  BrowserWALStore,
-  LORO_WAL_DB_NAME,
-  type WALStore,
-  WALSyncer,
-} from '@rox-one/collaboration/collab/wal';
+import { type WALStore, WALSyncer } from '@rox-one/collaboration/collab/wal';
 import type { LoroDoc } from 'loro-crdt';
 import type { ResultAsync } from 'neverthrow';
 import { type Accessor, createSignal, onCleanup } from 'solid-js';
@@ -87,12 +81,15 @@ export function createSpreadsheetSession(
     documentId: options.documentId,
     mirror: false,
   });
-  const snapshotStore =
-    persistence?.snapshots ??
-    new IDBSnapshotStore<Uint8Array>(LORO_SNAPSHOT_DB_NAME, options.documentId);
-  const walStore =
-    persistence?.wal ??
-    new BrowserWALStore<Uint8Array>(LORO_WAL_DB_NAME, options.documentId);
+  const copy =
+    persistence ??
+    useAccountCopy({
+      documentId: options.documentId,
+      account: options.userId,
+      canEdit: options.canEdit,
+    });
+  const snapshotStore: SnapshotStore<Uint8Array> = copy.snapshots;
+  const walStore: WALStore<Uint8Array> = copy.wal;
   const wal = new WALSyncer(
     walStore,
     (updates) => options.syncSource.pushUpdate(updates),
@@ -170,7 +167,7 @@ export function createSpreadsheetSession(
     bindings: { onRemoteState: () => setDoc(manager.doc) },
     readonly: () => !options.canEdit(),
     snapshotStore: snapshots,
-    makeChatter: persistence?.makeChatter,
+    makeChatter: copy.makeChatter,
   });
 
   // The shared engine replaces its LoroDoc when it recovers from an invalid

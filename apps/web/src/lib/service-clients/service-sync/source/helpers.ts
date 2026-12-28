@@ -1,5 +1,6 @@
 import { isFeatureEnabled, syncViaGateway } from '@core/constant/featureFlags';
 import { SYNC_SERVICE_HOSTS } from '@core/constant/servers';
+import { cachedUserId } from '@queries/auth/cached-user-id';
 import type {
   InitialSync,
   LiveSyncSource,
@@ -20,6 +21,7 @@ import type { UrlResolver } from '@rox-one/collaboration/websocket';
 import { createWebsocketStateSignal } from '@rox-one/collaboration/websocket/solid/state-signal';
 import type { Span } from '@rox-one/observability';
 import { storageServiceClient } from '@service-storage/client';
+import { decodeJwt } from 'jose';
 import type { ResultAsync } from 'neverthrow';
 import { resolveSyncRouterWsUrl } from '../websocket-url';
 import type { DocumentSyncAuthorization } from './authorization';
@@ -29,6 +31,53 @@ const SYNC_SERVICE_WS_URL = `${SYNC_SERVICE_HOSTS['ws']}/document`;
 
 /** Fetches a fresh sync-service connection token, or undefined on failure. */
 type GetToken = () => Promise<string | undefined>;
+
+/** The account a connection token was issued to, when it names one. */
+function tokenAccount(token: string): string | undefined {
+  try {
+    const { user_id } = decodeJwt(token);
+    return typeof user_id === 'string' ? user_id : undefined;
+  } catch {
+    // Not ours to judge: the sync service verifies every token.
+    return undefined;
+  }
+}
+
+/**
+ * The server credits every edit on a connection to its token's account, and a
+ * token goes to whoever the browser's cookies name now. Someone else may have
+ * signed in from another tab since this page opened, so a page connects only
+ * with tokens of its own account: its unsent edits stay stored for their
+ * author.
+ */
+function isForeign(token: string, account: string | undefined): boolean {
+  const holder = tokenAccount(token);
+  return (
+    account !== undefined &&
+    holder !== undefined &&
+    holder.toLowerCase() !== account.toLowerCase()
+  );
+}
+
+/** Keeps a connection on one account: the one the page is open under. */
+function keepAccount<T extends string | undefined>(
+  initialToken: string | undefined,
+  getToken: () => Promise<T>,
+  account: string | undefined
+): { initialToken: string | undefined; getToken: () => Promise<T> } {
+  return {
+    initialToken:
+      initialToken && isForeign(initialToken, account)
+        ? undefined
+        : initialToken,
+    getToken: async () => {
+      const token = await getToken();
+      if (token && isForeign(token, account))
+        throw new Error('The browser is signed in to another account');
+      return token;
+    },
+  };
+}
 
 /**
  * Sync websocket over any token source: uses the already-fetched token for the
@@ -43,6 +92,7 @@ export function createTokenRefreshingSocket(
   getToken: GetToken,
   traceparent?: () => string | undefined
 ): SyncWebsocket {
+  const own = keepAccount(initialToken, getToken, cachedUserId());
   const connectUrl = (token: string) => {
     const url = `${SYNC_SERVICE_WS_URL}/${documentId}/connect?token=${token}`;
     // Browsers can't set websocket headers, so the trace context rides a
@@ -51,7 +101,7 @@ export function createTokenRefreshingSocket(
     const trace = traceparent?.();
     return trace ? `${url}&traceparent=${encodeURIComponent(trace)}` : url;
   };
-  let initialUrl = initialToken ? connectUrl(initialToken) : undefined;
+  let initialUrl = own.initialToken ? connectUrl(own.initialToken) : undefined;
   let fallbackUrl = initialUrl;
   // A cached document has no initial credential. Require fresh authorization
   // for every connection; never turn an offline open into stale-token replay.
@@ -64,7 +114,7 @@ export function createTokenRefreshingSocket(
       return url;
     }
 
-    const token = await getToken();
+    const token = await own.getToken();
     if (!token) {
       if (allowFallback && fallbackUrl) return fallbackUrl;
       throw new Error('Unable to authorize sync connection');
@@ -123,6 +173,23 @@ async function refreshPermissionToken(documentId: string): Promise<string> {
   return response.value.token;
 }
 
+function attachToRouter(
+  documentId: string,
+  token: string | undefined,
+  authorization: DocumentSyncAuthorization | undefined
+): SyncSocket {
+  const own = keepAccount(
+    authorization ? undefined : token,
+    authorization?.getToken ?? (() => refreshPermissionToken(documentId)),
+    cachedUserId()
+  );
+  return syncRouterTransport().attach(
+    documentId,
+    own.initialToken,
+    own.getToken
+  );
+}
+
 export const createSyncServiceSource = (
   documentId: string,
   token: string | undefined,
@@ -135,11 +202,7 @@ export const createSyncServiceSource = (
   // Pick a transport for this source's lifetime. Later flag changes apply to
   // newly created sources without interrupting an editor's active sync session.
   const ws: SyncSocket = isFeatureEnabled(syncViaGateway)
-    ? syncRouterTransport().attach(
-        documentId,
-        authorization ? undefined : token,
-        authorization?.getToken ?? (() => refreshPermissionToken(documentId))
-      )
+    ? attachToRouter(documentId, token, authorization)
     : createSyncServiceSocket(documentId, token, authorization, parentSpan);
   const state = createWebsocketStateSignal(ws);
   const source = new SyncServiceSource(ws, documentId, {

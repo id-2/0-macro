@@ -1,15 +1,19 @@
 import { getCollabSurfaceToken } from '@core/collab-surface/token';
 import { throwOnErr } from '@core/util/result';
+import { cachedUserId } from '@queries/auth/cached-user-id';
 import { initiativeClient } from '@service-storage/initiative';
 import { createCollabSurfaceSource } from '@service-sync/source';
-import { createProjectDescriptionSession } from './project-description';
+import {
+  createProjectDescriptionSession,
+  type ProjectDescriptionTransport,
+} from './project-description';
 
 /**
  * Open a project's description surface, which has the project's id. The project domain
  * ensures the surface first; access then derives from project access.
  */
 export function createProductionProjectDescriptionSession(projectId: string) {
-  return createProjectDescriptionSession(projectId, {
+  const transport: ProjectDescriptionTransport<string> = {
     authorize: async (surfaceId, signal) => {
       await throwOnErr(() =>
         initiativeClient.ensureDescriptionSurface(surfaceId)
@@ -23,5 +27,6 @@ export function createProductionProjectDescriptionSession(projectId: string) {
       createCollabSurfaceSource(surfaceId, token, () =>
         getCollabSurfaceToken(surfaceId)
       ),
-  });
+  };
+  return createProjectDescriptionSession(projectId, transport, cachedUserId());
 }

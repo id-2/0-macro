@@ -161,6 +161,30 @@ export class BrowserWALStore<T> implements WALStore<T> {
   }
 }
 
+/**
+ * Moves `from`'s undelivered entries to `to` in one transaction, keeping their
+ * order, and returns their updates.
+ */
+export async function moveUndelivered<T>(
+  dbName: string,
+  from: string,
+  to: string
+): Promise<T[]> {
+  const database = new RecoverableDatabase<WALSchema<T>>(
+    dbName,
+    DB_VERSION,
+    upgradeWAL
+  );
+  const tx = await database.transaction('updates', 'readwrite');
+  const rows = await tx.store.index('scopeId').getAll(from);
+  const undelivered = rows.filter((row) => !row.delivered);
+  await Promise.all([
+    ...undelivered.map((row) => tx.store.put({ ...row, scopeId: to })),
+    tx.done,
+  ]);
+  return undelivered.map((row) => row.update);
+}
+
 export class InMemoryWALStore<T> implements WALStore<T> {
   private entries: WALEntry<T>[] = [];
   private seq = 0;
@@ -647,16 +671,13 @@ export class WALSyncer<T> {
   }
 }
 
-/** Build a WAL syncer wired to a Loro live sync source: BrowserWALStore for
+/** Build a WAL syncer wired to a Loro live sync source: `store` for
  *  persistence, live.pushUpdate as the transport, and reconnect events
  *  trigger a re-flush. */
 export function createWALSyncSource(
-  live: LiveSyncSource
+  live: LiveSyncSource,
+  store: WALStore<RawUpdate>
 ): WALSyncer<RawUpdate> {
-  const store = new BrowserWALStore<RawUpdate>(
-    LORO_WAL_DB_NAME,
-    live.documentId
-  );
   const syncer = new WALSyncer<RawUpdate>(
     store,
     (updates) => live.pushUpdate(updates),

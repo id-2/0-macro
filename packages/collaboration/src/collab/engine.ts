@@ -12,7 +12,7 @@ import {
 } from 'solid-js';
 import { match } from 'ts-pattern';
 import type { Awareness } from './awareness';
-import { BroadcastChannelChatter, type Chatter, noopChatter } from './chatter';
+import { type Chatter, noopChatter } from './chatter';
 import { logSyncService } from './logger';
 import {
   LoroManagerError,
@@ -66,6 +66,7 @@ export type SyncEngineParams<S extends GenericRootSchema, D> = {
   readonly?: () => boolean;
   onRunningChange?: (v: boolean) => void;
   snapshotStore?: LoroSnapshotStore;
+  /** Reaches the same account's other tabs on the document; none without it. */
   makeChatter?: (documentId: string) => Chatter;
 };
 
@@ -681,9 +682,6 @@ export function createSyncEngine<
   const engine = new SyncEngine({
     ...params,
     onRunningChange: setIsRunning,
-    // In the browser, gossip local edits to other tabs of the same doc.
-    makeChatter:
-      params.makeChatter ?? ((id) => new BroadcastChannelChatter(id)),
   });
   const { loroManager, awareness } = params;
 
