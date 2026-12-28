@@ -67,7 +67,7 @@ content. The private controller and access controls establish who can attest to 
 
 | Command | Exit semantics |
 |---|---|
-| run | 0 only for a fresh PASS, 1 for FAIL or BLOCKED, 3 when not started (duplicate, expired or held) |
+| run | 0 only for a fresh PASS, 1 for FAIL or BLOCKED, 3 for duplicate, expired, held or superseded attempts |
 | report, status | 0 when read successfully. Reading never authorizes release |
 | price | 0 when the order can enter cost analysis, 4 for missing costs or acceptance |
 | resolve | 0 for closure or an identical retry at that version |

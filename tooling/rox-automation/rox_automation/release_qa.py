@@ -146,7 +146,14 @@ def run(root, ledger, key, target_config, target, origin):
     trace = ledger.trace(key)
     result, incidents = evaluate(job, target, origin, trace)
     saved = ledger.finish(key, result, incidents)
-    return ledger.report(key), 0 if saved and result["release"] == "PASS" else 1
+    report = ledger.report(key)
+    latest = report["attempts"][-1]
+    # A second controller may have claimed a retest since finish committed.
+    if latest["id"] != key:
+        return report, 3
+    receipt = latest["receipt"]
+    passed = saved and receipt is not None and receipt["release"] == "PASS"
+    return report, 0 if passed else 1
 
 
 def dispatch(args):

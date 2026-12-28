@@ -2915,6 +2915,24 @@ class ReleaseQAFlowTests(unittest.TestCase):
         self.invoke("run", "first", code=2)
         self.assertEqual(priced, self.invoke("report", "first"))
 
+    def test_retest_superseding_first_report_cannot_inherit_its_success_exit(self):
+        ledger = self.qa.Ledger
+        finish = ledger.finish
+        self.save("job-retry", {**self.job, "attempt": "retry", "revision": 2})
+
+        def interleaved_finish(store, key, result, incidents):
+            saved = finish(store, key, result, incidents)
+            if key == "first":
+                # A second controller gets the release lock before the first reads its report.
+                with patch.object(self.qa.qa_probe, "_get", side_effect=TimeoutError()):
+                    self.invoke("run", "retry", code=1)
+            return saved
+
+        with patch.object(self.qa.qa_probe, "_get", side_effect=self.get), \
+                patch.object(ledger, "finish", interleaved_finish):
+            report = self.invoke("run", "first", code=3)
+        self.assertEqual([row["receipt"]["release"] for row in report["attempts"]], ["PASS", "BLOCKED"])
+
     def test_bad_target_retest_backpressure_and_reopening(self):
         def gone(url, trace):
             return (404, None, None) if url.endswith("/news") else self.get(url, trace)
