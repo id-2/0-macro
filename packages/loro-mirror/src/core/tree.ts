@@ -26,7 +26,7 @@ import {
   isRootSchemaType,
 } from '../schema/validators';
 import { longestIncreasingSubsequence } from './diff';
-import { deepEqual, getRootContainerByType } from './utils';
+import { deepEqual, getRootContainerByType, isObject } from './utils';
 
 type TreeSchema = LoroTreeSchema<LoroMapSchema<Record<string, SchemaType>>>;
 
@@ -101,6 +101,20 @@ export class TreeNodeData {
 }
 
 /**
+ * Whether a node lost the register that names it. Undoing a move out of a
+ * parent someone else deleted leaves such a node until its registers are
+ * written back, and older clients never wrote them back. It is left out with
+ * its subtree, and writes keep it, so one node cannot make a document
+ * unreadable.
+ */
+function isErased(schema: TreeSchema, data: unknown): boolean {
+  return (
+    isObject(data) &&
+    schema.idSelector(data as InferType<typeof schema.nodeSchema>) === undefined
+  );
+}
+
+/**
  * Read containers through their schemas: Loro's JSON tree includes native IDs.
  * Subtrees without a tree read as one native `toJSON`, which is the same value
  * without a call into Loro per container.
@@ -113,10 +127,11 @@ export function readContainer(
   if (!schema || !containsTreeSchema(schema)) return container.toJSON();
   if (container instanceof LoroTree && schema && isLoroTreeSchema(schema)) {
     const visit = (nodes: ReturnType<LoroTree['roots']>): unknown[] =>
-      nodes.map((node) => ({
-        data: nodeData.read(node, schema.nodeSchema),
-        children: visit(node.children() ?? []),
-      }));
+      nodes.flatMap((node) => {
+        const data = nodeData.read(node, schema.nodeSchema);
+        if (isErased(schema, data)) return [];
+        return [{ data, children: visit(node.children() ?? []) }];
+      });
     const value = visit(container.roots());
     assertTree(schema, value);
     return value;
@@ -215,12 +230,13 @@ export function updateTree(
   const before = flatten(beforeValue, undefined),
     next = flatten(nextValue, undefined);
   const handles = new Map(
-    tree.getNodes().map((node) => {
+    tree.getNodes().flatMap((node) => {
       const data = nodeData.read(node, schema.nodeSchema);
+      if (isErased(schema, data)) return [];
       // Node data has already passed the complete tree validation above.
       const singleton = [{ data, children: [] }];
       assertTree(schema, singleton);
-      return [schema.idSelector(singleton[0]!.data), node];
+      return [[schema.idSelector(singleton[0]!.data), node] as const];
     })
   );
   const reparent = new Set<string>();

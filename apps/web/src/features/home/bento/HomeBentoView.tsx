@@ -6,7 +6,15 @@ import PulseIcon from '@icon/system/regular/pulse.svg';
 import SlidersIcon from '@icon/system/regular/sliders-horizontal.svg';
 import XIcon from '@icon/system/regular/x.svg';
 import { Button, cn } from '@ui';
-import { createMemo, createSignal, For, type JSX, Show } from 'solid-js';
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  type JSX,
+  on,
+  Show,
+} from 'solid-js';
 import {
   WidgetCatalog,
   WidgetControls,
@@ -26,6 +34,8 @@ const SPAN_CLASS: Record<HomeWidgetSpan, string> = {
 export type HomeBentoViewProps = {
   renderWidget: (id: HomeWidgetId) => JSX.Element;
   renderActivityDock: () => JSX.Element;
+  /** Told which widgets are on screen, first to last, once arranging is over. */
+  onShown?: (ids: readonly HomeWidgetId[]) => void;
   /** Beside the title: the switch between Home's pages. */
   pages?: JSX.Element;
   /** Another page of Home, shown instead of the widgets. */
@@ -171,6 +181,14 @@ export function HomeBentoView(props: HomeBentoViewProps) {
   let customizeButton: HTMLButtonElement | undefined;
 
   const visibleIds = createMemo(() => layout.visibleWidgets().map((w) => w.id));
+  createEffect(
+    on(
+      [visibleIds, layout.editing, () => props.page],
+      ([ids, editing, page]) => {
+        if (!editing && !page) props.onShown?.(ids);
+      }
+    )
+  );
   const activityOpen = () => layout.layout().activeDockPanel === 'activity';
 
   const announcePlace = (id: HomeWidgetId) =>

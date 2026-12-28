@@ -49,3 +49,52 @@ fn spans_travel_as_the_web_app_writes_them() {
         assert_eq!(serde_json::to_value(span).unwrap(), text);
     }
 }
+
+fn applicable(personal: Option<HomeLayout>, team: Option<HomeLayout>) -> ApplicableHomeLayouts {
+    ApplicableHomeLayouts {
+        personal,
+        team,
+        global: None,
+        team_id: None,
+        can_edit_team: false,
+    }
+}
+
+#[test]
+fn showing_a_widget_keeps_the_layout_in_effect_and_puts_it_last() {
+    let layouts = applicable(None, Some(layout(&["ask-rox", "my-tasks"])));
+
+    let changed = layouts
+        .with_widget("mail-assistant", true, Some(HomeWidgetSpan::Full))
+        .expect("a change");
+
+    let ids: Vec<&str> = changed.widgets.iter().map(|w| w.id.as_str()).collect();
+    assert_eq!(ids, ["ask-rox", "my-tasks", "mail-assistant"]);
+    assert_eq!(changed.widgets[2].span, HomeWidgetSpan::Full);
+    assert!(!layouts.shows("mail-assistant"));
+    assert!(applicable(Some(changed), None).shows("mail-assistant"));
+}
+
+#[test]
+fn hiding_a_widget_keeps_its_place_and_width() {
+    let layouts = applicable(Some(layout(&["mail-assistant", "my-tasks"])), None);
+
+    let changed = layouts
+        .with_widget("mail-assistant", false, None)
+        .expect("a change");
+
+    assert_eq!(changed.widgets[0].id, "mail-assistant");
+    assert_eq!(changed.widgets[0].span, HomeWidgetSpan::Half);
+    assert!(!applicable(Some(changed), None).shows("mail-assistant"));
+}
+
+#[test]
+fn a_widget_already_as_asked_changes_nothing() {
+    let shown = applicable(Some(layout(&["mail-assistant"])), None);
+    assert_eq!(shown.with_widget("mail-assistant", true, None), None);
+    assert_eq!(shown.with_widget("session-review", false, None), None);
+    assert_eq!(
+        applicable(None, None).with_widget("mail-assistant", false, None),
+        None
+    );
+}

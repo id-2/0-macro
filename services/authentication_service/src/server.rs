@@ -100,8 +100,10 @@ use {
     gtm_invite_outbound::pg_gtm_invite_repo::PgGtmInviteRepo,
 };
 use {
-    home_layouts_core::service::HomeLayoutsServiceImpl,
-    home_layouts_outbound::pg_home_layouts_repo::PgHomeLayoutsRepo,
+    home_layouts_core::service::{HomeLayoutsServiceImpl, HomeWidgetsServiceImpl},
+    home_layouts_outbound::{
+        pg_home_layouts_repo::PgHomeLayoutsRepo, pg_home_widgets_repo::PgHomeWidgetsRepo,
+    },
 };
 use {
     referral_core::service::ReferralServiceImpl,
@@ -1131,6 +1133,9 @@ async fn run_server() -> anyhow::Result<()> {
     let home_layouts_service = Arc::new(HomeLayoutsServiceImpl::new(PgHomeLayoutsRepo::new(
         db.clone(),
     )));
+    let home_widgets_service = Arc::new(HomeWidgetsServiceImpl::new(PgHomeWidgetsRepo::new(
+        db.clone(),
+    )));
 
     let workspace_layouts_service = Arc::new(WorkspaceLayoutsServiceImpl::new(
         PgWorkspaceLayoutsRepo::new(db.clone()),
@@ -1280,6 +1285,7 @@ async fn run_server() -> anyhow::Result<()> {
         user_language_service,
         daily_briefs_service,
         home_layouts_service,
+        home_widgets_service,
         workspace_layouts_service,
         gtm_invite_service,
         system_status_service,

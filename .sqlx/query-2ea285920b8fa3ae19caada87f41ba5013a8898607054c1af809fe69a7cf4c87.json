@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO home_widget_settings AS kept (user_id, settings) VALUES ($1, $2)\n            ON CONFLICT (user_id) DO UPDATE SET\n                settings = jsonb_build_object(\n                    'mail',\n                    COALESCE(kept.settings->'mail', '{}') || COALESCE(EXCLUDED.settings->'mail', '{}'),\n                    'sessions',\n                    COALESCE(kept.settings->'sessions', '{}') || COALESCE(EXCLUDED.settings->'sessions', '{}'),\n                    'tracking',\n                    COALESCE(kept.settings->'tracking', '{}') || COALESCE(EXCLUDED.settings->'tracking', '{}')\n                ),\n                updated_at = now()\n            RETURNING settings as \"settings: Json<HomeWidgetSettings>\"\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "settings: Json<HomeWidgetSettings>",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "2ea285920b8fa3ae19caada87f41ba5013a8898607054c1af809fe69a7cf4c87"
+}

@@ -132,11 +132,19 @@ export function toPlacements(
 
 /** A server layout with every widget this app knows, unknown ones left out. */
 export function fromLayout(layout: HomeLayout): HomeWidgetConfig[] {
+  const named = new Set<string>(layout.widgets.map(({ id }) => id));
+  // An agent that adds a widget to the standard layout saves only that widget:
+  // it goes after the standard ones.
+  const first = HOME_WIDGET_CATALOG.some(
+    ({ id, defaultEnabled }) => defaultEnabled && named.has(id)
+  )
+    ? 0
+    : HOME_WIDGET_CATALOG.length;
   return normalizeHomeLayout({
-    widgets: layout.widgets.map((widget, order) => ({
+    widgets: layout.widgets.map((widget, index) => ({
       ...widget,
       id: widget.id as HomeWidgetId,
-      order,
+      order: first + index,
     })),
   }).widgets;
 }

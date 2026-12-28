@@ -3,3 +3,6 @@
 
 #[cfg(feature = "postgres")]
 pub mod pg_home_layouts_repo;
+
+#[cfg(feature = "postgres")]
+pub mod pg_home_widgets_repo;
