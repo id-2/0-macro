@@ -4,6 +4,7 @@ use axum::{Router, extract::FromRef, routing::get};
 pub use connection_gateway_models::{
     BatchSendMessageBody, BatchSendUniqueMessagesBody, SendMessageBody,
 };
+use last_online_tracker_inbound::axum_router::{TeamPresenceRouterState, team_presence_router};
 use rox_authorization_inbound::{RoxAuthorizationState, require_internal};
 use utoipa::OpenApi;
 use utoipa_swagger_ui::SwaggerUi;
@@ -24,6 +25,11 @@ pub fn router(state: AppState) -> Router {
     let inner = Router::new()
         .merge(connection::router())
         .merge(internal_routes(state.authorization_state.clone()))
+        .merge(team_presence_router(TeamPresenceRouterState {
+            service: state.context.team_presence.clone(),
+            entity_access_service: state.context.entity_access.clone(),
+            authorization_state: state.authorization_state.clone(),
+        }))
         .merge(health::router())
         .with_state(state.clone());
     mount_at_root_and_prefix(inner)

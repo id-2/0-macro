@@ -27,12 +27,14 @@ export function usePrepareDraft(threadId: Accessor<string>) {
     if (writing()) return 'writing';
     if (mutation.isError) return 'failed';
     if (!mutation.isSuccess) return 'idle';
-    return match(mutation.data.outcome)
-      .with('created', 'rewritten', () => 'created' as const)
-      .with('existing', () => 'existing' as const)
-      .with('skipped', () => 'skipped' as const)
-      // An outcome this build does not know is not shown as a draft.
-      .exhaustive(() => 'failed' as const);
+    return (
+      match(mutation.data.outcome)
+        .with('created', 'rewritten', () => 'created' as const)
+        .with('existing', () => 'existing' as const)
+        .with('skipped', () => 'skipped' as const)
+        // An outcome this build does not know is not shown as a draft.
+        .exhaustive(() => 'failed' as const)
+    );
   };
   return {
     state,

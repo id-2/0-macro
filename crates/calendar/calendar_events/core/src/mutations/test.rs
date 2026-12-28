@@ -700,6 +700,8 @@ struct FakeProvider {
     /// The title a copy read back still has because Google has yet to carry
     /// the write to it, with a provider stamp older than the write's.
     refresh_stale: Option<&'static str>,
+    /// The changes reported stored, and whether the event is still there.
+    stored: Arc<Mutex<Vec<(String, bool)>>>,
 }
 
 impl FakeProvider {
@@ -719,6 +721,7 @@ impl FakeProvider {
             refresh_gone: false,
             series_replaced_by: None,
             refresh_stale: None,
+            stored: Arc::new(Mutex::new(Vec::new())),
         }
     }
 
@@ -772,6 +775,19 @@ impl FakeProvider {
 }
 
 impl CalendarMutationProvider for FakeProvider {
+    fn change_stored(
+        &self,
+        _provider: CalendarProvider,
+        _calendar_id: Uuid,
+        provider_event_id: &str,
+        revision: Option<chrono::DateTime<Utc>>,
+    ) {
+        self.stored
+            .lock()
+            .unwrap()
+            .push((provider_event_id.to_string(), revision.is_some()));
+    }
+
     async fn create_event(
         &self,
         _access_token: &str,
@@ -3142,6 +3158,48 @@ async fn a_replaced_series_whose_old_source_stays_reports_the_failure() {
         upserts.lock().unwrap().len(),
         1,
         "what is left of the series is stored first"
+    );
+}
+
+#[tokio::test]
+async fn the_provider_hears_of_a_change_only_once_it_is_stored() {
+    let heard = |write_change, fail_remove_source, scope| async move {
+        let repo = FakeRepo {
+            mutation_target: Some(mutation_target(false)),
+            fail_remove_source,
+            write_change,
+            ..FakeRepo::default()
+        };
+        let provider = FakeProvider::new(FakeProviderBehavior::Echo);
+        let stored = provider.stored.clone();
+        let result = service(repo, provider, FakeTokens::ok())
+            .delete_event("macro|user", Uuid::now_v7(), None, scope)
+            .await;
+        let stored: Vec<bool> = stored
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(_, left)| *left)
+            .collect();
+        (result.is_ok(), stored)
+    };
+    let one = CalendarDeletionScope::ThisEvent {
+        recurrence_id: "2026-08-12T09:00:00+00:00".to_string(),
+    };
+    let updated = CalendarEventChange::Updated;
+    assert_eq!(heard(updated, false, one.clone()).await, (true, vec![true]));
+    // The write lost to a newer one.
+    assert_eq!(
+        heard(CalendarEventChange::Unchanged, false, one).await,
+        (true, vec![])
+    );
+    assert_eq!(
+        heard(updated, false, CalendarDeletionScope::All).await,
+        (true, vec![false])
+    );
+    assert_eq!(
+        heard(updated, true, CalendarDeletionScope::All).await,
+        (false, vec![])
     );
 }
 

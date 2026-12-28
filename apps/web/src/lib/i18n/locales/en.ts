@@ -270,6 +270,7 @@ import tasksProjects from './en/tasks-projects';
 import tasksView from './en/tasks-view';
 import teamAgents from './en/team-agents';
 import teamBotLimits from './en/team-bot-limits';
+import teamConsumption from './en/team-consumption';
 import teamJoin from './en/team-join';
 import teamMembers from './en/team-members';
 import teammatePeople from './en/teammate-people';
@@ -506,6 +507,7 @@ export default {
   tasksView,
   teamAgents,
   teamBotLimits,
+  teamConsumption,
   teamJoin,
   teamMembers,
   teammatePeople,

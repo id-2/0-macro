@@ -1612,15 +1612,13 @@ export const ConfigureHomeWidgetsResponse = z.object({
           drafts: z.boolean().optional(),
           rows: z.number().int().gte(0).lte(255).optional(),
         }),
-        z
-          .any()
-          .default({
-            incoming: true,
-            needsReply: true,
-            brief: true,
-            drafts: true,
-            rows: 5,
-          })
+        z.any().default({
+          incoming: true,
+          needsReply: true,
+          brief: true,
+          drafts: true,
+          rows: 5,
+        })
       )
       .optional(),
     sessions: z
@@ -22931,15 +22929,13 @@ export const ReadHomeWidgetsResponse = z.object({
           drafts: z.boolean().optional(),
           rows: z.number().int().gte(0).lte(255).optional(),
         }),
-        z
-          .any()
-          .default({
-            incoming: true,
-            needsReply: true,
-            brief: true,
-            drafts: true,
-            rows: 5,
-          })
+        z.any().default({
+          incoming: true,
+          needsReply: true,
+          brief: true,
+          drafts: true,
+          rows: 5,
+        })
       )
       .optional(),
     sessions: z

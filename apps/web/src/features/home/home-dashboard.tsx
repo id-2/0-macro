@@ -17,7 +17,9 @@ import {
 import { toast } from '@core/component/Toast/Toast';
 import { useSettingsState } from '@core/constant/SettingsState';
 import { useUserId } from '@core/context/user';
+import { getDisplayName, tryRoxId } from '@core/user';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { useOpenDirectMessage } from '@core/util/open-direct-message';
 import { type EntityData, getTaskDueDate, isTaskEntity } from '@entity';
 import type { TaskEntityWithProperties } from '@entity/types/entity';
 import {
@@ -30,6 +32,8 @@ import {
   useHarnessesQuery,
   useHarnessRoundTrip,
 } from '@queries/harnesses/harnesses';
+import { useTeamPresenceQuery } from '@queries/team/activity';
+import { useCurrentTeamQuery } from '@queries/team/teams';
 import type { SoupInitialInput } from '@service-storage/graphql/generated/graphql';
 import { createMemo, mapArray } from 'solid-js';
 import { match, P } from 'ts-pattern';
@@ -56,6 +60,7 @@ import {
   useHomeSurface,
   useWidgetState,
 } from './context/home-surface-context';
+import { byPresence } from './core/team-online';
 import { useHomeChat, useHomeNavigation } from './home-navigation';
 import { useHomeSurfaceTracker } from './home-surface';
 import { ConnectedMailAssistantWidget } from './mail-assistant';
@@ -453,6 +458,86 @@ function FeedHomeWidget() {
   );
 }
 
+/** Who on the team is online. Agents aren't counted. */
+function TeamOnlineWidget() {
+  const viewerId = useUserId();
+  const { openSettings } = useSettingsState();
+  const openDirectMessage = useOpenDirectMessage();
+  const team = useCurrentTeamQuery();
+  const teamId = () => (queryReadyGate(team) ? team.data?.team.id : undefined);
+  const presence = useTeamPresenceQuery(teamId);
+  const people = createMemo(() =>
+    queryReadyGate(presence) ? byPresence(presence.data.members) : []
+  );
+  const withoutTeam = () => queryReadyGate(team) && !team.data;
+
+  const rows = mapArray(
+    () => people().slice(0, LIST_ROWS),
+    (person): HomeListItem => {
+      const name = getDisplayName(tryRoxId(person.userId));
+      const isViewer = person.userId === viewerId();
+      return {
+        id: person.userId,
+        label: isViewer ? `${name} ${t('teamMembers.you')}` : name,
+        badge: person.online ? t('home.teamOnlineNow') : undefined,
+        detail:
+          !person.online && person.lastSeenAt
+            ? compactAge(
+                new Date(person.lastSeenAt).getTime(),
+                Date.now(),
+                formatLocale()
+              )
+            : undefined,
+        onClick: isViewer
+          ? undefined
+          : () => fireAndForget(openDirectMessage(person.userId), 'home'),
+      };
+    }
+  );
+  const checkedAt = () =>
+    queryReadyGate(presence) ? new Date(presence.data.checkedAt) : undefined;
+  const status = (): HomeListState['status'] => {
+    if (withoutTeam() || queryReadyGate(presence)) return 'ready';
+    return team.isError || presence.isError ? 'error' : 'loading';
+  };
+  const openMembers = () =>
+    openSettings(withoutTeam() ? 'Team' : 'Team Members');
+
+  return (
+    <HomeWidgetFrame
+      id="team-online"
+      meta={
+        people().length > 0
+          ? t('home.countOf', {
+              shown: people().filter(({ online }) => online).length,
+              total: people().length,
+            })
+          : undefined
+      }
+      checkedAt={checkedAt()}
+      actions={
+        withoutTeam()
+          ? undefined
+          : [{ label: t('home.teamOnlineAction'), onClick: openMembers }]
+      }
+    >
+      <HomeWidgetList
+        state={{
+          status: status(),
+          items: rows(),
+          stale: presence.isError,
+          retry: () => (team.isError ? team.refetch() : presence.refetch()),
+        }}
+        empty={t('home.teamOnlineEmpty')}
+        emptyAction={{
+          label: t('home.teamOnlineEmptyAction'),
+          onClick: openMembers,
+        }}
+      />
+    </HomeWidgetFrame>
+  );
+}
+
 function HomeWidget(props: { id: HomeWidgetId }) {
   const navigation = useHomeNavigation();
   const section = (viewId: string, label = t('home.open')) => ({
@@ -469,6 +554,7 @@ function HomeWidget(props: { id: HomeWidgetId }) {
     .with('feed', () => <FeedHomeWidget />)
     .with('mail-assistant', () => <ConnectedMailAssistantWidget />)
     .with('session-review', () => <ConnectedSessionReviewWidget />)
+    .with('team-online', () => <TeamOnlineWidget />)
     .with('shortcuts', () => <ShortcutsWidget />)
     .with('video-lessons', () => <VideoLessonsWidget />)
     .with('recent-sessions', (id) => (

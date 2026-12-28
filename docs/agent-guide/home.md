@@ -39,6 +39,10 @@ Pinned tab, the same favorites.
   - **What Rox remembers for suggestions**: the place and state of widgets always;
     how often the buttons are used, and the kinds of view and connected apps, only
     after the person turns each switch on. An agent cannot turn them on.
+- **Team online** (off at first) lists the team's people, those with Rox open now
+  first, with how many of everyone that is. The others show how long ago they
+  were last seen. Press a person to write to them, **Members** for the list in
+  Settings. Agents aren't counted.
 - **Disk** counts uploads of the person's own files, the trash included. "At
   least" means files from before counting began are not in the number yet
   ([recount](../runbooks/storage-usage-recount.md)).

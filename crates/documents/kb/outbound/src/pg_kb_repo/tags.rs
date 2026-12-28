@@ -1,5 +1,7 @@
 //! Tag Set persistence helpers for KB records (`properties` tables).
 
+use std::collections::HashMap;
+
 use std::collections::HashSet;
 
 use sqlx::{Postgres, Transaction};
@@ -286,6 +288,45 @@ pub async fn fetch_document_tags_tx(
             color: r.color,
         })
         .collect())
+}
+
+/// Names of the tags each document carries that `user_id` may see, by document.
+pub(super) async fn fetch_tag_names_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    user_id: &str,
+    document_ids: &[String],
+) -> Result<HashMap<String, Vec<String>>, KbError> {
+    let rows = sqlx::query!(
+        r#"
+        SELECT ep.entity_id, po.string_value AS "name!"
+        FROM entity_properties ep
+        CROSS JOIN LATERAL jsonb_array_elements_text(
+            CASE WHEN jsonb_typeof(ep.values->'value') = 'array' THEN ep.values->'value' ELSE '[]'::jsonb END
+        ) AS opt_id(val)
+        JOIN property_definitions pd
+          ON pd.id = ep.property_definition_id AND pd.data_type = 'TAG'::property_data_type
+        JOIN property_options po
+          ON po.id::text = opt_id.val AND po.property_definition_id = pd.id
+        WHERE ep.entity_id = ANY($1)
+          AND ep.entity_type = 'DOCUMENT'::property_entity_type
+          AND (
+              (pd.team_id IS NULL AND pd.user_id = $2)
+              OR (pd.team_id IS NOT NULL AND pd.team_id IN (SELECT team_id FROM team_user WHERE user_id = $2))
+          )
+        ORDER BY ep.entity_id ASC, po.string_value ASC
+        "#,
+        document_ids,
+        user_id
+    )
+    .fetch_all(&mut **tx)
+    .await
+    .map_err(anyhow::Error::from)?;
+
+    let mut names: HashMap<String, Vec<String>> = HashMap::new();
+    for row in rows {
+        names.entry(row.entity_id).or_default().push(row.name);
+    }
+    Ok(names)
 }
 
 async fn remove_across_accessible_definitions_tx(

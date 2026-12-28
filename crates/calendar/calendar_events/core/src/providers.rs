@@ -1,5 +1,6 @@
 //! Dispatch calendar mutations using the authorized target's provider.
 use super::{models::*, ports::*};
+use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
 /// Provider composition without leaking any transport into callers.
@@ -26,6 +27,28 @@ impl<G: CalendarMutationProvider, O: CalendarMutationProvider, R: CalendarMutati
                 self.outlook.delete_created_event(token, target, key).await
             }
             CalendarProvider::Rox => self.rox.delete_created_event(token, target, key).await,
+        }
+    }
+    fn change_stored(
+        &self,
+        provider: CalendarProvider,
+        calendar_id: Uuid,
+        provider_event_id: &str,
+        revision: Option<DateTime<Utc>>,
+    ) {
+        match provider {
+            CalendarProvider::Google => {
+                self.google
+                    .change_stored(provider, calendar_id, provider_event_id, revision);
+            }
+            CalendarProvider::Outlook => {
+                self.outlook
+                    .change_stored(provider, calendar_id, provider_event_id, revision);
+            }
+            CalendarProvider::Rox => {
+                self.rox
+                    .change_stored(provider, calendar_id, provider_event_id, revision);
+            }
         }
     }
     async fn create_event(
