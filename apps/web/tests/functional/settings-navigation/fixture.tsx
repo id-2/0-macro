@@ -299,9 +299,14 @@ function SettingsNavigationFixture() {
   );
 }
 
-document.documentElement.dataset.touchDevice = String(isTouchDevice());
-applyTheme(macroLightTheme.id);
-
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing fixture root');
-render(() => <SettingsNavigationFixture />, root);
+
+if (new URLSearchParams(location.search).has('launcher')) {
+  const { mountLauncherFixture } = await import('./launcher-fixture');
+  mountLauncherFixture(root);
+} else {
+  document.documentElement.dataset.touchDevice = String(isTouchDevice());
+  applyTheme(macroLightTheme.id);
+  render(() => <SettingsNavigationFixture />, root);
+}

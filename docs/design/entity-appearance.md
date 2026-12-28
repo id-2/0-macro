@@ -13,10 +13,9 @@ icons and task status icons retain their existing behavior.
 ## Rollout
 
 The PostHog flag `enable-entity-appearance-v2` gates web editing only. It is on
-by default in every build and supports the `VITE_ENABLE_ENTITY_APPEARANCE`
-override. Only an explicit `false` turns editing off; when disabled, hide
-editing controls and close open pickers. Saved icons and colors remain visible,
-and API/SDK access and edit permissions stay unchanged.
+by default in every build. Only an explicit `false` turns editing off; when
+disabled, hide editing controls and close open pickers. Saved icons and colors
+remain visible, and API/SDK access and edit permissions stay unchanged.
 
 ## Contract
 
@@ -103,7 +102,7 @@ bun tooling/icons/generate-entity-icons.ts --check
 bun test tooling/icons/generate-entity-icons.test.ts
 bun run --cwd apps/web check
 bun run --cwd apps/web test src/features/entity-appearance
-cargo test -p entity_kind
+just rust-test -p entity_kind
 just check
 ```
 

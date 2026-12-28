@@ -11,7 +11,7 @@ paths `packages/experimental/ralph-bundle` and `packages/experimental/tool-ralph
 |---|---|---|
 | `crates/extension_packages/src/ralph_loops/report.rs` | `tool-ralph/src/index.ts` (`validateReport`, round prompt text, terminal statuses) | Ported to Rust under MIT: normalized strings, per-status invariants (`continue`/`complete`/`blocked`), `maxHandoffChars` and `maxResultChars` bounds. |
 | `crates/extension_packages/src/ralph_loops/mod.rs`, `host.rs` | `ralph-bundle/cordis.patch.yml`, `tool-ralph/src/index.ts` | Rewritten as a host-owned Rust loop: fresh subagent session per round with `acting_session_id` lineage, `ralph-report` tool for ACP runtimes, nested-loop guard (`ralph` hidden from round workers), global round ceiling, early stop, `diagnose`, `on_disable`, `delete_data`. |
-| `apps/web/src/extensions/rox.ralph-loops/*` | `README.md` behaviour | Written in SolidJS for Rox `@macro-inc/extension-sdk`. |
+| `apps/web/src/extensions/rox.ralph-loops/*` | `README.md` behaviour | Written in SolidJS for Rox `@rox-one/extension-sdk`. |
 
 Not reused:
 - `@deepseek-ai/dsh-workflow-ptc` script engine and `cordis:group` isolation (replaced by fixed host-owned Rust loop).

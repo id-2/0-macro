@@ -208,11 +208,52 @@ async fn denied_or_unavailable_trigger_open_has_no_side_effects() {
     }
 }
 
+/// A deployment may name any bot its sandboxed coder. An open is gated on the
+/// runtime it spawns, not the bot's id, so that bot is held to Macro staff and
+/// metered like the coder: no sandbox without both checks.
+#[tokio::test]
+async fn a_sandboxed_coder_runtime_is_gated_whatever_its_bot_id() {
+    let (service, repo, admission) = bench(Some(denied()));
+    let mut open = open_command();
+    assert_ne!(open.bot_id, bot_id::ROX_CODER_BOT_ID);
+    assert_eq!(open.runtime.kind, AgentKind::SandboxedCoder);
+
+    mention_origin_mut(&mut open).sender = sender();
+    let id = AgentSessionId::new();
+    let result = service
+        .execute_here(id, HarnessCommand::Open(open.clone()))
+        .await;
+    assert!(
+        matches!(
+            result,
+            Err(HarnessError::Session(AgentSessionError::Forbidden))
+        ),
+        "unexpected result: {result:?}"
+    );
+    assert!(repo.get(id).await.is_err());
+    assert!(admission.calls.lock().unwrap().is_empty());
+
+    mention_origin_mut(&mut open).sender = staff_sender();
+    let id = AgentSessionId::new();
+    let result = service.execute_here(id, HarnessCommand::Open(open)).await;
+    assert!(
+        matches!(&result, Err(HarnessError::Admission(error)) if *error == denied()),
+        "unexpected result: {result:?}"
+    );
+    assert!(repo.get(id).await.is_err());
+    assert_eq!(
+        *admission.calls.lock().unwrap(),
+        [(staff_sender().to_string(), AiFeature::AgentSession)]
+    );
+    assert_no_provisioning(&service);
+}
+
 #[tokio::test]
 async fn unauthorized_open_never_consults_billing() {
     let (service, _, admission) = bench(Some(denied()));
     let mut open = open_command();
     open.bot_id = bot_id::ROX_CODER_BOT_ID;
+    mention_origin_mut(&mut open).sender = sender();
     assert!(matches!(
         service
             .execute_here(AgentSessionId::new(), HarnessCommand::Open(open.clone()))
@@ -232,6 +273,43 @@ async fn unauthorized_open_never_consults_billing() {
 }
 
 #[tokio::test]
+async fn a_managed_sandboxed_coder_open_is_refused_outside_staff_before_anything_exists() {
+    use agent_session_core::ports::SelectedManagedPersona;
+    // Quota would refuse too: the staff gate must answer first, so a
+    // refused owner is never sent to billing.
+    let (service, repo, admission) = bench(Some(denied()));
+    let id = AgentSessionId::new();
+    let result = service
+        .open_managed_session(OpenManagedSession {
+            billing: Default::default(),
+            origin: trigger_context::TriggerOrigin::Unknown,
+            id: Some(id),
+            owner: Owner::User(sender()),
+            repo_url: None,
+            repo_branch: None,
+            instructions: None,
+            model: None,
+            reasoning_effort: None,
+            parent_session_id: None,
+            prompt: Some(FirstPrompt::text("run the tests")),
+            profile: Some(SelectedManagedPersona {
+                bot_id: bot_id::ROX_CODER_BOT_ID,
+                profile: None,
+            }),
+            source: agent_session_core::model::SessionSource::User,
+            visibility: agent_session_core::model::SessionVisibility::Listed,
+        })
+        .await;
+    assert!(
+        matches!(result, Err(AgentSessionError::Forbidden)),
+        "unexpected result: {result:?}"
+    );
+    assert!(repo.get(id).await.is_err(), "no session row is created");
+    assert!(admission.calls.lock().unwrap().is_empty());
+    assert_no_provisioning(&service);
+}
+
+#[tokio::test]
 async fn managed_open_checks_quota_before_provisioning_without_an_initial_prompt() {
     use agent_session_core::ports::SelectedManagedPersona;
     for failure in [denied(), AiAdmissionError::Unavailable] {
@@ -239,10 +317,12 @@ async fn managed_open_checks_quota_before_provisioning_without_an_initial_prompt
         let id = AgentSessionId::new();
         let result = service
             .open_managed_session(OpenManagedSession {
+                reasoning_effort: None,
+                parent_session_id: None,
                 billing: Default::default(),
                 origin: trigger_context::TriggerOrigin::Unknown,
                 id: Some(id),
-                owner: Owner::User(sender()),
+                owner: Owner::User(staff_sender()),
                 repo_url: None,
                 repo_branch: None,
                 instructions: None,
@@ -269,15 +349,17 @@ async fn managed_open_checks_quota_before_provisioning_without_an_initial_prompt
 #[tokio::test]
 async fn spending_actions_charge_the_manual_initiator_not_the_owner() {
     for failure in [denied(), AiAdmissionError::Unavailable] {
-        for (bot, harness) in [
-            (bot_id::ROX_CODER_BOT_ID, "opencode"),
-            (BotId::TEST_A, "macro-inmem"),
+        for (bot, harness, owner) in [
+            // A coder session runs only for a staff owner, and the bench has
+            // one staff user: the in-process session shows owner over actor.
+            (bot_id::ROX_CODER_BOT_ID, "opencode", staff_sender()),
+            (BotId::TEST_A, "macro-inmem", sender()),
         ] {
             for action in [AgentAction::prompt("hello"), AgentAction::Compact] {
                 let (service, repo, admission) = bench(Some(failure));
                 // Owner and initiator differ: the initiator drives someone
                 // else's session, as a collaborator or a bot acting for them.
-                let id = session(&repo, bot, harness, Owner::User(sender())).await;
+                let id = session(&repo, bot, harness, Owner::User(owner.clone())).await;
                 // Busy sessions must reject before accepting durable queued work too.
                 service.inner.busy.admit(id);
                 let result = service
@@ -744,9 +826,13 @@ async fn steering_during_a_billing_outage_preserves_the_waiting_order() {
 #[tokio::test]
 async fn admission_changes_during_dispatch_never_reach_the_runtime() {
     for failure in [denied(), AiAdmissionError::Unavailable] {
-        // Fail before composition, before announcement, or after announcement
-        // immediately before delivery. The last case must clean up the reply.
-        for allowed_checks in 0..3 {
+        // Every waiting entry is checked under its own identity, then the head
+        // again before its announcement and before delivery. Fail before
+        // composition (at either waiting entry), before announcement, or after
+        // announcement. The last case must clean up the reply.
+        for (allowed_checks, composed, announcements) in
+            [(0, 0, 0), (1, 0, 0), (2, 1, 0), (3, 1, 1)]
+        {
             let (service, repo, admission) = bench(None);
             let id = session(&repo, BotId::TEST_A, "in-memory", Owner::User(sender())).await;
             let ids = enqueue_waiting(&service, id).await;
@@ -761,12 +847,9 @@ async fn admission_changes_during_dispatch_never_reach_the_runtime() {
             assert!(!service.inner.busy.is_pending(id));
             assert_eq!(service.inner.containers.resumed(), 0);
             assert!(service.inner.egress.provisioned().is_empty());
-            assert_eq!(
-                service.inner.prompt_composer.calls().len(),
-                usize::from(allowed_checks > 0)
-            );
+            assert_eq!(service.inner.prompt_composer.calls().len(), composed);
             let announced = service.inner.announcer.announced_messages();
-            assert_eq!(announced.len(), usize::from(allowed_checks == 2));
+            assert_eq!(announced.len(), announcements);
             let remaining = repo.list_queued_actions(id).await.unwrap();
             if failure.is_retryable() {
                 assert_eq!(
@@ -844,7 +927,7 @@ async fn restored_announced_work_resolves_without_inventing_a_turn() {
     let id = session(&repo, BotId::TEST_A, "in-memory", Owner::User(sender())).await;
     let ids = enqueue_waiting(&service, id).await;
     // The prompt was announced but billing failed immediately before dispatch.
-    admission.responses.lock().unwrap().extend([None, None]);
+    admission.responses.lock().unwrap().extend([None; 3]);
     *admission.failure.lock().unwrap() = Some(AiAdmissionError::Unavailable);
     assert!(service.execute_here(id, turn_ended()).await.is_err());
     let announcement = service.inner.announcer.announced_messages()[0];
@@ -865,7 +948,7 @@ async fn recovery_dispatches_the_original_head_without_duplicate_announcements()
     let (service, repo, admission) = bench(None);
     let id = disconnected_session(&repo, &service.inner.containers).await;
     let ids = enqueue_waiting(&service, id).await;
-    admission.responses.lock().unwrap().extend([None, None]);
+    admission.responses.lock().unwrap().extend([None; 3]);
     *admission.failure.lock().unwrap() = Some(AiAdmissionError::Unavailable);
     assert!(service.execute_here(id, turn_ended()).await.is_err());
     assert_eq!(service.inner.announcer.announced().len(), 1);
@@ -1025,6 +1108,8 @@ async fn an_agent_with_its_own_key_opens_without_spending_the_allowance() {
 fn keyed_agent_open(id: AgentSessionId) -> OpenManagedSession {
     use agent_session_core::ports::{ManagedAgentProfile, SelectedManagedPersona};
     OpenManagedSession {
+        reasoning_effort: None,
+        parent_session_id: None,
         billing: Default::default(),
         origin: trigger_context::TriggerOrigin::Unknown,
         id: Some(id),
@@ -1110,10 +1195,12 @@ async fn an_allowance_refusal_is_not_an_error_span_but_an_unreachable_check_is()
         let (service, _, _) = bench(Some(failure));
         let result = service
             .open_managed_session(OpenManagedSession {
+                reasoning_effort: None,
+                parent_session_id: None,
                 billing: Default::default(),
                 origin: trigger_context::TriggerOrigin::Unknown,
                 id: Some(AgentSessionId::new()),
-                owner: Owner::User(sender()),
+                owner: Owner::User(staff_sender()),
                 repo_url: None,
                 repo_branch: None,
                 instructions: None,
@@ -1227,5 +1314,197 @@ async fn a_routine_steps_turn_is_admitted_as_the_routines_before_it_queues() {
         "{refused:?}"
     );
     assert!(service.queued_controls(id).await.unwrap().is_empty());
+    assert_no_provisioning(&service);
+}
+
+/// A conversation journal that has pinned one runtime: `open` adopts it, so
+/// the command's own runtime kind is not what spawns.
+struct PinnedRuntime(crate::conversation_turns::ConversationSettings);
+
+// Object-safe: the harness holds the journal as `Arc<dyn ConversationTurnStore>`.
+#[async_trait::async_trait]
+impl crate::conversation_turns::ConversationTurnStore for PinnedRuntime {
+    async fn claim_delivery(
+        &self,
+        _: AgentSessionId,
+    ) -> agent_session_core::error::Result<
+        Option<Box<dyn crate::conversation_turns::ConversationLease>>,
+    > {
+        unimplemented!("an open reads only the pinned settings")
+    }
+    async fn claim_context(
+        &self,
+        _: AgentSessionId,
+    ) -> agent_session_core::error::Result<
+        Option<Box<dyn crate::conversation_turns::ConversationLease>>,
+    > {
+        unimplemented!("an open reads only the pinned settings")
+    }
+    async fn cancel_queued(&self, _: AgentSessionId) -> agent_session_core::error::Result<()> {
+        unimplemented!("an open reads only the pinned settings")
+    }
+    async fn settings(
+        &self,
+        _: AgentSessionId,
+    ) -> agent_session_core::error::Result<Option<crate::conversation_turns::ConversationSettings>>
+    {
+        Ok(Some(self.0.clone()))
+    }
+    async fn pin_settings(
+        &self,
+        _: AgentSessionId,
+        _: crate::conversation_turns::ConversationSettings,
+    ) -> agent_session_core::error::Result<crate::conversation_turns::ConversationSettings> {
+        Ok(self.0.clone())
+    }
+    async fn admit(
+        &self,
+        _: AgentSessionId,
+        _: Uuid,
+        _: crate::model::OpenSession,
+    ) -> agent_session_core::error::Result<crate::conversation_turns::ConversationTurn> {
+        unimplemented!("an open reads only the pinned settings")
+    }
+    async fn get(
+        &self,
+        _: Uuid,
+        _: BotId,
+    ) -> agent_session_core::error::Result<Option<crate::conversation_turns::ConversationTurn>>
+    {
+        unimplemented!("an open reads only the pinned settings")
+    }
+    async fn by_action(
+        &self,
+        _: AgentActionId,
+    ) -> agent_session_core::error::Result<Option<crate::conversation_turns::ConversationTurn>>
+    {
+        unimplemented!("an open reads only the pinned settings")
+    }
+    async fn retry(
+        &self,
+        _: Uuid,
+        _: BotId,
+        _: AgentActionId,
+    ) -> agent_session_core::error::Result<bool> {
+        unimplemented!("an open reads only the pinned settings")
+    }
+    async fn claim(
+        &self,
+        _: AgentActionId,
+        _: &crate::queue::InFlightTurn,
+    ) -> agent_session_core::error::Result<bool> {
+        unimplemented!("an open reads only the pinned settings")
+    }
+    async fn record_flight(
+        &self,
+        _: AgentActionId,
+        _: &crate::queue::InFlightTurn,
+    ) -> agent_session_core::error::Result<()> {
+        unimplemented!("an open reads only the pinned settings")
+    }
+    async fn record_reply_flight(
+        &self,
+        _: AgentActionId,
+        _: &crate::queue::InFlightTurn,
+        _: &crate::queue::InFlightTurn,
+    ) -> agent_session_core::error::Result<bool> {
+        unimplemented!("an open reads only the pinned settings")
+    }
+    async fn save_reply(
+        &self,
+        _: AgentActionId,
+        _: &[agent_fold_core::model::ProjectedSegment],
+    ) -> agent_session_core::error::Result<()> {
+        unimplemented!("an open reads only the pinned settings")
+    }
+    async fn finish(
+        &self,
+        _: AgentActionId,
+        _: crate::conversation_turns::ConversationTurnState,
+        _: crate::model::ReplyOutcome,
+    ) -> agent_session_core::error::Result<()> {
+        unimplemented!("an open reads only the pinned settings")
+    }
+    async fn fail_queued(&self, _: AgentActionId) -> agent_session_core::error::Result<()> {
+        unimplemented!("an open reads only the pinned settings")
+    }
+    async fn finalize_reply(
+        &self,
+        _: AgentActionId,
+        _: &crate::model::ReplyOutcome,
+    ) -> agent_session_core::error::Result<()> {
+        unimplemented!("an open reads only the pinned settings")
+    }
+    async fn claim_reply(
+        &self,
+        _: AgentActionId,
+    ) -> agent_session_core::error::Result<
+        Option<Box<dyn crate::conversation_turns::ConversationLease>>,
+    > {
+        unimplemented!("an open reads only the pinned settings")
+    }
+    async fn pending(
+        &self,
+        _: u16,
+    ) -> agent_session_core::error::Result<Vec<crate::conversation_turns::ConversationTurn>> {
+        unimplemented!("an open reads only the pinned settings")
+    }
+    async fn running(
+        &self,
+        _: u16,
+    ) -> agent_session_core::error::Result<Vec<crate::conversation_turns::ConversationTurn>> {
+        unimplemented!("an open reads only the pinned settings")
+    }
+    async fn for_conversation(
+        &self,
+        _: Uuid,
+        _: BotId,
+        _: u16,
+    ) -> agent_session_core::error::Result<Vec<crate::conversation_turns::ConversationTurnStatus>>
+    {
+        unimplemented!("an open reads only the pinned settings")
+    }
+    async fn pending_replies(
+        &self,
+        _: u16,
+    ) -> agent_session_core::error::Result<Vec<crate::conversation_turns::ConversationTurn>> {
+        unimplemented!("an open reads only the pinned settings")
+    }
+}
+
+/// The queue's early check reads the command's runtime kind, but a
+/// conversation's open adopts the runtime it pinned: `admit_open` refuses the
+/// pinned sandboxed coder to an owner outside staff whatever the command says.
+#[tokio::test]
+async fn a_conversation_pinned_to_the_coder_runtime_is_gated_on_the_pinned_runtime() {
+    let repo = InMemoryAgentSessionRepo::new();
+    let admission = Arc::new(AdmissionMock::default());
+    let mut open = chat_open_command();
+    mention_origin_mut(&mut open).reply_placement = crate::model::ReplyPlacement::Timeline;
+    let pinned = crate::conversation_turns::ConversationSettings {
+        runtime: open_command().runtime,
+        permissions: crate::model::PermissionPolicyConfig::Fixed(AgentKind::SandboxedCoder),
+    };
+    assert_eq!(pinned.runtime.kind, AgentKind::SandboxedCoder);
+    assert_eq!(open.runtime.kind, AgentKind::InMemory);
+    let service = harness_sharing_repo(repo.clone())
+        .with_session_funding(agent_api_keys_core::SessionFunding::new(
+            Arc::new(agent_api_keys_core::NoAgentKeys),
+            admission.clone(),
+        ))
+        .with_conversation_turns(Arc::new(PinnedRuntime(pinned)));
+
+    let id = AgentSessionId::new();
+    let result = service.execute_here(id, HarnessCommand::Open(open)).await;
+
+    assert!(
+        matches!(
+            result,
+            Err(HarnessError::Session(AgentSessionError::Forbidden))
+        ),
+        "unexpected result: {result:?}"
+    );
+    assert!(repo.get(id).await.is_err());
+    assert!(admission.calls.lock().unwrap().is_empty());
     assert_no_provisioning(&service);
 }

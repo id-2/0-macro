@@ -42,7 +42,7 @@ export function MeetingInvite(props: {
                 })
               : t('meetings.inviteTeammates')
           }
-          class="w-full bg-hover text-ink [--avatar-group-separator:var(--color-hover)] not-touch:not-disabled:hover:bg-active not-touch:not-disabled:hover:[--avatar-group-separator:var(--color-active)] focus-visible:outline-2 focus-visible:outline-accent"
+          class="w-full bg-hover text-ink [--avatar-group-separator:var(--color-hover)] not-touch:not-disabled:hover:bg-active not-touch:not-disabled:hover:[--avatar-group-separator:var(--color-active)] keyboard-focus:focus-visible:outline-2 keyboard-focus:focus-visible:outline-accent"
         >
           <Show
             when={selectedPeople().length > 0}

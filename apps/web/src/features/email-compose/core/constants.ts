@@ -1,8 +1,5 @@
-import { displayName } from '@core/constant/brand';
 import type { UserProvider } from '@service-email/generated/schemas';
 import { match } from 'ts-pattern';
-
-export const ROX_EMAIL_SIGNATURE = `-- Sent with ${displayName}`;
 
 export const MAX_ATTACHMENTS_BYTES_SIZE = 18_000_000;
 // Raw bytes the provider will still deliver once base64 adds about a third:

@@ -1,2 +1,9 @@
-/crates/rox_db/rox_db_client/migrations/ @rox-one/infra
+/.github/ @rox-one/infra
+/tooling/xtask/ @rox-one/infra
 /infra/ @rox-one/infra
+/nix/ @rox-one/infra
+/flake.nix @rox-one/infra
+/flake.lock @rox-one/infra
+/justfile @rox-one/infra
+**/justfile @rox-one/infra
+/crates/rox_db/rox_db_client/migrations/ @rox-one/infra

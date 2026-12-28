@@ -1,8 +1,10 @@
 import type { SharingSource } from '@app/features/access-requests/context/contracts';
 import { fakeSharingSource } from '@app/features/access-requests/tests/source';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { DEFAULT_LANGUAGE } from '@app/lib/i18n/languages';
 import { cleanup, fireEvent, render } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 
 let source: SharingSource;
 vi.mock('@app/features/access-requests/queries/source', () => ({
@@ -15,6 +17,14 @@ vi.mock('./components/project-skeletons', () => ({
 }));
 
 import { ProjectUnavailable } from './project-unavailable';
+
+// These tests read the English texts.
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 afterEach(cleanup);
 const projectId = '01992d2f-8444-7000-8000-000000000001';

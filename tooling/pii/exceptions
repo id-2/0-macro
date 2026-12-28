@@ -26,3 +26,6 @@ services/authentication_service/src/api/user/claim_handle.rs:handle@rox.one
 apps/web/src/lib/service-clients/service-auth/openapi.json:handle@rox.one
 apps/web/src/lib/service-clients/service-auth/generated/schemas/claimHandleResponse.ts:handle@rox.one
 packages/sdk/specs/auth.json:handle@rox.one
+
+# The SSH address of a GitHub repository; `git` is the fixed user, not a person.
+git@github.com

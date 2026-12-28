@@ -1927,6 +1927,7 @@ impl crate::sponsorship::RepositorySponsorshipGate<InMemorySponsorshipRepo> {
             crate::sponsorship::ConfirmSponsorshipRequest {
                 ceiling_micro_usd: 5_000_000,
                 ends_at: None,
+                scope_digest: None,
             },
         )
         .await

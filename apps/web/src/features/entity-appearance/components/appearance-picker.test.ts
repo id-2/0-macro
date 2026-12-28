@@ -1,3 +1,5 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { DEFAULT_LANGUAGE } from '@app/lib/i18n/languages';
 import {
   fireEvent,
   render,
@@ -8,12 +10,29 @@ import {
 import { Dropdown } from '@ui';
 import { ok } from 'neverthrow';
 import { createComponent, createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { EntityAppearanceMenu } from '../appearance-menu';
 import type { EntityAppearance } from '../core/appearance';
 import { createRecentIcons } from '../primitives/create-recent-icons';
 import type { AppearanceEditorProps } from '../views/appearance-editor';
 import { AppearancePicker } from './appearance-picker';
+
+// These tests read the English texts.
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 const menuSave = vi.hoisted(() => vi.fn());
 vi.mock('@core/context/user', () => ({ useUserId: () => () => 'picker-test' }));

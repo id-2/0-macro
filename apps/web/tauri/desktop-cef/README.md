@@ -33,6 +33,32 @@ build against a Vite server and connect Playwright via `connectOverCDP`:
 6. Attach via `chromium.connectOverCDP('http://127.0.0.1:9334')`. CDP enters
    Chromium's renderer input pipeline directly and skips AppKit event timing.
 
+## Building the app without Nix
+
+For an ad-hoc signed Apple silicon app on a Mac with `bun`, `just`, `cmake`,
+`ninja`, `wasm-pack`, and rustup (1.94.0 with `wasm32-unknown-unknown`, 1.95.0).
+Put `~/.cargo/bin` first on `PATH` so `wasm-pack` finds rustup's compiler.
+
+1. From the repo root: `bun install --frozen-lockfile`, then
+   `SQLX_OFFLINE=true cargo build --release --locked -p roxd --bin roxd`, and copy
+   `target/release/roxd` to `binaries/roxd-aarch64-apple-darwin` here and in
+   `../src-tauri`.
+2. Unpack the archive pinned in `cef-codecs.json` the way `cefCodecsDistribution`
+   in `nix/tauri-desktop.nix` does, and point `CEF_PATH` at it. Without it the
+   build downloads CEF that cannot play H.264, HEVC, or AAC.
+3. With the `macro-cef` Tauri CLI (above), run here:
+   ```sh
+   RUSTUP_TOOLCHAIN=1.95.0 <cli>/cargo-tauri build --bundles app \
+     --features tauri/custom-protocol \
+     --config '{"bundle":{"externalBin":["binaries/roxd"],"cef":{"embed":true},"macOS":{"signingIdentity":"-"}}}'
+   ```
+
+The build hook points the bundle at `https://app.rox.one`; set
+`VITE_ROX_SELF_HOSTED_ORIGIN` for another single-origin deployment. If a
+proc-macro fails to load with `mis-aligned LINKEDIT string pool`, set
+`CARGO_PROFILE_RELEASE_STRIP=none` and
+`CARGO_PROFILE_RELEASE_BUILD_OVERRIDE_STRIP=none`.
+
 ## Bumping CEF with proprietary codecs
 
 Releases embed CEF built with H.264/HEVC/AAC codecs, pinned per architecture in

@@ -30,6 +30,8 @@ type Setting = {
   calendarTeamSharing?: true;
   /** Listed only with `enable-conversation-defaults` on. */
   conversationDefaults?: true;
+  /** Listed only with `enable-custom-task-statuses` on. */
+  customTaskStatuses?: true;
 };
 export type SettingsSearchResult = Setting & {
   id: string;
@@ -64,6 +66,12 @@ const SETTINGS: Setting[] = [
     label: () => t('settingsSearch.defaultStagesForNewPipelines'),
     target: 'Default stages for new pipelines',
     keywords: 'company deal pipeline reorder rename status sales',
+  },
+  {
+    tab: 'CRM',
+    title: 'Default currency',
+    target: 'Default currency',
+    keywords: 'deal deals money revenue amount value pipeline usd cad eur gbp',
   },
   {
     tab: 'CRM',
@@ -115,6 +123,13 @@ const SETTINGS: Setting[] = [
     target: 'Display options',
     keywords:
       'display options minimalist classic list rows unread bold divider checkbox density',
+  },
+  {
+    tab: 'Email',
+    title: 'Email thread order',
+    target: 'Display options',
+    keywords:
+      'display options sort order messages oldest newest recent latest first reverse conversation',
   },
   {
     tab: 'Email',
@@ -214,6 +229,12 @@ const SETTINGS: Setting[] = [
     label: () => t('settingsSearch.agentMachinesAndCredentials'),
     keywords:
       'cursor harness runtime machine computer api key provider pairing daemon',
+  },
+  {
+    tab: 'Harness',
+    title: 'Run agents on this computer',
+    keywords:
+      'local runtime macrod this computer machine claude code codex desktop daemon',
   },
   {
     tab: 'Account',
@@ -402,10 +423,23 @@ const SETTINGS: Setting[] = [
   },
   {
     tab: 'Team',
+    title: 'Allow account managers',
+    target: 'Account managers',
+    keywords: 'agent manager access revoke team admin',
+  },
+  {
+    tab: 'Team',
     title: 'Default link sharing',
     label: () => t('settingsSearch.defaultLinkSharing'),
     target: 'Default link sharing',
     keywords: 'access public private permission',
+  },
+  {
+    tab: 'Tasks',
+    title: 'Task statuses',
+    target: 'Task statuses',
+    keywords: 'task workflow category status backlog completed canceled',
+    customTaskStatuses: true,
   },
   {
     tab: 'Tasks',
@@ -447,6 +481,13 @@ const SETTINGS: Setting[] = [
     target: 'GitHub',
     keywords:
       'connect integration repository pull request code app install team',
+  },
+  {
+    tab: 'Connected',
+    title: 'When clicking a GitHub pull request',
+    target: 'GitHub',
+    keywords:
+      'github pull request pr entity open macro native external browser link click',
   },
   {
     tab: 'Connected',
@@ -578,7 +619,14 @@ const SETTINGS: Setting[] = [
     tab: 'Account Managers',
     title: 'See and revoke the agents managing your account',
     label: () => t('settingsSearch.seeAndRevokeTheAgents'),
-    keywords: 'agent manager token access revoke',
+    keywords: 'agent manager access revoke',
+  },
+  {
+    tab: 'Account Managers',
+    title: 'Past access and activity',
+    label: () => t('settingsSearch.pastAccess'),
+    target: 'Past access',
+    keywords: 'agent manager history log audit requests',
   },
   {
     tab: 'Downloads',
@@ -654,6 +702,16 @@ function tokenScore(query: string, candidate: string): number {
   return 0;
 }
 
+/** Settings listed only when the option of the same name is not false. */
+const GATED_SETTINGS = [
+  'macroComputers',
+  'whatsappLinked',
+  'calendarTimeZone',
+  'calendarTeamSharing',
+  'conversationDefaults',
+  'customTaskStatuses',
+] as const;
+
 export function searchSettings(
   groups: readonly SettingsTabGroup[],
   query: string,
@@ -674,6 +732,8 @@ export function searchSettings(
     calendarTeamSharing?: boolean;
     /** Whether Settings › Agents shows Defaults. */
     conversationDefaults?: boolean;
+    /** Whether Settings › Tasks shows task statuses. */
+    customTaskStatuses?: boolean;
   } = {}
 ): SettingsSearchResult[] {
   const tokens = words(query);
@@ -698,17 +758,13 @@ export function searchSettings(
           (options.emailRowStyle !== false ||
             setting.title !== 'Email row style') &&
           (options.outlook !== false || setting.title !== 'Outlook') &&
-          (options.macroComputers !== false || !setting.macroComputers) &&
           (options.desktopDownload !== false ||
             setting.title !== 'Download the desktop app') &&
           (options.agentNotifications !== false ||
             setting.eventType !== AGENT_PINGS_EVENT_TYPE) &&
-          (options.whatsappLinked !== false || !setting.whatsappLinked) &&
-          (options.calendarTimeZone !== false || !setting.calendarTimeZone) &&
-          (options.calendarTeamSharing !== false ||
-            !setting.calendarTeamSharing) &&
-          (options.conversationDefaults !== false ||
-            !setting.conversationDefaults)
+          GATED_SETTINGS.every(
+            (gate) => options[gate] !== false || !setting[gate]
+          )
       )
       .map((setting) => ({
         ...setting,

@@ -22,7 +22,7 @@ use p256::{
     EncodedPoint,
     ecdsa::{Signature as P256Signature, VerifyingKey as P256VerifyingKey},
 };
-use rand::RngCore;
+use rand::Rng;
 use rox_auth::constant::{
     ROX_HOST_ACCESS_TOKEN_COOKIE, SessionCookieScope, legacy_access_token_cookie_name,
 };

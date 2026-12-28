@@ -7,14 +7,21 @@ import type { Link } from '../../src/lib/service-clients/service-email/generated
 
 const USER_ID = 'macro|tester@example.test';
 
-function app(slug: string, name: string): CatalogApp {
+function app(
+  slug: string,
+  name: string,
+  source: CatalogApp['source'] = 'macro'
+): CatalogApp {
   return {
     key: `app/${slug}`,
     slug,
     name,
     description: `${name} in the vendor's own words.`,
     categories: ['Productivity'],
-  } as CatalogApp;
+    products: [],
+    availability: 'available',
+    source,
+  };
 }
 
 const INBOX = {
@@ -82,7 +89,9 @@ async function openCatalog(
           json: { apps: [app('trello', 'Trello')], nextCursor: 'two' },
         });
       await secondPage;
-      return route.fulfill({ json: { apps: [app('airtable', 'Airtable')] } });
+      return route.fulfill({
+        json: { apps: [app('airtable', 'Airtable', 'nango')] },
+      });
     }
     if (path.endsWith('/connect')) {
       backend.connects.push(path);
@@ -146,6 +155,19 @@ test('keeps saying the catalog is partial until its last page is in', async ({
     page.getByText('The catalog is fully loaded. Apps listed: 2.')
   ).toBeAttached();
   await expect(page.getByRole('button', { name: 'Load more' })).toHaveCount(0);
+});
+
+test('says which third party would handle an app before connecting it', async ({
+  page,
+}) => {
+  const backend = await openCatalog(page);
+  backend.releaseSecondPage();
+  await page.getByRole('button', { name: 'Connect Airtable' }).click();
+  const details = page.getByRole('dialog', { name: 'Airtable' });
+  await expect(details.getByRole('note')).toContainText('Nango');
+  expect(backend.connects).toEqual([]);
+  await details.getByRole('button', { name: 'Connect Airtable' }).click();
+  await expect.poll(() => backend.connects.length).toBe(1);
 });
 
 test('never calls a connection it could not check disconnected', async ({

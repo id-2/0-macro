@@ -7,7 +7,7 @@ set -euo pipefail
 # here rather than assumed.
 
 case "$TARGET" in
-  *-windows-*) executable="macrod.exe" ;;
+  *-windows-*) executable="roxd.exe" ;;
   *) executable="roxd" ;;
 esac
 binary="target/$TARGET/release/$executable"

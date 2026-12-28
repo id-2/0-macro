@@ -12,7 +12,7 @@
 |---|---|---|
 | `apps/web/src/extensions/rox.agent-graph/core/layout.ts` | `layout.ts` | Ported under MIT. Adapted node kinds to Rox (`task`, `session`, `turn`, `tool`, `subagent`, `more`) and replaced hardcoded English fold strings with i18n callbacks. |
 | `apps/web/src/extensions/rox.agent-graph/core/reducer.ts` | `server.ts` | Rewritten as a deterministic, idempotent, order-independent event reducer with strict visibility filtering (hidden sessions/branches are dropped before insertion). |
-| `apps/web/src/extensions/rox.agent-graph/core/store.ts` | `shared.ts` | Rewritten over Rox `@macro-inc/extension-sdk` storage (`prefs/view`), per-activation memory hub, source navigation via `host.data`/`host.ui`, and `delete-data` cleanup. |
+| `apps/web/src/extensions/rox.agent-graph/core/store.ts` | `shared.ts` | Rewritten over Rox `@rox-one/extension-sdk` storage (`prefs/view`), per-activation memory hub, source navigation via `host.data`/`host.ui`, and `delete-data` cleanup. |
 | `apps/web/src/extensions/rox.agent-graph/views.tsx` | `graph.tsx` (React) | Rewritten in SolidJS with Rox i18n `t()` for all labels and ARIA attributes. |
 | `crates/extension_packages/src/agent_graph/*` | `server.ts` | Rewritten in Rust for Rox server-side event ingestion (`session.opened`, `session.turn-started`, `session.turn-finished`, `session.closed`, `task.linked`) with host visibility checks. |
 

@@ -275,6 +275,7 @@ impl CalendarMutationProvider for RoxCalendarProvider {
         );
 
         let event = CalendarEvent {
+            color_id: None,
             id: event_id,
             owner_id: target.owner_id.clone(),
             ical_uid,
@@ -478,6 +479,7 @@ impl CalendarMutationProvider for RoxCalendarProvider {
             &mut projection.overrides[idx]
         } else {
             projection.overrides.push(CalendarEventOverride {
+                color_id: None,
                 reminders: None,
                 automatic_decline: None,
                 sequence: Some(0),
@@ -603,6 +605,7 @@ impl CalendarMutationProvider for RoxCalendarProvider {
             &start,
         )? {
             projection.overrides.push(CalendarEventOverride {
+                color_id: None,
                 reminders: None,
                 automatic_decline: None,
                 sequence: Some(1),
@@ -769,6 +772,7 @@ impl CalendarMutationProvider for RoxCalendarProvider {
                     existing
                 } else {
                     projection.overrides.push(CalendarEventOverride {
+                        color_id: None,
                         reminders: None,
                         automatic_decline: None,
                         sequence: Some(0),
@@ -940,6 +944,7 @@ impl CalendarMutationProvider for RoxCalendarProvider {
                     existing
                 } else {
                     projection.overrides.push(CalendarEventOverride {
+                        color_id: None,
                         reminders: None,
                         automatic_decline: None,
                         sequence: Some(0),
@@ -1061,6 +1066,7 @@ impl CalendarMutationProvider for RoxCalendarProvider {
             .is_some_and(|org| org.eq_ignore_ascii_case(&owner_email));
 
         let event = CalendarEvent {
+            color_id: None,
             id: event_id,
             owner_id: target.owner_id.clone(),
             ical_uid: source_snapshot.ical_uid.clone(),

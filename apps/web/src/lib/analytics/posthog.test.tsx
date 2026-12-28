@@ -1,91 +1,250 @@
-import { defineFlag, type RemoteFlag } from '@core/constant/featureFlags';
+import type { RemoteFlag } from '@core/constant/featureFlags';
 import { lazy } from '@core/util/lazy';
 import { cleanup, render, screen } from '@solidjs/testing-library';
-import type { FeatureFlagResult, PostHog } from 'posthog-js';
+import type { PostHog } from 'posthog-js';
 import { type JSX, Suspense } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PosthogProvider, ShowFeatureFlag, useFeatureFlag } from './posthog';
 
+type FeatureFlagsCallback = Parameters<PostHog['onFeatureFlags']>[0];
+
+/** posthog-js as a deployed build has it: answers per key, and its flags callback. */
 const posthog = vi.hoisted(() => ({
   // Set by `init`. False stands for a build without a PostHog project.
   __loaded: true,
-  onFeatureFlags: vi.fn<PostHog['onFeatureFlags']>(),
-  getFeatureFlagResult: vi.fn<PostHog['getFeatureFlagResult']>(),
+  answers: new Map<string, boolean>(),
+  callback: undefined as FeatureFlagsCallback | undefined,
+  isFeatureEnabled: vi.fn((key: string) => posthog.answers.get(key)),
+  getFeatureFlagPayload: () => undefined,
+  onFeatureFlags: (next: FeatureFlagsCallback) => {
+    posthog.callback = next;
+    return () => {};
+  },
   featureFlags: {
-    getFlags: vi.fn<() => string[]>(),
+    getFlags: (): string[] => [],
     ensureFlagsLoaded: vi.fn<() => void>(),
   },
-  unsubscribe: vi.fn(),
 }));
-
-vi.mock('./analytics-context', () => ({
-  useAnalytics: () => ({ posthog }),
-}));
+vi.mock('./analytics-context', () => ({ useAnalytics: () => ({ posthog }) }));
 vi.mock('@app/lib/analytics', () => ({ analytics: { posthog } }));
 
-/** A switch: off until PostHog turns it on. */
-const channelTags: RemoteFlag = {
-  key: 'enable-channel-tags',
-  override: undefined,
-  fallback: false,
-};
+/** A switch: off until the source turns it on. */
+const channelTags: RemoteFlag = { key: 'enable-channel-tags', fallback: false };
 
-/** A product capability: on unless PostHog answers off. */
+/** A product capability: on unless the source answers off. */
 const productFlag: RemoteFlag = { ...channelTags, fallback: true };
 
-async function receiveFlags(
-  result: FeatureFlagResult | undefined,
-  flags = result?.enabled ? [channelTags.key] : []
-) {
-  posthog.getFeatureFlagResult.mockReturnValue(result);
-  const callback = posthog.onFeatureFlags.mock.calls[0]?.[0];
-  if (!callback) throw new Error('PostHog provider is not mounted');
-  callback(flags, result ? { [result.key]: result.enabled } : {});
-  await new Promise((resolve) => setTimeout(resolve));
+// Pay the readers' cold module load once, at collection, not in the first test.
+await import('./posthog');
+
+/** The stack's flagPig: its flags, and whether it answers at all. */
+const flagPig = {
+  flags: new Map<string, boolean>(),
+  reachable: true,
+};
+
+async function fakeFlagPigFetch(url: string | URL | Request) {
+  if (!flagPig.reachable) throw new TypeError('Failed to fetch');
+  const path = new URL(String(url)).pathname;
+  if (path === '/api/flags') {
+    return Response.json({ flags: Object.fromEntries(flagPig.flags) });
+  }
+  return Response.json({ enabled: false }, { status: 404 });
 }
 
-/** PostHog answers each listed key, and has no answer for any other. */
-async function receiveAnswers(answers: Record<string, boolean>) {
-  posthog.getFeatureFlagResult.mockImplementation((key: string) =>
-    key in answers
-      ? {
-          key,
-          enabled: answers[key] ?? false,
-          variant: undefined,
-          payload: undefined,
-        }
-      : undefined
+/** The app's flag readers as a local-stack build loads them: selected by
+ * `VITE_FEATURE_FLAGS_SOURCE=flagpig`, with flagPig's host from SERVER_HOSTS.
+ */
+async function loadFlagReaders() {
+  vi.resetModules();
+  vi.stubEnv('VITE_LOCAL_SERVERS', 'flagpig');
+  vi.stubEnv('VITE_FEATURE_FLAGS_SOURCE', 'flagpig');
+  const readers = await import('./posthog');
+  const { featureFlagSource } = await import('@app/lib/feature-flags/source');
+  const { FLAGPIG_REFRESH_MS } = await import(
+    '@app/lib/feature-flags/flagpig-source'
   );
-  const callback = posthog.onFeatureFlags.mock.calls[0]?.[0];
-  if (!callback) throw new Error('PostHog provider is not mounted');
-  callback(
-    Object.keys(answers).filter((key) => answers[key]),
-    answers
-  );
-  await new Promise((resolve) => setTimeout(resolve));
+  const { isFeatureEnabled } = await import('@core/constant/featureFlags');
+
+  /** Resolves once flagPig's next answer has been applied. */
+  const nextAnswer = () =>
+    new Promise<void>((resolve) => {
+      const unsubscribe = featureFlagSource().subscribe(() => {
+        unsubscribe();
+        resolve();
+      });
+    });
+
+  return { ...readers, isFeatureEnabled, nextAnswer, FLAGPIG_REFRESH_MS };
 }
 
-/** The flag request got no answer: blocked, offline, or PostHog is down. */
-async function failToReachPostHog(cached?: FeatureFlagResult) {
-  posthog.getFeatureFlagResult.mockReturnValue(cached);
-  const callback = posthog.onFeatureFlags.mock.calls[0]?.[0];
-  if (!callback) throw new Error('PostHog provider is not mounted');
-  callback([], {}, { errorsLoading: true });
-  await new Promise((resolve) => setTimeout(resolve));
-}
-
-function flagResult(enabled: boolean, payload?: string): FeatureFlagResult {
-  return { key: channelTags.key, enabled, variant: undefined, payload };
-}
-
-function renderFlag(
-  flag: RemoteFlag = channelTags,
-  opts: { enabledWhenUnreachable?: boolean } = {}
+async function renderFlag(
+  opts: { enabledWhenUnreachable?: boolean } = {},
+  flag = channelTags
 ) {
-  let result!: ReturnType<typeof useFeatureFlag<string>>;
+  const { useFeatureFlag, ShowFeatureFlag, ...rest } = await loadFlagReaders();
+  const firstAnswer = rest.nextAnswer();
+  let result!: ReturnType<typeof useFeatureFlag>;
   const mount = vi.fn();
   const Probe = () => {
     mount();
+    result = useFeatureFlag(flag, opts);
+    return (
+      <ShowFeatureFlag flag={flag}>
+        <button>New label</button>
+      </ShowFeatureFlag>
+    );
+  };
+  const view = render(() => <Probe />);
+  return { result: () => result(), mount, firstAnswer, ...rest, ...view };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setInterval'] });
+  vi.stubGlobal('fetch', fakeFlagPigFetch);
+  localStorage.clear();
+  flagPig.flags.clear();
+  flagPig.reachable = true;
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+describe('flag readers over the local stack flagPig', () => {
+  it('waits for flagPig, then shows a flip on the next poll without remounting', async () => {
+    flagPig.flags.set(channelTags.key, false);
+    const view = await renderFlag();
+    expect(view.result()).toEqual({
+      enabled: false,
+      payload: undefined,
+      loading: true,
+    });
+
+    await view.firstAnswer;
+    expect(view.result().loading).toBe(false);
+    expect(screen.queryByRole('button', { name: 'New label' })).toBeNull();
+
+    flagPig.flags.set(channelTags.key, true);
+    const flipped = view.nextAnswer();
+    vi.advanceTimersByTime(view.FLAGPIG_REFRESH_MS);
+    await flipped;
+    expect(view.result().enabled).toBe(true);
+    expect(view.isFeatureEnabled(channelTags)).toBe(true);
+    expect(screen.getByRole('button', { name: 'New label' })).toBeTruthy();
+    expect(view.mount).toHaveBeenCalledOnce();
+  });
+
+  it('asks flagPig again when the window regains focus', async () => {
+    flagPig.flags.set(channelTags.key, false);
+    const view = await renderFlag();
+    await view.firstAnswer;
+
+    flagPig.flags.set(channelTags.key, true);
+    const flipped = view.nextAnswer();
+    window.dispatchEvent(new Event('focus'));
+    await flipped;
+    expect(screen.getByRole('button', { name: 'New label' })).toBeTruthy();
+  });
+
+  it('keeps painted content while a flag-enabled lazy view loads', async () => {
+    const { ShowFeatureFlag, nextAnswer } = await loadFlagReaders();
+    let resolveView!: (view: { default: () => JSX.Element }) => void;
+    let viewRequested!: () => void;
+    const requested = new Promise<void>((r) => (viewRequested = r));
+    const LazyView = lazy(
+      () =>
+        new Promise<{ default: () => JSX.Element }>((r) => {
+          resolveView = r;
+          viewRequested();
+        })
+    );
+    flagPig.flags.set(channelTags.key, true);
+    const firstAnswer = nextAnswer();
+    render(() => (
+      <Suspense fallback={<p>Suspense fallback</p>}>
+        <ShowFeatureFlag flag={channelTags} fallback={<p>Painted</p>}>
+          <LazyView />
+        </ShowFeatureFlag>
+      </Suspense>
+    ));
+    expect(screen.getByText('Painted')).toBeTruthy();
+
+    // flagPig turned the flag on: the view loads behind the painted content.
+    await requested;
+    expect(screen.getByText('Painted')).toBeTruthy();
+    expect(screen.queryByText('Suspense fallback')).toBeNull();
+
+    resolveView({ default: () => <button>New label</button> });
+    await firstAnswer;
+    expect(
+      await screen.findByRole('button', { name: 'New label' })
+    ).toBeTruthy();
+    expect(screen.queryByText('Painted')).toBeNull();
+    expect(screen.queryByText('Suspense fallback')).toBeNull();
+  });
+
+  it('reads an unreachable flagPig as every switch off', async () => {
+    flagPig.reachable = false;
+    const view = await renderFlag();
+
+    await view.firstAnswer;
+    expect(view.result()).toEqual({
+      enabled: false,
+      payload: undefined,
+      loading: false,
+    });
+  });
+
+  it('lets a reader stay on while flagPig is unreachable, until it answers off', async () => {
+    flagPig.reachable = false;
+    const view = await renderFlag({ enabledWhenUnreachable: true });
+    await view.firstAnswer;
+    expect(view.result().enabled).toBe(true);
+
+    flagPig.reachable = true;
+    flagPig.flags.set(channelTags.key, false);
+    const answered = view.nextAnswer();
+    vi.advanceTimersByTime(view.FLAGPIG_REFRESH_MS);
+    await answered;
+    expect(view.result().enabled).toBe(false);
+
+    // The earlier "off" is still what flagPig last said.
+    flagPig.reachable = false;
+    const failed = view.nextAnswer();
+    vi.advanceTimersByTime(view.FLAGPIG_REFRESH_MS);
+    await failed;
+    expect(view.result().enabled).toBe(false);
+    expect(view.mount).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a product capability on while flagPig loads and when it is unreachable', async () => {
+    flagPig.reachable = false;
+    const view = await renderFlag({}, productFlag);
+    expect(view.result()).toMatchObject({ enabled: true, loading: true });
+
+    await view.firstAnswer;
+    expect(view.result()).toMatchObject({ enabled: true, loading: false });
+  });
+});
+
+/** The app's flag readers as a deployed build loads them, over PostHog. */
+async function renderPostHogFlag(
+  pick: (
+    flags: typeof import('@core/constant/featureFlags')
+  ) => RemoteFlag = () => channelTags,
+  opts: { enabledWhenUnreachable?: boolean } = {}
+) {
+  vi.resetModules();
+  vi.stubEnv('VITE_FEATURE_FLAGS_SOURCE', 'posthog');
+  const { PosthogProvider, ShowFeatureFlag, useFeatureFlag } = await import(
+    './posthog'
+  );
+  const registry = await import('@core/constant/featureFlags');
+  const flag = pick(registry);
+  let result!: ReturnType<typeof useFeatureFlag<string>>;
+  const Probe = () => {
     result = useFeatureFlag<string>(flag, {
       fallbackPayload: 'fallback',
       ...opts,
@@ -96,327 +255,155 @@ function renderFlag(
       </ShowFeatureFlag>
     );
   };
-  const view = render(() => (
+  render(() => (
     <PosthogProvider>
       <Probe />
     </PosthogProvider>
   ));
-  return { result, mount, ...view };
+  return {
+    result: () => result(),
+    imperative: () => registry.isFeatureEnabled(flag),
+    shown: () => screen.queryByRole('button', { name: 'New label' }) !== null,
+  };
 }
 
-beforeEach(() => {
-  vi.clearAllMocks();
-  posthog.__loaded = true;
-  posthog.getFeatureFlagResult.mockReset();
-  posthog.featureFlags.ensureFlagsLoaded.mockReset();
-  posthog.featureFlags.getFlags.mockReturnValue([]);
-  posthog.onFeatureFlags.mockReturnValue(posthog.unsubscribe);
-});
-afterEach(cleanup);
+/** PostHog answers each listed key, and has no answer for any other. */
+async function postHogAnswers(answers: Record<string, boolean>) {
+  posthog.answers = new Map(Object.entries(answers));
+  posthog.callback?.([], answers);
+  await new Promise((resolve) => setTimeout(resolve));
+}
 
-describe('reactive PostHog flags', () => {
-  it('hides an unknown switch and applies rollout changes without remounting', async () => {
-    const view = renderFlag();
+/** The flag request got no answer: blocked, offline, or PostHog is down. */
+async function failToReachPostHog() {
+  posthog.callback?.([], {}, { errorsLoading: true });
+  await new Promise((resolve) => setTimeout(resolve));
+}
 
+describe('flag readers over PostHog', () => {
+  beforeEach(() => {
+    posthog.__loaded = true;
+    posthog.answers = new Map();
+    posthog.callback = undefined;
+    posthog.isFeatureEnabled.mockClear();
+    posthog.featureFlags.ensureFlagsLoaded.mockReset();
+  });
+
+  it('keeps a product capability on while PostHog loads and when it has no answer for the key', async () => {
+    const view = await renderPostHogFlag(() => productFlag);
     expect(view.result()).toEqual({
-      enabled: false,
+      enabled: true,
       payload: 'fallback',
       loading: true,
     });
-    expect(screen.queryByRole('button', { name: 'New label' })).toBeNull();
+    expect(view.shown()).toBe(true);
 
-    await receiveFlags(undefined);
-    expect(view.result().loading).toBe(false);
-    expect(screen.queryByRole('button', { name: 'New label' })).toBeNull();
-
-    await receiveFlags(flagResult(true));
-    expect(view.result().enabled).toBe(true);
-    expect(screen.getByRole('button', { name: 'New label' })).toBeTruthy();
-
-    await receiveFlags(flagResult(false));
-    expect(view.result().enabled).toBe(false);
-    expect(screen.queryByRole('button', { name: 'New label' })).toBeNull();
-    expect(view.mount).toHaveBeenCalledOnce();
-
-    view.unmount();
-    expect(posthog.unsubscribe).toHaveBeenCalledOnce();
-  });
-
-  it('refreshes payloads when the enabled flag list is unchanged', async () => {
-    const view = renderFlag();
-    const flags = [channelTags.key];
-
-    await receiveFlags(flagResult(true, 'first'), flags);
-    expect(view.result().payload).toBe('first');
-
-    await receiveFlags(flagResult(true, 'second'), flags);
-    expect(view.result().payload).toBe('second');
-    expect(view.mount).toHaveBeenCalledOnce();
-  });
-
-  it('keeps painted content while a flag-enabled lazy view loads', async () => {
-    let resolveView!: (view: { default: () => JSX.Element }) => void;
-    const LazyView = lazy(
-      () =>
-        new Promise<{ default: () => JSX.Element }>((r) => (resolveView = r))
-    );
-    render(() => (
-      <PosthogProvider>
-        <Suspense fallback={<p>Suspense fallback</p>}>
-          <ShowFeatureFlag flag={channelTags} fallback={<p>Painted</p>}>
-            <LazyView />
-          </ShowFeatureFlag>
-        </Suspense>
-      </PosthogProvider>
-    ));
-    expect(screen.getByText('Painted')).toBeTruthy();
-
-    await receiveFlags(flagResult(true));
-    expect(screen.queryByText('Suspense fallback')).toBeNull();
-    expect(screen.getByText('Painted')).toBeTruthy();
-
-    resolveView({ default: () => <button>New label</button> });
-    expect(
-      await screen.findByRole('button', { name: 'New label' })
-    ).toBeTruthy();
-    expect(screen.queryByText('Painted')).toBeNull();
-    expect(screen.queryByText('Suspense fallback')).toBeNull();
-  });
-
-  it('serves cached flags before PostHog answers, then applies the answer', async () => {
-    posthog.featureFlags.getFlags.mockReturnValue([channelTags.key]);
-    posthog.getFeatureFlagResult.mockReturnValue(flagResult(true, 'cached'));
-    const view = renderFlag();
-
+    await postHogAnswers({});
     expect(view.result()).toEqual({
       enabled: true,
-      payload: 'cached',
+      payload: 'fallback',
       loading: false,
     });
-    expect(screen.getByRole('button', { name: 'New label' })).toBeTruthy();
-
-    await receiveFlags(flagResult(false));
-    expect(view.result().enabled).toBe(false);
-    expect(screen.queryByRole('button', { name: 'New label' })).toBeNull();
-    expect(view.mount).toHaveBeenCalledOnce();
+    expect(view.imperative()).toBe(true);
+    expect(view.shown()).toBe(true);
   });
 
-  it('leaves a switch off when PostHog is unreachable', async () => {
-    const view = renderFlag();
-
+  it('keeps a product capability on when PostHog is unreachable, unless it last answered off', async () => {
+    const view = await renderPostHogFlag(() => productFlag);
     await failToReachPostHog();
-    expect(view.result()).toEqual({
-      enabled: false,
-      payload: 'fallback',
-      loading: false,
-    });
+    expect(view.result()).toMatchObject({ enabled: true, loading: false });
+
+    await postHogAnswers({ [productFlag.key]: false });
+    expect(view.result().enabled).toBe(false);
+    expect(view.shown()).toBe(false);
+
+    // The earlier "off" is still what PostHog last said.
+    await failToReachPostHog();
+    expect(view.result().enabled).toBe(false);
   });
 
-  it('keeps a product flag on while PostHog loads and when it has no answer for the key', async () => {
-    const view = renderFlag(productFlag);
+  it('leaves a switch off when PostHog is unreachable or has no answer for it', async () => {
+    const view = await renderPostHogFlag();
+    await failToReachPostHog();
+    expect(view.result()).toMatchObject({ enabled: false, loading: false });
 
-    expect(view.result()).toEqual({
-      enabled: true,
-      payload: 'fallback',
-      loading: true,
-    });
-    expect(screen.getByRole('button', { name: 'New label' })).toBeTruthy();
+    await postHogAnswers({});
+    expect(view.result()).toMatchObject({ enabled: false, loading: false });
+  });
 
-    await receiveFlags(undefined);
-    expect(view.result()).toEqual({
-      enabled: true,
-      payload: 'fallback',
-      loading: false,
+  it('does not turn a missing switch on when PostHog did answer', async () => {
+    const view = await renderPostHogFlag(() => channelTags, {
+      enabledWhenUnreachable: true,
     });
-    expect(screen.getByRole('button', { name: 'New label' })).toBeTruthy();
-    expect(view.mount).toHaveBeenCalledOnce();
+    await postHogAnswers({});
+    expect(view.result()).toMatchObject({ enabled: false, loading: false });
   });
 
   it('stops loading when the PostHog project has no flags', async () => {
     // PostHog sends no flag request for such a project, so it reports flags
     // only when asked to load them.
     posthog.featureFlags.ensureFlagsLoaded.mockImplementation(() => {
-      queueMicrotask(() => posthog.onFeatureFlags.mock.calls[0]?.[0]([], {}));
+      queueMicrotask(() => posthog.callback?.([], {}));
     });
-    const view = renderFlag(productFlag);
-
-    expect(view.result().loading).toBe(true);
-
+    const view = await renderPostHogFlag(() => productFlag);
     await new Promise((resolve) => setTimeout(resolve));
-    expect(view.result()).toEqual({
-      enabled: true,
-      payload: 'fallback',
-      loading: false,
-    });
-  });
-
-  it('turns a product flag off when PostHog answers off, and on again', async () => {
-    const view = renderFlag(productFlag);
-
-    await receiveFlags(flagResult(false));
-    expect(view.result().enabled).toBe(false);
-    expect(screen.queryByRole('button', { name: 'New label' })).toBeNull();
-
-    await receiveFlags(flagResult(true));
-    expect(view.result().enabled).toBe(true);
-    expect(screen.getByRole('button', { name: 'New label' })).toBeTruthy();
-    expect(view.mount).toHaveBeenCalledOnce();
-  });
-
-  it('keeps a product flag on when PostHog is unreachable, unless it last answered off', async () => {
-    const view = renderFlag(productFlag);
-
-    await failToReachPostHog();
-    expect(view.result()).toEqual({
-      enabled: true,
-      payload: 'fallback',
-      loading: false,
-    });
-
-    await receiveFlags(flagResult(false));
-    expect(view.result().enabled).toBe(false);
-
-    // The earlier "off" is still what PostHog last said.
-    await failToReachPostHog(flagResult(false));
-    expect(view.result().enabled).toBe(false);
+    expect(posthog.featureFlags.ensureFlagsLoaded).toHaveBeenCalledOnce();
+    expect(view.result()).toMatchObject({ enabled: true, loading: false });
   });
 
   it.each([
     { name: 'a switch', flag: channelTags, enabled: false },
-    { name: 'a product flag', flag: productFlag, enabled: true },
+    { name: 'a product capability', flag: productFlag, enabled: true },
   ])(
     'settles $name on its fallback at once when the build has no PostHog',
-    ({ flag, enabled }) => {
+    async ({ flag, enabled }) => {
       posthog.__loaded = false;
-      const view = renderFlag(flag);
-
+      const view = await renderPostHogFlag(() => flag);
       expect(view.result()).toEqual({
         enabled,
         payload: 'fallback',
         loading: false,
       });
-      expect(posthog.getFeatureFlagResult).not.toHaveBeenCalled();
       expect(posthog.featureFlags.ensureFlagsLoaded).not.toHaveBeenCalled();
     }
   );
 
-  it('lets a reader stay on when the build has no PostHog', () => {
+  it('lets a reader stay on when the build has no PostHog', async () => {
     posthog.__loaded = false;
-    const view = renderFlag(channelTags, { enabledWhenUnreachable: true });
-
-    expect(view.result()).toEqual({
-      enabled: true,
-      payload: 'fallback',
-      loading: false,
+    const view = await renderPostHogFlag(() => channelTags, {
+      enabledWhenUnreachable: true,
     });
+    expect(view.result()).toMatchObject({ enabled: true, loading: false });
   });
-  it('lets a reader stay on while PostHog is unreachable, until it answers off', async () => {
-    const view = renderFlag(channelTags, { enabledWhenUnreachable: true });
+
+  // Definitions as the registry makes them: a product capability reads
+  // `<key>-v2`, a switch reads its key unchanged.
+  it('ignores the old key of a product capability and turns it off by <key>-v2', async () => {
+    const view = await renderPostHogFlag(({ defineFlag }) =>
+      defineFlag({ key: 'enable-gantt' })
+    );
+    await postHogAnswers({ 'enable-gantt': false });
+    expect(view.result().enabled).toBe(true);
+    expect(view.imperative()).toBe(true);
+    expect(posthog.isFeatureEnabled).not.toHaveBeenCalledWith('enable-gantt');
+
+    await postHogAnswers({ 'enable-gantt': true, 'enable-gantt-v2': false });
     expect(view.result().enabled).toBe(false);
+    expect(view.imperative()).toBe(false);
+    expect(view.shown()).toBe(false);
+  });
 
-    await failToReachPostHog();
-    expect(view.result()).toEqual({
-      enabled: true,
-      payload: 'fallback',
-      loading: false,
-    });
+  it('keeps a switch on its unchanged key', async () => {
+    const view = await renderPostHogFlag(({ defineFlag }) =>
+      defineFlag({ key: 'enable-gantt', kind: 'variant' })
+    );
+    await postHogAnswers({ 'enable-gantt': true });
+    expect(view.result().enabled).toBe(true);
 
-    await receiveFlags(flagResult(false));
+    await postHogAnswers({ 'enable-gantt': false, 'enable-gantt-v2': true });
     expect(view.result().enabled).toBe(false);
-
-    // The earlier "off" is still what PostHog last said.
-    await failToReachPostHog(flagResult(false));
-    expect(view.result().enabled).toBe(false);
-    expect(view.mount).toHaveBeenCalledOnce();
+    expect(posthog.isFeatureEnabled).not.toHaveBeenCalledWith(
+      'enable-gantt-v2'
+    );
   });
-
-  it('does not turn a missing flag on when PostHog did answer', async () => {
-    const view = renderFlag(channelTags, { enabledWhenUnreachable: true });
-
-    await receiveFlags(undefined);
-    expect(view.result()).toEqual({
-      enabled: false,
-      payload: 'fallback',
-      loading: false,
-    });
-  });
-
-  describe('flag semantics v2', () => {
-    // Real registry definitions: a product capability reads `<key>-v2`, a
-    // switch reads its key unchanged.
-    const product = defineFlag({ key: 'enable-test-capability' });
-    const toggle = defineFlag({ key: 'enable-test-switch', kind: 'variant' });
-
-    it('ignores an explicit false on the old key of a product capability', async () => {
-      const view = renderFlag(product);
-
-      await receiveAnswers({ 'enable-test-capability': false });
-      expect(view.result()).toEqual({
-        enabled: true,
-        payload: 'fallback',
-        loading: false,
-      });
-      expect(screen.getByRole('button', { name: 'New label' })).toBeTruthy();
-      expect(posthog.getFeatureFlagResult).toHaveBeenCalledWith(
-        'enable-test-capability-v2'
-      );
-      expect(posthog.getFeatureFlagResult).not.toHaveBeenCalledWith(
-        'enable-test-capability'
-      );
-    });
-
-    it('turns a product capability off on an explicit false for <key>-v2', async () => {
-      const view = renderFlag(product);
-
-      await receiveAnswers({
-        'enable-test-capability': true,
-        'enable-test-capability-v2': false,
-      });
-      expect(view.result().enabled).toBe(false);
-      expect(screen.queryByRole('button', { name: 'New label' })).toBeNull();
-
-      await receiveAnswers({ 'enable-test-capability-v2': true });
-      expect(view.result().enabled).toBe(true);
-      expect(view.mount).toHaveBeenCalledOnce();
-    });
-
-    it('keeps a switch on its unchanged key, true and false', async () => {
-      const view = renderFlag(toggle);
-
-      await receiveAnswers({ 'enable-test-switch': true });
-      expect(view.result().enabled).toBe(true);
-      expect(screen.getByRole('button', { name: 'New label' })).toBeTruthy();
-
-      await receiveAnswers({ 'enable-test-switch': false });
-      expect(view.result().enabled).toBe(false);
-
-      // A -v2 answer means nothing to a switch.
-      await receiveAnswers({ 'enable-test-switch-v2': true });
-      expect(view.result().enabled).toBe(false);
-      expect(posthog.getFeatureFlagResult).not.toHaveBeenCalledWith(
-        'enable-test-switch-v2'
-      );
-    });
-  });
-
-  it.each([false, true])(
-    'keeps the explicit %s override authoritative',
-    async (override) => {
-      const view = renderFlag({ ...channelTags, override });
-
-      expect(view.result()).toEqual({
-        enabled: override,
-        payload: 'fallback',
-        loading: false,
-      });
-
-      await receiveFlags(flagResult(!override, 'remote'));
-      expect(view.result()).toEqual({
-        enabled: override,
-        payload: 'fallback',
-        loading: false,
-      });
-      expect(posthog.getFeatureFlagResult).not.toHaveBeenCalled();
-    }
-  );
 });

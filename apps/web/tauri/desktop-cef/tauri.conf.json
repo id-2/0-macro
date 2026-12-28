@@ -11,7 +11,7 @@
       "cwd": "../.."
     },
     "beforeBuildCommand": {
-      "script": "just build-tauri",
+      "script": "VITE_ROX_SELF_HOSTED_ORIGIN=${VITE_ROX_SELF_HOSTED_ORIGIN:-https://app.rox.one} just build-tauri",
       "cwd": "../.."
     }
   },

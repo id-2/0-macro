@@ -22,6 +22,19 @@ describe('parseSignupDraft', () => {
       '{"step":"vision","accent":"red","authenticating":true}',
       { step: 'work', authenticating: true },
     ],
+    [
+      '{"step":"work","accent":"#65d8ac","authenticating":true,"provider":"email_code"}',
+      {
+        step: 'work',
+        accent: '#65d8ac',
+        authenticating: true,
+        provider: 'email_code',
+      },
+    ],
+    [
+      '{"step":"welcome","authenticating":false,"provider":"email_code"}',
+      { step: 'welcome', authenticating: false, provider: 'email_code' },
+    ],
   ])('%s → %o', (raw, expected) => {
     expect(parseSignupDraft(raw)).toEqual(expected);
   });

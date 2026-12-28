@@ -1,8 +1,18 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { DEFAULT_LANGUAGE } from '@app/lib/i18n/languages';
 import { MemoryRouter, Route } from '@solidjs/router';
 import { cleanup, fireEvent, render } from '@solidjs/testing-library';
 import { err, ok } from 'neverthrow';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {
   CreateContextProvider,
   useCreateContext,
@@ -38,7 +48,6 @@ vi.mock('@queries/storage/forms', () => ({ createForm: host.createForm }));
 // Other creation flows are independent of the native project composer.
 vi.mock('@app/features/agents-view/primitives/open-composer', () => ({}));
 vi.mock('@app/features/block-agent/context/pending-session', () => ({}));
-vi.mock('@app/features/block-agent/ui/AgentInput', () => ({}));
 vi.mock('@app/features/block-spreadsheet/queries/create-spreadsheet', () => ({
   createSpreadsheetDocument: host.createSpreadsheet,
 }));
@@ -59,7 +68,7 @@ vi.mock('@core/constant/featureFlags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@core/constant/featureFlags')>()),
   // Of the flags read untracked, only Slides is on, unless a test turns it off.
   isFeatureEnabled: (flag: { key?: string }) =>
-    flag.key === 'enable-slides' && host.slidesFlag,
+    flag.key === 'enable-slides-v2' && host.slidesFlag,
 }));
 vi.mock('@block-md/observability', () => ({}));
 vi.mock('@channel/CreateChannelModal', () => ({}));
@@ -115,6 +124,14 @@ import {
   useCreateCommands,
 } from './Launcher';
 
+// These tests read the English texts.
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
+
 beforeEach(() => {
   host.carouselFlag = () => undefined;
   host.slidesFlag = true;
@@ -130,7 +147,7 @@ it.each([false, undefined])(
   }
 );
 
-it('switches the launcher with the flag while forwarding sandbox choices and close behavior', async () => {
+it('uses the updated layout flag on the next mount and forwards choices and close behavior', () => {
   const [enabled, setEnabled] = createSignal(false);
   host.carouselFlag = enabled;
   const onClose = vi.fn();
@@ -138,14 +155,18 @@ it('switches the launcher with the flag while forwarding sandbox choices and clo
   const view = render(() => (
     <LauncherInner blocks={blocks} onClose={onClose} />
   ));
-  await view.findByText('Details: Task');
+  const details = view.getByRole('button', { name: 'Details: Task' });
   setEnabled(true);
-  fireEvent.click(await view.findByText('Carousel: Task'));
-  expect(onClose).toHaveBeenCalledExactlyOnceWith(false);
-  expect(view.queryByText('Details: Task')).toBeNull();
-  setEnabled(false);
-  await view.findByText('Details: Task');
+  expect(view.getByRole('button', { name: 'Details: Task' })).toBe(details);
   expect(view.queryByText('Carousel: Task')).toBeNull();
+
+  view.unmount();
+  const reopened = render(() => (
+    <LauncherInner blocks={blocks} onClose={onClose} />
+  ));
+  fireEvent.click(reopened.getByRole('button', { name: 'Carousel: Task' }));
+  expect(onClose).toHaveBeenCalledExactlyOnceWith(false);
+  expect(reopened.queryByText('Details: Task')).toBeNull();
 });
 afterEach(() => {
   cleanup();

@@ -7,8 +7,7 @@
  * The website cannot import app modules, so check a change against the app's
  * own definitions: prices in `apps/web/src/features/paywall/plans.ts`, limits
  * in `apps/web/src/features/onboarding/core/plan-comparison.ts`, active
- * routines in `crates/ai/routines/scheduled_action/core/src/routine_limit.rs`,
- * the email footer in `apps/web/src/features/email-compose/core/constants.ts`.
+ * routines in `crates/ai/routines/scheduled_action/core/src/routine_limit.rs`.
  * The Free model is `FREE_MODEL` in
  * `crates/comms/ai_chat/core/src/models/model_access.rs`.
  */
@@ -271,16 +270,8 @@ export const PLAN_CATALOG: PlanCatalog<PlanId> = {
       ],
     },
     {
-      name: 'Branding and teams',
+      name: 'Teams',
       rows: [
-        row(
-          'emailFooter',
-          '"Sent with Rox" email footer',
-          'Added',
-          'Removed',
-          'Removed',
-          'Removed'
-        ),
         row(
           'teamMemory',
           'Team-level memory for your agents',

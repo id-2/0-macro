@@ -58,9 +58,9 @@ const data = (fileType: string) =>
     userAccessLevel: 'owner',
   }) as unknown as UnknownDocumentData;
 
-it('opens an uploaded Excel workbook in the spreadsheet viewer', async () => {
-  render(() => <UnknownDetailDocument documentId="doc" data={data('xlsx')} />);
-  expect(await screen.findByText('workbook doc 7 xlsx')).toBeTruthy();
+it('opens an uploaded CSV file in the spreadsheet viewer', async () => {
+  render(() => <UnknownDetailDocument documentId="doc" data={data('csv')} />);
+  expect(await screen.findByText('workbook doc 7 csv')).toBeTruthy();
   expect(screen.queryByText('no preview')).toBeNull();
 });
 

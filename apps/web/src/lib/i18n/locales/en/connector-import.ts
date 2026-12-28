@@ -166,6 +166,12 @@ export default {
     'Connect an app, and the agent brings its companies and contacts into your CRM.',
   crmDismiss: 'Dismiss customer import',
   crmAppsLabel: 'Apps to import customers from',
+  channelsHeadline: 'Create or import channels',
+  channelsPitch:
+    'Import Slack channels and members, with or without message history.',
+  channelsAction: 'Import from Slack',
+  channelsDialogDescription:
+    'Connect Slack to pick channels with the agent, or upload an export to bring history.',
   channelsDismiss: 'Dismiss Slack import',
   channelsAppsLabel: 'Apps to import channels from',
   detailPagesAndWikis: 'Pages and wikis',
@@ -183,5 +189,7 @@ export default {
   detailRecordsFromABase: 'Records from a base',
   detailChannels: 'Channels',
   securityNote: 'Encrypted in transit and at rest.',
+  connectNamed: 'Connect {{name}}',
+  importFromNamed: 'Import from {{name}}',
   connectFailed: 'Couldn’t connect {{name}}',
 };

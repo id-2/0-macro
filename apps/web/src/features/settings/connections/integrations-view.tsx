@@ -4,6 +4,7 @@ import { toast } from '@core/component/Toast/Toast';
 import { connectFailureMessage } from '@core/connectors/connect-failure';
 import {
   clearPendingConnectApp,
+  type PendingConnectRequest,
   pendingConnectApp,
 } from '@core/connectors/pendingConnect';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -14,7 +15,7 @@ import {
   createConnectorCatalogSearch,
   GITHUB_CONNECTOR_KEY,
   readConnectors,
-  useConnectV2Enabled,
+  useConnectorCatalogAppsQuery,
 } from '@queries/connectors';
 import { makeEventListener } from '@solid-primitives/event-listener';
 import { Button, Tabs } from '@ui';
@@ -48,24 +49,23 @@ import {
 import {
   type IntegrationItem,
   IntegrationItemRow,
-  type IntegrationKind,
   IntegrationsTable,
   isHeld,
+  kindsOf,
   matchesIntegration,
 } from './integrations-list';
 import { LeftoverRow, leftoverCategories } from './leftover-row';
 import {
   type ConnectionsModel,
+  CURATED_AI,
   capabilityFor,
+  isCuratedAi,
   type Leftover,
   type ProviderId,
 } from './model';
 import { ConnectorsOutageBanner } from './outage-banner';
-import {
-  CATALOG_HIDDEN_SLUGS,
-  CONNECT_V2_CATALOG_HIDDEN_SLUGS,
-  OWN_ROW_APPS,
-} from './provider-meta';
+import { PreviousAppsCard } from './previous-apps-card';
+import { CATALOG_HIDDEN_SLUGS, OWN_ROW_APPS } from './provider-meta';
 import { SlackChannelImportFlow } from './slack-channel-import/SlackChannelImportFlow';
 import { useConnectionsModel } from './use-connections-model';
 import {
@@ -105,6 +105,17 @@ async function githubAlreadyHeld(): Promise<boolean> {
   );
 }
 
+/**
+ * What users know a requested app as: the catalog name the request carries,
+ * a featured app's title, and only failing both its slug.
+ */
+function appName(requested: PendingConnectRequest): string {
+  if (requested.name) return requested.name;
+  return isCuratedAi(requested.appSlug)
+    ? CURATED_AI[requested.appSlug].title
+    : requested.appSlug;
+}
+
 function ConnectionsContent(props: IntegrationsViewProps) {
   const { model, ready, error, retry } = useConnectionsModel();
   // A consent finished in the system browser leaves the page visible, so the
@@ -129,7 +140,7 @@ function ConnectionsContent(props: IntegrationsViewProps) {
         return;
       }
       fireAndForget(
-        connectRequestedApp(requested.appSlug),
+        connectRequestedApp(requested.appSlug, appName(requested)),
         'connections-settings'
       );
     })
@@ -138,7 +149,7 @@ function ConnectionsContent(props: IntegrationsViewProps) {
   onCleanup(() => {
     disposed = true;
   });
-  async function connectRequestedApp(appSlug: string) {
+  async function connectRequestedApp(appSlug: string, name: string) {
     try {
       const key = appConnectorKey(appSlug);
       // A request to connect a GitHub that is already held means its agent
@@ -153,18 +164,25 @@ function ConnectionsContent(props: IntegrationsViewProps) {
         return;
       }
       await connectConnector({ key });
-    } catch {
+    } catch (error) {
       toast.failure(
         connectFailureMessage(
-          appConnectorKey(appSlug),
-          t('settingsIntegrations.connectFailed', { name: appSlug })
+          { error, key: appConnectorKey(appSlug), name },
+          t('settingsIntegrations.connectFailed', { name })
         )
       );
     }
   }
   // One value for "no provider page": a keyed `Show` rebuilds its fallback, the
   // whole list, when its condition changes between two falsy values.
-  const openProvider = () => (ready() && view.provider()) || undefined;
+  // GitHub's page also holds a setting that needs no connection, so a failed
+  // read doesn't close it.
+  const openProvider = () => {
+    const provider = view.provider();
+    return provider && (ready() || (settled() && provider === 'github'))
+      ? provider
+      : undefined;
+  };
   const slackConnected = () =>
     capabilityFor(model(), 'slack')?.status === 'connected';
 
@@ -182,7 +200,10 @@ function ConnectionsContent(props: IntegrationsViewProps) {
               bodyClass="mt-6 gap-4"
               contentClass="max-w-none px-8"
             >
-              <ConnectorsOutageBanner />
+              <ConnectorsOutageBanner previousApps={false} />
+              <PreviousAppsCard
+                onOpenEmailSettings={props.onOpenEmailSettings}
+              />
               <Show when={error()}>
                 <div
                   role="status"
@@ -239,12 +260,16 @@ function ConnectionsContent(props: IntegrationsViewProps) {
   );
 }
 
-function leftoverMatches(leftover: Leftover, query: string): boolean {
+function leftoverMatches(
+  leftover: Leftover,
+  query: string,
+  description: string | undefined
+): boolean {
   return matchesIntegration(
     {
       name: leftover.title,
       accounts: leftover.kind === 'server' ? leftover.subtitle : undefined,
-      description: '',
+      description: description ?? '',
       categories: leftoverCategories(leftover),
     },
     query
@@ -252,7 +277,7 @@ function leftoverMatches(leftover: Leftover, query: string): boolean {
 }
 
 /** Which integrations the list shows, by whether and how they work. */
-type IntegrationFilter = 'all' | 'connected' | IntegrationKind;
+type IntegrationFilter = 'all' | 'connected' | 'native' | 'mcp';
 
 function inFilter(
   filter: IntegrationFilter,
@@ -261,8 +286,16 @@ function inFilter(
   return match(filter)
     .with('all', () => true)
     .with('connected', () => isHeld(item.status))
-    .with('native', 'mcp', (kind) => item.kind === kind)
+    .with('native', () => kindsOf(item.kind).includes('native'))
+    .with('mcp', () =>
+      kindsOf(item.kind).some((kind) => kind === 'mcp' || kind === 'api')
+    )
     .exhaustive();
+}
+
+/** The same for a connection without a featured row. */
+function inLeftoverFilter(filter: IntegrationFilter, row: Leftover): boolean {
+  return filter !== 'connected' || row.status !== 'not-connected';
 }
 
 /**
@@ -280,13 +313,16 @@ function IntegrationsOverview(
   const [filter, setFilter] = createSignal<IntegrationFilter>('all');
   const [addingCustom, setAddingCustom] = createSignal(false);
   const view = useConnectionsView();
-  // With `connect-v2` on, the catalog the server returns is the list of
-  // apps to connect: featured rows show only once held, and the rest come
-  // from the catalog like any other app.
-  const connectV2 = useConnectV2Enabled();
-  const catalog = createConnectorCatalogSearch(() =>
-    connectV2() ? CONNECT_V2_CATALOG_HIDDEN_SLUGS : CATALOG_HIDDEN_SLUGS
-  );
+  // The catalog the server returns is the list of apps to connect: featured
+  // rows show only once held, and the rest come from the catalog like any
+  // other app.
+  const catalogApps = useConnectorCatalogAppsQuery();
+  // A connected app shows the catalog's description of it.
+  const connectedDescription = (leftover: Leftover): string | undefined =>
+    leftover.kind === 'app'
+      ? (catalogApps.data?.get(leftover.appSlug)?.description ?? undefined)
+      : undefined;
+  const catalog = createConnectorCatalogSearch(() => CATALOG_HIDDEN_SLUGS);
   const search = (value: string) => {
     setQuery(value);
     catalog.onSearchInput(value);
@@ -320,7 +356,7 @@ function IntegrationsOverview(
     [...emailItems(), ...otherItems].filter(
       (item) =>
         inFilter(filter(), item) &&
-        (!connectV2() || !featured(item) || held(item)) &&
+        (!featured(item) || held(item)) &&
         matchesIntegration(item, query())
     );
   const inUse = () => matching().filter((item) => isHeld(item.status));
@@ -332,8 +368,8 @@ function IntegrationsOverview(
           .model()
           .leftovers.filter(
             (row) =>
-              (filter() !== 'connected' || row.status !== 'not-connected') &&
-              leftoverMatches(row, query())
+              inLeftoverFilter(filter(), row) &&
+              leftoverMatches(row, query(), connectedDescription(row))
           );
   // Servers the user added themselves lead the list.
   const customLeftovers = () =>
@@ -357,7 +393,10 @@ function IntegrationsOverview(
           ),
       ])
   );
-  // The catalog holds apps to connect through MCP, so it belongs to those views.
+  const catalogSearched = () =>
+    !catalog.query.isPlaceholderData &&
+    catalog.search().trim() === query().trim();
+  // The catalog holds apps agents use, so it belongs to those views.
   const showCatalog = () =>
     props.agentToolsAvailable && (filter() === 'all' || filter() === 'mcp');
   const catalogEntries = createMemo(() =>
@@ -365,14 +404,17 @@ function IntegrationsOverview(
       ? catalog.entries().filter(
           (entry) =>
             !alreadyHave().has(entry.slug) &&
-            matchesIntegration(
-              {
-                name: entry.name,
-                description: `${entry.description ?? ''} ${entry.slug}`,
-                categories: entry.categories ?? [],
-              },
-              query()
-            )
+            // The server searched for what is typed: its matches stand (it
+            // finds an app by its name and description). Until then, narrow
+            // the shown page here.
+            (catalogSearched() ||
+              matchesIntegration(
+                {
+                  name: entry.name,
+                  description: [entry.description ?? '', entry.slug].join(' '),
+                },
+                query()
+              ))
         )
       : []
   );
@@ -454,11 +496,21 @@ function IntegrationsOverview(
         }
       >
         <For each={customLeftovers()}>
-          {(leftover) => <LeftoverRow leftover={leftover} />}
+          {(leftover) => (
+            <LeftoverRow
+              leftover={leftover}
+              description={connectedDescription(leftover)}
+            />
+          )}
         </For>
         <For each={inUse()}>{(item) => <IntegrationItemRow item={item} />}</For>
         <For each={otherLeftovers()}>
-          {(leftover) => <LeftoverRow leftover={leftover} />}
+          {(leftover) => (
+            <LeftoverRow
+              leftover={leftover}
+              description={connectedDescription(leftover)}
+            />
+          )}
         </For>
         <For each={available()}>
           {(item) => <IntegrationItemRow item={item} />}
