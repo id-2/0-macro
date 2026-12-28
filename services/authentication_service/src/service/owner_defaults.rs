@@ -548,13 +548,16 @@ async fn shared_skills(conn: &mut PgConnection) -> Result<Option<Vec<Value>>, Ch
         conn,
         sqlx::query(
             "SELECT s.id, s.slug, s.title, s.description, s.scope_kind, r.created_by,
-                    count(i.id) FILTER (WHERE i.enabled) AS chose_on,
-                    count(i.id) FILTER (WHERE NOT i.enabled) AS chose_off
+                    COALESCE(i.chose_on, 0) AS chose_on,
+                    COALESCE(i.chose_off, 0) AS chose_off
              FROM skills s
              JOIN skill_revisions r ON r.id = s.latest_revision_id
-             LEFT JOIN skill_installations i ON i.skill_id = s.id
+             LEFT JOIN (
+                 SELECT skill_id, count(*) FILTER (WHERE enabled) AS chose_on,
+                        count(*) FILTER (WHERE NOT enabled) AS chose_off
+                 FROM skill_installations GROUP BY skill_id
+             ) i ON i.skill_id = s.id
              WHERE s.scope_kind IN ('system', 'extension') AND s.archived_at IS NULL
-             GROUP BY s.id, r.created_by
              ORDER BY s.title, s.id
              LIMIT 500",
         ),
