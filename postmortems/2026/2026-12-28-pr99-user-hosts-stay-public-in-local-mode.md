@@ -1,5 +1,5 @@
 ---
-pr: 0
+pr: 99
 title: "fix(egress): keep user-chosen hosts off internal addresses on a public server in local mode"
 date: 2026-12-28
 area: "egress"
