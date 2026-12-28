@@ -1,0 +1,22 @@
+id: tsx-no-native-select
+snapshots:
+  const a = <select />;:
+    labels:
+    - source: <select />
+      style: primary
+      start: 10
+      end: 20
+    - source: select
+      style: secondary
+      start: 11
+      end: 17
+  const a = <select value={value()} onChange={change}><option value="7d">Week</option></select>;:
+    labels:
+    - source: <select value={value()} onChange={change}>
+      style: primary
+      start: 10
+      end: 52
+    - source: select
+      style: secondary
+      start: 11
+      end: 17

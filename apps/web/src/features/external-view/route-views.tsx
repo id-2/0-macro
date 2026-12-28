@@ -2,6 +2,7 @@ import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
 import { useNavigate, useRouteParams } from '@app/lib/split-router';
 import {
+  externalBotRoute,
   externalChatRoute,
   externalRoute,
   homeSplitRoute,
@@ -17,8 +18,12 @@ import CaretLeftIcon from '@icon/system/regular/caret-left.svg';
 import { Button } from '@ui';
 import { onMount, Show } from 'solid-js';
 import { ExternalChatEntry } from '../external-chat/external-chat-entry';
+import { providerIdentity } from '../external-chat/providers/identity';
+import { MessengerPage } from '../messenger-bots/messenger-page';
+import { ExternalPage } from './external-page';
 import { ExternalView } from './external-view';
 import { ExternalViewSkeleton } from './external-view-skeleton';
+import { ExternalPageHeader } from './views/mobile/external-page-header';
 
 function DisabledExternalRoute() {
   const navigate = useNavigate();
@@ -57,8 +62,8 @@ function BackToExternal() {
     <Button
       variant="ghost"
       size="icon-sm"
-      aria-label={t('externalChat.backTo', { provider: 'WhatsApp' })}
-      tooltip={t('externalChat.backTo', { provider: 'WhatsApp' })}
+      aria-label={t('messengerBots.backToExternal')}
+      tooltip={t('messengerBots.backToExternal')}
       class="shrink-0"
       onClick={() =>
         fireAndForget(
@@ -81,5 +86,35 @@ export function ExternalChatRouteView() {
       chatId={params.chatId}
       leading={isTouchDevice() ? <BackToExternal /> : undefined}
     />
+  );
+}
+
+/** `/external/bot/:messenger`: connect a messenger's bot and pick its chats. */
+export function ExternalBotRouteView() {
+  const params = useRouteParams(externalBotRoute);
+  const navigate = useNavigate();
+  usePageViewTracking('external-bot');
+  return (
+    <ExternalPage
+      title={providerIdentity(params.messenger).label}
+      mobileHeader={
+        isTouchDevice() ? (
+          <ExternalPageHeader
+            title={providerIdentity(params.messenger).label}
+            leading={<BackToExternal />}
+          />
+        ) : undefined
+      }
+    >
+      <MessengerPage
+        provider={params.messenger}
+        onOpenChat={(chatId) =>
+          fireAndForget(
+            navigate({ route: externalChatRoute, params: { chatId } }),
+            'external-view'
+          )
+        }
+      />
+    </ExternalPage>
   );
 }

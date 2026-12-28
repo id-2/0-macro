@@ -2,18 +2,19 @@
 
 A chat from another messaging service that a person adds to Macro becomes an
 `external_chat` entity: theirs, shared like any other entity, readable without
-an account at the provider. WhatsApp is the one provider today; how its
-accounts are linked and its messages reach Macro is in
-[WhatsApp linked devices](whatsapp-linked-devices.md).
+an account at the provider. The providers are WhatsApp, whose accounts are
+linked as a device ([WhatsApp linked devices](whatsapp-linked-devices.md)),
+and messengers a person reaches through a bot of their own
+([Messenger bots](#messenger-bots)).
 
 ## Model
 
 | Concept | Where |
 | --- | --- |
 | Entity | `EntityType::ExternalChat` (wire `external_chat`, GraphQL `EXTERNAL_CHAT`) |
-| Provider | `entity_kind::ExternalChatProvider` (`whatsapp`); `label()` names it for people |
+| Provider | `entity_kind::ExternalChatProvider` (`whatsapp`, `telegram`, `max`, `vk_teams`, `bitrix24`, `lark`); `label()` names it for people |
 | Kind | `entity_kind::ExternalChatKind` (`group`, `direct`) |
-| Chat | `external_chat`: `provider`, `remote_id` (the provider's id; WhatsApp: a JID), `kind`, name, owner, `state`, history import (`backfill_*`) |
+| Chat | `external_chat`: `provider`, `remote_id` (the provider's id; WhatsApp: a JID; bots: `<bot account id>:<chat id>`), `kind`, name, owner, `state`, history import (`backfill_*`) |
 | People | `external_chat_person` (the provider's display name, verified Macro user); the provider names them and gives their picture for reads (`ChatProvider::people`) |
 | Pictures | `picture_file_id` (a static file) on senders, people, members and the chat (`ChatProvider::pictures`): what the chat owner's provider account sees, `null` for initials. WhatsApp: `whatsapp_profile_picture`, imported to static files in DSS (`whatsapp_linked_core::pictures`) |
 | Messages | `external_chat_message`: one row per `(chat, person, source id)`; `origin` is `remote`, `macro` or `history`; `kind` `message` or `system`; structured `rich` content and `mentions` (provider ids) |
@@ -44,7 +45,7 @@ entity record and sharing settings.
 ## API
 
 DSS serves the generic API at `/external-chats` (operation ids
-`external_chat*`) and each provider's account API beside it (`/whatsapp`).
+`external_chat*`) and each provider's account API beside it (`/whatsapp`, `/messenger-bots`).
 
 | Route | Purpose |
 | --- | --- |
@@ -109,17 +110,63 @@ state, sharing, sends, uploads, attachment import, notification effects, the
 `/external-chats` router and the Postgres adapters for the `external_chat*`
 tables. It reaches a provider only through its `ChatProvider` port
 (accounts, who can send, members and names, adding and detaching, the send
-outbox); `ExternalChatService<P: ChatProvider>` is generic over it, with no
-trait objects or registry. `crates/comms/whatsapp/whatsapp_linked` implements the port
+outbox); `ExternalChatService<P: ChatProvider>` is generic over it, and
+`ChatProviders` sends every call to the provider its chat lives in. `crates/comms/whatsapp/whatsapp_linked` implements the port
 (`WhatsAppProvider`) and keeps everything WhatsApp: pairing, the account's
 chat list (with saved contacts) and phone-number lookups, rosters, ingest,
 dispatch and the `/whatsapp` router; its ingest
 writes the generic tables with `external_chat_outbound::pg` helpers.
-Dependencies point from `whatsapp_linked` to `external_chat`, never back.
-DSS composes `ExternalChatService<WhatsAppProvider>` in
+`crates/comms/messenger_bot` implements it for bots (`BotChatProvider`).
+Dependencies point from the providers to `external_chat`, never back.
+DSS composes `ExternalChatService<ChatProviders>` in
 `src/external_chat.rs`. The web app's conversation is
 `features/external-chat`; the External tab lists every provider's chats
 (`features/external-view`).
+
+## Messenger bots
+
+`crates/comms/messenger_bot` connects a bot its owner created at the messenger.
+Official bot APIs give no access to a personal account, so Macro sees only the
+chats the bot was added to, and everyone there sees messages sent from Macro
+as the bot's.
+
+- **On or off:** a deployment names the messengers it turns on; none by
+  default ([runbook](../runbooks/messenger-bots.md)). There are adapters for
+  Telegram, MAX, VK Teams, Bitrix24 and Lark.
+- **Connecting:** `POST /messenger-bots/{provider}/connect` checks the entered
+  values with the messenger, seals it (`messenger_bot_account`) and never
+  returns it. One connected bot per person and messenger, and one owner per
+  bot. An agent's program cannot connect.
+- **Chats:** `messenger_bot_chat` lists the chats the bot's events named, by
+  name only. The owner adds some of them; messages of the others are dropped,
+  and an added chat starts empty.
+- **Reading:** DSS replicas lease due accounts and read the messenger's events; a
+  batch and the cursor after it are stored in one transaction under the lease.
+- **Sending:** `messenger_bot_send` is the outbox. A chat's sends go in order;
+  one is committed as `sending` before the request and becomes `unknown`, never
+  resent, when no outcome is recorded. An account has at most a few sends in
+  flight, so a slow server holds up only its own.
+- **Another webhook in Bitrix24** registers another bot: chats of the earlier
+  one stay readable and are added again to go on.
+- **Disconnecting** deletes the sealed token, the names of chats never added
+  and what waited to be sent; added chats stay readable. The token stays valid
+  at the messenger until its owner revokes it there.
+
+| | Telegram | MAX | VK Teams | Bitrix24 | Lark |
+| --- | --- | --- | --- | --- | --- |
+| The owner enters | the bot's token | the bot's token | the server's address and the bot's token | an inbound webhook with the `imbot` scope; Macro registers a bot there | id and secret of a custom app with a bot |
+| Group messages it gets | with privacy mode (the default) only commands, replies and mentions; every one once it is off or the bot is an administrator | every one while the bot is an administrator, none otherwise | what the server delivers to the bot; not stated | every one (`supervisor` bot) | every one with the permission to read group messages |
+| Direct chats | yes | yes | yes | yes | no: Lark does not list them; nor external groups |
+| Before the chat was added | nothing | nothing | nothing | nothing | nothing: Lark has a history, Macro does not import it |
+| Unread events are kept | 24 hours | for a time MAX does not state | not stated | 24 hours | read from the group's history |
+| Edits, deletions made there | edits | both | both | both | neither |
+| Text | 4096, 1024 under a file | 4000 | 800: Macro's limit, the text is part of the address | 20,000 | 20,000: Macro's limit for Lark's 150 KB |
+| Files | received up to 20 MB | as attachments | yes | yes; not as an answer | up to 30 MB, images over 10 MB as files; no text under them, no stickers received |
+
+Files are sent and received up to Macro's 32 MB where no smaller limit is named, in
+the types every external chat allows (`SENDABLE_MEDIA`). MAX
+calls long polling, which Macro uses, unsuitable for production and recommends
+webhooks; a busy bot may lose events there.
 
 ## Follow-ups
 

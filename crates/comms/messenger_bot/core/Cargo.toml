@@ -1,0 +1,26 @@
+[package]
+edition = "2024"
+name = "messenger_bot_core"
+publish = false
+version = "0.1.0"
+
+[features]
+schema = ["dep:utoipa", "external_chat_core/schema"]
+
+[dependencies]
+workspace-hack = { version = "0.1", path = "../../../workspace_hack" }
+async-trait = { workspace = true }
+chrono = { workspace = true }
+external_chat_core = { workspace = true, default-features = false }
+infer = { workspace = true }
+rootcause = { workspace = true }
+rox_kms = { workspace = true }
+rox_user_id = { workspace = true }
+serde = { workspace = true }
+strum = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["macros", "sync", "time"] }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+utoipa = { workspace = true, optional = true }
+uuid = { workspace = true }

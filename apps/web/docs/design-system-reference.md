@@ -17,6 +17,7 @@ documented exceptions. Browse the components at `/app/component/ui`
 | Related header actions (filters, view options, sharing, navigation) | `HeaderActionGroup` | A hand-built bordered row |
 | One on/off toggle, or an icon-only layout choice | `Button` with `aria-pressed` | A custom active tint |
 | Many options, or header tabs that no longer fit | `Dropdown` / `Select`, `MobileDrawer` on touch, or `Tabs iconOnly` first | Scrolling or wrapping a header tab row |
+| One value picked from a fixed list, in a form, settings, an inspector, or a dialog | `OptionSelect` (`trigger="field"` among inputs, `"button"` among buttons; `size` as the inputs beside it) | A native `<select>` (ast-grep `tsx-no-native-select`), a private wrapper over `Select`, or a `Dropdown` with a radio group |
 | Create, search in a collection header | `ViewCreateButton`, `ListHeaderSearch` | One-off New or search buttons |
 | An action in a mobile chrome row (sidebar toggle, filters, search, clear) | `Button variant="ghost" finish="island"` | `island`, a fill or a size on the Button's `class`, or a tab pill used as a button |
 | Text entry, search fields | `Input`, `InputGroup`, `SearchBar`, `settings-input` | A raw `<input>` with its own border, radius, or focus color |

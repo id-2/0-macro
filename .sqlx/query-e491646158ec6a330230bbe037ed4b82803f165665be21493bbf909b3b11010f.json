@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT e.id, e.adopted_at FROM messenger_bot_chat c JOIN external_chat e ON e.id = c.chat_id\n                WHERE c.account_id = $1 AND c.remote_id = $2 AND e.state = 'active' FOR UPDATE OF e",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "adopted_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "e491646158ec6a330230bbe037ed4b82803f165665be21493bbf909b3b11010f"
+}

@@ -1,9 +1,7 @@
 import { t } from '@app/lib/i18n';
 import ArrowRightIcon from '@icon/system/regular/arrow-right.svg';
-import CaretDownIcon from '@icon/system/regular/caret-down.svg';
 import CheckIcon from '@icon/system/regular/check.svg';
-import type { CollectionNode } from '@kobalte/core';
-import { Button, Card, Select, SelectFieldTrigger } from '@ui';
+import { Button, Card, OptionSelect } from '@ui';
 import { For, Match, Show, Switch } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import {
@@ -273,50 +271,22 @@ function ProposalBody(
   );
 }
 
-type StateOption = { value: PermissionState; label: string };
-
 function StateSelect(props: {
   value: PermissionState;
   label: string;
   onChange: (state: PermissionState) => void;
 }) {
-  const options = (): StateOption[] =>
-    PERMISSION_STATES.map((value) => ({ value, label: stateName(value) }));
-  const selected = () =>
-    options().find((option) => option.value === props.value);
   return (
-    <Select<StateOption>
-      options={options()}
-      value={selected()}
-      onChange={(option) => option && props.onChange(option.value)}
-      optionValue="value"
-      optionTextValue="label"
-      gutter={4}
-      itemComponent={(item: { item: CollectionNode<StateOption> }) => (
-        <Select.Item
-          item={item.item}
-          class="flex items-center justify-between gap-3 rounded-md px-2 py-1.5 text-sm outline-none data-highlighted:bg-hover"
-        >
-          <Select.ItemLabel>{item.item.rawValue.label}</Select.ItemLabel>
-          <Select.ItemIndicator>
-            <CheckIcon class="size-3" />
-          </Select.ItemIndicator>
-        </Select.Item>
-      )}
-    >
-      <Select.Trigger
-        as={SelectFieldTrigger}
-        aria-label={props.label}
-        class="w-28"
-      >
-        <Select.Value<StateOption>>
-          {(state) => state.selectedOption().label}
-        </Select.Value>
-        <CaretDownIcon class="size-3 shrink-0 text-ink-extra-muted" />
-      </Select.Trigger>
-      <Select.Content>
-        <Select.Listbox />
-      </Select.Content>
-    </Select>
+    <OptionSelect
+      label={props.label}
+      size="row"
+      class="w-28"
+      options={PERMISSION_STATES.map((value) => ({
+        value,
+        label: stateName(value),
+      }))}
+      value={props.value}
+      onChange={props.onChange}
+    />
   );
 }

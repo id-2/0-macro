@@ -568,7 +568,7 @@ export function ExternalChatView(props: {
                             }
                           >
                             <Skeleton.List
-                              label="Loading conversation"
+                              label={t('common.loadingConversation')}
                               variant="channel-message"
                               count={3}
                             />

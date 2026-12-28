@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE messenger_bot_chat SET remote_id = $3 WHERE account_id = $1 AND remote_id = $2\n              AND NOT EXISTS (SELECT 1 FROM messenger_bot_chat WHERE account_id = $1 AND remote_id = $3)\n            RETURNING chat_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "chat_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "69fef435bdf05a3d53eb40a5456adeeb413241ea61a7258aaa751c7903135604"
+}

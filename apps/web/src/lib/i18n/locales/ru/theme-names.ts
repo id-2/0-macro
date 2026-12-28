@@ -3,6 +3,7 @@ export default {
   darkVariant: '{{name}} (тёмная)',
   roxDark: 'Rox тёмная',
   roxLight: 'Rox светлая',
+  roxSky: 'Rox голубая',
   gruvbox: 'Осенний мох',
   void: 'Пустота',
   ember: 'Угли',

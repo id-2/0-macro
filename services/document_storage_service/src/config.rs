@@ -75,6 +75,16 @@ maybe_env_vars! {
     /// ARN of the KMS key that seals the logins of bots' browsers; local stacks
     /// may name it by alias. Not a secret. Without it no login is stored.
     pub struct BotBrowserLoginKmsKeyId;
+    /// Messengers people may connect a bot of, comma-separated (`telegram`,
+    /// `max`, `vk_teams`, `bitrix24`, `lark`).
+    /// Off when unset; goes together with the key below.
+    pub struct MessengerBotProviders;
+    /// ARN of the KMS key that seals the tokens of messenger bots; local stacks
+    /// may name it by alias. Not a secret.
+    pub struct MessengerBotKmsKeyId;
+    /// PEM of the authority that signs the certificate of MAX's API, which
+    /// systems do not trust by themselves. Needed when `max` is on; public.
+    pub struct MaxApiCaCertificate;
     /// The Cloudflare account whose Browser Run gives bots their browsers.
     /// Goes together with the token; without both, bots have no browsers.
     pub struct BotBrowserCloudflareAccountId;
@@ -124,6 +134,9 @@ pub struct Config {
     pub passwords_jwt_issuer: PasswordsJwtIssuer,
     pub passwords_jwt_kms_key_id: PasswordsJwtKmsKeyId,
     pub bot_browser_login_kms_key_id: BotBrowserLoginKmsKeyId,
+    pub messenger_bot_providers: MessengerBotProviders,
+    pub messenger_bot_kms_key_id: MessengerBotKmsKeyId,
+    pub max_api_ca_certificate: MaxApiCaCertificate,
     pub bot_browser_cloudflare_account_id: BotBrowserCloudflareAccountId,
     pub bot_browser_cloudflare_api_token: BotBrowserCloudflareApiToken,
     /// What an hour in a bot's browser takes from its owner's daily limit for

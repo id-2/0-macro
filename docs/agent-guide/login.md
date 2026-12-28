@@ -363,8 +363,9 @@ view fixture documented in `apps/web/tests/ui/onboarding/README.md`;
 The steps are workspace color (titled **Welcome to &lt;team name&gt;** for someone
 who joined a team; see [onboarding](onboarding.md#welcome--apponboarding)), feature interests, security, work Google account,
 personal Google account, tools, team, and plan selection. Color selection forks
-the default Macro Light or Macro Dark theme for the current mode and pins the
-custom accent palette; it does not modify a built-in theme. Cream mode hides
+the default Rox Sky or Macro Dark theme for the current mode and pins the
+custom accent palette; it does not modify a built-in theme. In light mode the
+accent is darkened, keeping its hue, until it is readable on the page. Cream mode hides
 Pearl and centers the remaining five swatches. A selected Pearl falls back to Mint
 when entering cream mode; Pearl stays available in dark mode. Cream slab headings use weight 330
 (15 above dark mode) with the same sizing and line breaks. Interests are visual

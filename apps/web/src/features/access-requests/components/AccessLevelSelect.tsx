@@ -1,7 +1,12 @@
-import CaretDownIcon from '@icon/system/regular/caret-down.svg';
-import { Dropdown } from '@ui';
-import { For } from 'solid-js';
+import { OptionSelect } from '@ui';
 import type { AccessLevel } from '../core/types';
+
+const LEVEL_LABELS: Record<AccessLevel, string> = {
+  view: 'View',
+  comment: 'Comment',
+  edit: 'Edit',
+  owner: 'Owner',
+};
 
 export function AccessLevelSelect(props: {
   value: AccessLevel;
@@ -11,34 +16,18 @@ export function AccessLevelSelect(props: {
   onChange(level: AccessLevel): void;
 }) {
   return (
-    <Dropdown>
-      <Dropdown.Trigger
-        variant="secondary"
-        disabled={props.disabled}
-        aria-label={props.label}
-      >
-        {props.value === 'edit'
-          ? 'Edit'
-          : props.value === 'comment'
-            ? 'Comment'
-            : 'View'}
-        <CaretDownIcon class="size-3.5" aria-hidden="true" />
-      </Dropdown.Trigger>
-      <Dropdown.Content portalScope="local">
-        <Dropdown.Group>
-          <For each={props.levels}>
-            {(level) => (
-              <Dropdown.Item onSelect={() => props.onChange(level)}>
-                {level === 'edit'
-                  ? 'Edit'
-                  : level === 'comment'
-                    ? 'Comment'
-                    : 'View'}
-              </Dropdown.Item>
-            )}
-          </For>
-        </Dropdown.Group>
-      </Dropdown.Content>
-    </Dropdown>
+    <OptionSelect
+      label={props.label}
+      trigger="button"
+      options={props.levels.map((level) => ({
+        value: level,
+        label: LEVEL_LABELS[level],
+      }))}
+      value={props.value}
+      // The current level may not be one the item offers.
+      placeholder={LEVEL_LABELS[props.value]}
+      onChange={(level) => props.onChange(level)}
+      disabled={props.disabled}
+    />
   );
 }

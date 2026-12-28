@@ -1,9 +1,10 @@
 # external_chat
 
 The provider-neutral part of external chats: a chat from another messaging service
-(WhatsApp is the one provider) added to Macro as an independently shared `ExternalChat`
-entity, over the `external_chat*` tables. A provider (`crates/comms/whatsapp/whatsapp_linked`)
-implements `ChatProvider`; DSS composes `ExternalChatService<WhatsAppProvider>` and drains
+(WhatsApp, or a messenger through a bot) added to Macro as an independently shared `ExternalChat`
+entity, over the `external_chat*` tables. A provider (`crates/comms/whatsapp/whatsapp_linked`,
+`crates/comms/messenger_bot`) implements `ChatProvider`; DSS composes
+`ExternalChatService<ChatProviders>`, which calls the chat's own provider, and drains
 the notification and attachment outboxes (`effects.rs`, `media.rs`). This crate never
 depends on a provider. Docs: `docs/architecture/external-chats.md`. Layers: [`core`](core/AGENTS.md), [`inbound`](inbound/AGENTS.md), [`outbound`](outbound/AGENTS.md).
 
@@ -21,8 +22,7 @@ depends on a provider. Docs: `docs/architecture/external-chats.md`. Layers: [`co
   `ChatProvider`.
 - A provider's adapter writes the generic tables through the public transaction helpers
   in `outbound/src/pg.rs` (`notify`, `notify_change`, `lock_chat_in`, ...).
-- HTTP error JSON, codes and some messages still name WhatsApp; they are API and change
-  only with the web app.
+- HTTP error codes are API and change only with the web app.
 - View access is `external_chat_access_level`; bot view receipts read but never borrow a
   person's account, sends or unread cursor (`view_scope`).
 - The send route refuses an agent's program (`rox_authorization::is_agent_run`) unless
