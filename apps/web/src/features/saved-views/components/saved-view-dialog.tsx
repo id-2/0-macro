@@ -11,6 +11,7 @@ import {
   type ManagedDialogProps,
 } from '@ui';
 import { createSignal, type JSX, Show } from 'solid-js';
+import { SAVED_VIEW_NAME_MAX_LENGTH } from '../core/saved-view';
 
 type FormStatus = Pick<ManagedDialogProps, 'onOpenChange'> & {
   pending: boolean;
@@ -127,7 +128,7 @@ export function SavedViewForm(
                 setName(event.currentTarget.value);
                 changed();
               }}
-              maxLength={120}
+              maxLength={SAVED_VIEW_NAME_MAX_LENGTH}
               required
               disabled={props.pending}
               placeholder={t('savedViews.namePlaceholder')}
@@ -152,7 +153,6 @@ export function SavedViewForm(
               >
                 <Checkbox.Control />
                 <Checkbox.Label>
-                  Share with{' '}
                   {props.sharedTeamId && props.sharedTeamId !== props.team?.id
                     ? t('savedViews.shareWithTeam')
                     : t('savedViews.shareWithNamedTeam', {

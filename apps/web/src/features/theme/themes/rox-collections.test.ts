@@ -30,7 +30,9 @@ const FORBIDDEN_BRAND_RE = new RegExp(['s', 'l', 'a', 'c', 'k'].join(''), 'i');
 describe('Rox extended theme collections', () => {
   test('keeps the 13 default themes unchanged alongside 56 extended themes', () => {
     expect(DEFAULT_THEMES).toHaveLength(13);
-    expect(DEFAULT_THEMES[0]?.id).toBe('Rox Dark');
+    // The id is saved in people's settings, so it keeps the older name.
+    expect(DEFAULT_THEMES[0]?.id).toBe('Macro Dark');
+    expect(DEFAULT_THEMES[0]?.name).toBe('Rox Dark');
     expect(ROX_EXTENDED_THEMES).toHaveLength(56);
 
     const lightCount = ROX_EXTENDED_THEMES.filter(

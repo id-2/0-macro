@@ -31,6 +31,43 @@ fn all_semantic_static_poses_are_distinct() {
 }
 
 #[test]
+fn native_deadlines_skip_holds_and_never_drift_after_a_slow_paint() {
+    for (name, limit) in [
+        ("intro", INTRO_MS),
+        ("running", 7460),
+        ("download", 3300),
+        ("upload", 3300),
+        ("success", 450),
+        ("waiting", 560),
+        ("error", 360),
+    ] {
+        // Walk backwards to obtain the next visible change independently
+        // from the sampling formula. Test every possible late wake-up.
+        let mut next = limit;
+        for ms in (0..limit).rev() {
+            if frame_index(name, ms) != frame_index(name, ms + 1) {
+                next = ms + 1;
+            }
+            assert_eq!(next_change(name, ms), Some(next - ms), "{name} at {ms}");
+        }
+        assert_eq!(next_change(name, limit), None);
+        assert_eq!(next_change(name, u64::MAX), None);
+    }
+    assert_eq!(next_change("idle", 0), None);
+}
+
+#[test]
+fn monochrome_errors_cannot_be_mistaken_for_the_launch_x() {
+    let template = include_bytes!("template.rgba");
+    let icon = |i: &usize| &template[i * TRAY_BYTES..(i + 1) * TRAY_BYTES];
+    for error in tracks::ERROR.1 {
+        for pose in tracks::INTRO.1 {
+            assert_ne!(icon(error), icon(pose));
+        }
+    }
+}
+
+#[test]
 fn dock_matches_the_installed_launcher_at_rest() {
     let installed = include_bytes!("../../../../icons/icon.iconset/icon_256x256.png");
     assert_eq!(dock("idle", 0), installed);
@@ -71,4 +108,26 @@ fn all_generated_frames_fit_the_native_packs() {
         assert!(frame.chunks_exact(4).any(|px| px[3] == 255));
         assert_eq!(frame[3], 0);
     }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn measured_paths_are_independent_and_idle_artwork_is_immutable() {
+    let before = dock("idle", 0).to_vec();
+    let mut seen = BTreeSet::new();
+    for values in [
+        [0, 0, 0],
+        [100, 0, 0],
+        [0, 100, 0],
+        [0, 0, 100],
+        [100, 100, 100],
+    ] {
+        let Some(image) = progress::render(&values) else {
+            panic!("progress rendering failed")
+        };
+        assert!(seen.insert(image));
+    }
+    assert!(progress::render(&[]).is_none());
+    assert!(progress::render(&[1, 2, 3, 4]).is_none());
+    assert_eq!(dock("idle", 0), before);
 }

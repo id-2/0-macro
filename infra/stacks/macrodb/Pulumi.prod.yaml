@@ -9,7 +9,7 @@ config:
   roxdb:storage_iops: 12000
   roxdb:storage_throughput: 500
   roxdb:allocated_storage: 5000
-  roxdb:max_allocated_storage: 10000
+  roxdb:max_allocated_storage: 20000
   roxdb:ca_cert_identifier: rds-ca-rsa2048-g1
   roxdb:kms_key_id: arn:aws:kms:us-east-1:569036502058:key/6a0ba9c2-b8ab-4a65-b0f2-6f8f39ccda72
   roxdb:performance_insights_retention_days: 7

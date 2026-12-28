@@ -22,8 +22,8 @@ import {
 import type { UnifiedModelSelectorState } from '../../agents-view/components/unified-model-selector/root';
 import { compileRequestOptions } from '../../request-builder/request-options';
 import type { SelectSessionConfigOption } from '../state/session-config';
-import type { AgentInputProps } from '../ui/AgentInput';
 import type { ProcessingPlacementProps } from '../ui/ProcessingPlacement';
+import type { AgentInputProps } from '../ui/agent-input-props';
 import type { QueuedPromptsProps } from '../ui/QueuedPrompts';
 import { AgentComposer } from './AgentComposer';
 
@@ -110,6 +110,7 @@ vi.mock('../context/AgentSessionContext', () => ({
     userId: () => 'viewer',
     interactions: { pending: () => [], canAnswer: () => false },
     toolApprovals: { pending: () => [] },
+    subagents: { runs: () => [], runningRuns: () => [] },
     issue: mocks.issue,
     selectModel: mocks.selectModel,
     loadFailed: () => false,
@@ -130,11 +131,13 @@ vi.mock('../context/AgentSessionContext', () => ({
     registerQuoteInsert: vi.fn(),
   }),
 }));
-vi.mock('../ui', () => ({
-  AgentInput: (props: AgentInputProps) => {
+vi.mock('@app/features/agents-view/components/ChatComposer', () => ({
+  ChatSessionInput: (props: AgentInputProps) => {
     mocks.input = props;
     return <div>{props.modelControl}</div>;
   },
+}));
+vi.mock('../ui', () => ({
   QueuedPrompts: (props: QueuedPromptsProps) => {
     mocks.queued = props;
     return null;

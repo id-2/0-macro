@@ -34,7 +34,6 @@ export type NotificationStackItemProps = {
   unseen: boolean;
   highlighted: boolean;
   onClick: (event: MouseEvent) => void;
-  onHover: () => void;
   /** Complete this notification and leave the rest of the stack. */
   onDone: () => void;
   /** Fold its stack, from Hide below the last notification. */
@@ -65,7 +64,6 @@ export function NotificationStackItem(props: NotificationStackItemProps) {
           ? 'bg-active mobile:bg-transparent'
           : 'not-touch:hover:bg-hover'
       )}
-      onMouseMove={() => props.onHover()}
       onClick={(event) => props.onClick(event)}
     >
       <div

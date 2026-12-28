@@ -9,7 +9,7 @@ workspace-hack = { version = "0.1", path = "../../../workspace_hack" }
 agent_session_core = { workspace = true, default-features = false }
 anyhow = { workspace = true }
 chrono = { workspace = true }
-connectors_core = { workspace = true, default-features = false }
+integrations_core = { workspace = true, default-features = false }
 generic_email_domains = { workspace = true }
 rox_user_id = { workspace = true }
 rootcause = { workspace = true }

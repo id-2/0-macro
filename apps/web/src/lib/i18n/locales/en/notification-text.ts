@@ -244,4 +244,11 @@ export default {
     one: '{{count}} notification',
     other: '{{count}} notifications',
   },
+  accountManagerApproved: 'was approved to manage your account',
+  accountManagerClaimed: 'now has access to your account',
+  accountManagerFirstUsed: 'started acting on your account',
+  countAccountManagerNotices: {
+    one: '{{count}} account manager notice',
+    other: '{{count}} account manager notices',
+  },
 };

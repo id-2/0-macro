@@ -56,6 +56,13 @@ impl BotDirectory for Directory {
     ) -> SessionResult<bool> {
         Ok(false)
     }
+    async fn resolve_or_create_harness_default_bot(
+        &self,
+        _: harness_id::HarnessId,
+        _: RoxUserIdStr<'static>,
+    ) -> SessionResult<BotId> {
+        Ok(BotId::TEST_A)
+    }
 }
 
 #[derive(Clone, Default)]
@@ -297,6 +304,8 @@ impl Fixture {
 
     fn prepare(&self) -> PrepareRoutineSession {
         PrepareRoutineSession {
+            reasoning_effort: None,
+            parent_session_id: None,
             billing: Default::default(),
             instructions: None,
             origin: trigger_context::TriggerOrigin::Unknown,
@@ -805,6 +814,7 @@ async fn a_routine_app_must_be_connected_to_save_and_to_run() {
     assert_eq!(
         fx.service
             .prepare(PrepareRoutineSession {
+                parent_session_id: None,
                 origin: trigger_context::TriggerOrigin::Unknown,
                 selection,
                 ..fx.prepare()

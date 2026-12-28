@@ -1,4 +1,4 @@
-use connectors_outbound::composition::Connectors;
+use integrations_core::mcp_runtime::Connectors;
 use onboarding_core::{
     models::{ConnectedServer, OnboardingRow, OnboardingStatus, PromptId},
     ports::{OnboardingRepo, Result},
@@ -7,7 +7,7 @@ use onboarding_core::{
 use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::Arc;
 use std::sync::Mutex;
-use {connectors_outbound::fake::FakeConnection, connectors_outbound::fake::FakeConnectors};
+use {integration_catalog::fake::FakeConnection, integration_catalog::fake::FakeConnectors};
 
 fn user() -> RoxUserIdStr<'static> {
     RoxUserIdStr::try_from("macro|tester@rox.one".to_string()).expect("valid test user id")

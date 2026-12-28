@@ -38,12 +38,13 @@ use {
     rox_authorization_core::models::CredentialAttribution,
     rox_authorization_core::models::RoxAuthorization,
     rox_authorization_core::ports::RoxAuthorizationService,
-    rox_authorization_inbound::AnyPrincipal, rox_authorization_inbound::BOT_TOKEN_HEADER,
-    rox_authorization_inbound::BotOnly,
+    rox_authorization_inbound::ACCOUNT_MANAGER_REFUSAL, rox_authorization_inbound::AnyPrincipal,
+    rox_authorization_inbound::BOT_TOKEN_HEADER, rox_authorization_inbound::BotOnly,
     rox_authorization_inbound::OptionalMacroAuthorizationExtractor,
     rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::RoxAuthorizationRejection,
     rox_authorization_inbound::RoxAuthorizationState,
+    rox_authorization_inbound::refuse_account_manager_principal,
 };
 
 /// Header used to authenticate channel bot webhook requests.
@@ -125,6 +126,7 @@ where
             return Err(RoxAuthorizationRejection {
                 status: StatusCode::BAD_REQUEST,
                 message: "ambiguous credentials".into(),
+                account_manager_scope: None,
             });
         }
 
@@ -225,6 +227,13 @@ where
     AccessSvc: EntityAccessService,
     Auth: RoxAuthorizationService,
 {
+    // The mint returns a lasting bot token: an account manager's would
+    // outlast its access.
+    if refuse_account_manager_principal(&authorization.authorization).is_err() {
+        return Err(ChannelBotWebhookHandlerErr::Forbidden(
+            ACCOUNT_MANAGER_REFUSAL,
+        ));
+    }
     let attribution = match &authorization.authorization {
         RoxAuthorization::User(user) => user.attribution(),
         _ => CredentialAttribution::Person,
@@ -263,14 +272,16 @@ where
         (status = 500, body = ErrorResponse),
     )
 )]
+// No `err`: a refused caller (a bad or expired token, a bot outside the
+// channel) is an outcome, not a fault; `record_webhook_outcome` logs it below
+// ERROR and `into_response` keeps 5xx faults at ERROR.
 #[tracing::instrument(
-    err,
     skip_all,
     fields(
         channel_id = tracing::field::Empty,
         bot_id = tracing::field::Empty,
         token_id = tracing::field::Empty,
-        acting_user_id = tracing::field::Empty,
+        outcome = tracing::field::Empty,
     )
 )]
 #[allow(
@@ -294,12 +305,33 @@ where
 {
     tracing::Span::current().record("channel_id", tracing::field::display(path.channel_id));
 
+    let result = post_channel_webhook(
+        &state,
+        path.channel_id,
+        preferred_authentication,
+        &headers,
+        body,
+    )
+    .await;
+    record_webhook_outcome(&result);
+    result
+}
+
+async fn post_channel_webhook<BotSvc, AccessSvc, Auth>(
+    state: &ChannelBotWebhookRouterState<BotSvc, AccessSvc, Auth>,
+    channel_id: Uuid,
+    preferred_authentication: Option<BotAuthentication>,
+    headers: &HeaderMap,
+    body: Bytes,
+) -> Result<(StatusCode, Json<ChannelWebhookResponse>), ChannelBotWebhookHandlerErr>
+where
+    BotSvc: BotService,
+{
     let ChannelWebhookRequest {
         content,
         notification_policy,
-    } = parse_webhook_request(&headers, body)?;
-    let access =
-        webhook_access(&state, path.channel_id, preferred_authentication, &headers).await?;
+    } = parse_webhook_request(headers, body)?;
+    let access = webhook_access(state, channel_id, preferred_authentication, headers).await?;
 
     let message = state
         .channel_poster
@@ -328,16 +360,27 @@ where
     ))
 }
 
+/// Record the webhook's outcome on its span. A caller's refusal (4xx) logs at
+/// INFO; a fault (5xx) is logged at ERROR by `into_response`.
+fn record_webhook_outcome<T>(result: &Result<T, ChannelBotWebhookHandlerErr>) {
+    let outcome = match result {
+        Ok(_) => "posted",
+        Err(error) => error.outcome(),
+    };
+    tracing::Span::current().record("outcome", outcome);
+    if let Err(error) = result
+        && !error.status().is_server_error()
+    {
+        tracing::info!(outcome, "channel bot webhook refused");
+    }
+}
+
+/// Record the bot and token ids. Never the acting user: its id is an email
+/// address.
 fn record_preferred_bot(bot: &BotAuthentication) {
     let span = tracing::Span::current();
     span.record("bot_id", tracing::field::display(bot.bot_id));
     span.record("token_id", tracing::field::display(bot.token_id));
-    if let Some(acting_user) = &bot.acting_user {
-        span.record(
-            "acting_user_id",
-            tracing::field::display(&acting_user.rox_user_id),
-        );
-    }
 }
 
 fn channel_bot_token(headers: &HeaderMap) -> Result<&str, ChannelBotWebhookHandlerErr> {
@@ -428,9 +471,9 @@ pub enum ChannelBotWebhookHandlerErr {
     Message(#[from] MessageError),
 }
 
-impl IntoResponse for ChannelBotWebhookHandlerErr {
-    fn into_response(self) -> axum::response::Response {
-        let status = match &self {
+impl ChannelBotWebhookHandlerErr {
+    fn status(&self) -> StatusCode {
+        match self {
             Self::BadRequest(_)
             | Self::Bot(BotError::BadRequest(_))
             | Self::Message(MessageError::Invalid(_)) => StatusCode::BAD_REQUEST,
@@ -452,7 +495,26 @@ impl IntoResponse for ChannelBotWebhookHandlerErr {
             Self::Bot(BotError::Repo(_)) | Self::Message(MessageError::Repository(_)) => {
                 StatusCode::INTERNAL_SERVER_ERROR
             }
-        };
+        }
+    }
+
+    /// The span `outcome` for this error: what happened, never its text.
+    fn outcome(&self) -> &'static str {
+        match self.status() {
+            StatusCode::BAD_REQUEST => "bad_request",
+            StatusCode::UNAUTHORIZED => "unauthorized",
+            StatusCode::FORBIDDEN => "forbidden",
+            StatusCode::NOT_FOUND => "not_found",
+            StatusCode::CONFLICT => "conflict",
+            StatusCode::SERVICE_UNAVAILABLE => "unavailable",
+            _ => "error",
+        }
+    }
+}
+
+impl IntoResponse for ChannelBotWebhookHandlerErr {
+    fn into_response(self) -> axum::response::Response {
+        let status = self.status();
 
         if matches!(
             status,

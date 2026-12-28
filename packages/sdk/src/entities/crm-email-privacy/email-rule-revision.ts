@@ -20,6 +20,7 @@ export class CrmEmailRuleRevision extends RoxEntity<CrmEmailRuleDefinition> {
   private constructor(
     client: RoxClient,
     private readonly revision: number,
+    private readonly inbox?: Link,
   ) {
     super(client, String(revision));
   }
@@ -29,10 +30,20 @@ export class CrmEmailRuleRevision extends RoxEntity<CrmEmailRuleDefinition> {
     return new CrmEmailRuleRevision(client, revision);
   }
 
+  /** @internal Construct a definition handle scoped to a specific mailbox. */
+  static forInbox(
+    client: RoxClient,
+    revision: number,
+    inbox?: Link,
+  ): CrmEmailRuleRevision {
+    return new CrmEmailRuleRevision(client, revision, inbox);
+  }
+
   protected async fetch(): Promise<CrmEmailRuleDefinition> {
     const record: EmailPolicyRevision | null = unwrap(
       await this.client.storage.getCrmEmailRuleRevision({
         path: { revision: this.revision },
+        ...(this.inbox ? { query: { link_id: this.inbox.id } } : {}),
       }),
     );
     if (!record)

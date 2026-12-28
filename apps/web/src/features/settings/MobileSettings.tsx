@@ -1,3 +1,4 @@
+import { ManagedByIndicator } from '@app/features/account-manager/managed-by-indicator';
 import {
   useCalendarTeamSharingFlag,
   useCalendarTimeZoneSettingFlag,
@@ -9,6 +10,7 @@ import { UserIcon } from '@core/component/UserIcon';
 import {
   enableAgentNotifications,
   enableConversationDefaults,
+  enableCustomTaskStatuses,
   enableRoxSettingsVariantC,
   enableWhatsappLinked,
   isFeatureEnabled,
@@ -39,13 +41,13 @@ import {
   type SettingsHubId,
 } from './variant-c/hub-config';
 import { SettingsHubContent } from './variant-c/SettingsHubContent';
-
 export function MobileSettings() {
   const settings = useMobileSettings();
   const macroComputers = useRoxComputersRollout();
   const agentNotifications = useFeatureFlag(enableAgentNotifications);
   const whatsappLinked = useFeatureFlag(enableWhatsappLinked);
   const conversationDefaults = useFeatureFlag(enableConversationDefaults);
+  const customTaskStatuses = useFeatureFlag(enableCustomTaskStatuses);
   const calendarTimeZone = useCalendarTimeZoneSettingFlag();
   const calendarTeamSharing = useCalendarTeamSharingFlag();
   // Always mounted on phones; read the providers only once settings open.
@@ -86,7 +88,6 @@ export function MobileSettings() {
       t('settingsNav.yourAccount')
     );
   };
-
   return (
     <AccountScopeProvider>
       <MobileSettingsSheet
@@ -138,6 +139,7 @@ export function MobileSettings() {
         calendarTimeZone={calendarTimeZone()}
         calendarTeamSharing={calendarTeamSharing()}
         conversationDefaults={conversationDefaults().enabled}
+        customTaskStatuses={customTaskStatuses().enabled}
         name={displayName()}
         email={email() ?? ''}
         headerAccessory={
@@ -165,6 +167,7 @@ export function MobileSettings() {
             </Show>
           </Suspense>
         }
+        accountNotice={<ManagedByIndicator />}
         onClose={settings.close}
         onNavigate={(nextPage) => {
           setSubTabOverride(undefined);

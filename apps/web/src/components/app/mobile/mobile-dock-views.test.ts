@@ -1,7 +1,15 @@
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import { createRoot } from 'solid-js';
-import { expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { normalizeDockOrder } from './mobile-dock-order';
 import { MOBILE_DOCK_VIEWS, useMobileDockViews } from './mobile-dock-views';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const mocks = vi.hoisted(() => ({ teamQuery: vi.fn() }));
 
@@ -12,6 +20,10 @@ vi.mock('@app/lib/analytics/posthog', () => ({
 // Glyphs only: the entity catalog behind the real module is not under test.
 vi.mock('@core/component/EntityIcon', () => ({
   getIconConfig: () => ({ icon: () => null }),
+}));
+// Customers asks for the team by itself, which its own tests cover.
+vi.mock('@app/features/crm/customers-entry', () => ({
+  useCustomersEntry: () => () => false,
 }));
 vi.mock('@queries/team/teams', () => ({
   useCurrentTeamQuery: mocks.teamQuery,

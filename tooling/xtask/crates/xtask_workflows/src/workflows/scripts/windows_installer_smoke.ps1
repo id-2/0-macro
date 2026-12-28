@@ -41,7 +41,7 @@ if ($command -notmatch '^"([^"]+\.exe)"\s+"%1"$') { throw "Unexpected macro:// c
 $app = $Matches[1]
 $installDir = Split-Path $app
 Write-Output "Installed $app"
-foreach ($file in @($app, (Join-Path $installDir 'macrod.exe'))) {
+foreach ($file in @($app, (Join-Path $installDir 'roxd.exe'))) {
   if (-not (Test-Path $file)) { throw "Missing installed file $file" }
   if ($expectSigned) { Assert-Signed $file }
 }

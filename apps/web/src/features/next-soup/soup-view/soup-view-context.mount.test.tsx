@@ -1,5 +1,9 @@
 import { MAX_PAGES_PER_LOAD } from '@app/features/email-view/queries/advance-empty-pages';
-import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import { ThrownResultError } from '@core/util/result';
 import { isSearchEntity } from '@entity/types/search';
 import { cleanup, render, screen } from '@solidjs/testing-library';
@@ -25,7 +29,11 @@ afterAll(() => {
 import { searchFiltersSchema } from '../core/search-filters';
 import { NO_SEARCH_OPERATOR_NAMES } from '../core/search-operator-filters';
 import { compileSearchQuery, SEARCH_INDEX_SEEDS } from '../core/search-query';
+import { createSoupState, type SoupState } from '../create-soup-state';
 import { SoupViewContextProvider, useSoupView } from './soup-view-context';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 // The provider builds its query options during setup. solid-query evaluates an
 // options accessor synchronously inside the hook call (createMemo), so anything
@@ -306,7 +314,7 @@ vi.mock('@app/features/next-soup/use-soup-filter-persistence', () => ({
 vi.mock('@app/lib/analytics/posthog', () => ({
   useFeatureFlag: (flag: { key: string }) => () => ({
     enabled:
-      flag.key === 'enable-search-operators' &&
+      flag.key === 'enable-search-operators-v2' &&
       (mocks.typedSearchAccessor?.() ?? mocks.typedSearch),
   }),
 }));
@@ -330,7 +338,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function mountSearchView() {
+function mountSearchView(soup?: SoupState) {
   mocks.view = 'search';
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -342,7 +350,7 @@ function mountSearchView() {
   };
   render(() => (
     <QueryClientProvider client={client}>
-      <SoupViewContextProvider>
+      <SoupViewContextProvider soup={soup}>
         <Probe />
       </SoupViewContextProvider>
     </QueryClientProvider>
@@ -734,7 +742,7 @@ describe("Search for a member's address", () => {
         .rows()
         .map(({ original }) => [
           original.id,
-          isSearchEntity(original) ? original.search.memberAddress : 'none',
+          isSearchEntity(original) ? original.search.matchedMember : 'none',
         ])
     );
 
@@ -1034,6 +1042,32 @@ describe('Search reading on through pages without a row', () => {
 
     expect(mocks.pageReads).toBe(MAX_PAGES_PER_LOAD - 1);
     expect(view.source.stoppedShort?.()).toBe(true);
+  });
+
+  it('rebuilds the rows once for each page read while scrolling', async () => {
+    mocks.servicePages = [[doc('first')], [doc('second')], [doc('third')]];
+    vi.useFakeTimers();
+    const soup = createSoupState();
+    const setRows = vi.spyOn(soup, 'setRows');
+    const view = mountSearchView(soup);
+    view.initialize();
+    view.provideOperatorLookup(() => NO_SEARCH_OPERATOR_NAMES);
+    view.setSearchText('report');
+    vi.advanceTimersByTime(400);
+    expect(ids(view)).toEqual(['first']);
+    // The view's own loads (local drafts) settle first.
+    await vi.advanceTimersByTimeAsync(100);
+
+    for (const [read, shown] of [
+      [1, ['first', 'second']],
+      [2, ['first', 'second', 'third']],
+    ] as const) {
+      setRows.mockClear();
+      await view.source.fetchNextPage();
+      await vi.waitFor(() => expect(ids(view)).toEqual(shown));
+      expect(view.source.isFetching()).toBe(false);
+      expect(setRows, `page ${read + 1}`).toHaveBeenCalledTimes(1);
+    }
   });
 
   it('reads past empty pages of operators the list shows alone', async () => {

@@ -1,4 +1,9 @@
 import { SERVICE_SEARCH_DEBOUNCE_MS } from '@app/features/soup/search/service-debounce';
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import type {
   Bucket,
   EntityItem,
@@ -8,7 +13,15 @@ import type {
 } from '@core/context/quickAccess/types';
 import type { CommandWithInfo } from '@core/hotkey/getCommands';
 import { createEffect, createRoot, createSignal } from 'solid-js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {
   CACHE_SEARCH_BUDGET_MS,
   type CommandServiceSearch,
@@ -18,6 +31,9 @@ import {
 import type { CategoryFilter } from './types';
 import { useCommandItems } from './useCommandItems';
 
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
+
 const mocks = vi.hoisted(() => ({
   list: undefined as QuickAccessList | undefined,
   requestedBuckets: [] as Bucket[],
@@ -26,6 +42,10 @@ const mocks = vi.hoisted(() => ({
   goTo: [] as CommandWithInfo[],
 }));
 // These tests exercise entity loading independently of Projects and its providers.
+// The knowledge base search has its own tests; unstubbed it stays pending here.
+vi.mock('./kb-items', () => ({
+  useKbCommandItems: () => ({ items: () => [], isSearching: () => false }),
+}));
 vi.mock('@queries/team/members', () => ({
   useTeamMembers: () => ({
     users: () => [],

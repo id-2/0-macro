@@ -38,6 +38,10 @@ const REGISTRY_FILE_NAME: &str = "kb-local-folders.json";
 #[derive(Clone, Default)]
 pub(crate) struct DesktopKbLocalIndexes {
     inner: Arc<Mutex<HashMap<String, RegisteredKbFolder>>>,
+    /// Registrations whose folder could not be read at launch, such as one on a disconnected
+    /// disk. They stay in the registry, so the next launch or picking the folder again resumes
+    /// them under the same ID instead of indexing every file a second time.
+    unavailable: Arc<Mutex<Vec<PersistedKbFolder>>>,
 }
 
 struct RegisteredKbFolder {
@@ -64,6 +68,8 @@ pub(crate) struct KbLocalFolderSummary {
     pub root_path: String,
     pub file_count: usize,
     pub scanned_at_ms: u64,
+    /// Whether the scan saw every file; only then does a missing file mean it was deleted.
+    pub complete: bool,
 }
 
 /// Initial registration, incremental rescan, or watcher report returned to the desktop frontend.
@@ -81,6 +87,7 @@ fn summarize(folder_id: &str, folder_name: &str, index: &LocalFolderIndex) -> Kb
         root_path: index.root_path().to_string_lossy().into_owned(),
         file_count: index.snapshot().files.len(),
         scanned_at_ms: index.snapshot().scanned_at_ms,
+        complete: index.snapshot().complete,
     }
 }
 
@@ -97,6 +104,28 @@ impl DesktopKbLocalIndexes {
         self.inner
             .lock()
             .map_err(|_| "local folder index state poisoned".to_string())
+    }
+
+    fn lock_unavailable(&self) -> Result<MutexGuard<'_, Vec<PersistedKbFolder>>, String> {
+        self.unavailable
+            .lock()
+            .map_err(|_| "local folder registry state poisoned".to_string())
+    }
+
+    /// Keep a registration whose folder can't be read now.
+    fn set_unavailable(&self, folder: PersistedKbFolder) -> Result<(), String> {
+        self.lock()?.remove(&folder.folder_id);
+        self.lock_unavailable()?.push(folder);
+        Ok(())
+    }
+
+    /// Take back the ID kept for an unavailable folder with this root.
+    fn take_unavailable(&self, root: &Path) -> Result<Option<String>, String> {
+        let mut unavailable = self.lock_unavailable()?;
+        let position = unavailable
+            .iter()
+            .position(|folder| folder.root_path == root);
+        Ok(position.map(|index| unavailable.remove(index).folder_id))
     }
 
     /// Scan `path` in place and register it, reusing `folder_id` (restored registrations) or the
@@ -116,8 +145,10 @@ impl DesktopKbLocalIndexes {
             .unwrap_or("Indexed Folder")
             .to_string();
 
+        let kept_id = self.take_unavailable(&canonical)?;
         let mut guard = self.lock()?;
         let folder_id = folder_id
+            .or(kept_id)
             .or_else(|| {
                 guard.iter().find_map(|(id, entry)| {
                     (entry.index.root_path() == canonical).then(|| id.clone())
@@ -247,6 +278,8 @@ impl DesktopKbLocalIndexes {
                 root_path: entry.index.root_path().to_path_buf(),
             })
             .collect();
+        drop(guard);
+        folders.extend(self.lock_unavailable()?.iter().cloned());
         folders.sort_by(|a, b| a.folder_id.cmp(&b.folder_id));
         Ok(folders)
     }
@@ -330,7 +363,7 @@ fn persist<R: Runtime>(app: &AppHandle<R>, state: &DesktopKbLocalIndexes) -> Res
 }
 
 /// Restore persisted registrations in the background: rescan each folder in place and watch it.
-/// Folders that no longer exist are dropped from the registry.
+/// Folders that can't be read now stay registered for the next launch.
 pub(crate) fn restore<R: Runtime>(app: &AppHandle<R>) {
     let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
@@ -366,8 +399,8 @@ pub(crate) fn restore<R: Runtime>(app: &AppHandle<R>) {
                 .register_path(&folder.root_path, Some(folder.folder_id.clone()))
                 .and_then(|_| start_watcher(&app, &state, &folder.folder_id));
             if let Err(err) = restored {
-                tracing::warn!(error = %err, "dropping unavailable kb local folder");
-                let _ = state.unregister(&folder.folder_id);
+                tracing::warn!(error = %err, "kb local folder is unavailable");
+                let _ = state.set_unavailable(folder);
             }
         }
         if let Err(err) = persist(&app, &state) {

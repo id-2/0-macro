@@ -175,6 +175,12 @@ export default {
     'Подключите приложение, и агент перенесёт его компании и контакты в вашу CRM.',
   crmDismiss: 'Скрыть импорт клиентов',
   crmAppsLabel: 'Приложения для импорта клиентов',
+  channelsHeadline: 'Создайте или импортируйте каналы',
+  channelsPitch:
+    'Импортируйте каналы и участников Slack с историей сообщений или без неё.',
+  channelsAction: 'Импорт из Slack',
+  channelsDialogDescription:
+    'Подключите Slack, чтобы выбрать каналы вместе с агентом, или загрузите экспорт, чтобы перенести историю.',
   channelsDismiss: 'Скрыть импорт из Slack',
   channelsAppsLabel: 'Приложения для импорта каналов',
   detailPagesAndWikis: 'Страницы и вики',
@@ -192,5 +198,7 @@ export default {
   detailRecordsFromABase: 'Записи из базы',
   detailChannels: 'Каналы',
   securityNote: 'Данные шифруются при передаче и хранении.',
+  connectNamed: 'Подключить {{name}}',
+  importFromNamed: 'Импорт из {{name}}',
   connectFailed: 'Не удалось подключить {{name}}',
 };

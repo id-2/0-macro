@@ -42,7 +42,9 @@ use axum::{
 use chrono::{DateTime, Utc};
 use model_error_response::ErrorResponse;
 use rox_authorization_core::ports::RoxAuthorizationService;
-use rox_authorization_inbound::{InternalOnly, RoxAuthorizationExtractor, RoxAuthorizationState};
+use rox_authorization_inbound::{
+    InternalOnly, RoxAuthorizationExtractor, RoxAuthorizationState, require_internal,
+};
 use semver::Version;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -125,45 +127,47 @@ where
     Time: Clock,
     Auth: RoxAuthorizationService,
 {
-    Router::new()
-        .route(
-            "/internal/release-channels",
-            get(list::<Channels, Catalog, Time, Auth>)
-                .post(create::<Channels, Catalog, Time, Auth>),
-        )
-        .route(
-            "/internal/release-channels/computers/{computer}",
-            put(pin::<Channels, Catalog, Time, Auth>),
-        )
-        .route(
-            "/internal/release-channels/{channel}",
-            get(show::<Channels, Catalog, Time, Auth>),
-        )
-        .route(
-            "/internal/release-channels/{channel}/settings",
-            put(edit::<Channels, Catalog, Time, Auth>),
-        )
-        .route(
-            "/internal/release-channels/{channel}/candidate",
-            put(set_candidate::<Channels, Catalog, Time, Auth>),
-        )
-        .route(
-            "/internal/release-channels/{channel}/target",
-            put(set_target::<Channels, Catalog, Time, Auth>),
-        )
-        .route(
-            "/internal/release-channels/{channel}/promote",
-            post(promote::<Channels, Catalog, Time, Auth>),
-        )
-        .route(
-            "/internal/release-channels/{channel}/pause",
-            post(pause::<Channels, Catalog, Time, Auth>),
-        )
-        .route(
-            "/internal/release-channels/{channel}/resume",
-            post(resume::<Channels, Catalog, Time, Auth>),
-        )
-        .with_state(state)
+    let authorization = state.authorization_state.clone();
+    Router::new().nest(
+        "/internal/release-channels",
+        Router::new()
+            .route(
+                "/",
+                get(list::<Channels, Catalog, Time, Auth>)
+                    .post(create::<Channels, Catalog, Time, Auth>),
+            )
+            .route(
+                "/computers/{computer}",
+                put(pin::<Channels, Catalog, Time, Auth>),
+            )
+            .route("/{channel}", get(show::<Channels, Catalog, Time, Auth>))
+            .route(
+                "/{channel}/settings",
+                put(edit::<Channels, Catalog, Time, Auth>),
+            )
+            .route(
+                "/{channel}/candidate",
+                put(set_candidate::<Channels, Catalog, Time, Auth>),
+            )
+            .route(
+                "/{channel}/target",
+                put(set_target::<Channels, Catalog, Time, Auth>),
+            )
+            .route(
+                "/{channel}/promote",
+                post(promote::<Channels, Catalog, Time, Auth>),
+            )
+            .route(
+                "/{channel}/pause",
+                post(pause::<Channels, Catalog, Time, Auth>),
+            )
+            .route(
+                "/{channel}/resume",
+                post(resume::<Channels, Catalog, Time, Auth>),
+            )
+            .with_state(state)
+            .layer(require_internal(authorization)),
+    )
 }
 
 /// The operator's runtime update routes, for internal callers only.
@@ -174,16 +178,15 @@ where
     Updates: RuntimeUpdateAdmin + 'static,
     Auth: RoxAuthorizationService,
 {
-    Router::new()
-        .route(
-            "/internal/runtime-updates",
-            post(request_update::<Updates, Auth>),
-        )
-        .route(
-            "/internal/runtime-updates/{id}",
-            get(update_outcome::<Updates, Auth>),
-        )
-        .with_state(state)
+    let authorization = state.authorization_state.clone();
+    Router::new().nest(
+        "/internal/runtime-updates",
+        Router::new()
+            .route("/", post(request_update::<Updates, Auth>))
+            .route("/{id}", get(update_outcome::<Updates, Auth>))
+            .with_state(state)
+            .layer(require_internal(authorization)),
+    )
 }
 
 /// How a channel rolls out, as the operator sets it.

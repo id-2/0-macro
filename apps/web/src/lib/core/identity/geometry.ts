@@ -1,4 +1,4 @@
-// Signal Mint geometry, from the single-stroke mode of the Rox One editor.
+// Rox geometry, from the single-stroke mode of the Rox One editor.
 // All contours share the same topology so that even open strokes can fold
 // into a closed letter without opacity swaps or changes in stroke width.
 type Point = number[];
@@ -169,8 +169,9 @@ function onPath(a: Stroke, t: number) {
 const remap = (i: number) => (i === 4 ? 8 : i);
 function morph(a: number, b: number, A: Shape, B: Shape, t: number): Shape {
   const rev = (from: number, to: number) => a === to && b === from;
-  if (rev(2, 8) || rev(8, 6) || rev(6, 2)) return morph(b, a, B, A, 1 - t);
-  if (a === 2 && b === 8) {
+  if (rev(2, 8) || rev(2, 1) || rev(8, 6) || rev(6, 2))
+    return morph(b, a, B, A, 1 - t);
+  if (a === 2 && (b === 8 || b === 1)) {
     // The crossbar stays joined to the stem throughout. Extend the counter,
     // then let the stem foot and the diagonal retract into the lower curve.
     const u = ease(t);
@@ -249,6 +250,9 @@ function morph(a: number, b: number, A: Shape, B: Shape, t: number): Shape {
   }
   if ((a === 0 && b === 1) || (a === 1 && b === 0))
     return rotate(A, (a ? -1 : 1) * (-pi / 2) * ease(t));
+  // Play is a rotated triangle. Rotate the circle's control points into
+  // the same order before interpolating so the left edge cannot fold back.
+  if (a === 8 && b === 0) return mix(rotate(A, pi / 2), B, ease(t));
   if (a === 5 && b === 6) return rotate(A, (pi / 4) * ease(t));
   if (a === 6 && b === 5) return rotate(A, (-pi / 4) * ease(t));
   return mix(A, B, ease(t));
@@ -502,6 +506,11 @@ function shape(id1: number, id2: number, u: number, fx: number) {
           : (d === 8 && e === 6) || (d === 6 && e === 8)
             ? 21
             : 22;
+    if (
+      fx === 20 &&
+      ((d === 0 && e === 1) || (d === 1 && e === 2) || (d === 8 && e === 0))
+    )
+      return blend;
     if (fx === j && d !== e && [2, 6, 8].includes(d) && [2, 6, 8].includes(e))
       return blend;
     if (fx === 20)

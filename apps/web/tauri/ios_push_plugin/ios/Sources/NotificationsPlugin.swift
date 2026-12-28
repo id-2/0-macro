@@ -116,8 +116,9 @@ final class NotificationsPlugin: Plugin, UNUserNotificationCenterDelegate {
     /// matches, so the previous page never shows in between.
     private func showCover() {
         guard launchAware, !suppressPendingCover, let webview = appWebview else { return }
-        let surface = cover ?? UIView(frame: webview.bounds)
-        surface.backgroundColor = .systemBackground
+        let surface = cover ?? UIImageView(image: UIImage(named: "LaunchMark"))
+        surface.contentMode = .center
+        surface.backgroundColor = UIColor(red: 234 / 255, green: 245 / 255, blue: 254 / 255, alpha: 1)
         surface.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         surface.isUserInteractionEnabled = true
         surface.accessibilityIdentifier = "notification-navigation-cover"

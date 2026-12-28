@@ -1,6 +1,7 @@
 import { formatLocale, t } from '@app/lib/i18n';
-import { Button, Scroll } from '@ui';
+import { Button } from '@ui';
 import { createMemo, createSignal, For, Show } from 'solid-js';
+import { BlockScroll } from './BlockScroll';
 import { pivotPage, pivotTable } from './block-pivot';
 import type { BlockViewRow } from './block-views';
 
@@ -110,7 +111,7 @@ export function BlockPivot(props: {
           />
         </div>
       </Show>
-      <Scroll orientation="both" scrollbars="both">
+      <BlockScroll orientation="both" scrollbars="both">
         <table class="border-collapse text-sm tabular-nums">
           <caption class="sr-only">
             {props.measure
@@ -177,7 +178,7 @@ export function BlockPivot(props: {
             </tr>
           </tfoot>
         </table>
-      </Scroll>
+      </BlockScroll>
     </>
   );
 }

@@ -168,6 +168,7 @@ const link = (id: string, overrides: Partial<Link> = {}): Link =>
   ({
     id,
     rox_id: 'macro|self',
+    provider: 'GMAIL',
     email_address: `${id}@example.com`,
     is_primary: id === 'work',
     needs_reauth: false,
@@ -543,7 +544,7 @@ describe('AI calendar draft account selection', () => {
       primaryExpired: true,
       consent: {
         scopes: 'gmail_and_calendar',
-        provider: undefined,
+        provider: 'GMAIL',
         reconnectLinkId: 'work',
         emailAddress: 'work@example.com',
         purpose: 'calendar',

@@ -7,9 +7,10 @@ use chrono::Utc;
 use super::counting::AiUsageEnforcement;
 use super::ports::*;
 
-/// The existing Macro-admin policy for usage reporting and price changes.
+/// Usage reports and price changes are for people in the managed staff list.
+/// An `@rox.one` address alone grants nothing: any person can hold one.
 fn require_admin(actor: &rox_user_id::user_id::RoxUserIdStr<'_>) -> Result<()> {
-    if actor.email_str().ends_with("@rox.one") {
+    if actor.is_macro_staff() {
         Ok(())
     } else {
         Err(UsageError::Forbidden)
@@ -66,7 +67,6 @@ where
     #[tracing::instrument(name = "ai_usage.record", skip_all, err, fields(
         feature = %event.feature,
         model = %event.model,
-        user_id = %event.user,
         usage = ?event.amount,
         sponsorship.hold_id = event.sponsorship_hold_id.map(tracing::field::display),
         usage.cost_usd = tracing::field::Empty,
@@ -156,7 +156,7 @@ impl<Repo> UsageService for UsageServiceImpl<Repo>
 where
     Repo: UsageRepo + Clone + 'static,
 {
-    #[tracing::instrument(skip(self), err)]
+    #[tracing::instrument(skip_all, err)]
     async fn get_usage(
         &self,
         actor: rox_user_id::user_id::RoxUserIdStr<'static>,
@@ -167,7 +167,7 @@ where
         Ok(summarize(rows))
     }
 
-    #[tracing::instrument(skip(self), err)]
+    #[tracing::instrument(skip(self, actor), err)]
     async fn set_pricing(
         &self,
         actor: rox_user_id::user_id::RoxUserIdStr<'static>,
@@ -178,6 +178,82 @@ where
         let pricing = pricing.validate()?;
         self.repo.set_pricing(&model, pricing).await
     }
+
+    #[tracing::instrument(
+        skip_all,
+        fields(
+            limit = params.limit,
+            counted_only = params.counted_only,
+            has_session_filter = params.agent_session_id.is_some(),
+            has_cursor = params.cursor.is_some(),
+        ),
+        err
+    )]
+    async fn list_user_ledger(
+        &self,
+        actor: rox_user_id::user_id::RoxUserIdStr<'static>,
+        params: UsageLedgerParams,
+    ) -> Result<UsageLedgerPage> {
+        if params.limit == 0 || params.limit > MAX_LEDGER_LIMIT {
+            return Err(UsageError::InvalidLedgerQuery(
+                "limit must be between 1 and 500",
+            ));
+        }
+
+        for ts in [
+            params.from,
+            params.until,
+            params.cursor.map(|cursor| cursor.created_at),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            validate_ledger_timestamp(ts)?;
+        }
+
+        if let (Some(from), Some(until)) = (params.from, params.until)
+            && from >= until
+        {
+            return Err(UsageError::InvalidLedgerQuery("from must be before until"));
+        }
+
+        // Fetch one extra row to determine whether another page exists without a COUNT query.
+        let mut entries = self
+            .repo
+            .query_user_ledger(&actor, &params, params.limit + 1)
+            .await?;
+
+        let limit = params.limit as usize;
+        let next_cursor = if entries.len() > limit {
+            entries.truncate(limit);
+            entries.last().map(|entry| UsageLedgerCursor {
+                created_at: entry.cost.created_at,
+                id: entry.id,
+            })
+        } else {
+            None
+        };
+
+        Ok(UsageLedgerPage {
+            entries,
+            next_cursor,
+        })
+    }
+}
+
+fn validate_ledger_timestamp(ts: chrono::DateTime<chrono::Utc>) -> Result<()> {
+    let nanos = ts.timestamp_subsec_nanos();
+    if nanos >= 1_000_000_000 || !nanos.is_multiple_of(1_000) {
+        return Err(UsageError::InvalidLedgerQuery(
+            "timestamps must be microsecond-aligned UTC without leap seconds",
+        ));
+    }
+    if !(LEDGER_MIN_CREATED_AT..=LEDGER_MAX_CREATED_AT).contains(&ts) {
+        return Err(UsageError::InvalidLedgerQuery(
+            "timestamps must be between 1970-01-01T00:00:00Z and 9999-12-31T23:59:59.999999Z",
+        ));
+    }
+    Ok(())
 }
 
 /// Group recorded completions by feature and roll up dollar totals.

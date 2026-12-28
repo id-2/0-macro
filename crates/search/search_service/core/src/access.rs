@@ -29,8 +29,10 @@ use uuid::Uuid;
 mod test;
 
 use crate::email_search::{
-    EmailScope, EmailSearchService, EmailSearchSource, ThreadStates, ViewerInboxes,
+    EmailScope, EmailSearchService, EmailSearchSource, SetPath, ThreadSet, ThreadStates,
+    ViewerInboxes,
 };
+use crate::set_windows::SetWindowSearch;
 
 /// The items of one kind a search may reach.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -150,6 +152,9 @@ pub struct EmailSearch {
     pub hit_states: ThreadStates,
     pub shared_capped: bool,
     pub project_capped: bool,
+    pub set_paths: Vec<(ThreadSet, SetPath)>,
+    /// The one thread set read a window at a time.
+    pub set_window: Option<SetWindowSearch>,
 }
 
 /// Each source's filters from the request.
@@ -605,5 +610,7 @@ async fn email_search_args<Facts: AccessFacts, Source: EmailSearchSource>(
         hit_states: threads.hit_states,
         shared_capped: threads.shared_capped,
         project_capped: threads.project_capped,
+        set_paths: threads.set_paths,
+        set_window: threads.set_window,
     }))
 }

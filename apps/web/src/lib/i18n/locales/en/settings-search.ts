@@ -71,4 +71,5 @@ export default {
   getTheMobileApp: 'Get the mobile app',
   versionAndBuild: 'Version and build',
   appUpdates: 'App updates',
+  pastAccess: 'Past access and activity',
 };

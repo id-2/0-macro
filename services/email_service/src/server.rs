@@ -8,11 +8,13 @@ use document_storage_service_client::DocumentStorageServiceClient;
 use rox_auth::middleware::decode_jwt::JwtValidationArgs;
 use rox_env::Environment;
 use service_urls::{
-    AuthServiceUrl, ConnectionGatewayUrl, DocumentStorageServiceUrl, StaticFileServiceUrl,
+    AuthServiceRpcIdentity, AuthServiceRpcUrl, ConnectionGatewayUrl, DocumentStorageServiceUrl,
+    StaticFileServiceUrl,
 };
 use sqlx::postgres::PgPoolOptions;
 use static_file_service_client::StaticFileServiceClient;
 use std::time::Duration;
+use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use {
     rox_event_broker_core::RoxEventBrokerService,
@@ -76,13 +78,18 @@ async fn run_server() -> anyhow::Result<()> {
         .email_link_manager_queue(&link_manager_queue)
         .email_link_maintenance_queue(&link_maintenance_queue);
 
-    let auth_service_client = authentication_service_client::AuthServiceClient::new(
-        config
-            .authentication_service_secret_key
-            .as_ref()
-            .to_string(),
-        AuthServiceUrl::new()?.to_string(),
-    );
+    let internal_rpc_credentials = rox_rpc::tls::InternalRpcCredentials::load()
+        .context("failed to load internal RPC credentials (INTERNAL_RPC_CERTIFICATE, INTERNAL_RPC_PRIVATE_KEY, INTERNAL_RPC_CA_BUNDLE)")?;
+    // Report our own certificate's expiry for as long as this process runs.
+    let _internal_rpc_certificate_expiry =
+        rox_rpc::tls::report_certificate_expiry(&internal_rpc_credentials.certificate_pem)
+            .context("INTERNAL_RPC_CERTIFICATE is not a readable certificate")?;
+    let auth_service_client = authentication_service_rpc::client::AuthRpcClient::connect(
+        &AuthServiceRpcUrl::new()?,
+        &AuthServiceRpcIdentity::new()?,
+        &internal_rpc_credentials,
+    )
+    .context("failed to build the authentication service client")?;
 
     let gmail_client = gmail_client::GmailClient::new(config.gmail_gcp_queue.as_ref().to_string());
     let redis_inner_client = redis::Client::open(config.redis_uri.as_ref())
@@ -125,19 +132,22 @@ async fn run_server() -> anyhow::Result<()> {
         config.internal_api_key.to_string(),
         ConnectionGatewayUrl::new()?.to_string(),
     );
-    let service_flags = crate::outlook_flags::posthog(&config)?;
+    let flag_settings = crate::outlook_flags::flag_settings(&config)?;
+    let service_flags =
+        crate::outlook_flags::flag_client(&flag_settings, config.posthog_api_key.as_ref())?;
+    let flag_refresh = flag_settings.refresh();
     let contacts_ingress = std::sync::Arc::new(crate::composition::contacts_producer(
         aws_sdk_sqs::Client::new(&aws_config),
         rox_queues::ContactsQueue::new().to_string(),
-        config.environment,
-        service_flags.clone(),
+        Some(service_flags.clone()),
+        flag_refresh,
     ));
     let read_receipts = crate::composition::read_receipts(db.clone(), env)?;
     let agent_mailboxes =
         std::sync::Arc::new(crate::composition::agent_mailboxes::agent_mailboxes(
             &config,
             db.clone(),
-            crate::outlook_flags::posthog(&config)?,
+            Some(service_flags.clone()),
             rox_event_broker.clone(),
         )?);
     let pending_webhook_check =
@@ -149,8 +159,7 @@ async fn run_server() -> anyhow::Result<()> {
             rox_event_broker.clone(),
         )?);
     // The webhook reads the message a notification names once
-    // `enable-outlook-notified-message-reads` is on; without a PostHog key
-    // it stays off.
+    // `enable-outlook-notified-message-reads` is on.
     let notified_message_reads = email_core::mailbox::watches::NotifiedMessageReads::default();
     let background_cancellation = tokio_util::sync::CancellationToken::new();
     let background_tracker = TaskTracker::new();
@@ -169,6 +178,7 @@ async fn run_server() -> anyhow::Result<()> {
                 move |on| switch.set(on)
             },
         },
+        flag_refresh,
         background_cancellation.clone(),
     ));
     crate::composition::agent_mailboxes::spawn_relay(
@@ -197,7 +207,7 @@ async fn run_server() -> anyhow::Result<()> {
     let mailbox_action_chunks =
         email_core::models::mailbox_action::MailboxActionChunking::default();
     background_tracker.spawn(feature_flags_core::polling::run(
-        service_flags,
+        service_flags.clone(),
         feature_flags_core::polling::DefaultOffFlag {
             key: email_core::models::mailbox_action::MAILBOX_ACTION_CHUNKS_FLAG,
             name: "mailbox action chunks",
@@ -209,6 +219,7 @@ async fn run_server() -> anyhow::Result<()> {
                 move |enabled| switch.set(enabled)
             },
         },
+        flag_refresh,
         background_cancellation.clone().cancelled_owned(),
     ));
     let imap_engine = crate::composition::imap_engine(
@@ -220,7 +231,9 @@ async fn run_server() -> anyhow::Result<()> {
         background_cancellation.clone(),
     )
     .await?;
+    let internal_rpc_port = crate::rpc::listen_port(config.environment)?;
     let state = api_context(ApiDependencies {
+        flags: service_flags.clone(),
         imap_engine,
         read_receipts,
         agent_mailboxes,
@@ -243,10 +256,71 @@ async fn run_server() -> anyhow::Result<()> {
         mailbox_action_chunks,
     })
     .await?;
-    let api_result = api::setup_and_serve(state).await;
-    background_cancellation.cancel();
-    background_tracker.close();
-    background_tracker.wait().await;
+    // The internal API other services call over mTLS gRPC.
+    let internal_rpc_server = crate::rpc::InternalRpcServer::start(
+        &internal_rpc_credentials,
+        std::sync::Arc::new(crate::rpc::EmailRpc {
+            recent_inbox: state.recent_inbox.clone(),
+            draft_replies: state.draft_replies.clone(),
+        }),
+        state.agent_mailboxes.clone(),
+        state.agent_mail_admin.clone(),
+        internal_rpc_port,
+    )
+    .await?;
+    // One shutdown signal cancels HTTP, internal RPC, and background workers
+    // together so all three drain concurrently inside INTERNAL_RPC_DRAIN_TIMEOUT
+    // (100 s), leaving 10 s for the event broker and 10 s of exit headroom
+    // inside ECS's 120 s stopTimeout.
+    let shutdown = CancellationToken::new();
+    let signal_task = tokio::spawn({
+        let shutdown = shutdown.clone();
+        async move {
+            rox_entrypoint::shutdown_signal().await;
+            shutdown.cancel();
+        }
+    });
+
+    let http_drain = async {
+        let api = api::setup_and_serve(state, shutdown.clone());
+        let mut api = std::pin::pin!(api);
+        tokio::select! {
+            result = &mut api => {
+                // Stop RPC and background workers if HTTP fails or exits early.
+                shutdown.cancel();
+                result
+            }
+            () = shutdown.cancelled() => {
+                tokio::time::timeout(crate::rpc::INTERNAL_RPC_DRAIN_TIMEOUT, api)
+                    .await
+                    .context("timed out waiting for the email HTTP listener to finish")?
+            }
+        }
+    };
+    let rpc_drain = async {
+        shutdown.cancelled().await;
+        internal_rpc_server.stop().await;
+    };
+    let background_drain = async {
+        shutdown.cancelled().await;
+        background_cancellation.cancel();
+        background_tracker.close();
+        if tokio::time::timeout(
+            crate::rpc::INTERNAL_RPC_DRAIN_TIMEOUT,
+            background_tracker.wait(),
+        )
+        .await
+        .is_err()
+        {
+            tracing::warn!(
+                timeout_seconds = crate::rpc::INTERNAL_RPC_DRAIN_TIMEOUT.as_secs(),
+                "timed out waiting for background tasks to drain"
+            );
+        }
+    };
+
+    let (api_result, (), ()) = tokio::join!(http_drain, rpc_drain, background_drain);
+    signal_task.abort();
 
     tracing::info!("waiting for event broker publishes to drain");
     event_broker_tracker.close();
@@ -264,4 +338,13 @@ async fn run_server() -> anyhow::Result<()> {
     api_result
 }
 
+/// ECS `stopTimeout` configured in `infra/stacks/email-service/service.ts`.
+const ECS_STOP_TIMEOUT: Duration = Duration::from_secs(120);
 const EVENT_BROKER_DRAIN_TIMEOUT: Duration = Duration::from_secs(10);
+const _: () = assert!(
+    crate::rpc::INTERNAL_RPC_MAX_CONNECTION_AGE_GRACE.as_secs()
+        < crate::rpc::INTERNAL_RPC_DRAIN_TIMEOUT.as_secs()
+        && crate::rpc::INTERNAL_RPC_DRAIN_TIMEOUT.as_secs() + EVENT_BROKER_DRAIN_TIMEOUT.as_secs()
+            < ECS_STOP_TIMEOUT.as_secs(),
+    "email-service drain timeouts must fit inside ECS stopTimeout with grace < drain"
+);

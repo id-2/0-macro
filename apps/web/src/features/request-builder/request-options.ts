@@ -26,6 +26,8 @@ export type RequestOptionsLanguage = 'en' | 'ru';
 export interface RequestOptions {
   /** Free-form instructions appended after the message. */
   instructions: string;
+  /** Local start of the last library addition. It is never sent. */
+  libraryStart?: number;
   /** How the answer should be shaped; `text` adds nothing. */
   format: RequestOutputFormat;
   /** Keep these options for this chat's next messages instead of one send. */

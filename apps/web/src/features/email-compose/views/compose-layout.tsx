@@ -62,6 +62,7 @@ function ComposeSender() {
           pill
           class="min-w-0"
           disabled={ctx.disabled()}
+          inboxSwitchBlocked={ctx.inboxSwitchBlocked?.()}
           links={ctx.fromInboxes?.() ?? []}
           activeInboxId={ctx.selectedInboxId?.()}
           activeEmail={ctx.fromAddress?.()}

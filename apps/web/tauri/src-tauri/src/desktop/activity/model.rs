@@ -1,6 +1,6 @@
 //! Status changes interrupt the launch sequence. Updating counts within a
 //! status must never restart it or keep an idle machine awake.
-use super::art::INTRO_MS;
+use super::art::{INTRO_MS, next_change};
 use serde::Deserialize;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
@@ -20,6 +20,29 @@ pub(super) enum Locale {
     Ru,
 }
 
+/// Fractions come only from observed plan steps or transferred bytes.
+/// The 512-byte message limit also bounds the temporary vector on decode.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(try_from = "Vec<u8>")]
+pub(super) struct Progress {
+    values: [u8; 3],
+    len: usize,
+}
+
+impl TryFrom<Vec<u8>> for Progress {
+    type Error = &'static str;
+
+    fn try_from(input: Vec<u8>) -> Result<Self, Self::Error> {
+        let mut result = Self::default();
+        if input.len() > result.values.len() || input.iter().any(|p| *p > 100) {
+            return Err("invalid progress");
+        }
+        result.len = input.len();
+        result.values[..result.len].copy_from_slice(&input);
+        Ok(result)
+    }
+}
+
 /// No session IDs, paths or free text cross the IPC boundary.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -37,6 +60,10 @@ pub(super) struct Report {
     pub(super) uploads: u32,
     pub(super) downloads: u32,
     pub(super) transfer: Transfer,
+    #[serde(default)]
+    pub(super) progress: Progress,
+    #[serde(default)]
+    pub(super) upload_progress: Progress,
     pub(super) reduced_motion: bool,
     pub(super) locale: Locale,
 }
@@ -98,6 +125,33 @@ impl Report {
         }
     }
 
+    pub(super) fn visible_progress(&self) -> &[u8] {
+        let (progress, total) = match self.signal() {
+            Signal::Running => (&self.progress, self.running),
+            Signal::Upload => (&self.upload_progress, self.uploads),
+            _ => return &[],
+        };
+        if progress.len > total as usize {
+            return &[];
+        }
+        &progress.values[..progress.len]
+    }
+
+    /// Fixed-point speed in eighths. Never amplify a request for attention.
+    fn rate(self, signal: Signal) -> u64 {
+        let count = match signal {
+            Signal::Running => self.running,
+            Signal::Upload => self.uploads,
+            Signal::Download => self.downloads,
+            _ => return 8,
+        };
+        match count {
+            0..=2 => 8,
+            3..=7 => 9,
+            _ => 10,
+        }
+    }
+
     pub(super) fn signal(self) -> Signal {
         if !self.connected {
             Signal::Idle
@@ -153,7 +207,9 @@ impl Signal {
 
 pub(super) struct Playback {
     signal: Signal,
-    since_ms: u64,
+    last_ms: u64,
+    phase: u64,
+    rate: u64,
     paused: bool,
 }
 
@@ -169,7 +225,9 @@ impl Playback {
     pub(super) fn launch() -> Self {
         Self {
             signal: Signal::Intro,
-            since_ms: 0,
+            last_ms: 0,
+            phase: 0,
+            rate: 8,
             paused: false,
         }
     }
@@ -179,30 +237,33 @@ impl Playback {
         if self.signal == Signal::Intro && signal == Signal::Idle && now < INTRO_MS && !paused {
             signal = Signal::Intro;
         }
-        if signal != self.signal || paused != self.paused {
-            self.since_ms = now;
+        // Only loops restart on resume. Turning motion back on must not
+        // replay a settled alert.
+        let resume = self.paused
+            && !paused
+            && matches!(signal, Signal::Running | Signal::Upload | Signal::Download);
+        if signal != self.signal || resume {
+            self.phase = 0;
             self.signal = signal;
-            self.paused = paused;
+        } else {
+            // Accumulate time at the previous speed before changing gears.
+            let delta = now.saturating_sub(self.last_ms);
+            self.phase = self.phase.saturating_add(delta.saturating_mul(self.rate));
         }
-        // Long jobs retain their symbol without a permanent frame timer.
-        let (limit, interval) = match signal {
-            Signal::Intro => (INTRO_MS, 54),
-            Signal::Running => (2 * 3730, 98),
-            Signal::Upload | Signal::Download => (3 * 1100, 100),
-            _ => (0, 0),
+        self.last_ms = now;
+        self.rate = report.rate(signal);
+        self.paused = paused;
+        let elapsed = self.phase / 8;
+        let wake_ms = if paused {
+            None
+        } else {
+            next_change(signal.track(), elapsed)
+                .map(|ms| (ms * 8 - self.phase % 8).div_ceil(self.rate))
         };
-        let elapsed = now.saturating_sub(self.since_ms);
-        if paused || elapsed >= limit {
-            return Tick {
-                signal,
-                frame_ms: 0,
-                wake_ms: None,
-            };
-        }
         Tick {
             signal,
-            frame_ms: elapsed,
-            wake_ms: Some((limit - elapsed).min(interval - elapsed % interval)),
+            frame_ms: if wake_ms.is_some() { elapsed } else { 0 },
+            wake_ms,
         }
     }
 }

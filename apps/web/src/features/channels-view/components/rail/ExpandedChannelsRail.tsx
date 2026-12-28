@@ -46,6 +46,7 @@ import type { ChannelsGroup, ChannelsTab } from '../../types';
 import { ChannelPinnedContacts } from '../ChannelPinnedContacts';
 import { ChannelsEmptyState } from '../ChannelsEmptyState';
 import { ConversationsCreateMenu } from '../ConversationsCreateMenu';
+import { ChannelsMacroMatesSection } from '../macro-mates-section';
 import { ChannelCountPill } from './ChannelCountPill';
 import { ChannelFavoritesSection } from './ChannelFavoriteRows';
 import { ChannelLabelRow, ChannelsCreateMenu } from './ChannelLabelRows';
@@ -846,6 +847,9 @@ export function ExpandedChannelsRail(props: {
             </Match>
           </Switch>
         </div>
+        <Show when={!props.search.isOpen() && rail.tab() === 'browse'}>
+          <ChannelsMacroMatesSection class="max-h-[40%] shrink-0 overflow-y-auto px-(--sidebar-gutter) pt-(--sidebar-section-gap)" />
+        </Show>
         {/* Bottom of the rail, like the Drive, Tasks, and CRM import cards. */}
         <SlackImportSidebar />
         <Show when={!props.search.isOpen() && rail.tab() === 'browse'}>
