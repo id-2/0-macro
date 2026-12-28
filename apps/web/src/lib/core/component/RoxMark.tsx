@@ -1,5 +1,5 @@
 import { createEffect, type JSX, onCleanup, Show } from 'solid-js';
-import { ink, type MarkState, pen, still, tile } from '../identity/motion';
+import { inkFor, type MarkState, pen, still, tile } from '../identity/motion';
 import { animateMark } from '../identity/player';
 
 const assetBase = import.meta.env.BASE_URL.endsWith('/')
@@ -69,7 +69,7 @@ export function RoxMark(props: MarkProps) {
         aria-label={props.label}
         data-rox-state={state()}
         fill="none"
-        stroke={props.monochrome ? 'currentColor' : ink}
+        stroke={props.monochrome ? 'currentColor' : inkFor(state())}
         stroke-linecap="round"
         stroke-linejoin="round"
       >
