@@ -1305,6 +1305,11 @@ pub(crate) const CATALOG: &[(&str, &str, Requirement)] = &[
         MESSAGES,
     ),
     (
+        "POST",
+        "/messages/{parent_type}/{parent_id}/threads/{id}/move",
+        MESSAGES,
+    ),
+    (
         "GET",
         "/messages/{parent_type}/{parent_id}/timeline",
         MESSAGES,
@@ -2197,4 +2202,9 @@ pub(crate) const CATALOG: &[(&str, &str, Requirement)] = &[
     ("POST", "/user/workspace-layouts", NEVER),
     ("DELETE", "/user/workspace-layouts/{id}", NEVER),
     ("PATCH", "/user/workspace-layouts/{id}", NEVER),
+    ("GET", "/user/home-layout", NEVER),
+    ("PUT", "/user/home-layout", NEVER),
+    ("DELETE", "/user/home-layout", NEVER),
+    ("PUT", "/team/home-layout", NEVER),
+    ("DELETE", "/team/home-layout", NEVER),
 ];
