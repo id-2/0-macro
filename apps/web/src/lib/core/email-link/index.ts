@@ -320,7 +320,7 @@ type AddInboxOptions = {
  * rendered by the globally mounted dialog.
  *
  * Desktop opens consent in the system browser, which ends on a Macro page that
- * hands a macro:/// deep link to the app; web navigates the page. Both stash the current layout against the
+ * hands a rox:/// deep link to the app; web navigates the page. Both stash the current layout against the
  * new link id so the callback restores it. Native mobile needs no stash: its
  * layout never unmounts.
  *

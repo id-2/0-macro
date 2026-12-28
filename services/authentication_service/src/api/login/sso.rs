@@ -69,8 +69,9 @@ fn is_allowed_original_url_with_local_origin(url: &Url, local_origin: Option<&Ur
     }
 
     match url.scheme() {
-        // The app owns the custom scheme and handles all macro URI routes itself.
-        "macro" => true,
+        // The app owns its custom schemes and handles every route on them itself:
+        // `rox` on the desktop, `macro` on phones and older desktop builds.
+        "rox" | "macro" => true,
         "tauri" => url.host_str() == Some("localhost"),
         "http" => matches!(url.host_str(), Some("localhost" | "tauri.localhost")),
         "https" => matches!(
