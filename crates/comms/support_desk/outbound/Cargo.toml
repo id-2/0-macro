@@ -22,3 +22,4 @@ uuid = { workspace = true, features = ["serde", "v7"] }
 
 [dev-dependencies]
 rox_db_migrator = { workspace = true }
+tokio = { workspace = true, features = ["macros"] }

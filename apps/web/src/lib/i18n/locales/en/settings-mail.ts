@@ -87,4 +87,6 @@ export default {
     one: '{{count}} message could not be read',
     other: '{{count}} messages could not be read',
   },
+  removeLastText:
+    'Remove {{email}}? No one else has access to it, so this clears all of its email data from Rox and cannot be undone.',
 };

@@ -41,7 +41,7 @@ const FIXTURE: PlanCatalog<PlanId> = {
     {
       name: 'Fixture group',
       rows: [
-        ...['emailAccounts', 'emailFooter', 'models', 'routines', 'storage'],
+        ...['emailAccounts', 'models', 'routines', 'storage'],
         'calls',
       ].map((id) => ({
         id,
@@ -138,7 +138,7 @@ describe('signup comparison', () => {
     );
     const rows = PLAN_CATALOG.groups.flatMap((group) => group.rows);
     const shown = [...document.querySelectorAll('tbody tr')];
-    expect(shown).toHaveLength(6);
+    expect(shown).toHaveLength(5);
     for (const element of shown) {
       const label = element.querySelector('th')?.textContent?.trim();
       const row = rows.find((item) => item.label === label);

@@ -5,38 +5,16 @@ use std::sync::{
 
 use crate::service::signup_policy::SignupPolicy;
 use axum::http::StatusCode;
-use rox_user_id::email::Email;
 use serde_json::Value;
 use shared_types::authentication::webhooks::{
     Event, EventInfo, FusionAuthUserWebhook, User as FusionAuthWebhookUser,
 };
 
-use rox_user_id::user_id::RoxUserIdStr;
-
 use super::{
-    ROX_SUPPORT_EMAILS, UserCreateWebhookError, dispatch_user_create_webhook,
-    identity_provider_name, is_account_active_for_profile, should_run_post_signup_effects,
-    signup_requested_agent, support_channel_name, user_create_webhook_error_response,
+    UserCreateWebhookError, dispatch_user_create_webhook, identity_provider_name,
+    is_account_active_for_profile, should_run_post_signup_effects, signup_requested_agent,
+    user_create_webhook_error_response,
 };
-
-/// A bad entry would skip support channel creation for every signup.
-#[test]
-fn support_emails_are_distinct_user_ids() {
-    let participants = ROX_SUPPORT_EMAILS
-        .into_iter()
-        .map(RoxUserIdStr::try_from_email)
-        .collect::<Result<std::collections::HashSet<_>, _>>()
-        .expect("every support email is a valid user id");
-
-    assert_eq!(participants.len(), ROX_SUPPORT_EMAILS.len());
-}
-
-#[test]
-fn support_channel_name_uses_email_local_part() {
-    let email = Email::parse_from_str("new.user+trial@example.com").expect("valid email");
-
-    assert_eq!(support_channel_name(&email), "Rox Support x new.user+trial");
-}
 
 fn webhook_user(
     first_name: Option<&str>,

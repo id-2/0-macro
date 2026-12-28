@@ -31,7 +31,7 @@ export type BookingLinkMentionInfo = {
 
 /** Pattern to match Macro booking URLs: /app/book/:profile/:slug? */
 const ROX_BOOKING_URL_PATTERN =
-  /^https?:\/\/(?:www\.)?(?:macro\.com|localhost:\d+|dev\.macro\.com|staging\.macro\.com)\/app\/book\/([^/?#]+)(?:\/([^/?#]+))?(?:[?#].*)?$/;
+  /^https?:\/\/(?:(?:www\.)?(?:(?:app|dev|staging)\.)?rox\.one|localhost:\d+)\/app\/book\/([^/?#]+)(?:\/([^/?#]+))?(?:[?#].*)?$/;
 
 /** Check whether a URL is a valid Macro booking link. */
 export function isMacroBookingUrl(url: string): boolean {

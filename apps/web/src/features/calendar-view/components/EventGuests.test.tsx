@@ -244,6 +244,9 @@ describe('adding guests from event details', () => {
     renderGuests(event({ recurrenceLines: ['RRULE:FREQ=WEEKLY'] }));
 
     await user.click(screen.getByRole('button', { name: 'Add guests' }));
+    expect(
+      screen.getByRole('textbox', { name: 'Search for guests' })
+    ).toHaveProperty('placeholder', 'Add guests...');
     const invited = screen.getByRole('list', { name: 'Invited guests' });
     expect(invited.textContent).toContain('host@example.com');
     expect(invited.textContent).toContain('me@example.com');
@@ -544,6 +547,9 @@ describe('forwarding the invitation from event details', () => {
     await user.click(
       screen.getByRole('button', { name: 'Forward invitation' })
     );
+    expect(
+      screen.getByRole('textbox', { name: 'Search for guests' })
+    ).toHaveProperty('placeholder', 'Forward to…');
     const invited = screen.getByRole('list', { name: 'Invited guests' });
     expect(invited.textContent).toContain('host@example.com');
     // A forward sends the series file, so there is no occurrence to pick.

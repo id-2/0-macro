@@ -27,21 +27,19 @@ pub async fn handler(
     State(ctx): State<ApiContext>,
     user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
 ) -> Result<Response, Response> {
-    notification_db_client::user_mute_notification::upsert_user_mute_notification(
-        &ctx.db,
-        &user.authorization.user.user_context.user_id,
-    )
-    .await
-    .map_err(|e| {
-        tracing::error!(error=?e, "unable to mute all notifications");
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse {
-                message: "unable to mute all notifications".into(),
-            }),
-        )
-            .into_response()
-    })?;
+    ctx.opt_out
+        .mute_all(user.authorization.user.rox_user_id)
+        .await
+        .map_err(|e| {
+            tracing::error!(error=?e, "unable to mute all notifications");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(ErrorResponse {
+                    message: "unable to mute all notifications".into(),
+                }),
+            )
+                .into_response()
+        })?;
 
     Ok((StatusCode::OK, Json(EmptyResponse {})).into_response())
 }

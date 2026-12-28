@@ -96,14 +96,24 @@ function SafeAreaColumnFades(props: {
     // window resizes; its element resize handling expects a separate
     // floating element, so the fade's own size is observed here.
     const measure = () => setPlacement(columnPlacement(fade));
-    onCleanup(
-      autoUpdate(fade, fade, measure, {
+    let stopFollowing: (() => void) | undefined;
+    onCleanup(() => stopFollowing?.());
+    // A pane whose view is still loading renders outside the document, where
+    // autoUpdate throws and takes the whole app down with it. The observer
+    // below reports the fade once it is attached and has a size.
+    const follow = () => {
+      if (stopFollowing || !fade.isConnected) return;
+      stopFollowing = autoUpdate(fade, fade, measure, {
         ancestorScroll: false,
         elementResize: false,
-      })
-    );
+      });
+    };
+    follow();
     if (typeof ResizeObserver !== 'function') return;
-    const resizes = new ResizeObserver(measure);
+    const resizes = new ResizeObserver(() => {
+      follow();
+      measure();
+    });
     resizes.observe(fade);
     onCleanup(() => resizes.disconnect());
   });

@@ -1,9 +1,9 @@
 import { formatLocale, t } from '@app/lib/i18n';
 import { Key } from '@solid-primitives/keyed';
-import { Scroll } from '@ui';
 import { createMemo, createUniqueId, For, Show } from 'solid-js';
 import type { LayoutProps } from './BlockLayouts';
 import { useBlockReferences } from './BlockReferences';
+import { BlockScroll } from './BlockScroll';
 import {
   GRAPH_NODE_HEIGHT,
   GRAPH_NODE_LIMIT,
@@ -75,7 +75,7 @@ export function BlockGraph(
           </p>
         }
       >
-        <Scroll orientation="both" scrollbars="both">
+        <BlockScroll orientation="both" scrollbars="both">
           <div
             class="relative"
             style={{
@@ -150,7 +150,7 @@ export function BlockGraph(
               </Key>
             </ul>
           </div>
-        </Scroll>
+        </BlockScroll>
       </Show>
     </>
   );

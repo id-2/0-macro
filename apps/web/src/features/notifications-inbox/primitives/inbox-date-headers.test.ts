@@ -1,5 +1,19 @@
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import { createRoot, createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type { NotificationInboxRow } from '../context/notifications-inbox-context';
 import {
   createInboxListItems,
@@ -8,6 +22,9 @@ import {
   inboxSectionEnds,
   isInboxNotification,
 } from './inbox-date-headers';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const NOW = new Date(2026, 8, 14, 20, 0);
 

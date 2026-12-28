@@ -17,7 +17,7 @@ const BUILTINS = new Set(
   builtinModules.map((name) => name.replace(/^node:/, ''))
 );
 const APP_ALIASES =
-  /^@(?:core|queries|components|entity|companies|block-[^/]+|service-[^/]+|macro-inc)(?:\/|$)/;
+  /^@(?:core|queries|components|entity|companies|block-[^/]+|service-[^/]+|rox-one)(?:\/|$)/;
 const LEGACY_ASSET =
   /^\/(?:app(?:\/|$)|live-editor(?:\/|$)|src(?:\/|$)|@fs(?:\/|$)|packages(?:\/|$))/;
 
@@ -298,7 +298,7 @@ export function auditStandalone(websiteRoot: string) {
     if (/^(?:https?:)?\/\//i.test(value)) {
       const url = new URL(value, 'https://rox.one');
       // Third-party media is intentional. App-hosted assets are not.
-      if (!/(^|\.)macro\.com$/.test(url.hostname)) return;
+      if (!/(^|\.)rox\.one$/.test(url.hostname)) return;
       if (LEGACY_ASSET.test(url.pathname))
         add(
           file,

@@ -40,7 +40,7 @@ async fn a_withdrawn_bypass_reaches_a_live_session_before_its_next_prompt() {
     assert_eq!(
         permission_outcome(&agent, "before"),
         Some(RequestPermissionOutcome::Selected(
-            SelectedPermissionOutcome::new("always")
+            SelectedPermissionOutcome::new("once")
         ))
     );
 

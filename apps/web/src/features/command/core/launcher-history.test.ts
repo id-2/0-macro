@@ -1,7 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { CreatableBlock } from '../types';
 import { groupRecentCreateMenuItems } from './create-menu-details';
 import { recentLauncherBlocks, sortLauncherBlocks } from './launcher-history';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const item = (label: string, hotkey: string): CreatableBlock => ({
   label,

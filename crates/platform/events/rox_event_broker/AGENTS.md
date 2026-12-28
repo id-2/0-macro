@@ -6,7 +6,7 @@ Typed publish and consume over Macro's Kafka event topics, ports and adapters
 
 ## Checks
 
-- `cargo test -p rox_event_broker_core -p rox_event_broker_inbound -p rox_event_broker_outbound` (`SQLX_OFFLINE` unset).
+- `just rust-test -p rox_event_broker_core -p rox_event_broker_inbound -p rox_event_broker_outbound`.
 
 ## Gotchas
 

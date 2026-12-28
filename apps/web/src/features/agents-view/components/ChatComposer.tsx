@@ -1,10 +1,15 @@
-import type { AgentInputProps } from '@app/features/block-agent/ui';
+import {
+  type AgentInputProps,
+  isPlainEnter,
+} from '@app/features/block-agent/ui/agent-input-props';
 import {
   DictationButton,
   DictationFeedback,
   DictationPanel,
 } from '@app/features/dictation/components/dictation-controls';
 import { createComposerDictation } from '@app/features/dictation/composer-dictation';
+import { ComposerSourceBanner } from '@app/lib/extension-host/views/composer-banner';
+import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { interfaceLanguage, t } from '@app/lib/i18n';
 import { InputProvider } from '@channel/Input/context';
 import { Input } from '@channel/Input/Input';
@@ -15,6 +20,7 @@ import { preloadAgentFold } from '@core/agent-fold/client';
 import { createComposerItemDrop } from '@core/component/AI/primitives/create-composer-item-drop';
 import { buildConfig } from '@core/component/LexicalMarkdown/builder/MarkdownConfigBuilder';
 import { MarkdownShell } from '@core/component/LexicalMarkdown/builder/MarkdownShell';
+import { insertExtensionMention } from '@core/component/LexicalMarkdown/component/menu/MentionsMenu/utils/mentionHandlers';
 import {
   TYPE_AGENT_COMMAND_SYMBOL_COMMAND,
   TYPE_AT_SYMBOL_COMMAND,
@@ -54,7 +60,12 @@ import { MobileComposerEditor } from './mobile-composer/editor';
 import { MobileComposerRoot } from './mobile-composer/root';
 import { MobileComposerSend } from './mobile-composer/send';
 
-/** Shared input that starts on one line and grows with the draft. */
+/**
+ * The one AI composer: Home, the Agents page, the phone accessory, every agent
+ * session (in the Agents page or its own split) and any dialog that starts a
+ * session render it. Surfaces differ only through these props, never a fork.
+ * It starts on one line and grows with the draft.
+ */
 export function ChatComposer(props: {
   autoFocus?: boolean;
   collapseOnBlur?: boolean;
@@ -100,6 +111,7 @@ export function ChatComposer(props: {
   const hasUnsupportedImages = () =>
     props.supportsImages === false &&
     attachments().some((file) => file.kind === 'image');
+  const readOnly = () => !!props.session?.readOnly;
   const canAttach = () => !!props.onAttachFiles && !disabled();
   const attachFiles = (files: File[]) => {
     if (!canAttach() || files.length === 0) return;
@@ -114,7 +126,9 @@ export function ChatComposer(props: {
   const inputCommands: InputCommands = {
     send: async () => false,
     attachFiles: async (files) => attachFiles(files),
-    removeAttachment: (attachment) => props.onRemoveAttachment?.(attachment),
+    removeAttachment: (attachment) => {
+      if (!readOnly()) props.onRemoveAttachment?.(attachment);
+    },
     toggleFormatRibbon: () => {},
     close: () => {},
   };
@@ -147,7 +161,8 @@ export function ChatComposer(props: {
   useTouchOutsideToDismissKeyboard(() =>
     controlsOpen() ? undefined : container
   );
-  const disabled = () => !!props.blockedReason || props.session?.disabled;
+  const disabled = () =>
+    !!props.blockedReason || !!props.session?.disabled || readOnly();
   const [highEffort, setHighEffort] = createSignal(false);
   createEffect(
     on(
@@ -232,11 +247,14 @@ export function ChatComposer(props: {
         );
       },
     })
-    .onEnter((_event, markdown) => {
+    .onEnter((event, markdown) => {
       // On a virtual keyboard Enter is a newline, as in channels; the send
       // button is the only way to submit.
       if (isTouchDevice()) return false;
       if (markdown.trim() || attachments().length > 0) send(markdown);
+      // A plain Enter on an empty session draft steers the queued message.
+      else if (isPlainEnter(event) && !readOnly() && !dictation.active())
+        props.session?.onEnterEmpty?.();
       return true;
     })
     .onFocusLeave({
@@ -318,6 +336,7 @@ export function ChatComposer(props: {
     props.registerFocus?.(() => editor.controls.focus());
     props.session?.registerFocus?.(() => editor.controls.focus());
     props.session?.registerQuoteInsert?.((text) => {
+      if (readOnly()) return;
       editor.lexical.update(() => $insertReferencedPaste(text), {
         discrete: true,
       });
@@ -373,10 +392,16 @@ export function ChatComposer(props: {
   };
 
   const focusEditor = (event: Event) => {
+    if (readOnly()) return;
     const target = event.target as HTMLElement | null;
+    // Only real controls take the press. The controls rows themselves stretch
+    // across the input's bottom edge, so their empty space keeps the editor
+    // focused like the rest of the surface.
     if (
       !target ||
-      target.closest('[data-composer-controls], button, input, select, a')
+      target.closest(
+        'button, input, select, textarea, a, [role="button"], [role="combobox"], [role="tab"], [role="slider"]'
+      )
     )
       return;
     // Solid delegates events from popups the editor portals out of the
@@ -401,6 +426,14 @@ export function ChatComposer(props: {
           : TYPE_SKILL_SYMBOL_COMMAND
     );
 
+  // A session's own placeholder (view-only, a dialog's machine and model)
+  // wins everywhere; otherwise phones are too narrow for the full hint.
+  const placeholder = () => {
+    if (props.session?.placeholder) return props.session.placeholder;
+    if (isTouchDevice()) return t('agentsView.messageMacroAi');
+    return props.placeholder ?? t('agentsView.composerHint');
+  };
+
   const editorRow = () => (
     <div
       data-composer-scroll
@@ -410,7 +443,7 @@ export function ChatComposer(props: {
         'py-1.5': !!props.phoneLayout,
         'max-h-[min(15rem,30dvh)]': !collapsed(),
       }}
-      class="min-w-0 flex-1 self-center overflow-y-auto px-[9.375px] touch:group-data-[phone-composer=true]/composer:!px-2.5 touch:group-data-[phone-composer=true]/composer:!min-h-0 not-touch:group-data-[composer-compact=false]/composer:px-1.5 group-data-[composer-compact=true]/composer:px-0 group-data-[composer-coding=true]/composer:min-h-[58px] touch:group-data-[composer-compact=false]/composer:min-h-18 group-data-[composer-compact=false]/composer:flex-none group-data-[composer-compact=false]/composer:basis-full"
+      class="min-w-0 flex-1 self-center overflow-y-auto px-[9.375px] touch:group-data-[phone-composer=true]/composer:!px-2.5 touch:group-data-[phone-composer=true]/composer:!min-h-0 not-touch:group-data-[composer-compact=false]/composer:px-1.5 group-data-[composer-compact=true]/composer:px-0 touch:max-sm:group-data-[composer-compact=true]/composer:min-w-[8.5rem] group-data-[composer-coding=true]/composer:min-h-[58px] touch:group-data-[composer-compact=false]/composer:min-h-18 group-data-[composer-compact=false]/composer:flex-none group-data-[composer-compact=false]/composer:basis-full"
     >
       <MarkdownShell
         class="h-auto min-h-6 text-base leading-6 touch:caret-accent [&_[data-markdown-editable]]:min-h-6 [&_[data-markdown-editable]]:outline-none [&_[data-markdown-editable]>.md-p:first-child]:mt-0 [&_[data-markdown-editable]>.md-p:last-child]:mb-0 [&_[data-markdown-placeholder]]:max-w-full [&_[data-markdown-placeholder]>p]:m-0 [&_[data-markdown-placeholder]>p]:truncate"
@@ -421,22 +454,12 @@ export function ChatComposer(props: {
           editorConnected = true;
           if (props.draft) placeCaretAfterDraft();
         }}
-        placeholder={
-          isTouchDevice()
-            ? // Phones are too narrow for the full mention and skills hint.
-              interfaceLanguage() === 'en'
-              ? 'Message Rox AI'
-              : 'Написать Rox AI'
-            : (props.placeholder ??
-              (interfaceLanguage() === 'en'
-                ? 'Type @ to mention docs, people, or channels, / for skills'
-                : 'Введите @ для упоминания документов, людей или каналов, / для навыков'))
-        }
-        ariaLabel={
-          interfaceLanguage() === 'en' ? 'Message the agent' : 'Написать агенту'
-        }
+        disabled={readOnly()}
+        placeholder={placeholder()}
+        ariaLabel={t('agentsView.messageTheAgent')}
         autofocus={
           !isTouchDevice() &&
+          !readOnly() &&
           (props.autoFocus ?? props.session?.autofocus ?? true)
         }
       />
@@ -455,16 +478,17 @@ export function ChatComposer(props: {
         data-open={drawerOpen() ? '' : undefined}
         aria-hidden={!drawerOpen()}
         inert={!drawerOpen()}
+        // The drawer reads as the input's own edge: pressing its empty space
+        // keeps the editor focused instead of blurring it (and, on touch,
+        // dropping the keyboard), as the surface above does.
+        onPointerDown={focusEditor}
+        onMouseDown={focusEditor}
       >
         <div class="composer-drawer-inner">
           <div
             class="composer-drawer-content"
             role="group"
-            aria-label={
-              interfaceLanguage() === 'en'
-                ? 'Conversation settings'
-                : 'Настройки диалога'
-            }
+            aria-label={t('agentsView.conversationSettings')}
           >
             {props.drawer}
           </div>
@@ -494,9 +518,40 @@ export function ChatComposer(props: {
           session={!!props.session}
           disabled={disabled()}
           onFocusScopeChange={setAddControlsActive}
+          insertPackageRow={
+            props.session
+              ? (item) => insertExtensionMention(editor.lexical, item)
+              : undefined
+          }
         />
       )}
     />
+  );
+  // Extensions attach to an open session's composer, never a new chat's.
+  const sourceBanner = () => (
+    <Show when={props.session}>
+      {(session) => <ComposerSourceBanner sessionId={session().sessionId} />}
+    </Show>
+  );
+  const composerAccessory = () => (
+    <Show when={props.session}>
+      {(session) => (
+        <AdditiveSlot
+          slot="composer-accessory"
+          props={{ sessionId: session().sessionId }}
+        />
+      )}
+    </Show>
+  );
+  const sendMenu = () => (
+    <Show when={props.session}>
+      {(session) => (
+        <AdditiveSlot
+          slot="composer-send-menu"
+          props={{ sessionId: session().sessionId, conversation: 'agent' }}
+        />
+      )}
+    </Show>
   );
   const sendControl = () => (
     <Show
@@ -508,7 +563,7 @@ export function ChatComposer(props: {
             <SendButton
               appearance="composer"
               class="touch:bg-transparent touch:text-ink touch:data-disabled:bg-transparent"
-              aria-label={interfaceLanguage() === 'en' ? 'Send' : 'Отправить'}
+              aria-label={t('agentsView.send')}
               title={props.blockedReason}
               disabled={
                 !hasContent() ||
@@ -534,8 +589,8 @@ export function ChatComposer(props: {
       }
     >
       <Button
-        aria-label={interfaceLanguage() === 'en' ? 'Stop' : 'Остановить'}
-        tooltip={interfaceLanguage() === 'en' ? 'Stop' : 'Остановить'}
+        aria-label={t('agentsView.stop')}
+        tooltip={t('agentsView.stop')}
         variant="secondary"
         size="icon-md"
         disabled={disabled()}
@@ -563,6 +618,7 @@ export function ChatComposer(props: {
         class="relative w-full min-w-0 touch:rounded-[32px]"
         classList={{
           'touch:island': !props.phoneLayout,
+          'opacity-50': readOnly(),
         }}
         onFocusIn={(event) => {
           if (
@@ -609,6 +665,7 @@ export function ChatComposer(props: {
               >
                 {repositoryDrawer()}
               </Show>
+              {sourceBanner()}
               {requestOptions.panel()}
               <ComposerSurface
                 ref={itemDrop.ref}
@@ -636,11 +693,7 @@ export function ChatComposer(props: {
                   <Show when={canAttach()}>
                     <Input.DropOverlay
                       class="rounded-[28px] touch:rounded-[32px]"
-                      hint={
-                        interfaceLanguage() === 'en'
-                          ? 'Drop files here to send them to the agent'
-                          : 'Перетащите файлы сюда, чтобы отправить их агенту'
-                      }
+                      hint={t('agentsView.dropFiles')}
                     />
                   </Show>
                   <div
@@ -674,15 +727,15 @@ export function ChatComposer(props: {
                         </div>
                       </Show>
                       {editorRow()}
+                      {/* On a phone's one-line row the controls keep their
+                          content width (the model name first) and the draft
+                          takes what is left, never less than the whole phone
+                          hint ("Message Rox AI", 8.5rem). */}
                       <div
                         data-composer-controls
-                        class="order-2 ml-auto flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2"
+                        class="order-2 ml-auto flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2 touch:max-sm:group-data-[composer-compact=true]/composer:flex-initial"
                         role="group"
-                        aria-label={
-                          interfaceLanguage() === 'en'
-                            ? 'Composer settings'
-                            : 'Настройки ввода'
-                        }
+                        aria-label={t('agentsView.composerSettings')}
                       >
                         <Show
                           when={
@@ -694,11 +747,7 @@ export function ChatComposer(props: {
                           <div
                             class="min-w-0 max-w-full"
                             role="group"
-                            aria-label={
-                              interfaceLanguage() === 'en'
-                                ? 'Conversation settings'
-                                : 'Настройки диалога'
-                            }
+                            aria-label={t('agentsView.conversationSettings')}
                             hidden={!drawerOpen()}
                           >
                             {props.drawer}
@@ -712,6 +761,7 @@ export function ChatComposer(props: {
                                 : 'contents'
                             }
                           >
+                            {composerAccessory()}
                             <div class="min-w-0">{props.selector}</div>
                             {requestOptions.trigger()}
                             {turnOptionsControl()}
@@ -719,6 +769,7 @@ export function ChatComposer(props: {
                               dictation={dictation}
                               disabled={disabled()}
                             />
+                            {sendMenu()}
                           </div>
                           {sendControl()}
                         </div>
@@ -737,6 +788,7 @@ export function ChatComposer(props: {
           <MobileComposerDrawer open={!!drawerOpen()}>
             {props.drawer}
           </MobileComposerDrawer>
+          {sourceBanner()}
           {/* Also open while chips of active options show. */}
           <MobileComposerDrawer open={requestOptions.visible()}>
             {requestOptions.panel()}
@@ -765,10 +817,12 @@ export function ChatComposer(props: {
               {/* File pickers and portaled menus must survive focus leaving the editor. */}
               <Show when={props.onAttachFiles}>{attachControl()}</Show>
               <div class="ml-auto flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1">
+                {composerAccessory()}
                 <div class="min-w-0">{props.selector}</div>
                 {requestOptions.trigger()}
                 {turnOptionsControl()}
                 <DictationButton dictation={dictation} disabled={disabled()} />
+                {sendMenu()}
                 {sendControl()}
               </div>
             </MobileComposerControls>

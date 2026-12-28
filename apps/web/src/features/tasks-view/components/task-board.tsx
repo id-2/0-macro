@@ -84,6 +84,7 @@ function Cards(props: {
   children(task: Accessor<TaskBoardTask>): JSX.Element;
   empty?: JSX.Element;
   footer?: JSX.Element;
+  /** What the cards are, for a board other than Tasks; Tasks names its own. */
   itemsLabel?: string;
 }) {
   const column = useContext(TaskColumnContext);
@@ -95,7 +96,12 @@ function Cards(props: {
     <KanbanBoard.Cards
       empty={props.empty}
       footer={props.footer}
-      itemsLabel={props.itemsLabel ?? t('viewMenus.tasks')}
+      itemsLabel={props.itemsLabel}
+      laneLabel={
+        props.itemsLabel
+          ? undefined
+          : (column) => t('tasksView.boardColumnTasks', { column })
+      }
     >
       {(id) => (
         <Show when={tasksById().get(id)}>{(task) => props.children(task)}</Show>

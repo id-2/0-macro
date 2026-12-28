@@ -27,8 +27,8 @@ pub use channels_core::models::{
     CreateChannelRequest, CreateChannelResponse, CreateEntityMentionRequest,
     CreateEntityMentionResponse, DeleteEntityMentionResponse, GetBatchChannelPreviewRequest,
     GetBatchChannelPreviewResponse, GetOrCreateChannelResponse, GetOrCreateDmRequest,
-    GetOrCreatePrivateRequest, PatchChannelRequest, RemoveParticipantsRequest,
-    ShareWithChannelRequest, WithChannelId,
+    GetOrCreatePrivateRequest, MAX_BATCH_CHANNEL_IDS, PatchChannelRequest,
+    RemoveParticipantsRequest, ShareWithChannelRequest, WithChannelId,
 };
 use channels_core::ports::{ChannelMessagesErr, ChannelMutationErr, ChannelService};
 use chrono::{DateTime, Utc};
@@ -39,20 +39,34 @@ use entity_access_core::{
     },
     ports::EntityAccessService,
 };
-use entity_access_inbound::axum_extractors::ChannelAccessLevelExtractor;
+use entity_access_inbound::axum_extractors::{
+    ChannelAccessLevelExtractor, entity_scopes, refuse_out_of_scope,
+};
 use model_error_response::ErrorResponse;
 use pagination_types::{
     CreatedAt, CursorOptionExt, CursorWithValAndFilter, PaginatedOpaqueCursor, TypeEraseCursor,
 };
-use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use uuid::Uuid;
 use {
+    rox_authorization_core::models::RoxAuthorization,
+    rox_authorization_core::models::RoxUserAuthentication,
+    rox_authorization_core::models::ScopeSet,
     rox_authorization_core::ports::RoxAuthorizationService,
     rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOrInternal,
 };
+
+/// Refuses an account manager's credential (403) and admits any other
+/// principal. For channel routes whose effect outlasts the manager's
+/// revocation: a join code is a bearer link to the channel, an added
+/// participant keeps the channel and its history, and an item shared with the
+/// channel stays open to its members.
+type NotAccountManagerExtractor<Auth> = RoxAuthorizationExtractor<
+    Auth,
+    rox_authorization_inbound::NotAccountManager<rox_authorization_inbound::AnyPrincipal>,
+>;
 
 /// State for the channels router.
 pub struct ChannelsRouterState<S, Svc, Auth> {
@@ -415,6 +429,9 @@ pub async fn delete_channel_handler<
 }
 
 /// Handler for `POST /channels/{channel_id}/participants`.
+///
+/// Refuses an account manager's key (403): a participant it adds keeps the
+/// channel and its history after the manager's access is revoked.
 #[utoipa::path(
     post,
     tag = "channels",
@@ -440,6 +457,7 @@ pub async fn add_participants_handler<
     Auth: RoxAuthorizationService,
 >(
     State(state): State<ChannelsRouterState<S, Svc, Auth>>,
+    _holder: NotAccountManagerExtractor<Auth>,
     access: ChannelAccessLevelExtractor<MemberParticipantRole, Svc, Auth>,
     Json(req): Json<AddParticipantsRequest>,
 ) -> Result<StatusCode, ChannelsHandlerErr> {
@@ -487,6 +505,7 @@ pub async fn share_with_channel_handler<
     Auth: RoxAuthorizationService,
 >(
     State(state): State<ChannelsRouterState<S, Svc, Auth>>,
+    _holder: NotAccountManagerExtractor<Auth>,
     access: ChannelAccessLevelExtractor<MemberParticipantRole, Svc, Auth>,
     Json(req): Json<ShareWithChannelRequest>,
 ) -> Result<StatusCode, ChannelsHandlerErr> {
@@ -550,6 +569,9 @@ pub async fn remove_participants_handler<
 }
 
 /// Handler for `GET /channels/{channel_id}/join-link`.
+///
+/// Refuses an account manager's key (403): the join code is a bearer link to
+/// the channel that still works after the manager's access is revoked.
 #[utoipa::path(
     get,
     tag = "channels",
@@ -574,6 +596,7 @@ pub async fn get_channel_join_link_handler<
     Auth: RoxAuthorizationService,
 >(
     State(state): State<ChannelsRouterState<S, Svc, Auth>>,
+    _holder: NotAccountManagerExtractor<Auth>,
     access: ChannelAccessLevelExtractor<MemberParticipantRole, Svc, Auth>,
 ) -> Result<Json<ChannelJoinCodeResponse>, ChannelsHandlerErr> {
     let channel_id = channel_id_from_receipt(&access.entity_access_receipt)?;
@@ -694,16 +717,22 @@ pub async fn leave_channel_handler<
 
 async fn require_document_edit_access<Svc: EntityAccessService>(
     access_service: &Svc,
-    actor: &RoxUserIdStr<'static>,
+    actor: &RoxUserAuthentication,
     source_entity_type: &str,
     source_entity_id: &str,
 ) -> Result<(), ChannelsHandlerErr> {
     if source_entity_type != "document" {
         return Err(ChannelsHandlerErr::BadRequest("invalid source entity type"));
     }
+    // The route asks for channels, and the document is in the request.
+    refuse_out_of_scope(
+        Some(&RoxAuthorization::User(actor.clone())),
+        entity_scopes(EntityType::Document),
+    )
+    .map_err(|refusal| ChannelMutationErr::Forbidden(refusal.to_string()))?;
     access_service
         .check_access(
-            Some(actor),
+            Some(&actor.rox_user_id),
             source_entity_id,
             EntityType::Document,
             AccessLevel::Edit,
@@ -754,7 +783,7 @@ pub async fn create_mention_handler<
     let rox_user = &rox_user.authorization.user;
     require_document_edit_access(
         state.access_service.as_ref(),
-        &rox_user.rox_user_id,
+        rox_user,
         &req.source_entity_type,
         &req.source_entity_id,
     )
@@ -763,6 +792,7 @@ pub async fn create_mention_handler<
     let mention = state
         .service
         .create_entity_mention(CreateEntityMentionOptions {
+            id: req.id,
             source_entity_type: req.source_entity_type,
             source_entity_id: req.source_entity_id,
             entity_type: req.entity_type,
@@ -821,7 +851,7 @@ pub async fn delete_mention_handler<
 
     require_document_edit_access(
         state.access_service.as_ref(),
-        &rox_user.rox_user_id,
+        rox_user,
         &mention.source_entity_type,
         &mention.source_entity_id,
     )
@@ -1032,7 +1062,7 @@ pub async fn get_channel_participants_handler<
     request_body = GetBatchChannelPreviewRequest,
     responses(
         (status = 200, body = GetBatchChannelPreviewResponse),
-        (status = 400, body = ErrorResponse),
+        (status = 400, body = ErrorResponse, description = "channel_ids exceeds MAX_BATCH_CHANNEL_IDS"),
         (status = 401, body = ErrorResponse),
         (status = 500, body = ErrorResponse),
     )
@@ -1047,6 +1077,11 @@ pub async fn get_batch_channel_preview_handler<
     user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
     Json(req): Json<GetBatchChannelPreviewRequest>,
 ) -> Result<Json<GetBatchChannelPreviewResponse>, ChannelsHandlerErr> {
+    if req.channel_ids.len() > MAX_BATCH_CHANNEL_IDS {
+        return Err(ChannelsHandlerErr::BadRequest(
+            "channel_ids exceeds maximum batch size of 100",
+        ));
+    }
     let user = &user.authorization.user;
     let org_id = user.user_context.organization_id.map(i64::from);
     let previews = state
@@ -1054,6 +1089,25 @@ pub async fn get_batch_channel_preview_handler<
         .batch_get_channel_previews(user.rox_user_id.clone(), org_id, req.channel_ids)
         .await?;
     Ok(Json(GetBatchChannelPreviewResponse { previews }))
+}
+
+/// Whether an account manager's grant reaches the item a reference is in: the
+/// route asks for channels, and a reference in a comment carries its text. Always
+/// true for anyone else.
+fn reference_within_grant(
+    caller: &RoxAuthorization,
+    reference: &AttachmentEntityReference,
+) -> bool {
+    let kind = match reference {
+        AttachmentEntityReference::Channel(_) => "channel",
+        AttachmentEntityReference::Comment(comment) => &comment.parent_entity_type,
+        AttachmentEntityReference::Generic(generic) => &generic.source_entity_type,
+    };
+    // No scope reaches a kind this build doesn't know.
+    let scopes = kind
+        .parse::<EntityType>()
+        .map_or(ScopeSet::EMPTY, entity_scopes);
+    refuse_out_of_scope(Some(caller), scopes).is_ok()
 }
 
 /// Handler for `GET /channels/attachments/{entity_type}/{entity_id}/references`.
@@ -1092,7 +1146,7 @@ pub async fn get_attachment_references_handler<
     user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
     Path(path): Path<AttachmentReferencesPath>,
 ) -> Result<Json<GetAttachmentReferencesResponse>, ChannelsHandlerErr> {
-    let user = &user.authorization.user;
+    let user = user.authorization.user;
     let span = tracing::Span::current();
     span.record("entity_type", tracing::field::display(&path.entity_type));
     span.record("entity_id", tracing::field::display(&path.entity_id));
@@ -1106,9 +1160,11 @@ pub async fn get_attachment_references_handler<
         )
         .await?;
 
+    let caller = RoxAuthorization::User(user);
     Ok(Json(GetAttachmentReferencesResponse {
         references: references
             .into_iter()
+            .filter(|reference| reference_within_grant(&caller, reference))
             .map(ApiAttachmentEntityReference::from)
             .collect(),
     }))

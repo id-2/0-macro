@@ -40,15 +40,25 @@ export function useDesktopActivity(viewer: Accessor<string | undefined>) {
   createEffect(
     on(viewer, (user) => {
       if (!user) return;
-      const [pendingAgents, setPendingAgents] = createSignal(false);
+      const [pendingAgents, setPendingAgents] = createSignal<{
+        session?: Accessor<string | undefined>;
+      }>();
       createEffect(() => {
-        if (!pendingAgents()) return;
+        const pending = pendingAgents();
+        if (!pending) return;
         const manager = globalSplitManager();
         if (!manager) return;
-        setPendingAgents(false);
+        setPendingAgents(undefined);
+        // A waiting turn can resolve while the workspace is being restored.
+        const id = pending.session?.();
         manager.openWithSplit(
-          { type: 'component', id: 'agents' },
-          { resume: true, mergeHistory: false, referredFrom: 'sidebar' }
+          id ? { type: 'agent', id } : { type: 'component', id: 'agents' },
+          // An expired action must not resume an unrelated conversation.
+          {
+            resume: !pending.session,
+            mergeHistory: false,
+            referredFrom: 'sidebar',
+          }
         );
       });
       let toastId: number | undefined;
@@ -57,9 +67,9 @@ export function useDesktopActivity(viewer: Accessor<string | undefined>) {
         user,
         language: interfaceLanguage,
         subscribeRows: subscribeAgentSessionRows,
-        open(destination, transfers) {
+        open(destination, transfers, session) {
           if (destination === 'agents') {
-            setPendingAgents(true);
+            setPendingAgents({ session });
             return;
           }
           toastId = toast.custom(

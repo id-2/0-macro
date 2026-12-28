@@ -426,9 +426,9 @@ impl<R: MessageRepository, E: MessageEventPublisher> MessageService<R, E> {
                 guest_name: None,
                 kind: MessageKind::Message,
                 triggered_by: match &input.attribution {
-                    MessageAttribution::AccountManager { manager_user_id } => {
-                        Some(manager_user_id.clone())
-                    }
+                    MessageAttribution::AccountManager {
+                        manager_user_id, ..
+                    } => Some(manager_user_id.clone()),
                     MessageAttribution::ActingUser
                     | MessageAttribution::ActingUserVia { .. }
                     | MessageAttribution::Unprompted => access
@@ -443,6 +443,12 @@ impl<R: MessageRepository, E: MessageEventPublisher> MessageService<R, E> {
                     MessageAttribution::ActingUserVia { .. }
                     | MessageAttribution::ActingUser
                     | MessageAttribution::AccountManager { .. }
+                    | MessageAttribution::Unprompted => None,
+                },
+                account_manager_grant_id: match &input.attribution {
+                    MessageAttribution::AccountManager { grant_id, .. } => Some(*grant_id),
+                    MessageAttribution::ActingUser
+                    | MessageAttribution::ActingUserVia { .. }
                     | MessageAttribution::Unprompted => None,
                 },
                 input,
@@ -495,6 +501,7 @@ impl<R: MessageRepository, E: MessageEventPublisher> MessageService<R, E> {
                 kind: MessageKind::CallRoot,
                 triggered_by: None,
                 triggered_via: None,
+                account_manager_grant_id: None,
                 input: PostMessage {
                     attribution: MessageAttribution::default(),
                     notification_policy: PostMessageNotificationPolicy::Silent,
@@ -809,11 +816,12 @@ impl<R: MessageRepository, E: MessageEventPublisher> MessageService<R, E> {
                 return Err(MessageError::Forbidden);
             }
         }
+        let place = MovePlace::parse(&input)?;
         self.ensure_parent(&from).await?;
         self.ensure_parent(&to).await?;
         let thread = match self.active_thread(&from, root_id).await {
             Err(MessageError::NotFound) if from != to => {
-                return self.moved_thread(&to, root_id, input.mark_id).await;
+                return self.moved_thread(&to, root_id, &place).await;
             }
             thread => thread?,
         };
@@ -826,19 +834,29 @@ impl<R: MessageRepository, E: MessageEventPublisher> MessageService<R, E> {
         {
             return Err(MessageError::Forbidden);
         }
-        if !matches!(thread.anchor, None | Some(ThreadAnchor::Markdown { .. })) {
-            return Err(MessageError::Invalid(
-                "only Markdown discussions can move with their text",
-            ));
-        }
-        let anchor = ThreadAnchor::Markdown {
-            mark_id: input.mark_id,
-            marked_text: input.marked_text.as_deref().and_then(marked_text_snapshot),
+        let anchor = match (&place, thread.anchor) {
+            (MovePlace::Mark(mark_id), None | Some(ThreadAnchor::Markdown { .. })) => {
+                ThreadAnchor::Markdown {
+                    mark_id: *mark_id,
+                    marked_text: input.marked_text.as_deref().and_then(marked_text_snapshot),
+                }
+            }
+            (MovePlace::Block(block_id), Some(ThreadAnchor::MarkdownBlock { block_type, .. })) => {
+                ThreadAnchor::MarkdownBlock {
+                    block_id: block_id.clone(),
+                    block_type,
+                }
+            }
+            _ => {
+                return Err(MessageError::Invalid(
+                    "a discussion moves with the Markdown text or block it is on",
+                ));
+            }
         };
         let state = match self.repo.move_thread(&from, &to, root_id, anchor).await {
             // The same move, sent twice, waited for the first to finish.
             Err(MessageError::NotFound) if from != to => {
-                return self.moved_thread(&to, root_id, input.mark_id).await;
+                return self.moved_thread(&to, root_id, &place).await;
             }
             state => state?,
         };
@@ -869,17 +887,27 @@ impl<R: MessageRepository, E: MessageEventPublisher> MessageService<R, E> {
         Ok(state)
     }
 
-    /// A discussion an earlier, identical move already placed on `mark_id`.
+    /// A discussion an earlier, identical move already placed there.
     async fn moved_thread(
         &self,
         parent: &MessageParent,
         root_id: Uuid,
-        mark_id: Uuid,
+        place: &MovePlace,
     ) -> Result<ThreadState, MessageError> {
         let thread = self.active_thread(parent, root_id).await?;
-        match thread.anchor {
-            Some(ThreadAnchor::Markdown { mark_id: there, .. }) if there == mark_id => Ok(thread),
-            _ => Err(MessageError::NotFound),
+        let there = match (&thread.anchor, place) {
+            (Some(ThreadAnchor::Markdown { mark_id, .. }), MovePlace::Mark(mark)) => {
+                mark_id == mark
+            }
+            (Some(ThreadAnchor::MarkdownBlock { block_id, .. }), MovePlace::Block(block)) => {
+                block_id == block
+            }
+            _ => false,
+        };
+        if there {
+            Ok(thread)
+        } else {
+            Err(MessageError::NotFound)
         }
     }
 
@@ -1132,19 +1160,9 @@ impl<R: MessageRepository, E: MessageEventPublisher> MessageService<R, E> {
                     continue;
                 }
                 MessageReferenceKind::Automation => continue,
-                MessageReferenceKind::Document => EntityType::Document,
-                MessageReferenceKind::Form => EntityType::Form,
-                MessageReferenceKind::Channel => EntityType::Channel,
-                MessageReferenceKind::EmailThread => EntityType::EmailThread,
-                MessageReferenceKind::Call => EntityType::Call,
-                MessageReferenceKind::CalendarEvent => EntityType::CalendarEvent,
-                MessageReferenceKind::Chat => EntityType::Chat,
-                MessageReferenceKind::AgentSession => EntityType::AgentSession,
-                MessageReferenceKind::Project => EntityType::Project,
-                MessageReferenceKind::CrmCompany => EntityType::CrmCompany,
-                MessageReferenceKind::CrmContact => EntityType::CrmContact,
-                MessageReferenceKind::ExternalChat => EntityType::ExternalChat,
-                _ => return Err(MessageError::Invalid("unsupported message reference")),
+                kind => kind
+                    .entity_type()
+                    .ok_or(MessageError::Invalid("unsupported message reference"))?,
             };
             if !self
                 .references
@@ -1314,6 +1332,35 @@ fn actor_from_receipt<P: RequiredPermission>(
     ChannelSender::try_from(id.to_owned()).map_err(|_| MessageError::Forbidden)
 }
 
+/// Where a move puts a discussion.
+enum MovePlace {
+    /// On the text under this mark.
+    Mark(Uuid),
+    /// On this whole block.
+    Block(String),
+}
+
+impl MovePlace {
+    fn parse(input: &ThreadMove) -> Result<Self, MessageError> {
+        match (input.mark_id, &input.block_id) {
+            (Some(mark_id), None) => Ok(Self::Mark(mark_id)),
+            (None, Some(block_id)) if is_block_id(block_id) => Ok(Self::Block(block_id.clone())),
+            (None, Some(_)) => Err(MessageError::Invalid("invalid Markdown comment block ID")),
+            _ => Err(MessageError::Invalid(
+                "a discussion moves to either a mark or a block",
+            )),
+        }
+    }
+}
+
+/// A durable editor node identifier.
+fn is_block_id(id: &str) -> bool {
+    (1..=64).contains(&id.len())
+        && id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
+}
+
 fn validate_post(parent: &MessageParent, input: &PostMessage) -> Result<(), MessageError> {
     if input.content.trim().is_empty() && input.attachments.is_empty() {
         return Err(MessageError::Invalid(
@@ -1326,6 +1373,11 @@ fn validate_post(parent: &MessageParent, input: &PostMessage) -> Result<(), Mess
         return Err(MessageError::Invalid(
             "only root document messages may have anchors",
         ));
+    }
+    if let Some(NewThreadAnchor::MarkdownBlock { block_id, .. }) = &input.anchor
+        && !is_block_id(block_id)
+    {
+        return Err(MessageError::Invalid("invalid Markdown comment block ID"));
     }
     if let Some(NewThreadAnchor::Spreadsheet {
         sheet_id, range, ..
@@ -1391,8 +1443,8 @@ struct RequiredFileType {
     error: &'static str,
 }
 
-/// The documents an anchor kind belongs to. Markdown and PDF anchors are tied
-/// to their documents by the annotations and marks they name instead.
+/// The documents an anchor kind belongs to. Text marks and PDF annotations
+/// follow their existing document associations.
 fn required_file_type(anchor: &NewThreadAnchor) -> Option<RequiredFileType> {
     match anchor {
         NewThreadAnchor::Spreadsheet { .. } => Some(RequiredFileType {
@@ -1406,6 +1458,10 @@ fn required_file_type(anchor: &NewThreadAnchor) -> Option<RequiredFileType> {
         NewThreadAnchor::Video { .. } => Some(RequiredFileType {
             accepts: is_video_file_type,
             error: "video anchors require a video",
+        }),
+        NewThreadAnchor::MarkdownBlock { .. } => Some(RequiredFileType {
+            accepts: |file_type| file_type == "md",
+            error: "Markdown block anchors require a Markdown document",
         }),
         NewThreadAnchor::Markdown { .. }
         | NewThreadAnchor::PdfHighlight { .. }

@@ -133,7 +133,7 @@ test.describe('what the recipient gets', () => {
 
     const html = htmlBody(await onlySentRaw(mailbox));
     expect(html).toMatch(
-      /<a\s[^>]*href="https:\/\/macro\.com\/app\/book\/ada\/intro"[^>]*>intro<\/a>/
+      /<a\s[^>]*href="https:\/\/rox\.one\/app\/book\/ada\/intro"[^>]*>intro<\/a>/
     );
     confirmed('F-104');
     confirmed('F-132');

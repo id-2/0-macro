@@ -86,6 +86,14 @@ SOURCE_SKIPPED: tuple[str, ...] = (
     "crates/ai/code_mode/agent_code_mode/core/src/documentation/test.rs",
     # An organization on GitHub.
     "crates/integrations/github_pull_requests/core/src/models/changes/test.rs",
+    # The compiler of the SDK's language: `Macro` there is the class's name.
+    "crates/ai/code_mode/agent_language/",
+    # These check that the older name is gone, or that it is still recognised.
+    "services/document_storage_service/src/rpc/starter_docs/test.rs",
+    "crates/calendar/calendar_events/core/src/ics/test.rs",
+    "crates/ai/folds/agent_fold/core/src/test/harness.rs",
+    # Variants of an enum printed by name.
+    "crates/ai/folds/agent_fold/cli/src/bin/fold_jsonl/",
     # Titles of pages on the web that the tests read.
     "crates/integrations/unfurl/core/src/url_parsers.rs",
     "services/unfurl_service/src/unfurl.rs",
@@ -127,6 +135,43 @@ YAML_COMMENT_RE = re.compile(r"^\s*#")
 SAVED_VALUE_RE = re.compile(
     r"""(?<!name: ['"])Macro (?:Light\b|Dark\b|\$\{mode )|join\("Macro"\)|Macro Support x |(?<=LABEL: &str = ")Join Macro call|PRODID:-//Macro//"""
 )
+THEME_NAME_RE = re.compile(r"(\bname: ')Macro(-Gruvbox')")
+
+# The agent program on a person's computer is built as `roxd`, so every command
+# line, path to the executable and sentence about it has to say so. Its config
+# folder, service, log and release file names stay `macrod`: installed copies
+# look for them.
+PROGRAM_SCOPES: tuple[str, ...] = (
+    "crates/ai/roxd/",
+    "apps/web/scripts/",
+    "apps/web/src/",
+    "apps/web/tauri/",
+    "docs/agent-guide/",
+    "nix/",
+    "tooling/xtask/crates/xtask_workflows/src/",
+    ".github/workflows/",
+)
+PROGRAM_RE = re.compile(
+    r"macrod(?=\.exe\b)"
+    r"|(?<=binaries/)macrod\b|(?<=\}/bin/)macrod\b"
+    r"|(?<=\$install_dir/)macrod\b"
+    r"|(?<![\w./\\~$%{}<@:-])macrod(?= --[a-z]"
+    r"| (?:detect-agents|enroll|herdr-acp|herdr-pane|inspect|mcp|pair|profiles|service-unit|service|setup-mcp)\b(?!-))"
+    r"|(?<=[Rr]un `)macrod(?=`)|(?<=start `)macrod(?=`)"
+    r"|(?<=\")macrod(?=: )"
+    r"|\bmacrod(?= (?:is paired but|auto-started|config at|runs in a herdr|runs without telemetry"
+    r"|is running, but|is already running|is running with|stopped; this|exited with an error))"
+)
+
+
+def rename_program(rel: str, text: str) -> str:
+    if "macrod" not in text or not rel.startswith(PROGRAM_SCOPES):
+        return text
+    if any(part in rel for part in SKIPPED_PARTS):
+        return text
+    return PROGRAM_RE.sub("roxd", text)
+
+
 # In a string literal of a program. The SDK's class in code written for it, a
 # metrics namespace, a rule and a folder looked up by name in a mailbox, text in
 # saved test documents, and SQL, whose text is the key of the query cache.
@@ -134,7 +179,10 @@ SOURCE_KEPT_RE = re.compile(
     r"""\{[^{}\n]*\bMacro\b[^{}\n]*\}\s*from\b|[:<]\s*(?:typeof\s+)?Macro\s*[;,)=}\[>]|<Macro\[|"""
     r"""\bMacro/(?=[A-Z])|\bMacro block |\bMacro Archive\b|\bMacro Support\b|"""
     r"""\bMacro API error\b|\b(?:type|name) 'Macro\b|\binstanceof Macro\b|\bMacro comes from the SDK\b|"""
-    r"""\bEdited in Macro: |\bparagraph added in Macro\b"""
+    r"""\bEdited in Macro: |\bparagraph added in Macro\b|"""
+    # The class imported or declared in text, and the title starter documents had,
+    # which their ids are made from.
+    r"""`Macro` client\b|\bimport ?\{ ?Macro ?\}|\btype Macro =|\bMacro how to guide\b"""
 )
 SQL_RE = re.compile(r"\b(?:SELECT\b[\s\S]*\bFROM|INSERT INTO|UPDATE\b[\s\S]*\bSET|DELETE FROM)\b|^\s*--", re.MULTILINE)
 # What the API reference says about a status or a group of endpoints.
@@ -148,7 +196,6 @@ TS_TOKEN_RE = re.compile(
     r"""`(?:\\[\s\S]|\$\{(?:[^{}`]|\{[^{}]*\}|`(?:\\[\s\S]|[^`\\])*`)*\}|[^`\\])*`|"""
     r"""(?<=[(,=:\[!&|?{};\n])[ \t]*/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n])+/"""
 )
-THEME_NAME_RE = re.compile(r"(\bname: ')Macro(-Gruvbox')")
 
 
 def in_scope(rel: str) -> bool:
@@ -235,6 +282,7 @@ def _rename_line(line: str, suffix: str) -> str:
 
 
 def rename_visible_name(rel: str, text: str) -> str:
+    text = rename_program(rel, text)
     if "Macro" not in text:
         return text
     suffix = Path(rel).suffix.lower()
@@ -253,8 +301,12 @@ def leftovers(root: Path) -> list[str]:
         capture_output=True, text=True,
     ).stdout.split("\0")
     found: list[str] = []
-    for rel in files:
-        if not (in_scope(rel) or in_source_scope(rel) or in_source_prose(rel)):
+    programs = subprocess.run(
+        ["git", "-C", str(root), "grep", "-lzw", "macrod", "--", *(f"{scope}*" for scope in PROGRAM_SCOPES)],
+        capture_output=True, text=True,
+    ).stdout.split("\0")
+    for rel in sorted({*files, *programs} - {""}):
+        if not (in_scope(rel) or in_source_scope(rel) or in_source_prose(rel) or rel in programs):
             continue
         path = root / rel
         if path.is_symlink() or not path.is_file():

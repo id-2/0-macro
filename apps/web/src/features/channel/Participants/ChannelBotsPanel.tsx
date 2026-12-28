@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { channelWebhookUrl } from '@channel/Bots/webhook';
 import { toast } from '@core/component/Toast/Toast';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
@@ -59,7 +60,7 @@ export function ChannelBotsPanel(props: {
       await navigator.clipboard.writeText(channelWebhookUrl(props.channelId));
       return true;
     } catch {
-      toast.failure('Failed to copy webhook URL');
+      toast.failure(t('channelView.copyWebhookFailed'));
       return false;
     }
   };
@@ -67,7 +68,7 @@ export function ChannelBotsPanel(props: {
   const removeBot = (botId: string) => {
     removeBotMutation.mutate(
       { channelId: props.channelId, botId },
-      { onError: () => toast.failure('Failed to remove bot') }
+      { onError: () => toast.failure(t('channelView.removeBotFailed')) }
     );
   };
 
@@ -76,7 +77,7 @@ export function ChannelBotsPanel(props: {
       when={!botsQuery.isLoading}
       fallback={
         <Skeleton.List
-          label="Loading bots"
+          label={t('channelView.loadingBots')}
           variant="entity"
           count={4}
           class="min-h-0 flex-1"
@@ -91,12 +92,14 @@ export function ChannelBotsPanel(props: {
               <RobotIcon class="size-5" />
             </div>
             <div class="mt-2 text-sm font-medium">
-              {search().trim() ? 'No matching bots' : 'No bots in this channel'}
+              {search().trim()
+                ? t('channelView.noMatchingBots')
+                : t('channelView.noBots')}
             </div>
             <div class="mt-0.5 text-xs text-ink-muted">
               {search().trim()
-                ? 'Try a different name or handle.'
-                : 'Invite an existing bot or create a new one.'}
+                ? t('channelView.tryOtherBotName')
+                : t('channelView.inviteOrCreateBot')}
             </div>
           </div>
         }
@@ -130,16 +133,16 @@ export function ChannelBotsPanel(props: {
           >
             <Panel.Header class="h-auto min-h-10 justify-between gap-3 px-6 py-2">
               <div>
-                <div class="text-sm font-semibold">Bots</div>
+                <div class="text-sm font-semibold">{t('channelView.bots')}</div>
                 <div class="text-xs font-normal text-ink-muted">
-                  Webhook-powered channel participants
+                  {t('channelView.botsDescription')}
                 </div>
               </div>
               <Show when={props.editable}>
                 <div class="flex flex-wrap items-center gap-2">
                   <Button variant="ghost" size="sm" onClick={props.onCreateBot}>
                     <PlusIcon class="size-3 touch:size-6 shrink-0 pointer-events-none" />
-                    New bot
+                    {t('channelView.newBot')}
                   </Button>
                 </div>
               </Show>
@@ -162,13 +165,13 @@ export function ChannelBotsPanel(props: {
             <ParticipantsSearchInput
               value={search()}
               onInput={setSearch}
-              placeholder="Search bots"
+              placeholder={t('channelView.searchBots')}
             />
           </div>
           <Show when={props.editable}>
             <Button
-              aria-label="New bot"
-              tooltip="New bot"
+              aria-label={t('channelView.newBot')}
+              tooltip={t('channelView.newBot')}
               variant="secondary"
               size="icon-md"
               onClick={props.onCreateBot}
@@ -176,8 +179,8 @@ export function ChannelBotsPanel(props: {
               <PlusIcon class="size-4 touch:size-6 shrink-0 pointer-events-none" />
             </Button>
             <Button
-              aria-label="Invite bot"
-              tooltip="Invite bot"
+              aria-label={t('channelView.inviteBot')}
+              tooltip={t('channelView.inviteBot')}
               variant="secondary"
               size="icon-md"
               onClick={() => setInviteOpen(true)}
@@ -190,7 +193,7 @@ export function ChannelBotsPanel(props: {
       </Show>
       <Show when={props.editable && isTouchDevice()}>
         <ParticipantsActionSheet
-          title="Invite bot"
+          title={t('channelView.inviteBot')}
           open={inviteOpen()}
           onOpenChange={setInviteOpen}
         >

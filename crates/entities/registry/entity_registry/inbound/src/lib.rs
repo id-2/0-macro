@@ -50,6 +50,7 @@ where
                     RoxAuthorizationRejection {
                         status: StatusCode::FORBIDDEN,
                         message: "forbidden".into(),
+                        account_manager_scope: None,
                     }
                 })?;
         Ok(Self {

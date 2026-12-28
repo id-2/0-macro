@@ -12,6 +12,7 @@ import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import GanttIcon from '@icon/system/regular/chart-gantt.svg';
 import BoardIcon from '@icon/system/regular/kanban.svg';
 import ListIcon from '@icon/system/regular/list-bullets.svg';
+import TreeIcon from '@icon/system/regular/tree-structure.svg';
 import { useStartDateEnabled } from '@property/hooks/useStartDateEnabled';
 import { ButtonGroup, cn } from '@ui';
 import { tourTarget } from '@ui/components/Tour';
@@ -22,6 +23,7 @@ import { useTaskFilters } from '../filters/use-task-filters';
 import { useTasksView } from '../tasks-view-context';
 import { TASKS_TOUR } from '../tour';
 import { TasksFilterDrawer } from './TasksFilterDrawer';
+import { TasksViewMenu } from './TasksViewMenu';
 import { TaskDueDateRangeDialog } from './task-due-date-range-dialog';
 
 export type TasksControlsProps = {
@@ -31,9 +33,9 @@ export type TasksControlsProps = {
   layoutLabels?: boolean;
   /** Names the current sort and grouping beside their icons. */
   optionLabels?: boolean;
-  /** Hides the layout switch (List, Board, Gantt) when the header has no room. */
+  /** Hides the layout switch (List, Board, Tree, Gantt) when the header has no room. */
   hideLayout?: boolean;
-  /** Hides the view options (sort, group) when the header has no room. */
+  /** Hides the view options (sort and group, or the Display menu) when the header has no room. */
   hideViewOptions?: boolean;
 };
 
@@ -41,7 +43,12 @@ export function TasksControls(props: TasksControlsProps) {
   return (
     <Show
       when={!isTouchDevice()}
-      fallback={<TasksFilterDrawer inline={props.inline} />}
+      fallback={
+        <>
+          <TasksFilterDrawer inline={props.inline} />
+          <TasksViewMenu inline={props.inline} />
+        </>
+      }
     >
       <DesktopTasksControls
         layoutLabels={props.layoutLabels}
@@ -80,8 +87,17 @@ function LayoutButton(props: {
 function DesktopTasksControls(props: Omit<TasksControlsProps, 'inline'>) {
   const startDates = useStartDateEnabled();
   const panel = useSplitPanelOrThrow();
-  const { state, setPrimarySort, setState, ganttEnabled } = useTasksView();
+  const {
+    state,
+    setPrimarySort,
+    setState,
+    ganttEnabled,
+    treeEnabled,
+    columns,
+  } = useTasksView();
   const filters = useTaskFilters();
+  // `sort` is the menu that holds the sort: the Sort dropdown, or the Display
+  // menu that replaces it with `enable-task-columns`.
   const [openMenu, setOpenMenu] = createSignal<'filters' | 'sort'>();
   let filterTrigger: HTMLButtonElement | undefined;
   let sortTrigger: HTMLButtonElement | undefined;
@@ -109,8 +125,10 @@ function DesktopTasksControls(props: Omit<TasksControlsProps, 'inline'>) {
     },
     sort: {
       description: () => t('tasksView.sortTasks'),
-      // A sort menu hidden with the header's view options has no trigger to open beside.
-      condition: () => !isSearching() && !props.hideViewOptions,
+      // A sort menu hidden with the header's view options has no trigger to
+      // open beside. The Display menu stays during a search; the dropdown goes.
+      condition: () =>
+        !props.hideViewOptions && (columns.flag() || !isSearching()),
       run: () => {
         if (!sortTrigger) return false;
 
@@ -155,61 +173,87 @@ function DesktopTasksControls(props: Omit<TasksControlsProps, 'inline'>) {
         </div>
       </HeaderActionGroup>
       {/* Wrappers the header's row keeps, so hiding a group never adds or removes a child. */}
-      <div class={cn('contents', props.hideLayout && 'hidden')}>
-        <HeaderActionGroup label={t('tasksView.taskLayout')} size="md">
-          <LayoutButton
-            label={t('viewMenus.layoutList')}
-            icon={<ListIcon class="size-4" />}
-            pressed={state.layout === 'list'}
-            showLabel={props.layoutLabels}
-            onClick={() => setState('layout', 'list')}
-          />
-          <LayoutButton
-            label={t('viewMenus.layoutBoard')}
-            icon={<BoardIcon class="size-4" />}
-            pressed={state.layout === 'board'}
-            showLabel={props.layoutLabels}
-            onClick={() => setState('layout', 'board')}
-          />
-          <Show when={ganttEnabled()}>
+      <Show
+        when={!columns.flag()}
+        fallback={
+          <div class={cn('contents', props.hideViewOptions && 'hidden')}>
+            <HeaderActionGroup label={t('viewMenus.taskDisplay')} size="md">
+              <TasksViewMenu
+                grouped
+                size="icon-md"
+                open={openMenu() === 'sort'}
+                onOpenChange={handleMenuOpenChange('sort')}
+                triggerRef={(element) => (sortTrigger = element)}
+              />
+              <ContentScaleDropdown grouped />
+            </HeaderActionGroup>
+          </div>
+        }
+      >
+        <div class={cn('contents', props.hideLayout && 'hidden')}>
+          <HeaderActionGroup label={t('tasksView.taskLayout')} size="md">
             <LayoutButton
-              label={t('viewMenus.layoutGantt')}
-              icon={<GanttIcon class="size-4" />}
-              pressed={state.layout === 'gantt'}
+              label={t('viewMenus.layoutList')}
+              icon={<ListIcon class="size-4" />}
+              pressed={state.layout === 'list'}
               showLabel={props.layoutLabels}
-              onClick={() => setState('layout', 'gantt')}
+              onClick={() => setState('layout', 'list')}
             />
-          </Show>
-        </HeaderActionGroup>
-      </div>
-      <div class={cn('contents', props.hideViewOptions && 'hidden')}>
-        <HeaderActionGroup label={t('tasksView.taskViewOptions')} size="md">
-          <Show when={!isSearching()}>
-            <ListSortDropdown
+            <LayoutButton
+              label={t('viewMenus.layoutBoard')}
+              icon={<BoardIcon class="size-4" />}
+              pressed={state.layout === 'board'}
+              showLabel={props.layoutLabels}
+              onClick={() => setState('layout', 'board')}
+            />
+            <Show when={treeEnabled()}>
+              <LayoutButton
+                label={t('tasksView.layoutTree')}
+                icon={<TreeIcon class="size-4" />}
+                pressed={state.layout === 'tree'}
+                showLabel={props.layoutLabels}
+                onClick={() => setState('layout', 'tree')}
+              />
+            </Show>
+            <Show when={ganttEnabled()}>
+              <LayoutButton
+                label={t('viewMenus.layoutGantt')}
+                icon={<GanttIcon class="size-4" />}
+                pressed={state.layout === 'gantt'}
+                showLabel={props.layoutLabels}
+                onClick={() => setState('layout', 'gantt')}
+              />
+            </Show>
+          </HeaderActionGroup>
+        </div>
+        <div class={cn('contents', props.hideViewOptions && 'hidden')}>
+          <HeaderActionGroup label={t('tasksView.taskViewOptions')} size="md">
+            <Show when={!isSearching()}>
+              <ListSortDropdown
+                grouped
+                size="icon-md"
+                label={t('tasksView.sortTasks')}
+                value={primarySort()}
+                options={taskSortOptions(startDates())}
+                open={openMenu() === 'sort'}
+                onChange={setPrimarySort}
+                onOpenChange={handleMenuOpenChange('sort')}
+                triggerRef={(element) => (sortTrigger = element)}
+              />
+            </Show>
+            <ListGroupDropdown
               grouped
               showValue={props.optionLabels}
               size="icon-md"
-              label={t('tasksView.sortTasks')}
-              value={primarySort()}
-              options={taskSortOptions(startDates())}
-              open={openMenu() === 'sort'}
-              onChange={setPrimarySort}
-              onOpenChange={handleMenuOpenChange('sort')}
-              triggerRef={(element) => (sortTrigger = element)}
+              label={t('viewMenus.groupBy')}
+              value={state.groupBy}
+              options={groupOptions()}
+              onChange={(groupBy) => setState('groupBy', groupBy)}
             />
-          </Show>
-          <ListGroupDropdown
-            grouped
-            showValue={props.optionLabels}
-            size="icon-md"
-            label={t('viewMenus.groupBy')}
-            value={state.groupBy}
-            options={groupOptions()}
-            onChange={(groupBy) => setState('groupBy', groupBy)}
-          />
-          <ContentScaleDropdown grouped />
-        </HeaderActionGroup>
-      </div>
+            <ContentScaleDropdown grouped />
+          </HeaderActionGroup>
+        </div>
+      </Show>
       <TaskDueDateRangeDialog
         value={filters.customRange()}
         onChange={filters.setCustomRange}

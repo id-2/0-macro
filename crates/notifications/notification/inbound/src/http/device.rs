@@ -9,6 +9,7 @@ use model_error_response::ErrorResponse;
 use reqwest::StatusCode;
 use {
     rox_authorization_core::ports::RoxAuthorizationService,
+    rox_authorization_inbound::NotAccountManager,
     rox_authorization_inbound::RoxAuthorizationExtractor,
     rox_authorization_inbound::UserOrInternal,
 };
@@ -28,11 +29,13 @@ where
         .route("/unregister", delete(unregister_device::<S, Auth>))
 }
 
-/// Register a device for push notifications.
+/// Register a device for push notifications. An account manager may not: the
+/// device would keep receiving the account's pushes and call tokens after the
+/// manager's access is revoked.
 #[tracing::instrument(skip(state, user, req))]
 async fn register_device<S: NotificationReader, Auth: RoxAuthorizationService>(
     State(state): State<NotificationRouterState<S, Auth>>,
-    user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
+    user: RoxAuthorizationExtractor<Auth, NotAccountManager<UserOrInternal>>,
     Json(req): Json<DeviceRequest>,
 ) -> Result<Json<()>, (StatusCode, Json<ErrorResponse<'static>>)> {
     state

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT completion_digest FROM in_progress_user_link\n            WHERE id = $1 AND rox_user_id = $2 AND email_provider = 'OUTLOOK'\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "completion_digest",
+        "type_info": "Bytea"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "77995add80daaf1022dac5ac46ece7e9f8e9be83dcce3e93eaab8f4dca209799"
+}

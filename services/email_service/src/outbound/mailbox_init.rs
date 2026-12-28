@@ -1,7 +1,9 @@
 //! Storage and authentication adapters for the email domain's setup policy.
 
 use anyhow::Context as _;
-use authentication_service_client::{AuthServiceClient, error::AuthServiceClientError};
+use authentication_service_rpc::client::AuthRpcClient;
+use authentication_service_rpc::{AccountLinks, ErrorCode};
+use email_core::inbox_link_completion::LinkCompletionDigest;
 use email_core::mailbox::initialization::*;
 use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::{PgConnection, PgPool};
@@ -11,7 +13,7 @@ use uuid::Uuid;
 mod test;
 
 #[derive(Clone)]
-pub struct MicrosoftGrantSource(pub AuthServiceClient);
+pub struct MicrosoftGrantSource(pub AuthRpcClient);
 
 impl CompletedMailboxGrantSource for MicrosoftGrantSource {
     async fn completed_grant(
@@ -23,8 +25,8 @@ impl CompletedMailboxGrantSource for MicrosoftGrantSource {
             .0
             .completed_microsoft_grant(attempt, owner)
             .await
-            .map_err(|error| match error {
-                AuthServiceClientError::Forbidden | AuthServiceClientError::Unauthorized => {
+            .map_err(|error| match error.code() {
+                Some(ErrorCode::Forbidden | ErrorCode::ReauthorizationRequired) => {
                     InitializationError::InvalidAttempt
                 }
                 _ => InitializationError::Unavailable,
@@ -166,6 +168,7 @@ pub async fn ensure_rox_mailbox(
     rox_id: RoxUserIdStr<'static>,
     writers_enabled: bool,
 ) -> anyhow::Result<Option<email_types::email::service::link::Link>> {
+    use email_links_core::ports::LinkReads;
     use email_types::email::service::link::{Link, UserProvider};
 
     let user = rox_db_client::rox_user::get_rox_user(db, fusionauth_user_id).await?;
@@ -173,8 +176,9 @@ pub async fn ensure_rox_mailbox(
         return Ok(None);
     };
     let address = handle.email_address();
-    if let Some(link) =
-        email_db_client::links::get::fetch_link_by_email(db, &address, UserProvider::Rox).await?
+    if let Some(link) = email_links_outbound::PgEmailLinks::new(db.clone())
+        .link_by_email(&address, UserProvider::Rox)
+        .await?
     {
         if link.rox_id.as_ref() != rox_id.as_ref() || link.fusionauth_user_id != fusionauth_user_id
         {
@@ -213,10 +217,10 @@ pub async fn ensure_rox_mailbox(
     .await?;
     if raced_existing {
         tx.rollback().await?;
-        let link =
-            email_db_client::links::get::fetch_link_by_email(db, &address, UserProvider::Rox)
-                .await?
-                .context("ROX link disappeared during initialization")?;
+        let link = email_links_outbound::PgEmailLinks::new(db.clone())
+            .link_by_email(&address, UserProvider::Rox)
+            .await?
+            .context("ROX link disappeared during initialization")?;
         if link.rox_id.as_ref() != rox_id.as_ref() || link.fusionauth_user_id != fusionauth_user_id
         {
             anyhow::bail!("Rox mailbox link belongs to a different account");
@@ -268,7 +272,7 @@ pub async fn ensure_rox_mailbox(
         created_at: Default::default(),
         updated_at: Default::default(),
     };
-    let link = email_db_client::links::insert::upsert_link(tx.as_mut(), link).await?;
+    let link = email_links_outbound::upsert_link(tx.as_mut(), link).await?;
     ensure_rox_mailbox_state(
         tx.as_mut(),
         link.id,
@@ -582,6 +586,27 @@ impl MailboxInitializationRepository for PgMailboxInitialization {
                 SELECT 1 FROM rox_user_links e WHERE e.link_id = l.id
                     AND e.primary_rox_id = $2 AND e.child_rox_id = l.rox_id))
         "#,request.attempt,request.actor.as_ref()).fetch_optional(&self.0).await.map_err(unavailable)
+    }
+
+    async fn completion(
+        &self,
+        request: &InitializeMailbox,
+    ) -> Result<Option<LinkCompletionDigest>, InitializationError> {
+        let stored = sqlx::query_scalar!(
+            r#"
+            SELECT completion_digest FROM in_progress_user_link
+            WHERE id = $1 AND rox_user_id = $2 AND email_provider = 'OUTLOOK'
+        "#,
+            request.attempt,
+            request.actor_fusion_id
+        )
+        .fetch_optional(&self.0)
+        .await
+        .map_err(unavailable)?
+        .flatten();
+        Ok(stored
+            .as_deref()
+            .and_then(LinkCompletionDigest::from_stored))
     }
 
     async fn inspect(

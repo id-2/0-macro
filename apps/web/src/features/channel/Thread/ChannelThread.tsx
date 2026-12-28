@@ -1,15 +1,15 @@
+import { t } from '@app/lib/i18n';
 import { useUserId } from '@core/context/user';
 import { useMessageViewerOverride } from '@core/messages/message-transport';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { getDisplayName, tryRoxId } from '@core/user';
 import { thrownResultErrorHasCode } from '@core/util/result';
 import { MarkMessageNotifications } from '@notifications/components/MarkMessageNotifications';
-import { t } from '@app/lib/i18n';
 import { MessageReadVisibilityProvider } from '@notifications/components/MessageReadVisibility';
 import { queryReadyGate } from '@queries/gate';
 import { useThreadRepliesQuery } from '@queries/messages/thread-replies';
 import type { Message as EntityMessage } from '@service-storage/messages';
-import { Skeleton } from '@ui';
+import { RailElbow, Skeleton } from '@ui';
 import {
   createEffect,
   createSignal,
@@ -341,7 +341,7 @@ export function ChannelThread(props: ThreadProps) {
             onClick={(event) =>
               replyAction()?.({ message: props.data(), event })
             }
-            aria-label="Reply"
+            aria-label={t('messageActions.reply')}
           />
         </Show>
       </Thread.ActionsFooter>
@@ -391,8 +391,8 @@ export function ChannelThread(props: ThreadProps) {
               <Suspense
                 fallback={
                   <Skeleton.List
-                    label="Loading message"
-                    variant="message"
+                    label={t('channelView.loadingMessage')}
+                    variant="channel-message"
                     count={1}
                   />
                 }
@@ -447,11 +447,15 @@ export function ChannelThread(props: ThreadProps) {
               </Show>
               <Suspense
                 fallback={
-                  <Skeleton.List
-                    label={t('channelUi.loadingReplies')}
-                    variant="message"
-                    count={2}
-                  />
+                  <Thread.RepliesContainer
+                    flat={props.monorail || props.repliesAsRoots}
+                  >
+                    <Skeleton.List
+                      label={t('channelUi.loadingReplies')}
+                      variant="channel-message"
+                      count={2}
+                    />
+                  </Thread.RepliesContainer>
                 }
               >
                 <Thread.RepliesContainer
@@ -461,7 +465,7 @@ export function ChannelThread(props: ThreadProps) {
                     fallback={
                       <Skeleton.List
                         label={t('channelUi.loadingReplies')}
-                        variant="message"
+                        variant="channel-message"
                         count={2}
                       />
                     }
@@ -508,8 +512,8 @@ export function ChannelThread(props: ThreadProps) {
                           center. Once replies exist, it instead joins the
                           composer at its vertical center. */}
                       <Show when={!props.hideRail && !props.monorail}>
-                        <div
-                          class="pointer-events-none absolute top-0 -z-1 channel-rail-left channel-rail-bottom border-thread-rail rounded-bl-[14px]"
+                        <RailElbow
+                          class="top-0"
                           style={{
                             left: 'calc(var(--user-icon-width) / 2 + var(--message-padding-x) - var(--thread-shift) - var(--channel-rail-width) / 2)',
                             width:
@@ -564,11 +568,14 @@ function ThreadReadBoundary(props: ParentProps<{ available: boolean }>) {
     <MessageReadVisibilityProvider>
       <Suspense
         fallback={
-          <Skeleton.List
-            label={t('channelUi.loadingMessage')}
-            variant="message"
-            count={1}
-          />
+          <span class="flex w-full justify-center">
+            <Skeleton.List
+              label={t('channelUi.loadingMessage')}
+              variant="channel-message"
+              count={1}
+              class="macro-message-width"
+            />
+          </span>
         }
       >
         <Show when={props.available}>{props.children}</Show>

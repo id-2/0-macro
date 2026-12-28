@@ -1,4 +1,5 @@
 import { listOwnedSlotName } from '@app/components/list';
+import { createFavoritesUnread } from '@app/features/favorites/favorites-unread';
 import { openEntityInSplitFromUnifiedList } from '@app/features/next-soup/utils';
 import { openProject } from '@app/features/projects/open-project';
 import { ProjectShareLauncher } from '@app/features/projects/project-share';
@@ -24,7 +25,7 @@ import {
   enableDriveRedesign,
   enableProjectFolders,
 } from '@core/constant/featureFlags';
-import { useUserId } from '@core/context/user';
+import { useIsAuthenticated, useUserId } from '@core/context/user';
 import { createOpenTracker } from '@core/internal/open-tracker';
 import { getDisplayName, tryRoxId } from '@core/user';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -40,7 +41,11 @@ import {
   useAddFavoriteMutation,
   useRemoveFavoriteMutation,
 } from '@queries/favorites/favorites';
-import { getGraphqlSoupNetworkClient } from '@service-storage/graphql-soup';
+import {
+  getGraphqlSoupCacheHost,
+  getGraphqlSoupClient,
+} from '@service-storage/graphql-soup';
+import { graphqlSoupProjectionSupported } from '@service-storage/graphql-soup-transport';
 import { startOfDay } from 'date-fns';
 import {
   type Accessor,
@@ -62,7 +67,7 @@ import {
 } from './core/drive-items';
 import { DRIVE_SHARE_SOURCE_FACET_ID } from './core/drive-share-provenance';
 import { filterBackingFolders } from './core/folder-tree';
-import { driveLocationKey, driveLocationLabel } from './core/location-label';
+import { driveLocationKey } from './core/location-label';
 import {
   DriveDetailNavigationProvider,
   useDriveDetailNavigation,
@@ -94,6 +99,7 @@ import { createDriveDataSource } from './queries/drive-data-source';
 import { createDriveFolderContentsSource } from './queries/drive-folder-contents';
 import {
   createDriveShareProvenanceSource,
+  graphqlDriveShareProvenanceCacheRead,
   graphqlDriveShareProvenanceRead,
 } from './queries/drive-share-provenance';
 import { createDriveSidebarSource } from './queries/drive-sidebar-source';
@@ -117,6 +123,7 @@ function DriveComposition(props: { route: DriveRouteState }) {
     return ids;
   };
   const notificationSource = useGlobalNotificationSource();
+  const authenticated = useIsAuthenticated();
   const tagSets = useTagSets();
   const tagSetsReady = useTagSetsReady();
   const redesignFlag = useFeatureFlag(enableDriveRedesign);
@@ -131,6 +138,10 @@ function DriveComposition(props: { route: DriveRouteState }) {
   ) =>
     location.kind === 'tab' &&
     (location.tab === 'starred' || location.tab === 'trash');
+  // The redesign's Starred and Trash routes wait for the flag behind a
+  // skeleton; everywhere else Drive shows the legacy workspace until it loads.
+  const showsFlagSkeleton = () =>
+    redesignFlag().loading && isDedicatedRedesignTab(view.value().location);
   // Flag-off Drive reads the legacy view: no redesign-only tabs, and none of
   // the redesign's filters a link may carry (Modified, creator presets, the
   // Shared with me share source), which legacy menus could not clear.
@@ -184,7 +195,11 @@ function DriveComposition(props: { route: DriveRouteState }) {
   });
   const searchText = () => viewState().search;
   const selection = () => ({ ...viewState(), search: searchText() });
-  const rawSidebar = createDriveSidebarSource();
+  // Only the legacy sidebar lists databases; neither the redesign's nor the
+  // skeleton does.
+  const rawSidebar = createDriveSidebarSource({
+    databases: () => !isRedesignEnabled() && !showsFlagSkeleton(),
+  });
   // Only the redesign creates folders optimistically; legacy Drive lists the
   // server's folders as before.
   const optimisticFolders = createOptimisticFoldersController(
@@ -247,6 +262,8 @@ function DriveComposition(props: { route: DriveRouteState }) {
       tagSets,
       tagSetsReady,
       notificationSource,
+      cacheHost: getGraphqlSoupCacheHost,
+      projectionSupported: graphqlSoupProjectionSupported,
     })
   );
   usePending('drive.items', source.isLoading);
@@ -288,7 +305,8 @@ function DriveComposition(props: { route: DriveRouteState }) {
       return [...folders, ...rows];
     },
     folders: isRedesignEnabled,
-    read: graphqlDriveShareProvenanceRead(getGraphqlSoupNetworkClient),
+    read: graphqlDriveShareProvenanceRead(getGraphqlSoupClient),
+    readCached: graphqlDriveShareProvenanceCacheRead(getGraphqlSoupCacheHost),
   });
   const actions = createDriveHostActions({
     projectId: () => state.projectId(),
@@ -360,9 +378,12 @@ function DriveComposition(props: { route: DriveRouteState }) {
   );
 
   onCleanup(
-    panel.handle.registerEntryStateCaptor('drive.returnLabel', () =>
-      driveLocationLabel(view.value().location, sidebar.folders())
-    )
+    panel.handle.registerEntryStateCaptor('drive.returnFolderName', () => {
+      const location = view.value().location;
+      if (location.kind !== 'folder') return undefined;
+      return sidebar.folders().find((folder) => folder.id === location.id)
+        ?.name;
+    })
   );
   onCleanup(
     panel.handle.registerEntryStateCaptor('drive.listState', list.snapshot)
@@ -486,6 +507,12 @@ function DriveComposition(props: { route: DriveRouteState }) {
           shareProvenance,
           today,
           createFolderContents,
+          createFavoritesUnread: (favorites) =>
+            createFavoritesUnread({
+              favorites,
+              authenticated,
+              source: notificationSource,
+            }),
           ...activeSelection,
           focusSearch: () => focusSearchHandler?.(),
           registerFocusSearch: (handler) => {
@@ -529,13 +556,7 @@ function DriveComposition(props: { route: DriveRouteState }) {
       }}
     >
       <KnownFoldersProvider value={knownFolders}>
-        <Show
-          when={
-            !redesignFlag().loading ||
-            !isDedicatedRedesignTab(view.value().location)
-          }
-          fallback={<DriveViewSkeleton />}
-        >
+        <Show when={!showsFlagSkeleton()} fallback={<DriveViewSkeleton />}>
           <Show
             when={isRedesignEnabled()}
             fallback={

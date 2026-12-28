@@ -108,7 +108,11 @@ pub struct RoutedContainers<Sessions> {
 /// reply is one message, rewritten only as each passage finishes; an opening
 /// line lands with what follows it.
 fn reply_delivery(row: &AgentSession) -> ReplyDelivery {
-    if row.is_background() && row.instructions.is_some() {
+    // A subagent run's reply is read once whole, by the agent that delegated
+    // it: no opening line, and the full toolset rather than an unseen turn's.
+    if row.is_subagent() {
+        ReplyDelivery::Whole
+    } else if row.is_background() && row.instructions.is_some() {
         ReplyDelivery::Unseen
     } else if row.thread_id.is_some() {
         ReplyDelivery::Whole
@@ -169,11 +173,13 @@ where
                 .await
                 .map_err(HarnessError::Session)?;
             let delivery = reply_delivery(&row);
+            let agent_permissions = agent_code_mode_core::permissions_apply(&row);
             return Ok(Route::InMem(Box::new(SessionFacts {
                 id: session,
                 owner: row.owner_id,
                 billing,
                 delivery,
+                agent_permissions,
                 model: row.model,
                 fixed_model: bot.personal_owner.as_ref().map(|_| PERSONAL_BOT_MODEL),
                 identity: Some(AgentIdentity {
@@ -182,7 +188,9 @@ where
                     name: bot.name,
                 }),
                 instructions: row.instructions,
+                parent_session_id: row.parent_session_id,
                 acp_session_id: row.acp_session_id,
+                initial_reasoning_effort: None,
             })));
         }
         if in_memory {
@@ -211,14 +219,17 @@ where
         command: SpawnContainer,
     ) -> Result<agent_session_core::connection::RuntimeAttachment<Self::Transport>> {
         match self.route(command.session_id).await? {
-            Route::InMem(facts) => Ok(agent_session_core::connection::RuntimeAttachment::solo(
-                RoutedTransport::InMem(
-                    self.inmem()
-                        .manager
-                        .attach(*facts, Some(command.egress.session_token))
-                        .await?,
-                ),
-            )),
+            Route::InMem(mut facts) => {
+                facts.initial_reasoning_effort = command.reasoning_effort;
+                Ok(agent_session_core::connection::RuntimeAttachment::solo(
+                    RoutedTransport::InMem(
+                        self.inmem()
+                            .manager
+                            .attach(*facts, Some(command.egress.session_token))
+                            .await?,
+                    ),
+                ))
+            }
             Route::Sandbox => self
                 .sandbox
                 .spawn(command)

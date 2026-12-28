@@ -1,8 +1,9 @@
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::{Pool, Postgres};
 
 use super::*;
 
-#[sqlx::test]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn counts_live_and_soft_deleted_documents(pool: Pool<Postgres>) {
     let owner = "macro|owner@example.com";
     for id in ["live-document", "deleted-document"] {

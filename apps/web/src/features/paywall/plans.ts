@@ -282,7 +282,6 @@ export function planBenefits(
       t('settingsPlans.allAgents'),
       t('settingsPlans.allModels'),
       ...(aiUsageBilling ? [usage] : []),
-      t('settingsPlans.noWatermark'),
       routines,
       t('settingsPlans.inboxesUnlimited'),
       t('settingsPlans.storageGb', { count: PLAN_STORAGE_GB.premium }),

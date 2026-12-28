@@ -31,7 +31,7 @@ pub struct GetProfilePicturesRequestBody {
             (status = 500, body=ErrorResponse),
         )
     )]
-#[tracing::instrument(skip(ctx, _authorization))]
+#[tracing::instrument(skip_all, fields(user_count = req.user_id_list.len()))]
 pub async fn handler(
     State(ctx): State<ApiContext>,
     _authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,

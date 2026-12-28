@@ -1065,7 +1065,7 @@ export type AnswerToolApprovalResponse = {
 export type AppConnectedRequest = {
     actionId?: null | AgentActionId;
     /**
-     * The Pipedream app slug the owner connected, e.g. `notion`.
+     * The app the owner connected, by its catalog id, e.g. `notion`.
      */
     appSlug: string;
 };
@@ -2695,11 +2695,16 @@ export type ExecutionRecord = {
      */
     executionId: ExecutionId;
     /**
+     * A permissions program's module; absent on TypeScript executions.
+     */
+    module?: string | null;
+    permission?: null | ExecutionPermission;
+    /**
      * JSON returned by the program, if successful.
      */
     result?: unknown;
     /**
-     * The submitted TypeScript module.
+     * The submitted TypeScript module, or a permissions program's `sdk`.
      */
     source: string;
     /**
@@ -4575,6 +4580,89 @@ export type WithAgentSessionId = {
     id: string;
 };
 
+/**
+ * How far an approval reaches.
+ */
+export type AllowScope = 'once' | 'session';
+
+/**
+ * Why an asked program didn't run.
+ */
+export type DeclineReason = 'denied' | 'cancelled' | 'expired';
+
+/**
+ * What the gate decided about a [`CodeModeKind::Permissions`] execution,
+ * on its record and receipt. Absent on TypeScript executions and on
+ * permission executions that asked nothing, so flag-off records and
+ * receipts serialize exactly as on main.
+ */
+export type ExecutionPermission = {
+    /**
+     * The denied methods.
+     */
+    methods: Array<GatedMethod>;
+    status: 'blocked';
+} | {
+    /**
+     * The methods asked about.
+     */
+    methods: Array<GatedMethod>;
+    /**
+     * Why.
+     */
+    reason: DeclineReason;
+    status: 'declined';
+} | {
+    /**
+     * Who approved it.
+     */
+    answeredBy?: string | null;
+    /**
+     * The methods asked about.
+     */
+    asked: Array<GatedMethod>;
+    /**
+     * Once or for the session.
+     */
+    scope: AllowScope;
+    status: 'allowed';
+};
+
+/**
+ * One method a gate decision is about: the catalog's description, its
+ * resolved state and where that came from.
+ */
+export type GatedMethod = {
+    /**
+     * Its SDK entity; absent for a method the SDK doesn't know.
+     */
+    entity?: string | null;
+    /**
+     * The entity's display name; absent for an unknown method.
+     */
+    entityLabel?: string | null;
+    /**
+     * Its kind; absent for an unknown method.
+     */
+    kind?: string | null;
+    /**
+     * Where the state came from.
+     */
+    level: string;
+    /**
+     * The method key, e.g. `Task.rename`.
+     */
+    method: string;
+    /**
+     * Its resolved state.
+     */
+    state: string;
+    /**
+     * One line on what it does; absent for an unknown method.
+     */
+    summary?: string | null;
+};
+
 export type GetAgentAutoArchivePreferencesData = {
     body?: never;
     path?: never;
@@ -6350,7 +6438,7 @@ export type AnswerAgentSessionToolApprovalData = {
 export type AnswerAgentSessionToolApprovalErrors = {
     401: string;
     /**
-     * Agent run approving, not the owner for approve or deny, or no edit access
+     * Agent run approving, not the owner for approve or deny, or no edit access; or, for a hold on the agent's permissions, not a person's own session
      */
     403: string;
     404: string;

@@ -1,8 +1,12 @@
 use super::*;
-use rox_user_id::user_id::RoxUserIdStr;
+use rox_user_id::{staff::ScopedStaffGrant, user_id::RoxUserIdStr};
 
 fn user() -> RoxUserIdStr<'static> {
     SYSTEM_USER_ID.clone()
+}
+
+fn staff() -> RoxUserIdStr<'static> {
+    RoxUserIdStr::try_from("macro|cost-staff@example.com".to_owned()).unwrap()
 }
 
 fn completion(feature: AiFeature, total: Option<f32>) -> CompletionUsage {
@@ -254,6 +258,8 @@ struct FakeRepo {
     pricing: std::sync::Arc<std::sync::Mutex<Option<ModelPricing>>>,
     rows: std::sync::Arc<std::sync::Mutex<Vec<CompletionUsage>>>,
     counting: std::sync::Arc<std::sync::Mutex<Vec<bool>>>,
+    ledger_rows: std::sync::Arc<std::sync::Mutex<Vec<(RoxUserIdStr<'static>, UsageLedgerEntry)>>>,
+    ledger_calls: std::sync::Arc<std::sync::Mutex<Vec<(RoxUserIdStr<'static>, u32)>>>,
     recorded: std::sync::Arc<tokio::sync::Notify>,
 }
 
@@ -276,6 +282,28 @@ impl UsageRepo for FakeRepo {
 
     async fn query_usage(&self, _params: &UsageApiParams) -> Result<Vec<CompletionUsage>> {
         Ok(self.rows.lock().unwrap().clone())
+    }
+
+    async fn query_user_ledger(
+        &self,
+        user: &RoxUserIdStr<'_>,
+        _params: &UsageLedgerParams,
+        fetch_limit: u32,
+    ) -> Result<Vec<UsageLedgerEntry>> {
+        self.ledger_calls.lock().unwrap().push((
+            RoxUserIdStr::try_from(user.as_ref().to_owned()).unwrap(),
+            fetch_limit,
+        ));
+        let rows = self
+            .ledger_rows
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(owner, _)| owner.as_ref() == user.as_ref())
+            .take(fetch_limit as usize)
+            .map(|(_, entry)| entry.clone())
+            .collect();
+        Ok(rows)
     }
 }
 
@@ -425,6 +453,7 @@ async fn usage_on_a_team_provider_key_is_recorded_against_it_and_never_counted()
 
 #[tokio::test]
 async fn default_disabled_writes_do_not_change_previously_counted_usage() {
+    let _staff = ScopedStaffGrant::grant(staff().as_ref());
     let repo = FakeRepo::default();
     let enabled = UsageServiceImpl::new(repo.clone()).with_enforcement(AiUsageEnforcement::Enabled);
     let disabled = UsageServiceImpl::new(repo.clone());
@@ -442,7 +471,7 @@ async fn default_disabled_writes_do_not_change_previously_counted_usage() {
     disabled.record_now(event).await.unwrap();
     assert_eq!(*repo.counting.lock().unwrap(), vec![true, false]);
     let summary = disabled
-        .get_usage(user(), UsageApiParams::default())
+        .get_usage(staff(), UsageApiParams::default())
         .await
         .unwrap();
     assert_eq!(
@@ -453,48 +482,40 @@ async fn default_disabled_writes_do_not_change_previously_counted_usage() {
 }
 
 #[tokio::test]
-async fn admin_policy_protects_usage_and_price_changes() {
+async fn only_the_staff_list_opens_usage_and_price_changes() {
     let repo = FakeRepo::default();
     let service = UsageServiceImpl::new(repo.clone());
-    let other = RoxUserIdStr::try_from("macro|someone@example.com".to_owned()).unwrap();
-    assert!(matches!(
-        service
-            .get_usage(other.clone(), UsageApiParams::default())
-            .await,
-        Err(UsageError::Forbidden)
-    ));
-    assert!(matches!(
-        service
-            .set_pricing(
-                other,
-                "whisper-1".into(),
-                ModelPricing::Tokens {
-                    input: 0.0,
-                    output: 0.0,
-                    cache_read: None,
-                    cache_write: None,
-                }
-            )
-            .await,
-        Err(UsageError::Forbidden)
-    ));
+    let free = ModelPricing::Tokens {
+        input: 0.0,
+        output: 0.0,
+        cache_read: None,
+        cache_write: None,
+    };
+    let _staff = ScopedStaffGrant::grant(staff().as_ref());
+    // A first-party address outside the list is a person like any other.
+    for outsider in ["macro|someone@example.com", "macro|someone@rox.one"] {
+        let outsider = RoxUserIdStr::try_from(outsider.to_owned()).unwrap();
+        assert!(matches!(
+            service
+                .get_usage(outsider.clone(), UsageApiParams::default())
+                .await,
+            Err(UsageError::Forbidden)
+        ));
+        assert!(matches!(
+            service
+                .set_pricing(outsider, "whisper-1".into(), free)
+                .await,
+            Err(UsageError::Forbidden)
+        ));
+    }
     assert!(repo.pricing.lock().unwrap().is_none());
     service
-        .set_pricing(
-            user(),
-            "whisper-1".into(),
-            ModelPricing::Tokens {
-                input: 0.0,
-                output: 0.0,
-                cache_read: None,
-                cache_write: None,
-            },
-        )
+        .set_pricing(staff(), "whisper-1".into(), free)
         .await
         .unwrap();
     assert!(
         service
-            .get_usage(user(), UsageApiParams::default())
+            .get_usage(staff(), UsageApiParams::default())
             .await
             .is_ok()
     );
@@ -502,6 +523,7 @@ async fn admin_policy_protects_usage_and_price_changes() {
 
 #[tokio::test]
 async fn rejects_invalid_prices_before_writing() {
+    let _staff = ScopedStaffGrant::grant(staff().as_ref());
     let repo = FakeRepo::default();
     let service = UsageServiceImpl::new(repo.clone());
     for pricing in [-0.001, f32::NAN, f32::INFINITY]
@@ -515,7 +537,7 @@ async fn rejects_invalid_prices_before_writing() {
     {
         assert!(matches!(
             service
-                .set_pricing(user(), "whisper-1".into(), pricing)
+                .set_pricing(staff(), "whisper-1".into(), pricing)
                 .await,
             Err(UsageError::InvalidPricing)
         ));
@@ -662,4 +684,360 @@ async fn credits_and_other_units_never_price_each_other() {
             "{pricing:?} {amount:?}"
         );
     }
+}
+
+fn ledger_entry(id: u128, created_at: &str, feature: AiFeature) -> UsageLedgerEntry {
+    UsageLedgerEntry {
+        id: rox_uuid::Uuid::from_u128(id),
+        feature,
+        entity: None,
+        agent_session_id: None,
+        agent_user_id: None,
+        routine_id: None,
+        routine_root_id: None,
+        routine_run_id: None,
+        routine_step: None,
+        count_usage: true,
+        paid_by_agent_api_key: false,
+        cost: Usage {
+            amount: UsageAmount::Tokens {
+                input: 100,
+                output: 50,
+                cache_read: 0,
+                cache_write: 0,
+            },
+            model: "claude-opus-5".to_string(),
+            price: None,
+            created_at: created_at.parse().unwrap(),
+        },
+    }
+}
+
+#[tokio::test]
+async fn list_user_ledger_allows_non_admin_and_scopes_to_actor() {
+    let repo = FakeRepo::default();
+    let alice = RoxUserIdStr::try_from("macro|alice@example.com".to_owned()).unwrap();
+    let bob = RoxUserIdStr::try_from("macro|bob@example.com".to_owned()).unwrap();
+
+    let alice_entry = ledger_entry(1, "2026-12-01T10:00:00Z", AiFeature::Chat);
+    let bob_entry = ledger_entry(2, "2026-12-01T11:00:00Z", AiFeature::Chat);
+    repo.ledger_rows
+        .lock()
+        .unwrap()
+        .extend([(alice.clone(), alice_entry), (bob, bob_entry)]);
+
+    let service = UsageServiceImpl::new(repo.clone());
+    let page = service
+        .list_user_ledger(alice.clone(), UsageLedgerParams::default())
+        .await
+        .unwrap();
+
+    assert_eq!(page.entries.len(), 1);
+    assert_eq!(page.entries[0].id, rox_uuid::Uuid::from_u128(1));
+    assert_eq!(page.next_cursor, None);
+    assert_eq!(
+        *repo.ledger_calls.lock().unwrap(),
+        vec![(alice, DEFAULT_LEDGER_LIMIT + 1)]
+    );
+}
+
+#[tokio::test]
+async fn list_user_ledger_rejects_invalid_limit_and_time_range() {
+    let repo = FakeRepo::default();
+    let service = UsageServiceImpl::new(repo.clone());
+    let alice = RoxUserIdStr::try_from("macro|alice@example.com".to_owned()).unwrap();
+
+    for limit in [0, MAX_LEDGER_LIMIT + 1] {
+        let error = service
+            .list_user_ledger(
+                alice.clone(),
+                UsageLedgerParams {
+                    limit,
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap_err();
+        assert!(matches!(error, UsageError::InvalidLedgerQuery(_)));
+    }
+
+    let t1 = "2026-12-01T10:00:00Z".parse().unwrap();
+    let t2 = "2026-12-01T09:00:00Z".parse().unwrap();
+    for (from, until) in [(t1, t1), (t1, t2)] {
+        let error = service
+            .list_user_ledger(
+                alice.clone(),
+                UsageLedgerParams {
+                    from: Some(from),
+                    until: Some(until),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap_err();
+        assert!(matches!(error, UsageError::InvalidLedgerQuery(_)));
+    }
+
+    assert!(repo.ledger_calls.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn list_user_ledger_rejects_submicrosecond_leap_second_and_out_of_range_timestamps() {
+    let repo = FakeRepo::default();
+    let service = UsageServiceImpl::new(repo.clone());
+    let alice = RoxUserIdStr::try_from("macro|alice@example.com".to_owned()).unwrap();
+
+    let sub_micro: chrono::DateTime<Utc> = "2026-12-01T10:15:30.123456789Z".parse().unwrap();
+    let leap_second: chrono::DateTime<Utc> = "2026-12-31T23:59:60Z".parse().unwrap();
+    let pre_1970: chrono::DateTime<Utc> = "1969-12-31T23:59:59.999999Z".parse().unwrap();
+    let post_9999: chrono::DateTime<Utc> =
+        chrono::DateTime::from_timestamp(253_402_300_800, 0).expect("year 10000 timestamp");
+
+    for bad_ts in [sub_micro, leap_second, pre_1970, post_9999] {
+        for params in [
+            UsageLedgerParams {
+                from: Some(bad_ts),
+                ..Default::default()
+            },
+            UsageLedgerParams {
+                until: Some(bad_ts),
+                ..Default::default()
+            },
+            UsageLedgerParams {
+                cursor: Some(UsageLedgerCursor {
+                    created_at: bad_ts,
+                    id: rox_uuid::Uuid::from_u128(1),
+                }),
+                ..Default::default()
+            },
+        ] {
+            let error = service
+                .list_user_ledger(alice.clone(), params)
+                .await
+                .unwrap_err();
+            assert!(
+                matches!(error, UsageError::InvalidLedgerQuery(_)),
+                "expected InvalidLedgerQuery for {bad_ts:?}, got {error:?}"
+            );
+        }
+    }
+
+    assert!(repo.ledger_calls.lock().unwrap().is_empty());
+
+    // Exact microsecond boundary instants (1970-01-01T00:00:00Z and 9999-12-31T23:59:59.999999Z)
+    // are accepted and forwarded.
+    service
+        .list_user_ledger(
+            alice,
+            UsageLedgerParams {
+                from: Some(LEDGER_MIN_CREATED_AT),
+                until: Some(LEDGER_MAX_CREATED_AT),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(repo.ledger_calls.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn list_user_ledger_sets_next_cursor_only_when_extra_row_exists() {
+    let repo = FakeRepo::default();
+    let alice = RoxUserIdStr::try_from("macro|alice@example.com".to_owned()).unwrap();
+
+    let e1 = ledger_entry(10, "2026-12-01T12:00:00Z", AiFeature::Chat);
+    let e2 = ledger_entry(9, "2026-12-01T11:00:00Z", AiFeature::Chat);
+    let e3 = ledger_entry(8, "2026-12-01T10:00:00Z", AiFeature::Chat);
+    repo.ledger_rows.lock().unwrap().extend([
+        (alice.clone(), e1),
+        (alice.clone(), e2.clone()),
+        (alice.clone(), e3),
+    ]);
+
+    let service = UsageServiceImpl::new(repo.clone());
+
+    // Limit 2 with 3 rows: truncates to 2 and emits cursor from 2nd row.
+    let page = service
+        .list_user_ledger(
+            alice.clone(),
+            UsageLedgerParams {
+                limit: 2,
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(page.entries.len(), 2);
+    assert_eq!(page.entries[0].id, rox_uuid::Uuid::from_u128(10));
+    assert_eq!(page.entries[1].id, rox_uuid::Uuid::from_u128(9));
+    assert_eq!(
+        page.next_cursor,
+        Some(UsageLedgerCursor {
+            created_at: e2.cost.created_at,
+            id: e2.id,
+        })
+    );
+
+    // Exact page size (limit 3 with 3 rows): returns all 3 with no next cursor.
+    let exact = service
+        .list_user_ledger(
+            alice,
+            UsageLedgerParams {
+                limit: 3,
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(exact.entries.len(), 3);
+    assert_eq!(exact.next_cursor, None);
+}
+
+#[test]
+fn ledger_entry_entity_type_maps_unambiguous_features_and_omits_ambiguous_ones() {
+    let id = rox_uuid::Uuid::from_u128(42);
+    let other_session = rox_uuid::Uuid::from_u128(99);
+
+    let make =
+        |feature: AiFeature, entity: Option<rox_uuid::Uuid>, session: Option<rox_uuid::Uuid>| {
+            let mut entry = ledger_entry(1, "2026-12-01T10:00:00Z", feature);
+            entry.entity = entity;
+            entry.agent_session_id = session;
+            entry.entity_type()
+        };
+
+    // Missing entity always maps to None.
+    assert_eq!(make(AiFeature::AiEditing, None, None), None);
+    assert_eq!(make(AiFeature::Chat, None, None), None);
+
+    // Unambiguous mappings.
+    assert_eq!(
+        make(AiFeature::AiEditing, Some(id), None),
+        Some(UsageEntityType::Document)
+    );
+    assert_eq!(
+        make(AiFeature::Chat, Some(id), None),
+        Some(UsageEntityType::Chat)
+    );
+    assert_eq!(
+        make(AiFeature::ChatRename, Some(id), Some(id)),
+        Some(UsageEntityType::AgentSession)
+    );
+    // Historical unstamped ChatRename rows (pre-agent_session_id column) could
+    // refer to either a chat or an agent session, so they remain untyped.
+    assert_eq!(make(AiFeature::ChatRename, Some(id), None), None);
+    assert_eq!(
+        make(AiFeature::ChatRename, Some(id), Some(other_session)),
+        None
+    );
+    assert_eq!(
+        make(AiFeature::AgentActivitySummary, Some(id), Some(id)),
+        Some(UsageEntityType::AgentSession)
+    );
+    assert_eq!(
+        make(AiFeature::EmailFocus, Some(id), None),
+        Some(UsageEntityType::EmailThread)
+    );
+    assert_eq!(
+        make(AiFeature::EmailDraftReply, Some(id), None),
+        Some(UsageEntityType::EmailThread)
+    );
+    assert_eq!(
+        make(AiFeature::EmailDraftReplyFree, Some(id), None),
+        Some(UsageEntityType::EmailThread)
+    );
+    assert_eq!(
+        make(AiFeature::RoutineCondition, Some(id), None),
+        Some(UsageEntityType::ScheduledAction)
+    );
+
+    // Ambiguous features never guess an entity type.
+    for feature in [
+        AiFeature::AgentSession,
+        AiFeature::NonBillableAgentSession,
+        AiFeature::WebSearch,
+        AiFeature::Memory,
+        AiFeature::Automation,
+        AiFeature::DynamicCompletionsApi,
+        AiFeature::CallSummary,
+        AiFeature::ChannelBot,
+        AiFeature::AiProjection,
+        AiFeature::Import,
+        AiFeature::AgentRepositoryChoice,
+        AiFeature::AgentModeChoice,
+        AiFeature::Dictation,
+        AiFeature::ImageGeneration,
+        AiFeature::RoutineCodeUpgrade,
+    ] {
+        assert_eq!(make(feature, Some(id), None), None, "{feature:?}");
+    }
+}
+
+/// Runs `work` with spans exported to memory and returns every exported
+/// span's attributes, as `name: key=value` lines.
+async fn exported_span_attributes(work: impl std::future::Future<Output = ()>) -> Vec<String> {
+    use opentelemetry::trace::TracerProvider as _;
+    use tracing::Instrument as _;
+    use tracing_subscriber::layer::SubscriberExt as _;
+
+    let exporter = opentelemetry_sdk::trace::InMemorySpanExporter::default();
+    let provider = opentelemetry_sdk::trace::SdkTracerProvider::builder()
+        .with_simple_exporter(exporter.clone())
+        .build();
+    let subscriber = tracing_subscriber::registry()
+        .with(tracing_opentelemetry::layer().with_tracer(provider.tracer("test")));
+    let _guard = tracing::subscriber::set_default(subscriber);
+    work.instrument(tracing::info_span!("test.root")).await;
+    exporter
+        .get_finished_spans()
+        .expect("finished spans")
+        .into_iter()
+        .flat_map(|span| {
+            span.attributes
+                .into_iter()
+                .map(move |kv| format!("{}: {}={}", span.name, kv.key, kv.value))
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn usage_spans_never_carry_the_users_email() {
+    let _staff = ScopedStaffGrant::grant(staff().as_ref());
+    let repo = FakeRepo::default();
+    *repo.pricing.lock().unwrap() = Some(ModelPricing::Audio { per_minute: 0.006 });
+    let service = UsageServiceImpl::new(repo.clone());
+    let person = RoxUserIdStr::try_from("macro|person@example.com".to_owned()).unwrap();
+    let pricing = ModelPricing::Tokens {
+        input: 0.0,
+        output: 0.0,
+        cache_read: None,
+        cache_write: None,
+    };
+    let attributes = exported_span_attributes(async {
+        let event = UsageContext::new(AiFeature::Dictation, person.clone())
+            .into_audio_event("whisper-1".into(), std::time::Duration::from_secs(1));
+        service.record_now(event).await.unwrap();
+        let _ = service
+            .get_usage(person.clone(), UsageApiParams::default())
+            .await;
+        let _ = service
+            .set_pricing(person.clone(), "whisper-1".into(), pricing)
+            .await;
+        let about_one_person = UsageApiParams {
+            include_users: vec![person.clone()],
+            ..UsageApiParams::default()
+        };
+        service.get_usage(staff(), about_one_person).await.unwrap();
+    })
+    .await;
+
+    assert_eq!(repo.rows.lock().unwrap().len(), 1);
+    assert!(
+        attributes
+            .iter()
+            .any(|a| a.starts_with("ai_usage.record: ")),
+        "the record span is exported: {attributes:?}"
+    );
+    let leaked: Vec<_> = attributes.iter().filter(|a| a.contains('@')).collect();
+    assert!(leaked.is_empty(), "spans carry an email: {leaked:?}");
 }

@@ -156,7 +156,10 @@ vi.mock(
             <button type="button" onClick={composer.submit}>
               Save
             </button>
-            <button type="button" onClick={() => composer.when.open('when')}>
+            <button
+              type="button"
+              onClick={() => composer.when.open('start-date')}
+            >
               Open the date picker
             </button>
             <button type="button" onClick={() => composer.when.close()}>
