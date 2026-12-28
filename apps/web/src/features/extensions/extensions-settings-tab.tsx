@@ -39,7 +39,7 @@ export function ExtensionsSettingsTab() {
   const { selectTab, closeSettings } = useSettingsState();
   const extensionHost = useOptionalExtensionHost();
   const openBot = useOpenBotProfile();
-  const agentDm = useOpenAgentDm();
+  const agentDm = useOpenAgentDm(openBot, () => [tab(), packageId()]);
 
   const capabilities = {
     source: createExtensionsSource(extensionsClient),

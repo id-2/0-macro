@@ -659,11 +659,19 @@ describe('connections', () => {
     expiresAt: '2999-01-15T12:00:00Z',
   };
 
-  it('has no sites where Rox opens no browsers', () => {
-    const service = createFakeService({ sites: [{ site: 'a.com' }] });
+  it('can recheck an unavailable browser without exposing sites or opening a session', () => {
+    const browser = createFakeBrowser({ available: false, session: null });
+    const service = createFakeService({ sites: [{ site: 'a.com' }] }, browser);
     renderProfile(service, 'connections');
     expect(screen.queryByText('Sites and logins')).toBeNull();
     expect(screen.queryByText('a.com')).toBeNull();
+    browser.setStatus('failed');
+    fireEvent.click(button('Check again'));
+    expect(screen.queryByRole('form', { name: 'Add site' })).toBeNull();
+    browser.setBrowser({ available: true, session: null });
+    expect(screen.getByRole('form', { name: 'Add site' })).toBeTruthy();
+    expect(browser.screens).toEqual([]);
+    expect(browser.sent).toEqual([]);
   });
 
   it('adds a site from a pasted address, and says why one was not added', async () => {

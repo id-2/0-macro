@@ -1,0 +1,36 @@
+# Add this target only when building with the extension provisioning profile
+# or building the unsigned simulator. The ordinary release keeps its three IDs.
+include:
+  - project.yml
+packages:
+  RoxActivityModel:
+    path: ../../../ios_push_plugin/store
+targets:
+  app_iOS:
+    dependencies:
+      - target: RoxWidgets
+        embed: true
+  RoxWidgets:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: RoxWidgets
+      - path: Assets.xcassets
+    dependencies:
+      - package: RoxActivityModel
+        product: RoxActivityModel
+      - package: RoxActivityModel
+        product: RoxSpatial
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rox.one.RoxWidgets
+        INFOPLIST_FILE: RoxWidgets/Info.plist
+        CODE_SIGN_ENTITLEMENTS: RoxWidgets/RoxWidgets.entitlements
+        DEVELOPMENT_TEAM: TY74Q77JBD
+        CODE_SIGN_STYLE: Automatic
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        ARCHS: [arm64]
+        VALID_ARCHS: arm64
+        EXCLUDED_ARCHS[sdk=iphoneos*]: x86_64

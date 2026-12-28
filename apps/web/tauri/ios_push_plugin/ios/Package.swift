@@ -12,7 +12,11 @@ let package = Package(
     targets: [
         .target(
             name: "tauri-plugin-notifications",
-            dependencies: [.byName(name: "Tauri"), .product(name: "PendingPushStore", package: "store")],
+            dependencies: [
+                .byName(name: "Tauri"),
+                .product(name: "PendingPushStore", package: "store"),
+                .product(name: "RoxActivityModel", package: "store"),
+            ],
             path: "Sources"
         ),
     ]

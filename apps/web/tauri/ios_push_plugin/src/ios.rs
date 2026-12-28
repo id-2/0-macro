@@ -153,3 +153,51 @@ pub(crate) async fn release_notification_cover<R: Runtime>(
         .await
         .map_err(|error| error.to_string())
 }
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct ActivityArgs {
+    phase: ActivityPhase,
+    material: Option<ActivityMaterial>,
+    agents: Option<u16>,
+    percent: Option<u8>,
+    start_live: Option<bool>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum ActivityPhase {
+    Off,
+    Idle,
+    Working,
+    Waiting,
+    Decision,
+    Uploading,
+    Downloading,
+    Success,
+    Failure,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum ActivityMaterial {
+    #[serde(alias = "titanium")]
+    Clear,
+    Frost,
+    Prism,
+}
+
+#[tauri::command]
+pub(crate) async fn publish_activity<R: Runtime>(
+    app: AppHandle<R>,
+    payload: ActivityArgs,
+) -> Result<(), String> {
+    if payload.percent.is_some_and(|value| value > 100) {
+        return Err("Invalid activity progress".into());
+    }
+    app.state::<Push<R>>()
+        .0
+        .run_mobile_plugin_async("publishActivity", payload)
+        .await
+        .map_err(|error| error.to_string())
+}
