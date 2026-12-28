@@ -6,7 +6,7 @@ use std::fmt::Write;
 use crate::coverage::Coverage;
 use crate::export::BuildManifest;
 use crate::graph::NodeId;
-use crate::impact::{EffectChange, Finding, Impact};
+use crate::impact::{EffectChange, Finding, Impact, Recall};
 use crate::link::Linked;
 use crate::overlap::OverlapReport;
 use crate::permissions::ExtensionReport;
@@ -184,6 +184,28 @@ pub fn tests(selection: &Selection) -> String {
             .map(|m| format!("{}: {} tests", m.package, m.tests)),
     );
 
+    page.section(
+        "Talk to the change over HTTP: run if a request or an answer changed",
+        selection
+            .remote
+            .iter()
+            .map(|m| format!("{}: {} tests", m.package, m.tests)),
+    );
+
+    page.text
+}
+
+pub fn recall(recall: &Recall) -> String {
+    let mut page = Page::default();
+    page.line(format!(
+        "{} of {} edited tests are reached from the changed code ({}..{})",
+        recall.found.len(),
+        recall.found.len() + recall.missed.len(),
+        recall.base,
+        recall.head
+    ));
+    page.findings("Reached", &recall.found);
+    page.section("Not reached", &recall.missed);
     page.text
 }
 

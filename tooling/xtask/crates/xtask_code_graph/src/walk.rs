@@ -3,7 +3,10 @@
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BinaryHeap};
 
-use crate::graph::{Confidence, Edge, EdgeKind, Graph, NodeId};
+use crate::graph::{Confidence, Edge, EdgeKind, Graph, NodeId, Origin};
+
+#[cfg(test)]
+mod test;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Direction {
@@ -137,16 +140,30 @@ impl Reached<'_> {
     }
 }
 
+/// One edge as text. The evidence is in the first node's file unless it says
+/// otherwise, and an edge is resolved unless it says otherwise.
 pub fn describe(graph: &Graph, edge: &Edge) -> String {
     let id = |node: NodeId| graph.nodes.get(node).map_or("", |n| n.id.as_str());
+    let own_file = graph.nodes.get(edge.from).and_then(|n| n.file.as_deref());
+    let file = graph.files.get(edge.file as usize).map(String::as_str);
+
+    let mut notes = vec![if file == own_file {
+        format!("line {}", edge.line)
+    } else {
+        graph.evidence(edge)
+    }];
+    if edge.confidence != Confidence::Resolved {
+        notes.push(edge.confidence.as_ref().to_string());
+    }
+    if edge.origin != Origin::Syntax {
+        notes.push(edge.origin.as_ref().to_string());
+    }
 
     format!(
-        "{} --{}--> {} ({}, {}, {})",
+        "{} --{}--> {} ({})",
         id(edge.from),
         edge.kind.as_ref(),
         id(edge.to),
-        edge.confidence.as_ref(),
-        edge.origin.as_ref(),
-        graph.evidence(edge),
+        notes.join(", ")
     )
 }

@@ -1,0 +1,13 @@
+use super::*;
+
+struct FakeNotes;
+
+impl NoteRepository for FakeNotes {
+    fn delete(&self, id: i64) {}
+}
+
+#[test]
+fn removes_through_the_repository() {
+    let service = NoteService { notes: FakeNotes };
+    service.remove(1);
+}

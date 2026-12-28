@@ -12,6 +12,9 @@ use rootcause::{
     report,
 };
 
+#[cfg(test)]
+mod test;
+
 pub struct Repo {
     root: PathBuf,
 }

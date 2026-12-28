@@ -5,7 +5,7 @@
 //! carries how sure it is and a miss is counted, not hidden.
 
 use std::cell::RefCell;
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use crate::facts::{Call, FileFacts, Symbol, SymbolKind};
 use crate::graph::{Confidence, NodeId};
@@ -376,7 +376,7 @@ impl<'a> RustNames<'a> {
         };
         let mut external = false;
         for base in self.bases(place) {
-            match self.from_module(file, &base, &segments, 0) {
+            match self.lookup_from_module(file, &base, &segments, 0) {
                 Found::Nodes(nodes, confidence) => return Found::Nodes(nodes, confidence),
                 Found::External => external = true,
                 Found::Unresolved => {}
@@ -391,7 +391,13 @@ impl<'a> RustNames<'a> {
     }
 
     /// Resolves a path written in a module of a file.
-    fn from_module(&self, file: &File, base: &[String], path: &[String], hops: u32) -> Found {
+    fn lookup_from_module(
+        &self,
+        file: &File,
+        base: &[String],
+        path: &[String],
+        hops: u32,
+    ) -> Found {
         let Some((first, rest)) = path.split_first() else {
             return Found::Unresolved;
         };
@@ -431,7 +437,7 @@ impl<'a> RustNames<'a> {
                 continue;
             }
             full.extend_from_slice(rest);
-            let found = self.from_module(file, base, &full, hops + 1);
+            let found = self.lookup_from_module(file, base, &full, hops + 1);
             if found != Found::Unresolved {
                 return found;
             }
@@ -455,7 +461,7 @@ impl<'a> RustNames<'a> {
         for import in file.facts.imports.iter().filter(|i| i.local == "*") {
             let mut full: Vec<String> = import.from.split("::").map(str::to_string).collect();
             full.extend_from_slice(path);
-            let found = self.from_module(file, base, &full, hops + 1);
+            let found = self.lookup_from_module(file, base, &full, hops + 1);
             if matches!(
                 found,
                 Found::External | Found::Nodes(_, Confidence::Resolved)
@@ -546,7 +552,7 @@ impl<'a> RustNames<'a> {
             for import in file.facts.imports.iter().filter(|i| i.local == *name) {
                 let mut full: Vec<String> = import.from.split("::").map(str::to_string).collect();
                 full.extend_from_slice(after);
-                let found = self.from_module(file, module, &full, hops + 1);
+                let found = self.lookup_from_module(file, module, &full, hops + 1);
                 if found != Found::Unresolved {
                     return found;
                 }
@@ -556,7 +562,7 @@ impl<'a> RustNames<'a> {
             for import in file.facts.imports.iter().filter(|i| i.local == "*") {
                 let mut full: Vec<String> = import.from.split("::").map(str::to_string).collect();
                 full.extend_from_slice(rest);
-                let found = self.from_module(file, module, &full, hops + 1);
+                let found = self.lookup_from_module(file, module, &full, hops + 1);
                 if matches!(found, Found::Nodes(..)) {
                     return found;
                 }
@@ -683,39 +689,33 @@ impl<'a> RustNames<'a> {
 
     /// Type names of a receiver, with generic parameters replaced by their bounds.
     fn receiver_types(&self, place: &Place, receiver: &str) -> Vec<String> {
-        let own = &place.symbol.receiver_types;
-        let mut bounds = vec![own];
+        if let Some(type_name) = receiver.strip_prefix("type ") {
+            return bounded(&place.symbol.receiver_types, vec![type_name.to_string()]);
+        }
 
-        let names = if let Some(type_name) = receiver.strip_prefix("type ") {
-            vec![type_name.to_string()]
-        } else if let Some(field) = receiver.strip_prefix("self.") {
-            let owner = place
-                .symbol
-                .owner
-                .as_deref()
-                .and_then(|owner| self.type_symbol(place, owner));
-            match owner {
-                Some(owner) => {
-                    bounds.push(&owner.receiver_types);
-                    owner.receiver_types.get(field).cloned()
-                }
-                None => None,
-            }
-            .unwrap_or_default()
+        // `state.service`: the type of `state`, then the type of its field.
+        let mut parts = receiver.split('.');
+        let first = parts.next().unwrap_or_default();
+        let mut types = if first == "self" {
+            place.symbol.owner.iter().cloned().collect()
         } else {
-            own.get(receiver).cloned().unwrap_or_default()
+            let own = &place.symbol.receiver_types;
+            bounded(own, own.get(first).cloned().unwrap_or_default())
         };
+        for field in parts {
+            types = types
+                .iter()
+                .filter_map(|name| self.type_symbol(place, name))
+                .find_map(|owner| {
+                    let known = owner.receiver_types.get(field)?.clone();
+                    // A field typed `S` may be bound on the struct or on the method.
+                    let known = bounded(&owner.receiver_types, known);
+                    Some(bounded(&place.symbol.receiver_types, known))
+                })
+                .unwrap_or_default();
+        }
 
-        names
-            .into_iter()
-            .flat_map(|name| {
-                bounds
-                    .iter()
-                    .find_map(|b| b.get(&name).filter(|bound| !bound.is_empty()))
-                    .cloned()
-                    .unwrap_or_else(|| vec![name])
-            })
-            .collect()
+        types
     }
 
     fn type_symbol(&self, place: &Place, name: &str) -> Option<&'a Symbol> {
@@ -812,4 +812,15 @@ pub fn module_path(crate_dir: &str, path: &str) -> Vec<String> {
         parts.pop();
     }
     parts
+}
+
+/// Replaces generic parameters by their bounds.
+fn bounded(bounds: &BTreeMap<String, Vec<String>>, names: Vec<String>) -> Vec<String> {
+    names
+        .into_iter()
+        .flat_map(|name| match bounds.get(&name) {
+            Some(bound) if !bound.is_empty() => bound.clone(),
+            _ => vec![name],
+        })
+        .collect()
 }

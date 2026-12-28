@@ -5,19 +5,26 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Serialize;
 
 use crate::extract::{self, Language};
-use crate::graph::{Confidence, NodeKind};
-use crate::link::Linked;
+use crate::graph::{Confidence, EdgeKind, NodeKind};
 use crate::link::rust::module_path;
+use crate::link::{self, Linked};
 use crate::repo::FileChange;
-use crate::walk::{Cost, Reached};
+use crate::walk::{self, Cost, Direction, Reached};
 
 /// A longer list is no easier to run than the whole package.
 const MAX_NAMED_TESTS: usize = 40;
 
 /// Tests found so far, by node id.
-#[derive(Default)]
-pub struct TestRun {
-    tests: BTreeMap<String, (Cost, Vec<String>)>,
+pub struct TestRun<'c> {
+    changes: &'c [FileChange],
+    tests: BTreeMap<String, FoundTest>,
+}
+
+struct FoundTest {
+    cost: Cost,
+    why: Vec<String>,
+    /// The path crosses an HTTP request, so the test runs none of the change.
+    is_remote: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -26,6 +33,9 @@ pub struct Selection {
     pub run: Vec<PackageTests>,
     /// Reached only through a name with several possible targets.
     pub maybe: Vec<PackageCount>,
+    /// Tests of code that talks to the change over HTTP. They matter when the
+    /// request or the answer changed.
+    pub remote: Vec<PackageCount>,
     /// Run these whole: the graph cannot pick tests for part of the change.
     pub whole: Vec<WholePackage>,
 }
@@ -72,85 +82,144 @@ enum RunnerKind {
     Cargo,
     /// The package's own `test` script.
     Script,
+    /// No script; the file imports the library.
+    Bun,
+    Vitest,
     Browser,
-    /// No script is known.
     Unknown,
 }
 
-impl TestRun {
-    pub fn add(&mut self, linked: &Linked, reached: &Reached) {
-        self.add_if(linked, reached, |_| true);
+impl<'c> TestRun<'c> {
+    pub fn new(changes: &'c [FileChange]) -> Self {
+        Self {
+            changes,
+            tests: BTreeMap::new(),
+        }
     }
 
-    /// Adds tests of another revision that still exist in this one.
-    pub fn add_known(&mut self, linked: &Linked, reached: &Reached, current: &Linked) {
-        self.add_if(linked, reached, |id| current.graph.find(id).is_some());
-    }
+    /// Adds the tests a walk reached that still exist in `current`.
+    pub fn add(&mut self, linked: &Linked, reached: &Reached, current: &Linked) {
+        let able = able_packages(linked, self.changes);
 
-    fn add_if(&mut self, linked: &Linked, reached: &Reached, keeps: impl Fn(&str) -> bool) {
         for (node, cost) in reached.nodes() {
             let Some(test) = linked.graph.nodes.get(node) else {
                 continue;
             };
-            if test.kind != NodeKind::Test || !keeps(&test.id) {
+            if test.kind != NodeKind::Test || current.graph.find(&test.id).is_none() {
+                continue;
+            }
+            let package = test
+                .file
+                .as_deref()
+                .filter(|file| extract::language(file) == Some(Language::Rust))
+                .and_then(|file| nearest(&linked.packages.crates, file));
+            if let (Some(able), Some((_, package))) = (&able, package)
+                && !able.contains(package)
+            {
                 continue;
             }
 
+            let is_remote = reached
+                .path(node)
+                .iter()
+                .any(|edge| edge.kind == EdgeKind::Requests);
+            let found = FoundTest {
+                cost,
+                why: reached.explain(node),
+                is_remote,
+            };
             let is_better = self
                 .tests
                 .get(&test.id)
-                .is_none_or(|(known, _)| cost < *known);
+                .is_none_or(|known| (is_remote, cost) < (known.is_remote, known.cost));
             if is_better {
-                self.tests
-                    .insert(test.id.clone(), (cost, reached.explain(node)));
+                self.tests.insert(test.id.clone(), found);
             }
+        }
+    }
+
+    pub fn select(self, linked: &Linked, changes: &[FileChange]) -> Selection {
+        let mut run: BTreeMap<(String, RunnerKind), Vec<SelectedTest>> = BTreeMap::new();
+        let mut maybe: BTreeMap<String, usize> = BTreeMap::new();
+        let mut remote: BTreeMap<String, usize> = BTreeMap::new();
+
+        for (id, found) in self.tests {
+            let Some(runner) = runner(linked, &id) else {
+                continue;
+            };
+            if found.is_remote {
+                *remote.entry(runner.package).or_default() += 1;
+                continue;
+            }
+            if found.cost.confidence == Confidence::Ambiguous {
+                *maybe.entry(runner.package).or_default() += 1;
+                continue;
+            }
+            run.entry((runner.package, runner.kind))
+                .or_default()
+                .push(SelectedTest {
+                    name: runner.name,
+                    id,
+                    confidence: found.cost.confidence,
+                    steps: found.cost.steps,
+                    why: found.why,
+                });
+        }
+
+        Selection {
+            run: run
+                .into_iter()
+                .map(|((package, kind), mut tests)| {
+                    tests.sort_by(|a, b| {
+                        (a.confidence, a.steps, &a.id).cmp(&(b.confidence, b.steps, &b.id))
+                    });
+                    PackageTests {
+                        command: command(&package, kind, &tests),
+                        package,
+                        tests,
+                    }
+                })
+                .collect(),
+            maybe: counts(maybe),
+            remote: counts(remote),
+            whole: whole_packages(linked, changes),
         }
     }
 }
 
-pub fn select(linked: &Linked, found: TestRun, changes: &[FileChange]) -> Selection {
-    let mut run: BTreeMap<(String, RunnerKind), Vec<SelectedTest>> = BTreeMap::new();
-    let mut maybe: BTreeMap<String, usize> = BTreeMap::new();
+fn counts(packages: BTreeMap<String, usize>) -> Vec<PackageCount> {
+    packages
+        .into_iter()
+        .map(|(package, tests)| PackageCount { package, tests })
+        .collect()
+}
 
-    for (id, (cost, why)) in found.tests {
-        let Some(runner) = runner(linked, &id) else {
-            continue;
-        };
-        if cost.confidence == Confidence::Ambiguous {
-            *maybe.entry(runner.package).or_default() += 1;
-            continue;
+/// Rust packages that compile changed code. A test elsewhere cannot run it, as
+/// when a service is tested against a fake of the changed adapter. `None` when
+/// a change is outside every package, so nothing can be ruled out.
+fn able_packages(linked: &Linked, changes: &[FileChange]) -> Option<BTreeSet<String>> {
+    let graph = &linked.graph;
+    let mut changed = Vec::new();
+    for change in changes {
+        let path = change.path();
+        let is_read = graph.find(&format!("file:{path}")).is_some();
+        match nearest(&linked.packages.crates, path) {
+            Some((_, package)) => changed.extend(graph.find(&format!("package:{package}"))),
+            None if is_read && extract::language(path).is_none() => return None,
+            None => {}
         }
-        run.entry((runner.package, runner.kind))
-            .or_default()
-            .push(SelectedTest {
-                name: runner.name,
-                id,
-                confidence: cost.confidence,
-                steps: cost.steps,
-                why,
-            });
     }
 
-    Selection {
-        run: run
-            .into_iter()
-            .map(|((package, kind), mut tests)| {
-                tests.sort_by(|a, b| {
-                    (a.confidence, a.steps, &a.id).cmp(&(b.confidence, b.steps, &b.id))
-                });
-                PackageTests {
-                    command: command(&package, kind, &tests),
-                    package,
-                    tests,
-                }
-            })
+    let reached = walk::reach(graph, changed, Direction::Dependents, |edge| {
+        edge.kind == EdgeKind::DependsOn
+    });
+    Some(
+        reached
+            .nodes()
+            .filter_map(|(node, _)| graph.nodes.get(node))
+            .map(|node| node.label.clone())
             .collect(),
-        maybe: maybe
-            .into_iter()
-            .map(|(package, tests)| PackageCount { package, tests })
-            .collect(),
-        whole: whole_packages(linked, changes),
-    }
+    )
 }
 
 fn runner(linked: &Linked, id: &str) -> Option<Runner> {
@@ -175,12 +244,12 @@ fn runner(linked: &Linked, id: &str) -> Option<Runner> {
 
     let (dir, script) = nearest(&linked.packages.scripts, file)
         .map_or(("", None), |(dir, script)| (dir, script.clone()));
-    let kind = if linked.packages.browser_tests.contains(file) {
-        RunnerKind::Browser
-    } else if script.is_some() {
-        RunnerKind::Script
-    } else {
-        RunnerKind::Unknown
+    let kind = match linked.packages.test_libraries.get(file).copied() {
+        Some(link::PLAYWRIGHT) => RunnerKind::Browser,
+        _ if script.is_some() => RunnerKind::Script,
+        Some(link::BUN_TEST) => RunnerKind::Bun,
+        Some(link::VITEST) => RunnerKind::Vitest,
+        _ => RunnerKind::Unknown,
     };
     let name = file
         .strip_prefix(dir)
@@ -217,6 +286,8 @@ fn command(package: &str, kind: RunnerKind, tests: &[SelectedTest]) -> String {
         RunnerKind::Cargo => format!("just rust-test -p {package} -- --exact {names}"),
         RunnerKind::Script if is_long => format!("(\\cd {package} && bun run test)"),
         RunnerKind::Script => format!("(\\cd {package} && bun run test {names})"),
+        RunnerKind::Bun => format!("(\\cd {package} && bun test {names})"),
+        RunnerKind::Vitest => format!("(\\cd {package} && bunx vitest run {names})"),
         RunnerKind::Browser => format!("browser tests of {package}: {names}"),
         RunnerKind::Unknown => format!("no test script is known for {package}: {names}"),
     }

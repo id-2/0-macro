@@ -14,6 +14,7 @@ use crate::facts::{Symbol, SymbolKind, TableAction};
 use crate::graph::{Confidence, EdgeKind, Graph, Node, NodeId, NodeKind, Origin};
 use crate::rules::EffectKind;
 use crate::snapshot::in_parallel;
+use crate::sql;
 
 const TOPIC_CRATE: &str = "rox_event_topics";
 const TOOL_TRAIT: &str = "AsyncTool";
@@ -478,6 +479,12 @@ impl Reader<'_> {
 
     fn tables(&mut self) {
         for used in &self.symbol.tables {
+            if !self.context.tables.contains(&used.table) {
+                if !self.symbol.in_tests && !sql::is_catalog(&used.table) {
+                    self.gap(GapKind::UnknownTable, used.line, used.table.clone());
+                }
+                continue;
+            }
             let kind = table_edge(used.action);
             self.edge(
                 Target::New(table_node(&used.table)),
@@ -672,13 +679,9 @@ pub fn table_effect(action: TableAction, table: &str) -> Option<(EffectKind, Str
             EffectKind::Deletes,
             format!("marks rows of {table} as deleted"),
         )),
-        TableAction::CreatesTable => {
-            Some((EffectKind::SchemaChange, format!("creates table {table}")))
-        }
-        TableAction::AltersTable => {
-            Some((EffectKind::SchemaChange, format!("alters table {table}")))
-        }
-        TableAction::DropsTable => Some((EffectKind::SchemaChange, format!("drops table {table}"))),
+        TableAction::CreatesTable => Some((EffectKind::SchemaChange, format!("creates {table}"))),
+        TableAction::AltersTable => Some((EffectKind::SchemaChange, format!("alters {table}"))),
+        TableAction::DropsTable => Some((EffectKind::SchemaChange, format!("drops {table}"))),
     }
 }
 

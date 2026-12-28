@@ -13,7 +13,11 @@ use crate::graph::{Confidence, EdgeKind, Graph, NodeId, NodeKind};
 use crate::link::Linked;
 use crate::repo::{FileChange, Repo};
 use crate::rules::Rules;
+use crate::sql;
 use crate::walk;
+
+#[cfg(test)]
+mod test;
 
 /// What one branch changes since it left the base.
 pub struct Branch {
@@ -26,6 +30,7 @@ pub struct Branch {
     pub nodes: BTreeSet<NodeId>,
     /// Tables that changed code or migrations write, alter or delete from.
     pub tables: BTreeMap<String, BTreeSet<String>>,
+    created_tables: BTreeSet<String>,
     /// Added migrations by version.
     pub migrations: BTreeMap<String, String>,
     /// Extension and capability pairs that are new.
@@ -94,6 +99,7 @@ pub fn read_branch(
         symbols: BTreeMap::new(),
         nodes: BTreeSet::new(),
         tables: BTreeMap::new(),
+        created_tables: BTreeSet::new(),
         migrations: BTreeMap::new(),
         permissions: BTreeSet::new(),
         commit,
@@ -103,6 +109,11 @@ pub fn read_branch(
     for (side, revision) in sides {
         read_side(repo, rules, &mut branch, &changes, side, &revision)?;
     }
+    // The scan may take a word of a text for a table.
+    branch.tables.retain(|table, _| {
+        base.graph.find(&format!("table:{table}")).is_some()
+            || branch.created_tables.contains(table)
+    });
     branch.nodes = branch
         .symbols
         .keys()
@@ -212,7 +223,9 @@ fn read_migration(branch: &mut Branch, path: &str, text: &str) {
     let version: String = name.chars().take_while(char::is_ascii_digit).collect();
     branch.migrations.insert(version, path.to_string());
 
-    for used in crate::sql::table_uses(text, 1) {
+    branch.created_tables.extend(sql::created_tables(text));
+
+    for used in sql::table_uses(text, 1) {
         if used.action != TableAction::Reads {
             branch
                 .tables

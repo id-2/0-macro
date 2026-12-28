@@ -105,7 +105,11 @@ impl<'a> Source<'a> {
                     "string_content" | "string_fragment" | "escape_sequence"
                 )
             })
-            .map(|c| self.text(c))
+            .map(|c| match self.text(c) {
+                // SQL quotes its names inside a quoted string.
+                "\\\"" => "\"",
+                text => text,
+            })
             .collect()
     }
 

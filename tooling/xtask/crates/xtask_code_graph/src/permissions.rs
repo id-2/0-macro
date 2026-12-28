@@ -12,6 +12,9 @@ use crate::link::Linked;
 use crate::snapshot::Snapshot;
 use crate::walk::{self, Direction};
 
+#[cfg(test)]
+mod test;
+
 /// Language of the author's texts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum, AsRefStr)]
 #[strum(serialize_all = "snake_case")]

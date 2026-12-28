@@ -7,7 +7,7 @@ pub mod typescript;
 mod declared;
 mod symbols;
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use rootcause::Report;
 use serde::Serialize;
@@ -15,16 +15,23 @@ use strum::{AsRefStr, EnumIter};
 
 use crate::data::{self, Manifest};
 use crate::extract::{self, Language};
-use crate::facts::{FileFacts, SymbolKind};
+use crate::facts::{FileFacts, SymbolKind, TableAction};
 use crate::graph::{Confidence, Edge, EdgeKind, Graph, Node, NodeId, NodeKind, Origin};
 use crate::rules::Rules;
 use crate::snapshot::Snapshot;
+use crate::sql;
 
 use routes::Routes;
 use rust::RustNames;
 use typescript::TypeScriptNames;
 
-const BROWSER_TEST_LIBRARY: &str = "@playwright/test";
+#[cfg(test)]
+mod test;
+
+pub const PLAYWRIGHT: &str = "@playwright/test";
+pub const BUN_TEST: &str = "bun:test";
+pub const VITEST: &str = "vitest";
+const TEST_LIBRARIES: [&str; 3] = [PLAYWRIGHT, BUN_TEST, VITEST];
 
 /// A place where the graph knows that it does not know.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -45,6 +52,9 @@ pub enum GapKind {
     UnresolvedName,
     /// SQL put together at run time: its tables are not known.
     DynamicSql,
+    /// A name read as a table that nothing in the repository creates: a word
+    /// of prose, a part of a query or a table of another system.
+    UnknownTable,
     /// A request to a known host whose route is computed.
     UnknownRoute,
     /// An extension handler with no code found behind it.
@@ -83,8 +93,8 @@ pub struct Packages {
     pub crates: BTreeMap<String, String>,
     /// npm: directory to its `test` script.
     pub scripts: BTreeMap<String, Option<String>>,
-    /// Test files that need a browser.
-    pub browser_tests: BTreeSet<String>,
+    /// The test library a TypeScript file imports.
+    pub test_libraries: BTreeMap<String, &'static str>,
 }
 
 /// An edge whose target may not exist yet.
@@ -114,7 +124,9 @@ struct Context<'a> {
     topics: HashMap<String, String>,
     /// Capability variant name to the serialized name.
     capabilities: HashMap<String, String>,
-    paths: std::collections::HashSet<&'a str>,
+    paths: HashSet<&'a str>,
+    /// Tables a migration or the code itself creates.
+    tables: HashSet<String>,
     /// Documented routes by verb and path: one path may be in two services.
     served: HashMap<(String, Vec<String>), Vec<NodeId>>,
 }
@@ -176,6 +188,7 @@ pub fn link(snapshot: &Snapshot, rules: &Rules) -> Result<Linked, Report> {
         topics: HashMap::new(),
         capabilities: HashMap::new(),
         paths,
+        tables: known_tables(snapshot, rules),
         served: HashMap::new(),
     };
     let mut linked = Linked {
@@ -193,15 +206,14 @@ pub fn link(snapshot: &Snapshot, rules: &Rules) -> Result<Linked, Report> {
                 .map(|c| (c.dir.clone(), c.package.clone()))
                 .collect(),
             scripts: npm.into_iter().map(|p| (p.dir, p.test_script)).collect(),
-            browser_tests: files
+            test_libraries: files
                 .iter()
-                .filter(|f| {
-                    f.facts
-                        .imports
-                        .iter()
-                        .any(|i| i.from == BROWSER_TEST_LIBRARY)
+                .filter_map(|f| {
+                    let library = TEST_LIBRARIES
+                        .into_iter()
+                        .find(|library| f.facts.imports.iter().any(|i| i.from == *library))?;
+                    Some((f.path.to_string(), library))
                 })
-                .map(|f| f.path.to_string())
                 .collect(),
         },
         unreadable: files
@@ -215,7 +227,7 @@ pub fn link(snapshot: &Snapshot, rules: &Rules) -> Result<Linked, Report> {
     declared::add_routes(&mut linked, &mut context, snapshot);
     declared::add_vocabularies(&mut linked, &mut context, &files);
     symbols::add_edges(&mut linked, &context, &files)?;
-    declared::add_migrations(&mut linked, rules, snapshot);
+    declared::add_migrations(&mut linked, &context, snapshot);
     declared::add_packages(&mut linked, &context);
     declared::add_extensions(&mut linked, snapshot, &files);
     symbols::rank_dispatches(&mut linked.graph);
@@ -225,6 +237,24 @@ pub fn link(snapshot: &Snapshot, rules: &Rules) -> Result<Linked, Report> {
     linked.gaps.dedup();
 
     Ok(linked)
+}
+
+fn known_tables(snapshot: &Snapshot, rules: &Rules) -> HashSet<String> {
+    let migrations = snapshot
+        .data
+        .iter()
+        .filter(|(path, _)| rules.is_migration(path))
+        .flat_map(|(_, text)| sql::created_tables(text));
+    let code = snapshot
+        .code
+        .values()
+        .flat_map(|facts| &facts.symbols)
+        .filter(|symbol| !symbol.in_tests)
+        .flat_map(|symbol| &symbol.tables)
+        .filter(|used| used.action == TableAction::CreatesTable)
+        .map(|used| used.table.clone());
+
+    migrations.chain(code).collect()
 }
 
 fn add_symbols<'a>(graph: &mut Graph, snapshot: &'a Snapshot) -> Vec<FileNodes<'a>> {

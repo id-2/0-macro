@@ -8,6 +8,9 @@ use std::collections::BTreeSet;
 
 use crate::facts::{TableAction, TableUse};
 
+#[cfg(test)]
+mod test;
+
 #[derive(Debug, Clone, PartialEq)]
 struct Token {
     text: String,
@@ -21,10 +24,15 @@ pub fn looks_like_sql(text: &str) -> bool {
         .trim_start()
         .split(|c: char| !c.is_ascii_alphabetic())
         .next()
-        .unwrap_or_default()
-        .to_ascii_uppercase();
+        .unwrap_or_default();
+    // "Select a file from the list" is a sentence.
+    if first.starts_with(|c: char| c.is_ascii_uppercase())
+        && first.ends_with(|c: char| c.is_ascii_lowercase())
+    {
+        return false;
+    }
 
-    match first.as_str() {
+    match first.to_ascii_uppercase().as_str() {
         "SELECT" => contains_word(text, "FROM"),
         "WITH" => contains_word(text, "SELECT") || contains_word(text, "UPDATE"),
         "INSERT" => contains_word(text, "INTO"),
@@ -68,10 +76,11 @@ pub fn table_uses(sql: &str, first_line: u32) -> BTreeSet<TableUse> {
             "UPDATE" if marks_deleted(&tokens, index) => (TableAction::SoftDeletes, index + 1),
             "UPDATE" => (TableAction::Writes, index + 1),
             "TRUNCATE" => (TableAction::Deletes, index + 1),
-            "TABLE" => match previous.as_str() {
-                "CREATE" | "UNLOGGED" => (TableAction::CreatesTable, index + 1),
-                "ALTER" => (TableAction::AltersTable, index + 1),
-                "DROP" => (TableAction::DropsTable, index + 1),
+            // A view counts as a table: queries cannot tell them apart.
+            "TABLE" | "VIEW" => match statement_verb(&tokens, index) {
+                Some("CREATE") => (TableAction::CreatesTable, index + 1),
+                Some("ALTER") => (TableAction::AltersTable, index + 1),
+                Some("DROP") => (TableAction::DropsTable, index + 1),
                 _ => continue,
             },
             _ => continue,
@@ -101,6 +110,58 @@ pub fn table_uses(sql: &str, first_line: u32) -> BTreeSet<TableUse> {
     }
 
     uses
+}
+
+/// The verb of `CREATE OR REPLACE VIEW` or `DROP MATERIALIZED VIEW`, seen from
+/// the last word.
+fn statement_verb(tokens: &[Token], object_at: usize) -> Option<&'static str> {
+    tokens
+        .iter()
+        .take(object_at)
+        .rev()
+        .take_while(|t| t.text != ";" && !t.quoted)
+        .take(4)
+        .find_map(|t| {
+            ["CREATE", "ALTER", "DROP"]
+                .into_iter()
+                .find(|verb| t.text.eq_ignore_ascii_case(verb))
+        })
+}
+
+/// Tables and views a migration makes or gives a new name.
+pub fn created_tables(sql: &str) -> BTreeSet<String> {
+    let tokens = tokenize(sql, 1);
+    let is_word = |at: Option<usize>, words: &[&str]| {
+        at.and_then(|at| tokens.get(at))
+            .is_some_and(|t| words.iter().any(|w| t.text.eq_ignore_ascii_case(w)))
+    };
+
+    (0..tokens.len())
+        .filter_map(|at| {
+            let makes = is_word(Some(at), &["TABLE", "VIEW"])
+                && statement_verb(&tokens, at) == Some("CREATE");
+            let renames = is_word(Some(at), &["TO"])
+                && is_word(at.checked_sub(1), &["RENAME"])
+                && !is_word(at.checked_sub(2), &["COLUMN"]);
+            if !makes && !renames {
+                return None;
+            }
+
+            let mut name = at + 1;
+            while tokens
+                .get(name)
+                .is_some_and(|t| !t.quoted && is_skipped_before_name(&t.text))
+            {
+                name += 1;
+            }
+            table_name(&tokens, name)
+        })
+        .collect()
+}
+
+/// PostgreSQL and SQLite describe themselves in these.
+pub fn is_catalog(table: &str) -> bool {
+    table.starts_with("pg_") || table.starts_with("sqlite_")
 }
 
 /// `UPDATE t SET deleted_at = now()`; clearing the mark is an ordinary write.

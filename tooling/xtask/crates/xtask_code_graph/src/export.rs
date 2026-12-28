@@ -12,6 +12,9 @@ use crate::link::{GapKind, Linked};
 use crate::rules;
 use crate::snapshot::Snapshot;
 
+#[cfg(test)]
+mod test;
+
 const GRAPH_FILE: &str = "graph.jsonl";
 const MANIFEST_FILE: &str = "manifest.json";
 

@@ -10,7 +10,7 @@ use super::{Context, FileNodes, Gap, GapKind, Linked, Pending, Target};
 use crate::data;
 use crate::extract::Language;
 use crate::graph::{Confidence, Edge, EdgeKind, Node, NodeId, NodeKind, Origin};
-use crate::rules::{EffectKind, Rules};
+use crate::rules::EffectKind;
 use crate::snapshot::Snapshot;
 use crate::sql;
 
@@ -147,11 +147,12 @@ pub fn add_vocabularies(linked: &mut Linked, context: &mut Context, files: &[Fil
     }
 }
 
-pub fn add_migrations(linked: &mut Linked, rules: &Rules, snapshot: &Snapshot) {
+pub fn add_migrations(linked: &mut Linked, context: &Context, snapshot: &Snapshot) {
     for (path, text) in snapshot.data.iter().filter(|(p, _)| p.ends_with(".sql")) {
-        let uses = sql::table_uses(text, 1);
+        let mut uses = sql::table_uses(text, 1);
+        uses.retain(|used| context.tables.contains(&used.table));
 
-        if !rules.is_migration(path) {
+        if !context.rules.is_migration(path) {
             // A query file: its tables count for the code that includes it.
             let file = linked.graph.node(file_node(path));
             for used in uses {

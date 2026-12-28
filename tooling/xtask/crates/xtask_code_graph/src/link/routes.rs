@@ -7,10 +7,12 @@ use crate::facts::Request;
 use crate::graph::NodeId;
 use crate::rules::Rules;
 
+type ServiceAndVerb = (String, String);
+type Segments = Vec<String>;
+
 pub struct Routes<'r> {
     rules: &'r Rules,
-    /// Routes by service and verb, with the path split into segments.
-    by_service: BTreeMap<(String, String), Vec<(Vec<String>, NodeId)>>,
+    by_service: BTreeMap<ServiceAndVerb, Vec<(Segments, NodeId)>>,
     by_operation: HashMap<(String, String), NodeId>,
 }
 

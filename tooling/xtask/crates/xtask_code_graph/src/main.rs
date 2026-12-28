@@ -24,6 +24,9 @@ mod sql;
 mod testing;
 mod walk;
 
+#[cfg(test)]
+mod fixture;
+
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
@@ -34,7 +37,7 @@ use impact::Revision;
 use link::Linked;
 use overlap::OverlapReport;
 use permissions::Locale;
-use repo::Repo;
+use repo::{FileChange, Repo};
 use rules::Rules;
 use snapshot::{FactCache, Snapshot};
 use walk::Direction;
@@ -55,6 +58,8 @@ enum Query {
     Impact(Range),
     /// Which tests to run for a change, as commands.
     Tests(Range),
+    /// Whether the graph finds the tests a finished change edited itself.
+    Recall(Range),
     /// Where branches touch the same things.
     Overlap {
         /// Branch the work will be merged into.
@@ -159,13 +164,17 @@ impl Loader {
         })
     }
 
-    fn impact(&mut self, range: &Range) -> Result<impact::Impact, Report> {
+    fn compare<T>(
+        &mut self,
+        range: &Range,
+        answer: impl Fn(&Revision, &Revision, &[FileChange]) -> T,
+    ) -> Result<T, Report> {
         let pair = self.pair(range)?;
         let changes = self
             .repo
             .changes(&pair.base.snapshot.commit, &pair.head.snapshot.commit)?;
 
-        Ok(impact::impact(
+        Ok(answer(
             &Revision {
                 commit: &pair.base.snapshot.commit,
                 linked: &pair.base.linked,
@@ -200,12 +209,16 @@ fn main() -> Result<(), Report> {
 
     match cli.query {
         Query::Impact(range) => {
-            let found = loader.impact(&range)?;
+            let found = loader.compare(&range, impact::impact)?;
             print(range.json, &found, report::impact)
         }
         Query::Tests(range) => {
-            let found = loader.impact(&range)?;
+            let found = loader.compare(&range, impact::impact)?;
             print(range.json, &found.tests, report::tests)
+        }
+        Query::Recall(range) => {
+            let found = loader.compare(&range, impact::recall)?;
+            print(range.json, &found, report::recall)
         }
         Query::Overlap {
             base,

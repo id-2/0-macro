@@ -9,8 +9,11 @@ use crate::extract::{self, Language};
 use crate::graph::{Confidence, EdgeKind, NodeId, NodeKind};
 use crate::link::Linked;
 use crate::repo::FileChange;
-use crate::testing::{self, Selection, TestRun};
+use crate::testing::{Selection, TestRun};
 use crate::walk::{self, Direction, Reached};
+
+#[cfg(test)]
+mod test;
 
 /// Kinds a person or a program outside the code can see.
 const SURFACES: [NodeKind; 6] = [
@@ -113,16 +116,21 @@ pub fn impact(base: &Revision, head: &Revision, changes: &[FileChange]) -> Impac
         graph,
         production(head.linked, &new),
         Direction::Dependencies,
-        // A guess among several targets says too little about side effects.
-        |edge| walk::is_code(edge) && edge.confidence < Confidence::Ambiguous,
+        |edge| {
+            // Reading a table does not run the migration that made it, and a
+            // guess among several targets says too little about side effects.
+            walk::is_code(edge)
+                && edge.kind != EdgeKind::DefinedBy
+                && edge.confidence < Confidence::Ambiguous
+        },
     );
 
     let (new_effects, removed_effects) = effect_changes(base.linked, head.linked, &old, &new);
     let (new_logs, removed_logs) = log_changes(base.linked, head.linked, &old, &new);
 
-    let mut tests = TestRun::default();
-    tests.add(head.linked, &dependents);
-    tests.add_known(base.linked, &old_dependents, head.linked);
+    let mut tests = TestRun::new(changes);
+    tests.add(head.linked, &dependents, head.linked);
+    tests.add(base.linked, &old_dependents, head.linked);
 
     Impact {
         base: base.commit.to_string(),
@@ -134,8 +142,50 @@ pub fn impact(base: &Revision, head: &Revision, changes: &[FileChange]) -> Impac
         surfaces: surfaces(head.linked, &dependents, &new),
         new_logs,
         removed_logs,
-        tests: testing::select(head.linked, tests, changes),
+        tests: tests.select(head.linked, changes),
         unknown: unknown(head.linked, &new, &old, changes),
+    }
+}
+
+/// How well the graph finds the tests a finished change edited.
+#[derive(Debug, Serialize)]
+pub struct Recall {
+    pub base: String,
+    pub head: String,
+    /// Edited tests that the changed production code leads to, with the path.
+    pub found: Vec<Finding>,
+    /// Edited tests it does not lead to.
+    pub missed: Vec<String>,
+}
+
+/// Starts from the changed production code alone, as if the tests were hidden.
+pub fn recall(base: &Revision, head: &Revision, changes: &[FileChange]) -> Recall {
+    let graph = &head.linked.graph;
+    let new = change::touched(graph, changes, Side::New);
+    let reached = walk::reach(
+        graph,
+        production(head.linked, &new),
+        Direction::Dependents,
+        walk::is_code,
+    );
+
+    let mut found = Vec::new();
+    let mut missed = Vec::new();
+    for node in new.nodes.keys() {
+        let Some(test) = graph.nodes.get(*node).filter(|n| n.kind == NodeKind::Test) else {
+            continue;
+        };
+        match finding(head.linked, &reached, *node) {
+            Some(finding) => found.push(finding),
+            None => missed.push(test.id.clone()),
+        }
+    }
+
+    Recall {
+        base: base.commit.to_string(),
+        head: head.commit.to_string(),
+        found: ranked(found),
+        missed,
     }
 }
 
@@ -336,7 +386,12 @@ fn surfaces(
             && found
                 .file
                 .as_deref()
-                .is_some_and(|f| f.starts_with(SDK_SOURCE));
+                .is_some_and(|f| f.starts_with(SDK_SOURCE))
+            // The method that sends the request, not everything that holds it.
+            && linked
+                .graph
+                .outgoing(node)
+                .any(|e| e.kind == EdgeKind::Requests && reached.cost(e.to).is_some());
         let kind = if is_sdk {
             "sdk".to_string()
         } else if SURFACES.contains(&found.kind) {

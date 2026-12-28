@@ -11,8 +11,9 @@ use crate::facts::{
 };
 use crate::sql;
 
+mod macros;
+
 const VERBS: [&str; 7] = ["get", "post", "put", "patch", "delete", "head", "options"];
-const LOG_LEVELS: [&str; 5] = ["trace", "debug", "info", "warn", "error"];
 
 /// Where the walk is: names and types visible to the code being read.
 #[derive(Clone, Default)]
@@ -695,10 +696,11 @@ impl Walk<'_> {
             "identifier" => self.source.text(node).to_string(),
             "field_expression" => {
                 let value = node.child_by_field_name("value");
+                let value = value.map(|value| self.receiver(value));
                 let field = node.child_by_field_name("field");
                 match (value, field) {
-                    (Some(value), Some(field)) if value.kind() == "self" => {
-                        format!("self.{}", self.source.text(field))
+                    (Some(value), Some(field)) if value != "?" && !value.starts_with("type ") => {
+                        format!("{value}.{}", self.source.text(field))
                     }
                     _ => "?".to_string(),
                 }
@@ -881,139 +883,6 @@ impl Walk<'_> {
         }
     }
 
-    fn macro_call(&mut self, node: Node, scope: &Scope) {
-        let name = node
-            .child_by_field_name("macro")
-            .map(|m| self.source.path(m))
-            .unwrap_or_default();
-        let short = name.rsplit("::").next().unwrap_or_default().to_string();
-        let Some(tokens) = children(node).find(|c| c.kind() == "token_tree") else {
-            return;
-        };
-        let line = self.source.line(node);
-
-        let level = if LOG_LEVELS.contains(&short.as_str()) {
-            Some(short.clone())
-        } else if short.ends_with("_span") || short == "span" {
-            Some("span".to_string())
-        } else {
-            None
-        };
-        if let Some(level) = level {
-            let message = self.log_message(tokens);
-            self.symbol(scope).logs.insert(Log {
-                level,
-                message,
-                line,
-            });
-        }
-
-        if short.starts_with("query_file") || short.starts_with("include_") {
-            let file = children(tokens).find(|c| c.kind().ends_with("string_literal"));
-            if let Some(file) = file {
-                let value = self.source.string(file);
-                self.symbol(scope).files.insert(Text { value, line });
-            }
-        }
-
-        if short == "topics" {
-            self.topic_entries(tokens, scope);
-        }
-
-        self.macro_tokens(tokens, scope);
-    }
-
-    /// The first literal that is not the value of a field.
-    fn log_message(&self, tokens: Node) -> Option<String> {
-        let tokens: Vec<Node> = children(tokens).collect();
-
-        tokens
-            .iter()
-            .enumerate()
-            .find(|(index, token)| {
-                token.kind().ends_with("string_literal")
-                    && index
-                        .checked_sub(1)
-                        .and_then(|i| tokens.get(i))
-                        .is_none_or(|before| self.source.text(*before) != "=")
-            })
-            .map(|(_, token)| self.source.string(*token))
-    }
-
-    /// `Name => "topic"` pairs of the topic registry.
-    fn topic_entries(&mut self, tokens: Node, scope: &Scope) {
-        let tokens: Vec<Node> = children(tokens).collect();
-
-        for window in tokens.windows(3) {
-            let [name, arrow, topic] = window else {
-                continue;
-            };
-            if name.kind() == "identifier" && self.source.text(*arrow) == "=>" {
-                let name = self.source.text(*name).to_string();
-                let topic = self.source.string(*topic);
-                self.symbol(scope).entries.insert(name, topic);
-            }
-        }
-    }
-
-    /// Macro arguments are raw tokens: `name (` is read as a call.
-    fn macro_tokens(&mut self, tree: Node, scope: &Scope) {
-        let tokens: Vec<Node> = children(tree).collect();
-        let mut path = String::new();
-        let mut after_dot = false;
-
-        for (index, token) in tokens.iter().enumerate() {
-            let text = self.source.text(*token);
-            let next = tokens.get(index + 1).map(|t| self.source.text(*t));
-
-            match token.kind() {
-                "identifier" | "self" | "super" | "crate" => {
-                    path.push_str(text);
-                    if next == Some("::") {
-                        path.push_str("::");
-                        continue;
-                    }
-
-                    let line = self.source.line(*token);
-                    if next.is_some_and(|n| n.starts_with('(')) {
-                        self.symbol(scope).calls.push(Call {
-                            name: std::mem::take(&mut path),
-                            receiver: after_dot.then(|| "?".to_string()),
-                            line,
-                            in_macro: true,
-                        });
-                    } else if path.contains("::") {
-                        let name = std::mem::take(&mut path);
-                        self.symbol(scope).uses.insert(NameUse {
-                            name,
-                            line,
-                            builds: false,
-                        });
-                    } else if !after_dot {
-                        let name = std::mem::take(&mut path);
-                        self.identifiers[scope.symbol].insert((name, line));
-                    }
-                    path.clear();
-                    after_dot = false;
-                }
-                "token_tree" => {
-                    self.macro_tokens(*token, scope);
-                    after_dot = false;
-                }
-                "string_literal" | "raw_string_literal" => {
-                    self.string(*token, scope);
-                    after_dot = false;
-                }
-                _ => {
-                    if text != "::" {
-                        path.clear();
-                    }
-                    after_dot = text == ".";
-                }
-            }
-        }
-    }
-
     fn keep_known_identifiers(&mut self) {
         let mut known: BTreeSet<String> =
             self.facts.imports.iter().map(|i| i.local.clone()).collect();
@@ -1028,9 +897,10 @@ impl Walk<'_> {
         let identifiers = std::mem::take(&mut self.identifiers);
         for (symbol, names) in self.facts.symbols.iter_mut().zip(identifiers) {
             let own_name = symbol.short_name().to_string();
-            let kept = names
-                .into_iter()
-                .filter(|(name, _)| known.contains(name) && *name != own_name);
+            let locals = &symbol.receiver_types;
+            let kept = names.into_iter().filter(|(name, _)| {
+                known.contains(name) && *name != own_name && !locals.contains_key(name)
+            });
             symbol.uses.extend(kept.map(|(name, line)| NameUse {
                 name,
                 line,
