@@ -1062,7 +1062,6 @@ export const enableRoutineStarterTemplates = defineFlag({
 // when the scheduled-action service has not yet received the Flow routes.
 export const enableRoutineFlow = defineFlag({
   key: 'enable-routine-flow',
-  env: 'ENABLE_ROUTINE_FLOW',
 });
 
 // Routines AI picks for the user from the catalog: sidebar cards, the
