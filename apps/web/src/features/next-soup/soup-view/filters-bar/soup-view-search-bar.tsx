@@ -286,7 +286,7 @@ export function SoupSearchbar(props: SoupSearchbarProps) {
     hotkey: 'cmd+f',
     scopeId: panel.splitHotkeyScope,
     registrationType: 'add',
-    description: 'Search',
+    description: () => t('common.search'),
     runWithInputFocused: true,
     keyDownHandler: () => {
       if (!controls) return false;
@@ -1027,11 +1027,11 @@ export function SearchbarInput(
         >
           <MarkdownShell
             config={editor}
-            placeholder={props.placeholder ?? 'Search'}
+            placeholder={props.placeholder ?? t('common.search')}
             autofocus={props.autoFocus}
             value={markdown()}
             class="min-h-0! overflow-visible!"
-            ariaLabel={props.label ?? 'Search'}
+            ariaLabel={props.label ?? t('common.search')}
             // Operators aren't words: a field that reads them checks no
             // spelling, so `type:` and an address aren't marked misspelled.
             spellcheck={props.operators ? false : undefined}
