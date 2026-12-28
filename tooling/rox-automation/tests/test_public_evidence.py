@@ -1,7 +1,9 @@
 from dataclasses import replace
+from contextlib import nullcontext
 import hashlib
 import io
 import json
+import threading
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -109,6 +111,38 @@ class ReleaseProbeTests(unittest.TestCase):
         with patch.object(qa_probe.socket, "getaddrinfo", return_value=records), \
                 patch.object(qa_probe.socket, "socket") as connect:
             self.assertEqual(qa_probe.probe(self.route)["verdict"], "BLOCKED")
+            connect.assert_not_called()
+
+    def test_stalled_dns_is_bounded_even_without_alarm_delivery(self):
+        started, release = threading.Event(), threading.Event()
+        workers = []
+
+        def stalled(*args, **kwargs):
+            workers.append(threading.current_thread())
+            started.set()
+            release.wait(timeout=2)
+            return [(2, 1, 6, "", ("127.0.0.1", 443))]
+
+        with patch.object(qa_probe, "http_deadline", return_value=nullcontext()), \
+                patch.object(qa_probe, "DEADLINE", 0.1), \
+                patch.object(qa_probe.socket, "getaddrinfo", side_effect=stalled) as resolve, \
+                patch.object(qa_probe.socket, "socket") as connect:
+            try:
+                result = qa_probe.probe(self.route)
+                self.assertEqual(result["verdict"], "BLOCKED")
+                self.assertLess(result["durationMs"], 1000)
+                self.assertTrue(started.wait(timeout=1))
+                self.assertTrue(workers[0].daemon)
+                self.assertEqual(qa_probe.probe(self.route)["verdict"], "BLOCKED")
+                resolve.assert_called_once()
+            finally:
+                release.set()
+                for worker in workers:
+                    if worker is not threading.current_thread():
+                        worker.join(timeout=1)
+                        self.assertFalse(worker.is_alive())
+            self.assertEqual(qa_probe.probe(self.route)["verdict"], "BLOCKED")
+            self.assertEqual(resolve.call_count, 2)
             connect.assert_not_called()
 
     def test_read_only_replay_cannot_approve_incomplete_evidence(self):

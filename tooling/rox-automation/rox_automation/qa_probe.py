@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+from concurrent.futures import Future
 from contextlib import closing
 import hashlib
 from http.client import HTTPException, HTTPSConnection
 from ipaddress import ip_address
 import re
 import secrets
+import signal
 import socket
 import ssl
+import threading
 import time
 from urllib.parse import urlsplit
 
@@ -18,6 +21,7 @@ from .release import http_deadline, verification_headers
 
 MAX_BYTES = 4 * 1024 * 1024
 DEADLINE = 10
+_DNS_SLOT = threading.Lock()
 
 
 def _validate_url(url: str) -> None:
@@ -96,11 +100,39 @@ def classify(observation: dict) -> str:
     return "PASS" if expected == actual else "CONTENT_FAIL"
 
 
+def _resolve(host: str, port: int):
+    # Native getaddrinfo may not return to Python on SIGALRM. Only the daemon
+    # owns the slot, so abandoning a wait cannot start another stuck lookup.
+    if _DNS_SLOT.locked():
+        raise TimeoutError("Resolver busy")
+    result = Future()
+
+    def lookup():
+        try:
+            if not _DNS_SLOT.acquire(blocking=False):
+                raise TimeoutError("Resolver busy")
+            try:
+                records = socket.getaddrinfo(host + ".", port, type=socket.SOCK_STREAM)
+            finally:
+                _DNS_SLOT.release()
+        except Exception as exc:
+            result.set_exception(exc)
+        else:
+            result.set_result(records)
+
+    try:
+        threading.Thread(target=lookup, daemon=True, name="release-qa-dns").start()
+    except RuntimeError as exc:
+        raise OSError("Resolver unavailable") from exc
+    remaining = signal.getitimer(signal.ITIMER_REAL)[0]
+    return result.result(timeout=min(remaining or DEADLINE, DEADLINE))
+
+
 class _PublicHTTPS(HTTPSConnection):
     def connect(self) -> None:
         # Pin the TCP connection to a checked address, preserving the original
         # name for TLS verification. Never resolve the name again for this GET.
-        records = socket.getaddrinfo(self.host + ".", self.port, type=socket.SOCK_STREAM)
+        records = _resolve(self.host, self.port)
         for *_, address in records:
             ip = ip_address(address[0])
             if not ip.is_global or ip.is_multicast or ip.is_reserved:
