@@ -1,5 +1,5 @@
 ---
-pr: NN
+pr: 142
 title: "fix(search): index uploaded files on a self-hosted stack"
 date: 2026-12-28
 area: "search"
@@ -29,7 +29,7 @@ source: written
 
 # fix(search): index uploaded files on a self-hosted stack
 
-[#NN](https://github.com/rox-one/rox/pull/NN).
+[#142](https://github.com/rox-one/rox/pull/142).
 
 ## Symptom
 
