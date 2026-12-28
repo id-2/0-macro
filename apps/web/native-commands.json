@@ -123,6 +123,7 @@
     "plugin:notifications|clear_pending_notification",
     "plugin:notifications|configure_recipient",
     "plugin:notifications|get_pending_notification",
+    "plugin:notifications|publish_activity",
     "plugin:notifications|release_notification_cover",
     "plugin:notifications|unwatch_notifications",
     "plugin:notifications|watch_notifications",

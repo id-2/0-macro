@@ -27,6 +27,10 @@ android-bump *ARGS:
 ios-dev: ios-prepare
     bash scripts/ios-dev.sh
 
+# Add the widget extension for one build. See docs/ios-releases.md for signing.
+ios-widgets recipe="ios-build-sim" *ARGS:
+    bash scripts/ios-widgets.sh "$@"
+
 # Compatibility alias for `just ios-build --no-update`.
 ios-build-no-update: (ios-build "--no-update")
 
