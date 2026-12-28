@@ -579,11 +579,37 @@ const defaults = {
   generated_at: '2026-12-27T21:00:00Z',
 };
 
+const botsSpend = { cost_usd: 7.25, calls: 40, unpriced_calls: 3 };
+
+const admins = {
+  bootstrap_email: 'owner@example.org',
+  active_owner_count: 1,
+  admins: [
+    {
+      admin_id: '1',
+      granted_at: '2026-12-01T10:00:00Z',
+      email: 'owner@example.org',
+      role: 'owner',
+      active: true,
+      note: '',
+    },
+    {
+      admin_id: '2',
+      granted_at: '2026-12-01T10:00:00Z',
+      email: 'a.long.operator.address@example.org',
+      role: 'admin',
+      active: true,
+      note: 'Оператор биллинга и команд',
+    },
+  ],
+};
+
 export function answer(
   domain: string,
   query: Record<string, unknown>
 ): unknown {
-  if (domain === 'overview') return overview;
+  if (domain === 'overview')
+    return query.view === 'bots_spend' ? botsSpend : overview;
   if (domain === 'services') return services;
   if (domain === 'supply') return supply;
   if (domain === 'plans') return plans;
@@ -595,31 +621,7 @@ export function answer(
   if (domain === 'membership') return query.team_id ? team : teams;
   if (domain === 'directory' && query.view === 'accounts') return accounts;
   if (domain === 'directory' && query.view === 'activity') return activity;
-  if (domain === 'admins')
-    return {
-      bootstrap_email: 'owner@example.org',
-      active_owner_count: 1,
-      admins: [
-        {
-          admin_id: '1',
-          granted_at: '2026-12-01T10:00:00Z',
-          email: 'owner@example.org',
-          role: 'owner',
-          active: true,
-          note: '',
-        },
-        {
-          admin_id: '2',
-          granted_at: '2026-12-01T10:00:00Z',
-          email: 'a.long.operator.address@example.org',
-          role: 'admin',
-          active: true,
-          note: 'Оператор биллинга и команд',
-        },
-      ],
-    };
+  if (domain === 'admins') return admins;
   if (domain === 'directory' && query.view === 'usage') return spend;
-  if (domain === 'directory' && query.view === 'bots_spend')
-    return { cost_usd: 7.25, calls: 40, unpriced_calls: 3 };
   return { items: [], teams: [], next_offset: null };
 }

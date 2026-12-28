@@ -1,4 +1,4 @@
-use super::{ChangeError, PgConnection, Uuid, Value, bots, json, people};
+use super::{ChangeError, PgConnection, Uuid, Value, json, people};
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 
@@ -15,8 +15,6 @@ enum View {
     Assignments,
     Invitations,
     Usage,
-    /// What bots spent on their own, apart from chats with them.
-    BotsSpend,
     AccountStateBackfill,
     /// Sign-ins and devices of one account.
     Activity,
@@ -47,8 +45,9 @@ pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value,
     let limit = q.limit.unwrap_or(25);
     let offset = q.offset.unwrap_or(0);
     let search = q.search.as_deref().map(str::trim).filter(|s| !s.is_empty());
-    let has_period = q.from.is_some() || q.until.is_some();
-    let usage_filters = q.rox_user_id.is_some()
+    let usage_filters = q.from.is_some()
+        || q.until.is_some()
+        || q.rox_user_id.is_some()
         || q.agent_account_id.is_some()
         || q.key_id.is_some()
         || q.model.is_some()
@@ -57,10 +56,7 @@ pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value,
         || offset < 0
         || offset.checked_add(limit).is_none()
         || search.is_some_and(|s| s.len() > 320 || s.chars().any(char::is_control))
-        || (has_period && !matches!(q.view, View::Usage | View::BotsSpend))
-        || (usage_filters && q.view != View::Usage)
-        || (q.view == View::BotsSpend
-            && (q.account_id.is_some() || q.company_id.is_some() || search.is_some()))
+        || (usage_filters && !matches!(q.view, View::Usage))
         || (q.window_hours.is_some() && q.view != View::Activity)
         || q.from
             .zip(q.until)
@@ -74,9 +70,6 @@ pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value,
     if q.view == View::Activity {
         let account_id = q.account_id.ok_or(ChangeError::Invalid)?;
         return people::activity(conn, account_id, q.window_hours).await;
-    }
-    if q.view == View::BotsSpend {
-        return bots::spend(conn, q.from, q.until).await;
     }
     let size = limit + 1;
     let mut items = match q.view {

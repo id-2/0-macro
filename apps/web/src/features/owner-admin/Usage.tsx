@@ -77,7 +77,7 @@ function BotsSpendLine(props: { period: Period }) {
     () => `bots:${props.period.from}:${props.period.until}`,
     async (ctx) =>
       BotsSpend.parse(
-        await owner.client().readDomain(ctx, owner.csrf() ?? '', 'directory', {
+        await owner.client().readDomain(ctx, owner.csrf() ?? '', 'overview', {
           view: 'bots_spend',
           ...props.period,
         })

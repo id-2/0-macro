@@ -1,7 +1,6 @@
 //! Owner directory. All command preparation and writes use the caller's transaction.
 //! A directory command never creates an account or operates a payment provider.
 
-mod bots;
 mod delivery;
 mod invitations;
 mod lookup;

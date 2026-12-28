@@ -13,6 +13,7 @@ use uuid::Uuid;
 
 use super::{owner_change::ChangeError, owner_incidents, owner_probe};
 
+mod bots;
 #[cfg(test)]
 mod test;
 
@@ -31,7 +32,7 @@ struct OverviewQuery {
 }
 
 /// Period the query asks for, in hours.
-pub(crate) fn window_hours(query: &Value) -> Result<i64, ChangeError> {
+fn window_hours(query: &Value) -> Result<i64, ChangeError> {
     let query = OverviewQuery::deserialize(query).map_err(|_| ChangeError::Invalid)?;
     let window_hours = query.window_hours.unwrap_or(DEFAULT_WINDOW_HOURS);
     if !(1..=MAX_WINDOW_HOURS).contains(&window_hours) {
@@ -40,7 +41,22 @@ pub(crate) fn window_hours(query: &Value) -> Result<i64, ChangeError> {
     Ok(window_hours)
 }
 
+fn is_bots_spend(query: &Value) -> bool {
+    query.get("view").and_then(Value::as_str) == Some(bots::VIEW)
+}
+
+/// Whether `read` takes this query, asked before the journal lock is released.
+pub(crate) fn check(query: &Value) -> Result<(), ChangeError> {
+    if is_bots_spend(query) {
+        return bots::Period::parse(query).map(|_| ());
+    }
+    window_hours(query).map(|_| ())
+}
+
 pub(crate) async fn read(conn: &mut PgConnection, query: Value) -> Result<Value, ChangeError> {
+    if is_bots_spend(&query) {
+        return bots::spend(conn, bots::Period::parse(&query)?).await;
+    }
     let window_hours = window_hours(&query)?;
     let now = Utc::now();
     let since = now - Duration::hours(window_hours);

@@ -1,6 +1,5 @@
 use super::*;
 use chrono::Duration;
-use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::PgPool;
 
 async fn account(conn: &mut PgConnection, email: &str) -> Uuid {
@@ -945,45 +944,6 @@ async fn activity_counts_signins_and_hides_device_identifiers(db: PgPool) {
     assert!(!found.to_string().contains("secret"));
     assert!(matches!(
         read(&mut tx, json!({"view": "activity"})).await,
-        Err(ChangeError::Invalid)
-    ));
-}
-
-#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
-async fn bots_spend_counts_only_background_work_of_the_period(pool: PgPool) {
-    let mut tx = pool.begin().await.unwrap();
-    for (feature, age_hours, total) in [
-        ("bot_background", 1, Some(0.5)),
-        ("bot_background", 2, None),
-        ("bot_background", 200, Some(9.0)),
-        ("chat", 1, Some(4.0)),
-    ] {
-        sqlx::query(
-            "INSERT INTO ai_usage(id,feature,user_id,model,input_tokens,output_tokens,created_at,total,count_usage)
-             VALUES ($1,$2,'macro|bots@example.org','test-model',1,1,now()-make_interval(hours=>$3),$4::float8,true)",
-        )
-        .bind(Uuid::now_v7())
-        .bind(feature)
-        .bind(age_hours)
-        .bind(total)
-        .execute(&mut *tx)
-        .await
-        .unwrap();
-    }
-    let from = chrono::Utc::now() - chrono::Duration::hours(168);
-    let spend = read(&mut tx, json!({"view":"bots_spend","from":from}))
-        .await
-        .unwrap();
-    assert_eq!(spend["calls"], 2);
-    assert_eq!(spend["cost_usd"], 0.5);
-    assert_eq!(spend["unpriced_calls"], 1);
-    // The sum is everyone's, so a person's filter must not look applied.
-    assert!(matches!(
-        read(
-            &mut tx,
-            json!({"view":"bots_spend","account_id":Uuid::now_v7()})
-        )
-        .await,
         Err(ChangeError::Invalid)
     ));
 }
