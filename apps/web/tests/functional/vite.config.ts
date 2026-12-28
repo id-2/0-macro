@@ -99,6 +99,7 @@ export default defineConfig(async (environment) => {
             directory,
             'integrations-catalog/index.html'
           ),
+          skillsMobile: resolve(directory, 'skills-mobile/index.html'),
           settingsSearchTarget: resolve(
             directory,
             'settings-search-target/index.html'
