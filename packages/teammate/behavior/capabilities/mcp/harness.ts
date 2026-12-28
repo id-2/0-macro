@@ -232,27 +232,27 @@ const harnessFailure = (status: number, retryAfter: string | null): Failure =>
       400,
       (): Failure => ({
         kind: 'refused',
-        reason: 'Macro refused the request as malformed',
+        reason: 'Rox refused the request as malformed',
       })
     )
     .with(
       P.union(401, 403),
       (): Failure => ({
         kind: 'refused',
-        reason: "Macro refused: this account can't use connected apps",
+        reason: "Rox refused: this account can't use connected apps",
       })
     )
     .when(
       (code) => code >= 500,
       (): Failure => ({
         kind: 'upstream_failed',
-        reason: "the app or Macro didn't answer",
+        reason: "the app or Rox didn't answer",
       })
     )
     .otherwise(
       (): Failure => ({
         kind: 'upstream_failed',
-        reason: 'Macro answered unexpectedly',
+        reason: 'Rox answered unexpectedly',
       })
     );
 
@@ -263,14 +263,14 @@ export const failure = (sent: Sent): Failure =>
       { kind: 'unreachable' },
       ({ reason }): Failure => ({
         kind: 'upstream_failed',
-        reason: `Macro couldn't be reached (${reason})`,
+        reason: `Rox couldn't be reached (${reason})`,
       })
     )
     .with(
       { kind: 'no_endpoint' },
       ({ reason }): Failure => ({
         kind: 'upstream_failed',
-        reason: `the agent can't reach Macro: ${reason}`,
+        reason: `the agent can't reach Rox: ${reason}`,
       })
     )
     .with(
@@ -302,5 +302,5 @@ export const answer = <Value>(
   const parsed = schema.safeParse(sent.json);
   return parsed.success
     ? { kind: 'ok', value: parsed.data }
-    : { kind: 'upstream_failed', reason: 'Macro answered unexpectedly' };
+    : { kind: 'upstream_failed', reason: 'Rox answered unexpectedly' };
 };

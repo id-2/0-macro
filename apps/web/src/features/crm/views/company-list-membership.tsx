@@ -1,7 +1,8 @@
+import { t } from '@app/lib/i18n';
 import { SidePanel } from '@components/app/side-panel';
 import { fireAndForget } from '@core/util/fireAndForget';
 import ListIcon from '@icon/system/regular/list-bullets.svg';
-import { Button } from '@ui';
+import { Button, TruncatedText } from '@ui';
 import { Skeleton } from '@ui/components/Skeleton';
 import { createSignal, For, Show } from 'solid-js';
 import { RECORD_PANEL_ORDER } from '../core/record';
@@ -34,13 +35,13 @@ export function CompanyListsSection(props: { companyId: string }) {
         included,
       });
     } catch {
-      setError('Could not update list membership. Please try again.');
+      setError(t('crmExtra.membershipFailed'));
     }
   }
   return (
     <SidePanel.Section
       id="company-lists"
-      title="Lists"
+      title={t('crmExtra.lists')}
       order={RECORD_PANEL_ORDER.lists}
       defaultOpen
     >
@@ -50,7 +51,7 @@ export function CompanyListsSection(props: { companyId: string }) {
             role="alert"
             class="flex items-center justify-between gap-2 text-xs text-ink-muted"
           >
-            <span>Could not load lists.</span>
+            <span>{t('crmExtra.listsFailed')}</span>
             <Button
               variant="ghost"
               size="xs"
@@ -59,12 +60,15 @@ export function CompanyListsSection(props: { companyId: string }) {
                 fireAndForget(lists.query.refetch(), 'crm');
               }}
             >
-              Retry
+              {t('crmExtra.retry')}
             </Button>
           </div>
         </Show>
         <Show when={team.isLoading || (!!teamId() && lists.query.isLoading)}>
-          <Skeleton.Root label="Loading lists" class="flex gap-1.5">
+          <Skeleton.Root
+            label={t('crmExtra.loadingLists')}
+            class="flex gap-1.5"
+          >
             <Skeleton.Box radius="full" class="h-6 w-20" />
             <Skeleton.Box radius="full" class="h-6 w-16" />
           </Skeleton.Root>
@@ -73,21 +77,18 @@ export function CompanyListsSection(props: { companyId: string }) {
           <Show
             when={memberships().length}
             fallback={
-              <p class="text-xs text-ink-muted">Not in any lists yet.</p>
+              <p class="text-xs text-ink-muted">{t('crmExtra.notInLists')}</p>
             }
           >
             <div
               class="flex flex-wrap gap-1.5"
-              aria-label="Company list memberships"
+              aria-label={t('crmExtra.listMemberships')}
             >
               <For each={memberships()}>
                 {(list) => (
-                  <span
-                    class="inline-flex max-w-full items-center gap-1.5 rounded-lg bg-active px-2 py-1 text-xs"
-                    title={list.name}
-                  >
+                  <span class="inline-flex max-w-full items-center gap-1.5 rounded-lg bg-active px-2 py-1 text-xs">
                     <ListIcon class="size-3.5 shrink-0" />
-                    <span class="truncate">{list.name}</span>
+                    <TruncatedText text={list.name} />
                   </span>
                 )}
               </For>
@@ -100,23 +101,23 @@ export function CompanyListsSection(props: { companyId: string }) {
             aria-expanded={editing()}
             onClick={() => setEditing(!editing())}
           >
-            {editing() ? 'Done' : 'Manage lists'}
+            {editing() ? t('crmExtra.done') : t('crmExtra.manageLists')}
           </Button>
           <Show when={editing()}>
             <p class="text-xs text-ink-muted">
-              Your personal company lists. Changes save immediately.
+              {t('crmExtra.personalListsHint')}
             </p>
             <Show
               when={lists.lists().length}
               fallback={
                 <p class="text-xs text-ink-muted">
-                  Create a list in the CRM sidebar to get started.
+                  {t('crmExtra.createListHint')}
                 </p>
               }
             >
               <input
-                aria-label="Find company lists"
-                placeholder="Find a list…"
+                aria-label={t('crmExtra.findLists')}
+                placeholder={t('crmExtra.findList')}
                 value={search()}
                 onInput={(event) => setSearch(event.currentTarget.value)}
                 class="w-full rounded-lg border border-edge-muted bg-input px-2.5 py-1.5 text-sm outline-none focus:border-accent"
@@ -144,15 +145,13 @@ export function CompanyListsSection(props: { companyId: string }) {
                           );
                         }}
                       />
-                      <span class="min-w-0 truncate" title={list.name}>
-                        {list.name}
-                      </span>
+                      <TruncatedText class="min-w-0" text={list.name} />
                     </label>
                   )}
                 </For>
                 <Show when={!filtered().length}>
                   <p class="px-2 py-2 text-xs text-ink-muted">
-                    No matching lists.
+                    {t('crmExtra.noMatchingLists')}
                   </p>
                 </Show>
               </div>
@@ -161,7 +160,7 @@ export function CompanyListsSection(props: { companyId: string }) {
         </Show>
         <Show when={lists.setMembership.isPending}>
           <p role="status" class="text-xs text-ink-muted">
-            Saving…
+            {t('crmExtra.saving')}
           </p>
         </Show>
         <Show when={error()}>
@@ -170,9 +169,7 @@ export function CompanyListsSection(props: { companyId: string }) {
           </p>
         </Show>
         <Show when={team.isSuccess && !teamId()}>
-          <p class="text-xs text-ink-muted">
-            Join a team to use company lists.
-          </p>
+          <p class="text-xs text-ink-muted">{t('crmExtra.joinTeamLists')}</p>
         </Show>
       </div>
     </SidePanel.Section>

@@ -5,6 +5,7 @@ import {
   type ListController,
   listOwnedSlotName,
 } from '@app/components/list';
+import type { ColumnLayout } from '@app/components/list/columns/column-layout';
 import { setSidebarSectionCollapsed } from '@app/components/view-shell';
 import { useInlinePreviewLayout } from '@app/components/view-shell/use-inline-preview-layout';
 import type {
@@ -37,6 +38,7 @@ import {
 } from '@app/routes/routes';
 import { createPreviewSelectionGuard } from '@components/app/createPreviewSelectionGuard';
 import { useGlobalNotificationSource } from '@components/app/GlobalAppState';
+import { useSplitLayout } from '@components/app/split-layout/layout';
 import {
   useSplitPanelOrThrow,
   withSplitPanelOwner,
@@ -61,6 +63,7 @@ import {
   mergeProps,
   on,
   onCleanup,
+  type ParentProps,
 } from 'solid-js';
 import {
   createStore,
@@ -74,6 +77,10 @@ import { toTaskBoardGrouping } from './core/task-board';
 import type { DateBucketBoundaries } from './core/task-due-date';
 import { displayedTaskLayout } from './core/task-layout';
 import { isProjectTab } from './core/task-navigation';
+import {
+  isTaskTreeCollapsed,
+  setTaskTreeExpanded,
+} from './core/task-tree-expansion';
 import type { TaskFacetContext } from './filters/task-facets';
 import { DEFAULT_TASK_FACET_SELECTION } from './filters/task-facets';
 import {
@@ -82,6 +89,10 @@ import {
 } from './filters/task-saved-view';
 import { createTasksViewPersistence } from './persistence';
 import { createDateBucketBoundariesSignal } from './primitives/create-date-bucket-boundaries';
+import {
+  createTaskColumns,
+  type TaskColumns,
+} from './primitives/create-task-columns';
 import {
   createTaskSavedViewDraft,
   type TaskSavedViewDraft,
@@ -94,6 +105,11 @@ import {
   type UseTasksDataSourceOptions,
   useTasksDataSource,
 } from './queries/use-tasks-query';
+import {
+  openSubtaskComposer,
+  SubtaskHostContext,
+  subtaskComposerContext,
+} from './subtask-composer';
 import {
   type TasksTabSearchParams,
   taskDateFilterSearch,
@@ -149,6 +165,8 @@ type TasksListController = ListController<
   TasksListActivationMetadata
 >;
 
+type TaskTabFilters = Pick<TasksViewState, 'dueDate'>;
+
 export type TasksViewContext = {
   scopeKey?: string;
   state: Store<TasksViewState>;
@@ -183,6 +201,8 @@ export type TasksViewContext = {
   ganttEnabled: Accessor<boolean>;
   /** The `enable-task-tree` flag; false while it loads. */
   treeEnabled: Accessor<boolean>;
+  /** The list and tree columns a person chose (`enable-task-columns`). */
+  columns: TaskColumns;
   setState: SetStoreFunction<TasksViewState>;
   selectedTask: Accessor<TaskDetailTarget | undefined>;
   source: TasksDataSource;
@@ -209,7 +229,8 @@ export type TasksViewContext = {
   /** Whether another split already shows the task, so it can't open here. */
   taskShownElsewhere: (taskId: string) => boolean;
   closeTask: () => void;
-  setTab: (tab: TasksTab) => void;
+  /** Opens a built-in tab, with a due-date filter when one is given. */
+  setTab: (tab: TasksTab, filters?: TaskTabFilters) => void;
   setFacets: (facets: TasksViewState['facets']) => void;
   /**
    * Filters by a single tag without changing tabs. Used by the inline
@@ -224,7 +245,7 @@ export type TasksViewContext = {
   setSidebarSectionOpen: (id: string, open: boolean) => void;
 };
 
-export const [TasksViewProvider, useTasksView] = createAssertedContextProvider<
+const [TasksViewStateProvider, useTasksView] = createAssertedContextProvider<
   TasksViewContext,
   TasksViewProviderProps
 >('TasksView', (props) => {
@@ -249,6 +270,9 @@ export const [TasksViewProvider, useTasksView] = createAssertedContextProvider<
   const tagSetsReady = useTagSetsReady();
   const [newSavedView, setNewSavedView] = createSignal<boolean | string>(false);
   const [savedViewNavigation, setSavedViewNavigation] = createSignal({});
+  // The layout of the selected saved view or the new view draft, set when one
+  // opens. Like the view's filters, it stays until the next view has loaded.
+  const [savedViewColumns, setSavedViewColumns] = createSignal<ColumnLayout>();
   const showTaskProject = () => !props.hideTaskProject;
   const ganttFlag = useFeatureFlag(enableGantt);
   const ganttEnabled = () => ganttFlag().enabled;
@@ -280,9 +304,12 @@ export const [TasksViewProvider, useTasksView] = createAssertedContextProvider<
         startDate: initial.startDate,
         collapsedGroupIds: [...(initial.collapsedGroupIds ?? [])],
         collapsedTaskIds: [...(initial.collapsedTaskIds ?? [])],
+        expandedTaskIds: [...(initial.expandedTaskIds ?? [])],
+        treeDepth: initial.treeDepth,
         collapsedSidebarSectionIds: [
           ...(initial.collapsedSidebarSectionIds ?? []),
         ],
+        columns: initial.columns?.map((entry) => ({ ...entry })),
       }),
       createTasksViewPersistence({
         handle: panel.handle,
@@ -322,6 +349,22 @@ export const [TasksViewProvider, useTasksView] = createAssertedContextProvider<
     get tab(): TasksTab {
       return persistedState.tab;
     },
+  });
+
+  // A saved view or a new view draft has its own layout. Every other list
+  // shares the device's, which `persistedState.columns` holds.
+  const deviceColumns = () =>
+    persistedState.columns?.map((entry) => ({ ...entry }));
+  const shownColumns = () =>
+    state.savedViewActive ? savedViewColumns() : deviceColumns();
+  const columns = createTaskColumns({
+    layout: () => state.layout,
+    columns: shownColumns,
+    setColumns: (next) => {
+      if (state.savedViewActive) setSavedViewColumns(next);
+      else setState('columns', next);
+    },
+    host: props,
   });
 
   const routeTab = (): TasksTab => {
@@ -440,6 +483,8 @@ export const [TasksViewProvider, useTasksView] = createAssertedContextProvider<
               sort: [{ id: 'updated_at' as const }],
               dueDate: undefined,
               startDate: undefined,
+              // A blank view starts with the columns the device shows.
+              columns: deviceColumns(),
             };
         applyTaskFacets('team-tasks', restored.facets);
         setState({
@@ -450,6 +495,7 @@ export const [TasksViewProvider, useTasksView] = createAssertedContextProvider<
           startDate: restored.startDate,
           search: '',
         });
+        setSavedViewColumns(restored.columns);
         setNewSavedView(true);
         const captured = savedViews?.capture();
         if (captured?.isOk())
@@ -485,10 +531,21 @@ export const [TasksViewProvider, useTasksView] = createAssertedContextProvider<
       viewerId: userId,
       creating: () => Boolean(newSavedView()),
       state: persistedState,
+      columns: shownColumns,
+      deviceColumns,
       facetContext,
-      apply: ({ facets, layout, groupBy, sort, dueDate, startDate }) =>
+      apply: ({
+        facets,
+        layout,
+        groupBy,
+        sort,
+        dueDate,
+        startDate,
+        columns: viewColumns,
+      }) =>
         batch(() => {
           applyTaskFacets('team-tasks', facets);
+          setSavedViewColumns(viewColumns);
           setState('dueDate', dueDate);
           setState('startDate', startDate);
           setState('layout', layout);
@@ -559,8 +616,11 @@ export const [TasksViewProvider, useTasksView] = createAssertedContextProvider<
             accountChanged ? 'my-tasks' : state.tab,
             DEFAULT_TASK_FACET_SELECTION
           );
-          setState('dueDate', undefined);
-          setState('startDate', undefined);
+          // A destination that names its own dates keeps them.
+          if (accountChanged || !tabSearch.dueDate)
+            setState('dueDate', undefined);
+          if (accountChanged || !tabSearch.startDate)
+            setState('startDate', undefined);
         }
       }
     )
@@ -590,7 +650,8 @@ export const [TasksViewProvider, useTasksView] = createAssertedContextProvider<
       },
       board: () => state.layout === 'board',
       tree: () => state.layout === 'tree',
-      isTaskCollapsed: (taskId) => state.collapsedTaskIds.includes(taskId),
+      isTaskCollapsed: (taskId, depth) =>
+        isTaskTreeCollapsed(state, taskId, depth),
       calendar,
       wholeDayZone,
     })
@@ -753,7 +814,7 @@ export const [TasksViewProvider, useTasksView] = createAssertedContextProvider<
     })
   );
 
-  const setTabNow = (tab: TasksTab) => {
+  const setTabNow = (tab: TasksTab, filters: TaskTabFilters = {}) => {
     const leavingSavedView = state.savedViewActive;
     if (leavingSavedView) {
       savedViews?.reset();
@@ -766,12 +827,13 @@ export const [TasksViewProvider, useTasksView] = createAssertedContextProvider<
           tab,
           savedView: undefined,
           groupBy: TASK_DEFAULT_GROUP_BY[tab],
-          ...taskDateFilterSearch({}),
+          ...taskDateFilterSearch(filters),
         })
       );
       return;
     }
     if (persistedState.tab === tab) {
+      if (filters.dueDate) setState('dueDate', reconcile(filters.dueDate));
       closeTask();
       return;
     }
@@ -780,7 +842,7 @@ export const [TasksViewProvider, useTasksView] = createAssertedContextProvider<
         draft.tab = tab;
         draft.groupBy = TASK_DEFAULT_GROUP_BY[tab];
         draft.facets = normalizeFacetSelection(DEFAULT_TASK_FACET_SELECTION);
-        draft.dueDate = undefined;
+        draft.dueDate = filters.dueDate;
         draft.startDate = undefined;
         draft.collapsedGroupIds = [];
       })
@@ -876,6 +938,7 @@ export const [TasksViewProvider, useTasksView] = createAssertedContextProvider<
     showProjectFilter: () => !props.hideTaskProject,
     ganttEnabled,
     treeEnabled,
+    columns,
     setState: setStateWithSearch,
     selectedTask,
     source,
@@ -885,7 +948,7 @@ export const [TasksViewProvider, useTasksView] = createAssertedContextProvider<
     taskShownElsewhere: (taskId: string) =>
       selectPreview.shownElsewhere(taskSelection(taskId)),
     closeTask,
-    setTab: (tab: TasksTab) => runViewNavigation(() => setTabNow(tab)),
+    setTab: (tab, filters) => runViewNavigation(() => setTabNow(tab, filters)),
     setFacets,
     filterByTag,
     filterByAssignee,
@@ -895,3 +958,49 @@ export const [TasksViewProvider, useTasksView] = createAssertedContextProvider<
     setSidebarSectionOpen,
   };
 });
+
+export { useTasksView };
+
+/**
+ * Gives the view's task menus their Add subtask. An embedded host creates its
+ * own tasks, so its subtasks stay in its scope (a project's join the
+ * project). One that offers no task creation gets no subtasks either.
+ */
+function TasksSubtaskHost(props: ParentProps) {
+  const tasksView = useTasksView();
+  const layout = useSplitLayout();
+
+  const addSubtask = (parentId: string) => {
+    // In the tree layout the subtask shows under its parent once saved.
+    setTaskTreeExpanded(tasksView.setState, parentId, true);
+
+    if (tasksView.createTask) {
+      tasksView.createTask({
+        composerContext: subtaskComposerContext(parentId),
+      });
+      return;
+    }
+
+    openSubtaskComposer(layout, parentId);
+  };
+
+  const hostAddSubtask = () => {
+    const createsTasks = !!tasksView.createTask || !tasksView.scopeKey;
+    return createsTasks ? addSubtask : undefined;
+  };
+
+  return (
+    <SubtaskHostContext.Provider value={hostAddSubtask}>
+      {props.children}
+    </SubtaskHostContext.Provider>
+  );
+}
+
+/** The state of one Tasks view or embedded task list, for everything in it. */
+export function TasksViewProvider(props: TasksViewProviderProps) {
+  return (
+    <TasksViewStateProvider {...props}>
+      <TasksSubtaskHost>{props.children}</TasksSubtaskHost>
+    </TasksViewStateProvider>
+  );
+}

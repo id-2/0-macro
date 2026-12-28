@@ -33,6 +33,7 @@ struct FakeRepo {
     groups: Arc<Mutex<Vec<KbGroup>>>,
     rules: Arc<Mutex<Vec<KbSmartRule>>>,
     last_search_embedding: Arc<Mutex<Option<Vec<f32>>>>,
+    triggers_fail: Arc<Mutex<bool>>,
 }
 
 impl FakeRepo {
@@ -214,6 +215,7 @@ impl KbRepository for FakeRepo {
             inbox_state: summary.inbox_state,
             capture_source: summary.capture_source,
             source_url: summary.source_url.clone(),
+            source_object_id: cmd.source_object_id,
             source_meta: extracted.source_meta.clone(),
             eml_headers: None,
             byte_size: summary.byte_size,
@@ -670,7 +672,7 @@ impl KbRepository for FakeRepo {
 
     async fn run_smart_rule(
         &self,
-        user_id: &str,
+        _: &str,
         rule_id: Uuid,
     ) -> Result<KbSmartRuleRunResult, KbError> {
         let rule = self
@@ -678,7 +680,7 @@ impl KbRepository for FakeRepo {
             .lock()
             .unwrap()
             .iter()
-            .find(|r| r.id == rule_id && r.created_by == user_id)
+            .find(|r| r.id == rule_id)
             .cloned()
             .ok_or(KbError::NotFound)?;
         let mut records = self.records.lock().unwrap();
@@ -686,7 +688,7 @@ impl KbRepository for FakeRepo {
         let mut modified_record_ids = Vec::new();
         for rec in records
             .iter_mut()
-            .filter(|r| r.owner == user_id && r.detail.kb_database_id == rule.database_id)
+            .filter(|r| r.detail.kb_database_id == rule.database_id)
         {
             let tag_names: Vec<String> = rec.detail.tags.iter().map(|t| t.name.clone()).collect();
             let candidate = SmartRuleEvalCandidate {
@@ -711,6 +713,10 @@ impl KbRepository for FakeRepo {
             started_routine_ids: Vec::new(),
             failed_routine_ids: Vec::new(),
         })
+    }
+
+    async fn can_edit_database(&self, _: &str, _: Uuid) -> Result<bool, KbError> {
+        Ok(true)
     }
 
     async fn claim_due_scheduled_smart_rules(
@@ -742,6 +748,9 @@ impl KbRepository for FakeRepo {
         document_id: &str,
         trigger: KbSmartRuleTrigger,
     ) -> Result<KbTriggeredSmartRules, KbError> {
+        if *self.triggers_fail.lock().unwrap() {
+            return Err(KbError::NotFound);
+        }
         let rules = self.rules.lock().unwrap().clone();
         let mut records = self.records.lock().unwrap();
         let Some(rec) = records
@@ -829,6 +838,7 @@ async fn service_enforces_canonical_uri_clamping_and_owner_isolation() {
                 group_id: None,
                 tags: vec![],
                 embedding: None,
+                source_object_id: None,
             },
         )
         .await
@@ -1112,6 +1122,12 @@ async fn deduplicates_sha256_blobs_and_serves_raw_pdf_bytes_with_acl_isolation()
     assert!(matches!(cross_user, KbError::NotFound));
 }
 
+fn stored_embedding(repo: &FakeRepo, id: &str) -> Vec<f32> {
+    let stored = repo.records.lock().unwrap();
+    let entry = stored.iter().find(|r| r.detail.id == id).unwrap();
+    entry.embedding.clone().unwrap()
+}
+
 #[tokio::test]
 async fn wires_1536_dim_embedder_on_create_update_search_and_falls_back_when_offline() {
     let repo = FakeRepo::default();
@@ -1163,6 +1179,44 @@ async fn wires_1536_dim_embedder_on_create_update_search_and_falls_back_when_off
         let emb = entry.embedding.as_ref().expect("updated embedding stored");
         assert!(emb[2] > 0.9);
     }
+
+    // A rename keeps what the text says, and a text edit what the name says.
+    svc_online
+        .update_record(
+            "macro|alice@rox.one",
+            &rec.id,
+            UpdateKbRecordCommand {
+                name: Some("Ledger".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("record renamed");
+    assert!(stored_embedding(&repo, &rec.id)[2] > 0.9);
+    svc_online
+        .update_record(
+            "macro|alice@rox.one",
+            &rec.id,
+            UpdateKbRecordCommand {
+                name: Some("Billing".into()),
+                content: Some("March".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("record rewritten");
+    svc_online
+        .update_record(
+            "macro|alice@rox.one",
+            &rec.id,
+            UpdateKbRecordCommand {
+                content: Some("April".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("text edited");
+    assert!(stored_embedding(&repo, &rec.id)[2] > 0.9);
 
     // Search wires query embedding when online
     svc_online
@@ -1709,6 +1763,16 @@ async fn run_routine_actions_start_once_per_matching_rule_run_as_the_creator() {
     assert!(run.failed_routine_ids.is_empty());
     assert_eq!(svc.routine_runner.started().len(), 3);
 
+    // Another editor of the database runs the rule, but not its creator's routine.
+    let run = svc
+        .run_smart_rule("macro|bob@rox.one", manual.id)
+        .await
+        .unwrap();
+    assert_eq!(run.matched_count, 2);
+    assert!(run.started_routine_ids.is_empty());
+    assert_eq!(run.failed_routine_ids, vec![manual_routine]);
+    assert_eq!(svc.routine_runner.started().len(), 3);
+
     let no_match = svc
         .create_smart_rule(
             user,
@@ -1766,4 +1830,38 @@ async fn a_routine_that_fails_to_start_is_reported_without_undoing_record_action
     assert_eq!(run.failed_routine_ids, vec![routine_id]);
     let after = svc.get_record(user, &note.id).await.unwrap();
     assert!(after.tags.iter().any(|t| t.name == "vector-db"));
+}
+
+#[tokio::test]
+async fn a_failing_rule_does_not_fail_the_saved_record() {
+    let repo = FakeRepo::default();
+    *repo.triggers_fail.lock().unwrap() = true;
+    let svc = KbServiceImpl::in_memory(repo.clone());
+    let user = "macro|alice@rox.one";
+
+    let note = svc
+        .create_record(
+            user,
+            CreateKbRecordCommand {
+                title: Some("Note.md".into()),
+                content: Some("note".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("the record is saved");
+    let tags = svc
+        .update_record_tags(
+            user,
+            &note.id,
+            UpdateKbRecordTagsCommand {
+                add: vec!["kept".into()],
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("the tags are saved");
+
+    assert!(tags.iter().any(|tag| tag.name == "kept"));
+    assert_eq!(repo.records.lock().unwrap().len(), 1);
 }

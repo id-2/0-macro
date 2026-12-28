@@ -35,6 +35,8 @@ pub struct OutlookCalendarLease {
     pub pending_ids: Vec<String>,
     /// Whether the current page is durable and awaiting completion.
     pub page_loaded: bool,
+    /// Persisted maximum members per non-delta listing page.
+    pub view_page_size: i16,
     /// Opaque current-page URL.
     pub page_cursor: Option<String>,
     /// Whether the current page chain lists only this month and next
@@ -49,6 +51,46 @@ pub struct OutlookCalendarLease {
     /// ([`OutlookCalendar::is_system`]), whose next round is due a day after
     /// one finishes rather than two minutes.
     pub system_calendar: bool,
+}
+
+/// The primary calendar supports delta. Bounded views use a per-calendar limit.
+#[derive(Clone, Copy)]
+pub enum OutlookListing {
+    /// Follow the primary calendar's change feed.
+    Delta,
+    /// Enumerate the target range, then refresh each event separately.
+    View {
+        /// Maximum members requested when starting this view.
+        page_size: i16,
+    },
+}
+
+impl OutlookCalendarLease {
+    fn listing(&self) -> OutlookListing {
+        if self.is_primary && !self.near_window {
+            OutlookListing::Delta
+        } else {
+            OutlookListing::View {
+                page_size: self.view_page_size,
+            }
+        }
+    }
+
+    /// Only a timeout listing a bounded view can benefit from smaller pages.
+    /// At the floor, keep the last checkpoint and retry it normally.
+    pub fn retry_view_page_size(&self, error: &CalendarProviderError) -> Option<i16> {
+        const MIN_PAGE_SIZE: i16 = 50;
+        self.target.as_ref()?;
+        if self.page_loaded || !self.pending_ids.is_empty() || !error.is_timeout() {
+            return None;
+        }
+        match self.listing() {
+            OutlookListing::View { page_size } if page_size > MIN_PAGE_SIZE => {
+                Some((page_size / 2).max(MIN_PAGE_SIZE))
+            }
+            _ => None,
+        }
+    }
 }
 
 /// Complete discovery result for a provider calendar.
@@ -208,9 +250,15 @@ pub enum OutlookCalendarProgress {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OutlookCheckpoint {
     /// A step inside a round, or the end of one of its pages.
-    Step,
+    Step {
+        /// Whether progress cleared a visible retry warning.
+        cleared_sync_error: bool,
+    },
     /// A first import's near window is in; the whole window is listed next.
-    NearWindowImported,
+    NearWindowImported {
+        /// Whether progress cleared a visible retry warning.
+        cleared_sync_error: bool,
+    },
     /// The round finished and the calendar is synced.
     RoundFinished {
         /// Whether this was the calendar's first sync.
@@ -265,14 +313,13 @@ pub trait OutlookCalendarReader: Send + Sync + 'static {
         token: &str,
         binding: CalendarGrantBinding,
     ) -> impl Future<Output = Result<OutlookDiscovery, CalendarProviderError>> + Send;
-    /// Fetch one provider page without advancing any checkpoint. A `delta`
-    /// round reads the primary calendar's changes; any other lists every event
-    /// in the target's range.
+    /// Fetch one page without advancing the checkpoint. A continuation
+    /// already carries the original request's listing parameters.
     fn calendar_page(
         &self,
         token: &str,
         target: &ProviderCalendarTarget,
-        delta: bool,
+        listing: OutlookListing,
         cursor: Option<&str>,
     ) -> impl Future<Output = Result<OutlookCalendarPage, CalendarProviderError>> + Send;
     /// Refresh one event or complete recurring series, bounded to the target window.
@@ -318,7 +365,7 @@ pub trait OutlookCalendarRepository: CalendarRepository {
     fn fail_outlook_calendar(
         &self,
         lease: &OutlookCalendarLease,
-        kind: CalendarProviderErrorKind,
+        error: &CalendarProviderError,
     ) -> impl Future<Output = Result<bool, Report>> + Send;
     /// Release a matching lease to retry after `delay`, recording no failure:
     /// Macro's own request admission refused a call, so nothing reached
@@ -413,40 +460,7 @@ impl<
         else {
             return Ok(false);
         };
-        let change = match self.run_claim(&lease).await {
-            Err(error) if error.kind() == CalendarProviderErrorKind::Deferred => {
-                let delay = error
-                    .retry_after()
-                    .unwrap_or(DEFERRAL)
-                    .clamp(std::time::Duration::from_secs(1), MAX_DEFERRAL);
-                self.repository
-                    .defer_outlook_calendar(&lease, delay)
-                    .await?;
-                return Ok(true);
-            }
-            Err(error) => {
-                // The owner's viewers see a failure only once it shows or
-                // rewords the badge, so only those failures refresh them; a
-                // retry of the same failure stays quiet, so an outage does
-                // not refresh every client on every attempt.
-                if self
-                    .repository
-                    .fail_outlook_calendar(&lease, error.kind())
-                    .await?
-                {
-                    self.refresh_viewers(&lease, OutlookCalendarsChange::SYNC_ERROR_BADGE)
-                        .await;
-                }
-                return Err(rootcause::report!(error).into());
-            }
-            Ok(change) => change,
-        };
-        // As on Google, a discovery that found the calendars as stored sends
-        // nothing. Each event it retired announces itself through the relay.
-        if let Some(change) = change {
-            self.refresh_viewers(&lease, change).await;
-        }
-        Ok(true)
+        self.process_claim(&lease).await
     }
     async fn refresh_viewers(&self, lease: &OutlookCalendarLease, change: OutlookCalendarsChange) {
         if change.changed {
@@ -468,6 +482,7 @@ impl<
             calendar_id = lease.target.as_ref().map(|target| tracing::field::display(target.calendar_id)),
             step = tracing::field::Empty,
             near_window = tracing::field::Empty,
+            view_page_size = tracing::field::Empty,
             untimed_members = tracing::field::Empty,
             milestone = tracing::field::Empty,
             provider_event_id = tracing::field::Empty,
@@ -479,9 +494,42 @@ impl<
             sync_error_cleared = tracing::field::Empty,
             reply_issue_changed = tracing::field::Empty,
             error_kind = tracing::field::Empty,
+            http.response.status_code = tracing::field::Empty,
+            graph.error_code = tracing::field::Empty,
         ),
         err(level = tracing::Level::DEBUG)
     )]
+    async fn process_claim(&self, lease: &OutlookCalendarLease) -> Result<bool, Report> {
+        let change = match self.run_claim(lease).await {
+            Err(error) if error.kind() == CalendarProviderErrorKind::Deferred => {
+                let delay = error
+                    .retry_after()
+                    .unwrap_or(DEFERRAL)
+                    .clamp(std::time::Duration::from_secs(1), MAX_DEFERRAL);
+                self.repository.defer_outlook_calendar(lease, delay).await?;
+                return Ok(true);
+            }
+            Err(error) => {
+                // The owner's viewers see a failure only once it shows or
+                // rewords the badge, so only those failures refresh them; a
+                // retry of the same failure stays quiet, so an outage does
+                // not refresh every client on every attempt.
+                if self.repository.fail_outlook_calendar(lease, &error).await? {
+                    self.refresh_viewers(lease, OutlookCalendarsChange::SYNC_ERROR_BADGE)
+                        .await;
+                }
+                return Err(rootcause::report!(error).into());
+            }
+            Ok(change) => change,
+        };
+        // As on Google, a discovery that found the calendars as stored sends
+        // nothing. Each event it retired announces itself through the relay.
+        if let Some(change) = change {
+            self.refresh_viewers(lease, change).await;
+        }
+        Ok(true)
+    }
+
     async fn run_claim(
         &self,
         lease: &OutlookCalendarLease,
@@ -538,7 +586,7 @@ impl<
                                     provider_event_id = %id,
                                     occurrence_id = %occurrence.provider_id,
                                     rejected_field = %occurrence.field,
-                                    "skipping an Outlook occurrence Macro cannot read"
+                                    "skipping an Outlook occurrence Rox cannot read"
                                 );
                             }
                             self.repository
@@ -561,7 +609,7 @@ impl<
                                 calendar_id = %target.calendar_id,
                                 provider_event_id = %id,
                                 rejected_field = %field,
-                                "skipping an Outlook event Macro cannot read"
+                                "skipping an Outlook event Rox cannot read"
                             );
                             OutlookCalendarProgress::Unreadable { id }
                         }
@@ -584,18 +632,22 @@ impl<
                     span.record("step", "page");
                     span.record("near_window", lease.near_window);
                     let near;
-                    let (listed, delta) = if lease.near_window {
+                    let listed = if lease.near_window {
                         near = ProviderCalendarTarget {
                             range: OccurrenceRange::near_window(chrono::Utc::now()),
                             ..target.clone()
                         };
-                        (&near, false)
+                        &near
                     } else {
-                        (target, lease.is_primary)
+                        target
                     };
+                    let listing = lease.listing();
+                    if let OutlookListing::View { page_size } = listing {
+                        span.record("view_page_size", i64::from(page_size));
+                    }
                     match self
                         .provider
-                        .calendar_page(&token, listed, delta, lease.page_cursor.as_deref())
+                        .calendar_page(&token, listed, listing, lease.page_cursor.as_deref())
                         .await
                     {
                         Ok(page) => {
@@ -625,13 +677,13 @@ impl<
                     .await
                     .map_err(storage_error)?;
                 record_milestone(&span, lease, target, checkpoint);
-                let cleared = matches!(
-                    checkpoint,
-                    OutlookCheckpoint::RoundFinished {
-                        cleared_sync_error: true,
-                        ..
-                    }
-                );
+                let cleared = match checkpoint {
+                    OutlookCheckpoint::Step { cleared_sync_error }
+                    | OutlookCheckpoint::NearWindowImported { cleared_sync_error }
+                    | OutlookCheckpoint::RoundFinished {
+                        cleared_sync_error, ..
+                    } => cleared_sync_error,
+                };
                 if cleared {
                     span.record("sync_error_cleared", true);
                 }
@@ -650,7 +702,7 @@ impl<
                     tracing::warn!(
                         account_id = %lease.account_id,
                         unmapped_time_zone = %zone,
-                        "ignoring an Outlook mailbox time zone Macro cannot map"
+                        "ignoring an Outlook mailbox time zone Rox cannot map"
                     );
                 }
                 let change = self
@@ -692,11 +744,11 @@ fn record_milestone(
     checkpoint: OutlookCheckpoint,
 ) {
     let milestone = match checkpoint {
-        OutlookCheckpoint::NearWindowImported => "near_window_imported",
+        OutlookCheckpoint::NearWindowImported { .. } => "near_window_imported",
         OutlookCheckpoint::RoundFinished {
             first_sync: true, ..
         } => "first_sync_finished",
-        OutlookCheckpoint::Step
+        OutlookCheckpoint::Step { .. }
         | OutlookCheckpoint::RoundFinished {
             first_sync: false, ..
         } => {
@@ -727,6 +779,11 @@ fn record_failure(span: &tracing::Span, error: &CalendarProviderError) {
         },
     );
     span.record("error_kind", tracing::field::debug(error.kind()));
+    span.record(
+        "http.response.status_code",
+        error.http_status().map(i64::from),
+    );
+    span.record("graph.error_code", error.graph_error_code());
 }
 
 fn storage_error(_error: Report) -> CalendarProviderError {
@@ -843,8 +900,11 @@ impl<
         // any of its published revisions may.
         let mut inboxes = std::collections::BTreeMap::<_, bool>::new();
         for lease in &published {
+            let Some(metadata) = lease.event.event_metadata() else {
+                continue;
+            };
             *inboxes
-                .entry((lease.event.metadata().owner_id.as_str(), lease.link_id))
+                .entry((metadata.owner_id.as_str(), lease.link_id))
                 .or_default() |= lease.team_ooo_changed;
         }
         span.record("refreshes", inboxes.len() as i64);

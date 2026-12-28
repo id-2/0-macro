@@ -1,8 +1,10 @@
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { createSignal } from 'solid-js';
 import { unwrap } from 'solid-js/store';
 import { ScheduleEditorForm } from '../components/schedule-editor';
 import { availabilityScheduleIssue } from '../core/availability';
+import { BookingSettingsError } from '../core/booking-error';
 import type { AvailabilitySchedule } from '../core/types';
 import { ScheduleFields } from './schedule-fields-view';
 
@@ -17,25 +19,37 @@ export function ScheduleEditor(props: {
   const [draft, setDraft] = createSignal(
     structuredClone(unwrap(props.schedule))
   );
+  const [nameError, setNameError] = createSignal<string>();
   const [error, setError] = createSignal('');
   const [editingRange, setEditingRange] = createSignal(false);
   const update = (
     change: (schedule: AvailabilitySchedule) => AvailabilitySchedule
   ) => {
+    setNameError(undefined);
     setError('');
     setDraft(change);
   };
   const save = async (event: SubmitEvent) => {
     event.preventDefault();
     if (props.saving || editingRange()) return;
+    setNameError(undefined);
     const message = availabilityScheduleIssue(draft());
     setError(message ?? '');
     if (message) return;
     try {
       await props.onSave(draft());
     } catch (error) {
+      if (
+        error instanceof BookingSettingsError &&
+        error.rule === 'scheduleName'
+      ) {
+        setNameError(error.message);
+        return;
+      }
       setError(
-        error instanceof Error ? error.message : 'Could not save schedule.'
+        error instanceof Error
+          ? error.message
+          : t('schedulingExtra.scheduleSaveFailed')
       );
     }
   };
@@ -50,6 +64,7 @@ export function ScheduleEditor(props: {
       onCancel={props.onCancel}
     >
       <ScheduleFields
+        nameError={nameError()}
         schedule={draft()}
         disabled={props.saving}
         onEditingChange={setEditingRange}

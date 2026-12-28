@@ -35,8 +35,11 @@ while any apply, and Clear filters) and Group by (None or Type; Type adds a
 section header with the kind's icon and count per kind, in the New menu's
 order). On a phone they live in the filter drawer at the start of the header
 pills, as in Tasks. The type filter combines with the collection, folder and
-search; with a type filter on, an empty list shows "No passwords here yet"
-instead of the empty-vault buttons. Like Tasks, both are kept with the split's
+search; an empty list
+names its reason and offers the way out: no items of the chosen types (Clear type
+filter), no search matches (Clear search), an empty folder, Favorites, Recently
+used or Shared (Show all items). Only a vault with no items at all says "No
+passwords yet". Like Tasks, both are kept with the split's
 history entry, so going back restores them.
 
 New opens a menu to pick the kind first: Login, Card, Secure note, Identity,
@@ -46,12 +49,19 @@ Cardholder and Card number; API credential: Endpoint, Key and Secret; Identity
 and Card start with labeled custom fields such as Expires or Email; those
 template fields type in the clear, while secret ones such as Security code and
 fields you add stay masked). A new item
-appears as a Draft row at the top of the list. New items belong to the team
-and are shared with it by default; the form's Shared with team / Private
-control leaves out the team grant (team admins and people it is shared with
-still have access). The list labels each item Team or Private. Share changes sharing afterwards. Share,
+appears as a Draft row at the top of the list. Its name field takes focus. New items belong to the team
+and are shared with it by default; "Who can use this item" at the top of the form
+picks Shared with team or Private and says what that means (Private leaves out the
+team grant; team admins and people it is shared with still have access). The
+header beside Save repeats the type and the scope. A personal vault shares with
+no one, so its form shows Private without a choice. The list and the detail
+header label each item Shared with team, "N recipients" or Private; a narrow list
+shows the icon only. Share changes sharing afterwards. Share,
 Delete item and dragging into folders appear only for items the viewer can
-manage (their creator or a team admin). Edit and Add verification code
+manage (their creator, the owner of an agent creator, or a team admin). Items
+created by an agent teammate are private to its owner and the agent by default
+(not shared with the team), and new items created from an agent credential
+request card also default to Private. Edit and Add verification code
 appear only for items the viewer can edit; a view-only share can still reveal
 and copy. Drafts and in-place edits stay
 in memory while you select other items, start other kinds, lock, switch apps or
@@ -89,14 +99,15 @@ queue. Saves and values always need a connection. Missing provider username slot
 empty without requiring a re-import. Any signed-in team member with
 access can reveal and copy the password, notes and verification code; there is
 no separate re-sign-in step. Revealed values and codes clear on Lock
-Passwords (a client-side conceal only), after a minute, when the window loses
+Passwords (a client-side conceal only, which a notice says; on a phone it is in
+the Folders tab), after a minute, when the window loses
 focus or the tab hides, on selection change, or on unmount. Password history
 reveals an explicitly selected version. The generator
 picks a length (12–128) and character classes; every selected class is always
 present, and characters are drawn uniformly with rejection sampling.
 
-When an agent asks to use an item, the item's human creator and the team's
-admins get an inbox row, "<agent> requested access to <item>", grouped under
+When an agent asks to use an item, the item's human creator (or the creating
+agent's owner) and the team's admins get an inbox row, "<agent> requested access to <item>", grouped under
 the current team while Passwords is enabled. Opening the row or a notification
 in its stack selects the requested item in Passwords; teams have no separate
 inbox page, and requests for another team are hidden. In the detail pane,
@@ -127,7 +138,7 @@ top of the pane.
 
 The New menu (desktop sidebar and list header) and the phone's floating New end
 with Import…, which opens the import dialog (a full-screen sheet on phones).
-An empty vault (All, no search) shows "No passwords yet" with New login and
+An empty vault (All items, no search) shows "No passwords yet" with New login and
 Import buttons; Import opens the same dialog.
 Drop or choose a 1Password `.1pux` or CSV, or a Bitwarden unencrypted JSON,
 CSV or `.zip` export (its attachments are counted, not imported). The file is parsed on the device: `crates/passwords/import/password_import`

@@ -19,6 +19,7 @@ import type { CrmContactEntity } from '@entity';
 import { type Accessor, createMemo } from 'solid-js';
 import { channelNameQuery } from './core/channel-name-query';
 import { type KbCommandMenuItem, useKbCommandItems } from './kb-items';
+import { UNSPACED_SCRIPT } from './core/unspaced-script';
 import {
   type CreateProjectCommandItem,
   newProjectCommand,
@@ -136,10 +137,6 @@ const SEARCHABLE_CATEGORIES: ReadonlySet<CategoryFilter> = new Set([
   'tasks',
   'chats',
 ]);
-
-/** Scripts written without spaces between words (Chinese, Japanese, Thai). */
-const UNSPACED_SCRIPT =
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
 
 function makeSearchItem(query: string, category: CategoryFilter): SearchItem {
   return {

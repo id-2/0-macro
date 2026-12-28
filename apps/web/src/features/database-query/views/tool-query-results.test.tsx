@@ -1,3 +1,4 @@
+import '@app/lib/i18n/vitest.setup';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { createSignal } from 'solid-js';
@@ -126,7 +127,7 @@ describe('native chat database answers', () => {
       columns: [{ name: 'Customer', kind: 'text' }],
       rows: [
         [{ type: 'text', value: 'Acme' }],
-        [{ type: 'text', value: 'Macro' }],
+        [{ type: 'text', value: 'Rox' }],
       ],
     });
     expect(rendered.queryByRole('img')).toBeNull();

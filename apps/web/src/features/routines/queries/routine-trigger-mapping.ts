@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { parseCron } from '@core/util/cron';
 import { TZDate } from '@date-fns/tz';
 import type {
@@ -38,7 +39,7 @@ function serializePayloadTest(test: PayloadTestDraft): PayloadCondition {
     .with('exists', () => ({ path, exists: true }))
     .with('missing', () => ({ path, exists: false }))
     .exhaustive(() => {
-      throw new Error('Choose how to test the payload field.');
+      throw new Error(t('routinesUi.chooseHowToTestThePayloadField'));
     });
 }
 
@@ -90,7 +91,7 @@ export function serializeTrigger(trigger: RoutineTriggerDraft) {
     .with('month', () => `0 ${minute} ${hour} ${trigger.dayOfMonth} * *`)
     .with('custom', () => trigger.cron.trim())
     .exhaustive(() => {
-      throw new Error('Choose how often the routine runs.');
+      throw new Error(t('routinesUi.chooseHowOftenTheRoutineRuns'));
     });
   return { type: 'cron' as const, schedule, timezone: trigger.timezone };
 }
@@ -205,6 +206,6 @@ function localDateTime(instant: Date): string {
 export function onceTrigger(onceAt: string) {
   const date = new Date(onceAt);
   if (!Number.isFinite(date.getTime()))
-    throw new Error('Choose a date and time.');
+    throw new Error(t('routinesUi.chooseADateAndTime'));
   return { type: 'once' as const, at: date.toISOString() };
 }

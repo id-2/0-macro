@@ -16,6 +16,9 @@ import {
   disposeChannelNotificationRefresh,
 } from '../../queries/channel/notification-refresh';
 import { revalidateCallListsForSoupUpdates } from '../../queries/soup/graphql/call-list-revalidation';
+import { revalidateCrmListsForSoupUpdates } from '../../queries/soup/graphql/crm-list-revalidation';
+import { revalidateCrmRecordsForSoupUpdates } from '../../queries/soup/graphql/crm-record-revalidation';
+import { notifyEntityPropertySoupUpdates } from '../../queries/soup/graphql/entity-property-revalidation';
 import { revalidateInitiativeListsForSoupUpdates } from '../../queries/soup/graphql/initiative-list-revalidation';
 import {
   revalidateMailAttachmentListsForSoupUpdates,
@@ -312,7 +315,7 @@ export function createGraphqlSoupWebSocketUrlResolver({
   return async () => {
     if (bearerTokenAuth) {
       const apiToken = await getApiToken();
-      if (!apiToken) throw new Error('No Macro API token');
+      if (!apiToken) throw new Error('No Rox API token');
       return buildGraphqlSoupWebSocketUrl(dssHost, apiToken);
     }
 
@@ -688,6 +691,15 @@ export function createGraphqlSoupSubscriptionsLifecycle(
               );
               fireAndForget(
                 revalidateInitiativeListsForSoupUpdates(patches),
+                'graphql-soup-subscriptions'
+              );
+              notifyEntityPropertySoupUpdates(patches);
+              fireAndForget(
+                revalidateCrmRecordsForSoupUpdates(patches),
+                'graphql-soup-subscriptions'
+              );
+              fireAndForget(
+                revalidateCrmListsForSoupUpdates(patches),
                 'graphql-soup-subscriptions'
               );
               fireAndForget(

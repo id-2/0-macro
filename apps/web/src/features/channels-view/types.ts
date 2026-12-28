@@ -1,4 +1,9 @@
+import type { DirectMessageGroup } from './core/teammate-dms';
+
 export type ChannelsTab = 'browse' | 'recents' | 'threads';
+
+/** What Chat's list pane shows. */
+export type ChannelsList = 'chats' | 'contacts' | 'support';
 
 /** The All tab's conversation lists, each its own paginated query. */
 export type ChannelsGroup = 'team_channels' | 'channels' | 'direct_messages';
@@ -11,7 +16,13 @@ export type ChannelsSortGroup = ChannelsGroup | 'threads';
 /** Collapsible sections of the All tab. */
 export type ChannelsRailSection = 'favorites' | ChannelsGroup;
 
-export type ChannelSectionKey = ChannelsRailSection | `label:${string}`;
+/** A group inside the Direct messages section, with preferences of its own. */
+export type DirectMessageGroupKey = `direct_messages:${DirectMessageGroup}`;
+
+export type ChannelSectionKey =
+  | ChannelsRailSection
+  | `label:${string}`
+  | DirectMessageGroupKey;
 export type ChannelSectionPreferences = {
   sort?: ChannelListSort | 'name' | 'manual';
   unreadOnly?: boolean;
@@ -25,12 +36,15 @@ export type ChannelsQueryScope = ChannelsGroup | 'recents';
 
 export type ChannelsViewState = {
   tab: ChannelsTab;
+  list: ChannelsList;
   expandedGroups: Record<ChannelsRailSection, boolean>;
   /**
    * Channel labels this user has collapsed. Labels themselves are team data;
    * only the open/closed state is personal, so it is stored by label id.
    */
   collapsedLabels: string[];
+  /** The Direct messages groups this user has collapsed; both start open. */
+  collapsedDirectMessageGroups: DirectMessageGroup[];
   /**
    * Threads tab filter: the conversation whose threads are shown, or all.
    * Kept in view state rather than the URL: a search-param change replaces the

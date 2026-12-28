@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { PropertyDefinitionDomain } from '@property/types';
 import {
   formatBoolean,
@@ -5,6 +6,7 @@ import {
   formatNumber,
   formatOptionValue,
 } from '@property/utils/formatting';
+import type { SelectedOption } from '@property/utils/task-status';
 import { readStoredDate } from '@property/utils/whole-day';
 import { match } from 'ts-pattern';
 
@@ -13,6 +15,8 @@ export type SelectOptionEntry = {
   id: string;
   label: string;
   color: string | null;
+  /** The option's group and source, so a custom Status shows its category. */
+  status: SelectedOption;
 };
 
 /** Validated entity references for a host that can resolve their display names. */
@@ -60,7 +64,17 @@ export function selectOptionEntries(
       const option = definition?.options?.find((o) => o.id === id);
       if (!option) return [];
       return [
-        { id, label: formatOptionValue(option), color: option.color ?? null },
+        {
+          id,
+          label: formatOptionValue(option),
+          color: option.color ?? null,
+          status: {
+            id,
+            group: option.group ?? null,
+            source_option_id: option.source_option_id ?? null,
+            color: option.color ?? null,
+          },
+        },
       ];
     });
   return entries.length > 0 ? entries : undefined;
@@ -135,8 +149,8 @@ export function propertyValueLabel(
     .with('EntityReference', () =>
       Array.isArray(tagged.value) && tagged.value.length > 0
         ? tagged.value.length === 1
-          ? 'an item'
-          : `${tagged.value.length} items`
+          ? t('activity.valueItem')
+          : t('activity.valueItems', { count: tagged.value.length })
         : undefined
     )
     .otherwise(() => undefined);

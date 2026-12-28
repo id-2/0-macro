@@ -1,10 +1,11 @@
-import { analytics } from '@app/lib/analytics';
+import type { FlagKey, ReadKey } from '@app/lib/feature-flags/declared';
+import { featureFlagSource } from '@app/lib/feature-flags/source';
 
 /**
  * This constant reflects whether the app is running locally: under the Vite
  * dev server with hot reload (`just run_local`, `bun run dev`), or as the
  * bundle `just stack` builds, which sets `VITE_LOCAL_ONLY` so a headless
- * stack gets the same local-only flags, routes and tools.
+ * stack gets the same local-only routes and tools.
  *
  * @returns true in bun run dev and `just stack` bundles, false otherwise
  *
@@ -15,24 +16,6 @@ import { analytics } from '@app/lib/analytics';
 export const LOCAL_ONLY =
   !!import.meta.hot || import.meta.env.VITE_LOCAL_ONLY === 'true';
 
-const parseBooleanOverride = (value: unknown): boolean | undefined =>
-  value === 'true' ? true : value === 'false' ? false : undefined;
-
-/**
- * Reads a `VITE_<flagName>` env override. Returns `undefined` when unset, so
- * callers can fall through to PostHog rather than forcing the flag off.
- */
-export function getFeatureFlagOverride(flagName: string): boolean | undefined {
-  return parseBooleanOverride(import.meta.env[`VITE_${flagName}`]);
-}
-
-export function resolveFeatureFlag(
-  flagName: string,
-  defaultValue: boolean
-): boolean {
-  return getFeatureFlagOverride(flagName) ?? defaultValue;
-}
-
 /**
  * This constant reflects whether the app is running in development mode with dev backend environment
  *
@@ -42,7 +25,8 @@ export const DEV_MODE_ENV = import.meta.env.MODE === 'development';
 
 /**
  * What a flag switches when it is not a product capability. A flag with a
- * kind stays off until env, `default` or PostHog turns it on.
+ * kind stays off until PostHog (remote) or env or `default` (env-only) turns
+ * it on.
  */
 export type SwitchKind =
   /** An alternative UI or behaviour. The default one stays in place. */
@@ -64,36 +48,47 @@ type EnvFlagConfig = { key?: never; env: string } & (
   | OffByDefault
 );
 
-type RemoteFlagConfig = { key: string; env?: string } & (
-  | OnByDefault
-  | OffByDefault
-);
+type RemoteFlagConfig = {
+  /**
+   * The PostHog key, declared in the repository's `feature-flags.json` (with
+   * a description, its local-stack value and an optional hosted-dev value).
+   * Any other string is a type error.
+   */
+  key: FlagKey;
+  /** Omit it for a product capability, which is on by default. */
+  kind?: SwitchKind;
+};
 
 /** Compile-time / env-only flag. Read with `isFeatureEnabled`. */
 export type EnvFlag = {
   enabled: boolean;
 };
 
-/** PostHog-backed flag. Read with `useFeatureFlag` or `isFeatureEnabled`. */
+/**
+ * A flag read from the feature-flag source (PostHog, or flagPig on a local
+ * stack, where overrides live). Read with `useFeatureFlag`, `ShowFeatureFlag`
+ * or `isFeatureEnabled`, which all read the source alone.
+ */
 export type RemoteFlag = {
   /** The PostHog key this flag reads (`remoteReadKey`). */
-  key: string;
+  key: ReadKey;
   /**
    * A product capability's `key` as written in the registry. The flag never
    * reads it: PostHog may still hold a partial rollout under it, which
    * answers false to everyone outside it.
    */
-  legacyKey?: string;
-  /** Env or `default` value. It wins over PostHog. */
-  override: boolean | undefined;
-  /** Value when PostHog has no answer for the key. */
+  legacyKey?: FlagKey;
+  /** Value when the source has no answer for the key. */
   fallback: boolean;
 };
 
 export type Flag = EnvFlag | RemoteFlag;
 
-function envOverride(env: string | undefined): boolean | undefined {
-  return env === undefined ? undefined : getFeatureFlagOverride(env);
+function envOverride(env: string): boolean | undefined {
+  const value = import.meta.env[`VITE_${env}`];
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  return undefined;
 }
 
 /** Suffix of the PostHog key a remote product capability reads. */
@@ -107,17 +102,55 @@ export const PRODUCT_KEY_SUFFIX = '-v2';
  * reads `key` itself.
  */
 export function remoteReadKey(config: {
-  key: string;
+  key: FlagKey;
   kind?: SwitchKind;
-}): string {
+}): ReadKey {
   return config.kind === undefined
     ? `${config.key}${PRODUCT_KEY_SUFFIX}`
     : config.key;
 }
 
 /**
- * Define a feature flag. Pass `key` for PostHog, or `env` (and no `key`)
- * for env-only. `env` is the name after `VITE_`, e.g. `'ENABLE_FOO'`.
+ * Where devtools once kept browser-only flag overrides. Overrides now live
+ * only in a local stack's flagPig (`feature-flags.json.local`), so a page
+ * load deletes what an older build left here.
+ */
+const RETIRED_OVERRIDES_STORAGE_KEY = 'macro:devtools:flag-overrides';
+try {
+  globalThis.localStorage?.removeItem(RETIRED_OVERRIDES_STORAGE_KEY);
+} catch {
+  // No storage (a worker, or a browser that blocks it): nothing to delete.
+}
+
+/** One defined flag and what decides it, as devtools lists it. */
+export type FlagEntry = {
+  /** `key` for a remote flag, `env` for an env-only flag. */
+  id: string;
+  kind: 'remote' | 'env';
+  key?: string;
+  /** The key a remote flag reads (`remoteReadKey`). */
+  readKey?: string;
+  env?: string;
+  default: boolean | undefined;
+  /** The `VITE_<env>` value of this build. */
+  envOverride: boolean | undefined;
+};
+
+/** A flag `defineFlag` defined, whose key is a declared one. */
+export type DefinedFlag = FlagEntry & { key?: FlagKey; readKey?: ReadKey };
+
+const flagEntries: DefinedFlag[] = [];
+
+/** Every flag `defineFlag` has defined, in definition order. */
+export function listFlags(): readonly DefinedFlag[] {
+  return flagEntries;
+}
+
+/**
+ * Define a feature flag. Pass `key` for a remote flag, whose value only the
+ * feature-flag source decides, or `env` (and no `key`) for an env-only flag.
+ * `env` is the name after `VITE_`, e.g. `'ENABLE_FOO'`; `default` is used when
+ * it is unset (omitted: the value of the flag's class, below).
  *
  * A flag without a `kind` is a product capability and is on by default. An
  * env-only one resolves to true. A remote one reads `<key>-v2`
@@ -130,7 +163,9 @@ export function remoteReadKey(config: {
  * A flag with a `kind` is a switch and is off by default. Say what it
  * switches in a comment above it.
  *
- * `default` overrides PostHog. `VITE_<env>=true|false` overrides both.
+ * There are no browser-side overrides of a remote flag: override a switch in
+ * a local stack's flagPig (devtools' Flags tab, its dashboard, `just
+ * flagpig`), which the web app and the services both read.
  *
  * Remote: `useFeatureFlag(flag)` or `isFeatureEnabled(flag)`.
  * Env-only: `isFeatureEnabled(flag)` only.
@@ -141,51 +176,60 @@ export function defineFlag(config: RemoteFlagConfig | EnvFlagConfig): Flag {
   const onByDefault = config.kind === undefined;
 
   if (config.key !== undefined) {
-    const override = envOverride(config.env) ?? config.default;
-    if (onByDefault) {
-      return {
-        key: remoteReadKey(config),
-        legacyKey: config.key,
-        override,
-        fallback: true,
-      };
-    }
-    return { key: config.key, override, fallback: false };
+    flagEntries.push({
+      id: config.key,
+      kind: 'remote',
+      key: config.key,
+      readKey: remoteReadKey(config),
+      default: undefined,
+      envOverride: undefined,
+    });
+    return onByDefault
+      ? { key: remoteReadKey(config), legacyKey: config.key, fallback: true }
+      : { key: remoteReadKey(config), fallback: false };
   }
 
-  return {
-    enabled: envOverride(config.env) ?? config.default ?? onByDefault,
+  // An env-only flag by its env value, then its default, then its class.
+  const entry: DefinedFlag = {
+    id: config.env,
+    kind: 'env',
+    env: config.env,
+    default: config.default ?? onByDefault,
+    envOverride: envOverride(config.env),
   };
+  flagEntries.push(entry);
+  return { enabled: entry.envOverride ?? entry.default ?? onByDefault };
 }
 
 /** Opt into the carousel create menu; otherwise use the detailed launcher. */
 export const enableCarouselCreateMenu = defineFlag({
   key: 'enable-carousel-create-menu',
-  env: 'ENABLE_CAROUSEL_CREATE_MENU',
+  kind: 'variant',
+});
+
+// Translation stays opt-in, including local development, until its rollout is enabled.
+export const enableMessageTranslation = defineFlag({
+  key: 'enable-message-translation',
   kind: 'variant',
 });
 
 /**
- * Imperative snapshot. Env/`default` override wins, then PostHog's answer,
- * then the flag's fallback when PostHog has none.
+ * Imperative snapshot: the source's answer, or the flag's fallback when the
+ * source has none (loading, unreachable, unknown key).
  */
 export function isFeatureEnabled(flag: Flag): boolean {
   if ('key' in flag) {
-    if (flag.override !== undefined) {
-      return flag.override;
-    }
-    return analytics.posthog.isFeatureEnabled(flag.key) ?? flag.fallback;
+    return featureFlagAnswer(flag) ?? flag.fallback;
   }
   return flag.enabled;
 }
 
 /**
- * Imperative snapshot that tells "off" from "not answered yet": `undefined`
- * until PostHog has an answer for the flag. Env/`default` override wins.
+ * Imperative read that tells "off" from "not answered yet": `undefined` until
+ * the source has an answer for the flag.
  */
 export function featureFlagAnswer(flag: RemoteFlag): boolean | undefined {
-  if (flag.override !== undefined) return flag.override;
-  return analytics.posthog.isFeatureEnabled(flag.key);
+  return featureFlagSource().read(flag.key);
 }
 
 /**
@@ -207,39 +251,31 @@ export const showDatabaseSql = defineFlag({
  */
 export const PROD_MODE_ENV = import.meta.env.MODE === 'production';
 
+/**
+ * Entity property columns in databases: live read-only columns projecting a
+ * property from an entity referenced by another column on the same table.
+ * Blocked until production has been checked. The released site is a local-only,
+ * development-mode build, so neither mode may turn it on; a developer sets
+ * `VITE_ENABLE_ENTITY_PROPERTY_COLUMNS=true`.
+ */
+export const enableEntityPropertyColumns = defineFlag({
+  env: 'ENABLE_ENTITY_PROPERTY_COLUMNS',
+  default: false,
+  kind: 'blocked',
+});
+
+/**
+ * The redesigned database editor (`features/database-v2`). Read it through
+ * `useDatabaseEditor`, which keeps the old editor hidden while it loads.
+ */
+export const enableDatabaseV2 = defineFlag({
+  key: 'enable-database-v2',
+  kind: 'variant',
+});
+
 /** Controls appearance editing only; saved icons and colors remain visible. */
 export const enableEntityAppearance = defineFlag({
   key: 'enable-entity-appearance',
-  env: 'ENABLE_ENTITY_APPEARANCE',
-});
-
-/**
- * Connect apps Rox Connect serves through it instead of Pipedream. The
- * backend reads the same PostHog key and decides per app; this side only
- * reserves the consent popup inside the click. Off in dev too: dev has no
- * Connect customer key until one is added to Doppler.
- */
-export const macroConnect = defineFlag({
-  key: 'macro-connect',
-  env: 'ENABLE_MACRO_CONNECT',
-  kind: 'transport',
-});
-
-/** Browser-style window tabs in the macOS and Linux desktop apps; each tab holds a split layout. */
-export const enableDesktopTabs = defineFlag({
-  key: 'enable-desktop-tabs',
-  env: 'ENABLE_DESKTOP_TABS',
-});
-
-/**
- * Rox computers: the whole computer UI (Settings → Machines, Billing,
- * Agents). Off hides it; existing computers keep running and billing.
- * The backend checks the same key, and serves computer routes only in a
- * deployment with a computer fleet attached (`COMPUTERS_FLEET`).
- */
-export const enableRoxComputers = defineFlag({
-  key: 'enable-macro-computers',
-  env: 'ENABLE_MACRO_COMPUTERS',
 });
 
 /**
@@ -248,7 +284,6 @@ export const enableRoxComputers = defineFlag({
  */
 export const enableAgentTeammates = defineFlag({
   key: 'enable-agent-teammates',
-  env: 'ENABLE_AGENT_TEAMMATES',
 });
 
 /**
@@ -258,7 +293,6 @@ export const enableAgentTeammates = defineFlag({
  */
 export const enableTeammatePeople = defineFlag({
   key: 'enable-teammate-people',
-  env: 'ENABLE_TEAMMATE_PEOPLE',
 });
 
 /**
@@ -267,7 +301,6 @@ export const enableTeammatePeople = defineFlag({
  */
 export const enableComposerAutoMode = defineFlag({
   key: 'enable-composer-auto-mode',
-  env: 'ENABLE_COMPOSER_AUTO_MODE',
 });
 
 /**
@@ -276,13 +309,11 @@ export const enableComposerAutoMode = defineFlag({
  */
 export const enableConversationDefaults = defineFlag({
   key: 'enable-conversation-defaults',
-  env: 'ENABLE_CONVERSATION_DEFAULTS',
 });
 
 /** Shows the Reviews shortcut in Tasks; copied Reviews links remain accessible. */
 export const enableTasksReviews = defineFlag({
   key: 'enable-tasks-reviews',
-  env: 'ENABLE_TASKS_REVIEWS',
 });
 
 /**
@@ -293,42 +324,57 @@ export const enableTasksReviews = defineFlag({
  */
 export const enableFirstPromptOnCreate = defineFlag({
   key: 'enable-first-prompt-on-create',
-  env: 'ENABLE_FIRST_PROMPT_ON_CREATE',
-  default: LOCAL_ONLY || undefined,
+  kind: 'transport',
+});
+
+/**
+ * Per-agent permissions over the SDK methods an agent's programs call:
+ * Settings → Agents → Permissions and the chat cards (approvals, blocked
+ * programs, ShowPermissions, ChangePermissions proposals). The harness and
+ * DSS read the same key per person.
+ */
+export const enableAgentPermissions = defineFlag({
+  key: 'enable-agent-permissions',
   kind: 'transport',
 });
 
 /** Gantt charts. */
 export const enableGantt = defineFlag({
   key: 'enable-gantt',
-  env: 'ENABLE_GANTT',
 });
 
 /** Tree layout in Tasks: each subtask nests under its parent task. */
 export const enableTaskTree = defineFlag({
   key: 'enable-task-tree',
-  env: 'ENABLE_TASK_TREE',
+});
+
+/**
+ * Tasks list and tree: choose, resize and reorder the property columns.
+ * Blocked: upstream still has it off outside local stacks, and it has not been
+ * checked against Rox's own Tasks layouts.
+ */
+export const enableTaskColumns = defineFlag({
+  key: 'enable-task-columns',
+  kind: 'blocked',
 });
 
 /**
  * Redesigned Drive workspace (unified My Drive hierarchy, List/Grid/Columns
  * views, inline rename and folder creation, Shared with me provenance, Trash,
- * and undoable moves/deletes). Override with VITE_ENABLE_DRIVE_REDESIGN.
+ * and undoable moves/deletes).
  */
 export const enableDriveRedesign = defineFlag({
   key: 'enable-drive-redesign',
-  env: 'ENABLE_DRIVE_REDESIGN',
 });
 
 /**
  * Unified project containers in Drive and Projects: projects appear in Drive,
  * can nest inside folders, contain documents and subfolders in a Files tab,
  * and support per-item parent-access inheritance restrictions in the Share
- * modal. Override with VITE_ENABLE_PROJECT_FOLDERS.
+ * modal.
  */
 export const enableProjectFolders = defineFlag({
   key: 'enable-project-folders',
-  env: 'ENABLE_PROJECT_FOLDERS',
 });
 
 export const ENABLE_PDF_MODIFICATION_DATA_AUTOSAVE = defineFlag({
@@ -362,10 +408,9 @@ export const ENABLE_SCRIPTING = defineFlag({
 }).enabled;
 
 // Historical key retained at the deployed PostHog boundary. This selects the
-// dedicated DSS sync socket; deploy DSS before enabling. Local env override supported.
+// dedicated DSS sync socket; deploy DSS before enabling.
 export const syncViaGateway = defineFlag({
   key: 'sync-via-gateway',
-  env: 'SYNC_VIA_GATEWAY',
   kind: 'transport',
 });
 
@@ -405,7 +450,6 @@ export const ENABLE_DOCX_TO_PDF = defineFlag({
  */
 export const enableDocxEditor = defineFlag({
   key: 'enable-docx-editor',
-  env: 'ENABLE_DOCX_EDITOR',
 });
 
 export const ENABLE_MARKDOWN_LIVE_COLLABORATION = defineFlag({
@@ -446,6 +490,17 @@ export const ENABLE_BEARER_TOKEN_AUTH = defineFlag({
 // client of a document must agree on it. Off in development builds too.
 export const ENABLE_MARKDOWN_SEARCH_TEXT = defineFlag({
   env: 'ENABLE_MARKDOWN_SEARCH_TEXT',
+  default: false,
+  kind: 'transport',
+}).enabled;
+
+// Adds synced blocks and whiteboard sections, arrows, images and nested
+// boards to documents. Every build reads them. A tab still running a build
+// from before them deletes them, and edits made beside them, when it next
+// saves. Turn on once no such tab is open and no rollback to such a build is
+// planned: docs/runbooks/release-compatibility.md. Off in development too.
+export const ENABLE_NEW_DOCUMENT_BLOCKS = defineFlag({
+  env: 'ENABLE_NEW_DOCUMENT_BLOCKS',
   default: false,
   kind: 'transport',
 }).enabled;
@@ -544,9 +599,6 @@ export const ENABLE_CLIENT_EMAIL_SIGNAL_FILTER = defineFlag({
   kind: 'variant',
 }).enabled;
 
-/** Desktop download settings rollout on web; native desktop always shows it. */
-export const desktopApp = defineFlag({ key: 'desktop-app' });
-
 export const ENABLE_APP_STORE_QR_CODE = defineFlag({
   env: 'ENABLE_APP_STORE_QR_CODE',
   default: true,
@@ -592,27 +644,22 @@ export const ENABLE_GRAPHQL_BACKFILL = defineFlag({
 export const ENABLE_CALLS = true;
 
 // Emergency stop for CRM contact results in @ mentions and Command K/mobile
-// name searches. Companies and Rox users remain searchable. Off until
-// PostHog enables it; override with VITE_DISABLE_CRM_CONTACT_SEARCH.
+// name searches. Companies and Rox users remain searchable.
 export const disableCrmContactSearch = defineFlag({
   key: 'disable-crm-contact-search',
-  env: 'DISABLE_CRM_CONTACT_SEARCH',
   kind: 'stop',
 });
 
 // Stores each contact's `GraphqlContact.lists` in the local cache.
-// Override with VITE_ENABLE_CONTACT_LISTS.
 export const enableContactLists = defineFlag({
   key: 'enable-contact-lists',
-  env: 'ENABLE_CONTACT_LISTS',
 });
 
 // In a tab without the local cache, reads the people typed text names from the
 // whole directory (`GraphqlUser.contactsNamedBy`) instead of the exact-name
-// scan of the first 2,000 contacts. Override with VITE_ENABLE_NAMED_CONTACT_SEARCH.
+// scan of the first 2,000 contacts.
 export const enableNamedContactSearch = defineFlag({
   key: 'enable-named-contact-search',
-  env: 'ENABLE_NAMED_CONTACT_SEARCH',
 });
 
 // No dev override: the server requires this same remote flag before accepting writes.
@@ -631,12 +678,28 @@ export const enableCrmThreadExclusions = defineFlag({
 // Selective email contribution in CRM; authoring requires the matching server gate.
 export const enableCrmSelectiveEmailContribution = defineFlag({
   key: 'enable-crm-selective-email-contribution',
-  env: 'ENABLE_CRM_SELECTIVE_EMAIL_CONTRIBUTION',
 });
 
-// Private records in CRM; the server also checks authoring during rollout.
+// Opting in secondary and shared inboxes. Blocked: the server keeps its gate
+// (`multi_inbox_available`) off, so turning this on alone offers a choice the
+// server refuses.
+export const enableCrmMultiInbox = defineFlag({
+  key: 'enable-crm-multi-inbox',
+  kind: 'blocked',
+});
+
+// Private records in CRM: a member makes CRM companies and people they added
+// private, or Team again. The server also checks authoring during rollout.
 export const enableCrmPrivateRecords = defineFlag({
   key: 'enable-crm-private-records',
+});
+
+// Delete for CRM companies and people on their pages, in row menus and for a
+// selection, and an agent's deletion review card. Blocked: an internal rollout
+// only, and the agent harness keeps the same flag off.
+export const enableCrmRecordDeletion = defineFlag({
+  key: 'enable-crm-record-deletion',
+  kind: 'blocked',
 });
 
 // CRM record merging; the server requires this same remote flag before merging.
@@ -647,28 +710,16 @@ export const enableCrmMerge = defineFlag({
 // Phone numbers on CRM records.
 export const enableCrmPhoneNumbers = defineFlag({
   key: 'enable-crm-phone-numbers',
-  env: 'ENABLE_CRM_PHONE_NUMBERS',
 });
 
 // Company collections (lists). Off keeps the stored lists.
 export const enableCrmLists = defineFlag({
   key: 'enable-crm-lists',
-  env: 'ENABLE_CRM_LISTS',
 });
 
 /** Prefill the editable Source property from contextual task actions. */
 export const enableTaskSourceProperty = defineFlag({
   key: 'enable-task-source-property',
-  env: 'ENABLE_TASK_SOURCE_PROPERTY',
-});
-
-// Email snooze: the "Remind me" action, its 'h' shortcut, and the shared
-// time-selection command menu.
-// Every surface routes through `makeCreateReminderAction().canExecute`, so this
-// is the single gate for all of them.
-export const enableReminders = defineFlag({
-  key: 'enable-reminders',
-  env: 'ENABLE_REMINDERS',
 });
 
 /**
@@ -678,7 +729,6 @@ export const enableReminders = defineFlag({
  */
 export const enableTaskStartDate = defineFlag({
   key: 'enable-task-start-date',
-  env: 'ENABLE_TASK_START_DATE',
 });
 
 /**
@@ -688,7 +738,6 @@ export const enableTaskStartDate = defineFlag({
  */
 export const enableTimeTracking = defineFlag({
   key: 'enable-time-tracking',
-  env: 'ENABLE_TIME_TRACKING',
 });
 
 /**
@@ -698,7 +747,6 @@ export const enableTimeTracking = defineFlag({
  */
 export const enableGoogleDriveImport = defineFlag({
   key: 'enable-google-drive-import',
-  env: 'ENABLE_GOOGLE_DRIVE_IMPORT',
 });
 
 /**
@@ -707,18 +755,15 @@ export const enableGoogleDriveImport = defineFlag({
  */
 export const enableAttioImport = defineFlag({
   key: 'enable-attio-import',
-  env: 'ENABLE_ATTIO_IMPORT',
 });
 
 /** Task-composer template selection, authoring, and saved-draft recovery. */
 export const enableTaskTemplates = defineFlag({
   key: 'enable-task-templates',
-  env: 'ENABLE_TASK_TEMPLATES',
 });
 
 export const enableProjectTemplates = defineFlag({
   key: 'enable-project-templates',
-  env: 'ENABLE_PROJECT_TEMPLATES',
 });
 
 // Mail's search field takes over the list header while searching, lists
@@ -726,7 +771,6 @@ export const enableProjectTemplates = defineFlag({
 // it adds a search page to the Email list.
 export const enableEmailWideSearch = defineFlag({
   key: 'enable-email-wide-search',
-  env: 'ENABLE_EMAIL_WIDE_SEARCH',
 });
 
 // The Focus tab in Mail: signal threads the email focus worker classified as
@@ -738,7 +782,6 @@ export const enableEmailWideSearch = defineFlag({
 // for owners PostHog answers true for, and the tab stays empty for the rest.
 export const enableEmailFocus = defineFlag({
   key: 'enable-email-focus',
-  env: 'ENABLE_EMAIL_FOCUS',
   kind: 'blocked',
 });
 
@@ -747,12 +790,19 @@ export const enableEmailFocus = defineFlag({
 // drafted ahead of time. The email service reads the same flag per person.
 export const enableEmailDraftReply = defineFlag({
   key: 'enable-email-draft-reply',
-  env: 'ENABLE_EMAIL_DRAFT_REPLY',
+});
+
+// Label management in Mail: create, rename and delete an inbox's labels and
+// apply them to an email. Blocked: it writes to the person's Gmail or Outlook
+// account, so it stays off, hosted dev included, until a real provider round
+// trip passes. The email service reads the same flag before a Gmail rename.
+export const enableEmailLabelManagement = defineFlag({
+  key: 'enable-email-label-management',
+  kind: 'blocked',
 });
 
 export const enableHistoryComponent = defineFlag({
   key: 'enable-history-component',
-  env: 'ENABLE_HISTORY_COMPONENT',
 });
 
 // Outlook beside Google on onboarding's work step. The app also asks the
@@ -760,23 +810,12 @@ export const enableHistoryComponent = defineFlag({
 // `OUTLOOK_CONNECTIONS_ENABLED`) and hides the choice when it may not.
 export const enableMicrosoftSignup = defineFlag({
   key: 'enable-microsoft-signup',
-  env: 'ENABLE_MICROSOFT_SIGNUP',
-});
-
-export const enableSoupGroupBy = defineFlag({
-  key: 'enable-soup-group-by',
 });
 
 // Persist soup filters, predicates and tabs across reloads (on by default;
 // users can toggle it in Appearance -> Interface).
-// VITE_ENABLE_SOUP_FILTER_PERSISTENCE overrides locally.
 export const enableSoupFilterPersistence = defineFlag({
   key: 'enable-soup-filter-persistence',
-  env: 'ENABLE_SOUP_FILTER_PERSISTENCE',
-});
-
-export const enableSupportedSoupForeignEntities = defineFlag({
-  key: 'enable-supported-soup-foreign-entities',
 });
 
 /**
@@ -786,19 +825,15 @@ export const enableSupportedSoupForeignEntities = defineFlag({
  */
 export const enableSearchOperators = defineFlag({
   key: 'enable-search-operators',
-  env: 'ENABLE_SEARCH_OPERATORS',
 });
 
 export const enableInboxNotifiedSort = defineFlag({
   key: 'enable-inbox-notified-sort',
-  env: 'ENABLE_INBOX_NOTIFIED_SORT',
 });
 
 /** Serves calendar reads from the normalized cache. */
 export const enableGraphqlCalendar = defineFlag({
   key: 'enable-graphql-calendar',
-  env: 'ENABLE_GRAPHQL_CALENDAR',
-  default: DEV_MODE_ENV || undefined,
   kind: 'transport',
 });
 
@@ -809,42 +844,27 @@ export const enableGraphqlCalendar = defineFlag({
  */
 export const enableStreamedCacheSync = defineFlag({
   key: 'enable-streamed-cache-sync',
-  env: 'ENABLE_STREAMED_CACHE_SYNC',
 });
 
-/** Independent emergency stop. Any true env/PostHog source wins. */
+/** Independent emergency stop for the browser cache. */
 export const disableBrowserTursoCache = defineFlag({
   key: 'disable-browser-turso-cache',
-  env: 'DISABLE_BROWSER_TURSO_CACHE',
   kind: 'stop',
 });
 
-// Env is enable-space; PostHog key is disable-space. Invert at the call site.
-export const enableAutoUpdateUiOverride = getFeatureFlagOverride(
-  'ENABLE_AUTO_UPDATE_UI'
-);
+// Invert at the call site: on hides the auto-update UI.
 // Emergency stop for the update prompt.
 export const disableAutoUpdateUi = defineFlag({
   key: 'disable-auto-update-ui',
   kind: 'stop',
 });
 
-export function isAutoUpdateUiEnabled(): boolean {
-  if (enableAutoUpdateUiOverride !== undefined) {
-    return enableAutoUpdateUiOverride;
-  }
-  return !isFeatureEnabled(disableAutoUpdateUi);
-}
-
 // Calendar event search UI: the Search view's Calendar type (and calendar
 // rows) plus the in-calendar keyword search. Blocked: the search service
 // drops calendar events from every search until `CALENDAR_SEARCH_ENABLED` is
 // set, which needs the deployment's calendar index created and backfilled.
-// Override with VITE_ENABLE_CALENDAR_SEARCH_UI.
 export const enableCalendarSearchUi = defineFlag({
   key: 'enable-calendar-search-ui',
-  env: 'ENABLE_CALENDAR_SEARCH_UI',
-  default: DEV_MODE_ENV || undefined,
   kind: 'blocked',
 });
 
@@ -855,10 +875,9 @@ export function isCalendarSearchUiEnabled(): boolean {
 // Team out of office: the calendar side panel's "Team out of office" section
 // and the read-only teammate absence chips on the grid. Purely additive: when
 // off, the section never mounts and no team out-of-office query is issued.
-// Override with VITE_ENABLE_CALENDAR_TEAM_OOO.
+
 export const enableCalendarTeamOoo = defineFlag({
   key: 'enable-calendar-team-ooo',
-  env: 'ENABLE_CALENDAR_TEAM_OOO',
 });
 
 // Tasks on the calendar: the side panel's Tasks section (my open tasks, soonest
@@ -867,194 +886,143 @@ export const enableCalendarTeamOoo = defineFlag({
 // query is issued. Read together with enable-task-start-date.
 export const enableCalendarTasks = defineFlag({
   key: 'enable-calendar-tasks',
-  env: 'ENABLE_CALENDAR_TASKS',
 });
 
 // Read-only team calendar projections; the server separately controls rollout.
 export const enableCalendarTeamSharing = defineFlag({
   key: 'enable-calendar-team-sharing',
-  env: 'ENABLE_CALENDAR_TEAM_SHARING',
 });
 
 // A guest adding guests: the event details "Add guests" action and the
 // composer's add-only guest editing. The invite endpoints enforce the
 // organizer's policy unflagged, so this only hides the entry points.
-// Override with VITE_ENABLE_CALENDAR_GUEST_INVITES.
+
 export const enableCalendarGuestInvites = defineFlag({
   key: 'enable-calendar-guest-invites',
-  env: 'ENABLE_CALENDAR_GUEST_INVITES',
 });
 
 // Forwarding an invitation: event details' and the editor's "Forward
 // invitation", offered where a guest cannot add guests, which emails the
 // event's .ics from the inbox holding the viewer's copy. No send through a
-// real mail provider has been checked yet. Override with
-// VITE_ENABLE_CALENDAR_INVITATION_FORWARD.
+// real mail provider has been checked yet.
 export const enableCalendarInvitationForward = defineFlag({
   key: 'enable-calendar-invitation-forward',
-  env: 'ENABLE_CALENDAR_INVITATION_FORWARD',
 });
 
 // Adding a channel-shared event to your own calendar: the "Add to calendar"
 // action on a shared event's mention card. "Download .ics" beside it is not
-// gated. No import into a real Google calendar has been checked yet.
-// Override with VITE_ENABLE_CALENDAR_ADD_SHARED_EVENT. The agent's
+// gated. No import into a real Google calendar has been checked yet. The agent's
 // AddSharedCalendarEvent tool reads the server switch
 // ENABLE_CALENDAR_ADD_SHARED_EVENT instead.
 export const enableCalendarAddSharedEvent = defineFlag({
   key: 'enable-calendar-add-shared-event',
-  env: 'ENABLE_CALENDAR_ADD_SHARED_EVENT',
 });
 
 // A person's default time zone: the Time zone row in Settings › Calendar,
 // the prompt when the device's zone differs, filling an unknown zone from the
 // device once, and new events, routines and reminders defaulting to it. Off
 // keeps every zone on the device's, as before; the server reads a stored zone
-// either way, and nothing stores one while this is off. PostHog-gated with a
-// dev-mode default; override with VITE_ENABLE_CALENDAR_TIME_ZONE_SETTING.
+// either way, and nothing stores one while this is off.
 export const enableCalendarTimeZoneSetting = defineFlag({
   key: 'enable-calendar-time-zone-setting',
-  env: 'ENABLE_CALENDAR_TIME_ZONE_SETTING',
 });
 
 // Sharing a personal tag with the team: the "Share with team" action on
 // personal tags in Settings › Tags, and the prompt that merges into an
 // existing team label when the names collide. The backend endpoints ship
-// ungated, so flipping this off only hides the entry point. Override with
-// VITE_ENABLE_TAG_TEAM_SHARING.
+// ungated, so flipping this off only hides the entry point.
 export const enableTagTeamSharing = defineFlag({
   key: 'enable-tag-team-sharing',
-  env: 'ENABLE_TAG_TEAM_SHARING',
 });
 
-// Redesigned desktop Chat sections and phone section tabs. Override with
-// VITE_ENABLE_CHAT_SIDEBAR_SECTIONS.
+// Redesigned desktop Chat sections and phone section tabs.
 export const enableChatSidebarSections = defineFlag({
   key: 'enable-chat-sidebar-sections',
-  env: 'ENABLE_CHAT_SIDEBAR_SECTIONS',
 });
 
 // Channel and Chat section Notification Settings (All messages, Messages
-// involving me, Nothing, Custom) beside Mute, in place of Only @mentions. On in
-// development; deployed environments defer to PostHog. Override with
-// VITE_ENABLE_CHANNEL_NOTIFICATION_SETTINGS.
+// involving me, Nothing, Custom) beside Mute, in place of Only @mentions.
 export const enableChannelNotificationSettings = defineFlag({
   key: 'enable-channel-notification-settings',
-  env: 'ENABLE_CHANNEL_NOTIFICATION_SETTINGS',
 });
 
 // Notification settings for one agent session (Everything, Only when it
 // needs me, Custom, Nothing) in its row, title and phone menus.
-// Override with VITE_ENABLE_AGENT_SESSION_NOTIFICATION_SETTINGS.
+
 export const enableAgentSessionNotificationSettings = defineFlag({
   key: 'enable-agent-session-notification-settings',
-  env: 'ENABLE_AGENT_SESSION_NOTIFICATION_SETTINGS',
 });
 
 // Opt-in vertical resizing for desktop Chat sections. Keep it off in development
-// too so sections use their natural height unless PostHog or a local override enables it.
+// too so sections use their natural height unless its flag source (PostHog or flagPig) enables it.
 export const enableChatSidebarSectionResize = defineFlag({
   key: 'enable-chat-sidebar-section-resize',
-  env: 'ENABLE_CHAT_SIDEBAR_SECTION_RESIZE',
   kind: 'variant',
 });
 
 // Desktop channel gutter: a bell toggle opening a list of what was unread when
 // the channel opened, each entry held until it is marked done.
-// On in development; deployed environments defer to PostHog (Macro staff
-// first).
 export const enableChannelNotificationGutter = defineFlag({
   key: 'enable-channel-notification-gutter',
-  env: 'ENABLE_CHANNEL_NOTIFICATION_GUTTER',
 });
 
 // Manual and smart channel labels, including their queries and drag/drop UI.
-// Override with VITE_ENABLE_CHANNEL_TAGS.
+
 export const enableChannelTags = defineFlag({
   key: 'enable-channel-tags',
-  env: 'ENABLE_CHANNEL_TAGS',
 });
 
 // The Threads tab of the original Chat sidebar: channel threads filtered by
 // conversation. The sidebar has tabs only while enableChatSidebarSections is
-// off, so with sections on this tab cannot be reached. Override with
-// VITE_ENABLE_CHANNEL_THREADS_PREVIEW.
+// off, so with sections on this tab cannot be reached.
 export const enableChannelThreadsPreview = defineFlag({
   key: 'enable-channel-threads-preview',
-  env: 'ENABLE_CHANNEL_THREADS_PREVIEW',
   kind: 'variant',
 });
 
 // The "Activity" section in the entity side panel: the entity's recent
 // activity timeline from the GraphQL activity log (who did what, when).
 // Purely additive — when off, the section never mounts and no activity
-// query is issued. Override with VITE_ENABLE_ENTITY_ACTIVITY_SECTION.
+// query is issued.
 export const enableEntityActivitySection = defineFlag({
   key: 'enable-entity-activity-section',
-  env: 'ENABLE_ENTITY_ACTIVITY_SECTION',
-});
-
-// The agent session side panel's live list of what the agent did, read from
-// the activity log. Off means the section never mounts and no activity query
-// is issued. Override with VITE_ENABLE_AGENT_SESSION_ACTIVITY.
-export const enableAgentSessionActivity = defineFlag({
-  key: 'enable-agent-session-activity',
-  env: 'ENABLE_AGENT_SESSION_ACTIVITY',
 });
 
 // The Activity view: the user's own activity feed from the GraphQL activity
 // log, replacing the retired soup/notification-derived timeline. Gates the
 // view (the /activity route redirects to the inbox when off) and its
-// sidebar entry. Override with VITE_ENABLE_ACTIVITY_FEED.
+// sidebar entry.
 export const enableActivityFeed = defineFlag({
   key: 'enable-activity-feed',
-  env: 'ENABLE_ACTIVITY_FEED',
-});
-
-// The unified notifications view: the /notifications route (redirects to Home
-// when off), the rail bell, its go-to hotkey, and the mobile dock bell's
-// target. Override with VITE_ENABLE_UNIFIED_NOTIFICATIONS.
-export const enableUnifiedNotifications = defineFlag({
-  key: 'enable-unified-notifications',
-  env: 'ENABLE_UNIFIED_NOTIFICATIONS',
 });
 
 /**
  * Notifications a person, agent or script writes with
  * `rox.notifications.send`: their "Agent pings" setting. The notification
  * service refuses to send while the same flag is off for the sender.
- * Override with VITE_ENABLE_AGENT_NOTIFICATIONS.
  */
 export const enableAgentNotifications = defineFlag({
   key: 'enable-agent-notifications',
-  env: 'ENABLE_AGENT_NOTIFICATIONS',
 });
 
-// Keep navigation numbers off in every environment while unread counts are
-// being investigated. Unread dots continue to use the subscription.
-export const enableNavigationUnreadCounts: EnvFlag = {
-  enabled: resolveFeatureFlag('ENABLE_NAVIGATION_UNREAD_COUNTS', false),
-};
-
-// Work: what an account registered as its work, in DMs with agent accounts and
-// in calls.
-export const enableAgentWork = defineFlag({
-  key: 'enable-agent-work',
-  env: 'ENABLE_AGENT_WORK',
+// Unread numbers in the navigation. Blocked: they stay off in every
+// environment while unread counts are being investigated. Unread dots
+// continue to use the subscription.
+export const enableNavigationUnreadCounts = defineFlag({
+  env: 'ENABLE_NAVIGATION_UNREAD_COUNTS',
+  default: false,
+  kind: 'blocked',
 });
 
 // Agents home: pending updates from coding agents shown as a stack under the
 // new-chat composer, and the Open PRs section in the Agents sidebar.
-// Override with VITE_ENABLE_AGENT_UPDATES.
 export const enableAgentUpdates = defineFlag({
   key: 'enable-agent-updates',
-  env: 'ENABLE_AGENT_UPDATES',
 });
 
 /** Enables Universal Input in Command K and mobile Search. */
 export const enableUniversalInput = defineFlag({
   key: 'enable-universal-input',
-  env: 'ENABLE_UNIVERSAL_INPUT',
 });
 
 // Private conversations with agent personas. Each conversation's agent
@@ -1067,16 +1035,20 @@ export const ENABLE_AGENT_DMS = defineFlag({
 
 // The built-in @cursor mention, using the mentioning user's own Cursor account.
 // Account setup is checked after the mention; this flag controls discovery.
-// Override with VITE_ENABLE_CURSOR_AGENTS.
 export const enableCursorAgents = defineFlag({
   key: 'enable-cursor-agents',
-  env: 'ENABLE_CURSOR_AGENTS',
 });
 
-// Codex composer choices. Override with VITE_ENABLE_CODEX_AGENTS.
+// Custom task statuses: Settings > Tasks edits the personal and team status
+// catalogs. Blocked until the status catalog switch has run.
+export const enableCustomTaskStatuses = defineFlag({
+  key: 'enable-custom-task-statuses',
+  kind: 'blocked',
+});
+
+// Codex composer choices.
 export const enableCodexAgents = defineFlag({
   key: 'enable-codex-agents',
-  env: 'ENABLE_CODEX_AGENTS',
 });
 
 // Rox's built-in routine templates (Sort my inbox, Morning brief, ...): the
@@ -1084,7 +1056,6 @@ export const enableCodexAgents = defineFlag({
 // Shared templates follow enableRoutineSharing.
 export const enableRoutineStarterTemplates = defineFlag({
   key: 'enable-routine-starter-templates',
-  env: 'ENABLE_ROUTINE_STARTER_TEMPLATES',
 });
 
 // Routines AI picks for the user from the catalog: sidebar cards, the
@@ -1094,7 +1065,6 @@ export const enableRoutineStarterTemplates = defineFlag({
 // without consent; web stays off by default in symmetry with the server.
 export const enableRoutineSuggestions = defineFlag({
   key: 'enable-routine-suggestions',
-  env: 'ENABLE_ROUTINE_SUGGESTIONS',
   kind: 'blocked',
 });
 
@@ -1104,7 +1074,6 @@ export const enableRoutineSuggestions = defineFlag({
 // background routes must be deployed before this turns on.
 export const enableRoutineBackgroundDrafts = defineFlag({
   key: 'enable-routine-background-drafts',
-  env: 'ENABLE_ROUTINE_BACKGROUND_DRAFTS',
 });
 
 // Suggestions: the For you feed of proactive suggestions. Blocked: the server
@@ -1113,44 +1082,32 @@ export const enableRoutineBackgroundDrafts = defineFlag({
 // without consent; web stays off by default in symmetry with the server.
 export const enableSuggestions = defineFlag({
   key: 'enable-suggestions',
-  env: 'ENABLE_SUGGESTIONS',
   kind: 'blocked',
-});
-
-// Shared routine templates. The server checks the same key per user.
-export const enableRoutineSharing = defineFlag({
-  key: 'enable-routine-sharing',
-  env: 'ENABLE_ROUTINE_SHARING',
 });
 
 // Event triggers (Rox and GitHub events). The server checks the same key per
 // routine owner, on save and before each run.
 export const enableEventRoutines = defineFlag({
   key: 'enable-event-routines',
-  env: 'ENABLE_EVENT_ROUTINES',
 });
 
 // The "Email labeled" routine trigger. The server checks the same key per
-// routine owner, on save and before each run, and turns it on in development
-// while PostHog has no such flag; so does this default.
+// routine owner, on save and before each run.
 export const enableEmailLabeledTrigger = defineFlag({
   key: 'enable-email-labeled-trigger',
-  env: 'ENABLE_EMAIL_LABELED_TRIGGER',
 });
 
 // The "Task is due" and "Task starts" routine triggers. The server checks the
 // same key per routine owner, on save and before each run.
 export const enableTaskDateTriggers = defineFlag({
   key: 'enable-task-date-triggers',
-  env: 'ENABLE_TASK_DATE_TRIGGERS',
 });
 
 // The Recent view: the touched-by-me feed (everything the viewer mutated,
 // newest own-touch first). Gates the view (the route redirects to the inbox
-// when off) and its sidebar entry. Override with VITE_ENABLE_RECENT_VIEW.
+// when off) and its sidebar entry.
 export const enableRecentView = defineFlag({
   key: 'enable-recent-view',
-  env: 'ENABLE_RECENT_VIEW',
 });
 
 /**
@@ -1159,31 +1116,16 @@ export const enableRecentView = defineFlag({
  */
 export const enablePptxEditor = defineFlag({
   key: 'enable-pptx-editor',
-  env: 'ENABLE_PPTX_EDITOR',
-});
-
-/**
- * New shared presentations share slide text as rich text (collaborative
- * format 2), so people typing in one text box merge character by character.
- * Every version of the app since this flag reads format 2; nothing writes
- * it while this is off. Off everywhere, dev included, until the reading
- * versions are deployed and older tabs have aged out (format-1-only tabs
- * refuse format-2 presentations rather than misread them).
- */
-export const officeCrdtPptxText = defineFlag({
-  key: 'office-crdt-pptx-text',
-  env: 'OFFICE_CRDT_PPTX_TEXT',
 });
 
 /**
  * New PowerPoint presentations from the create menus (Launcher, a project's
  * New menu, and the mobile create sheet). Needs the editor too. Off by
  * default everywhere, dev included, until the blank-deck flow is ready to
- * show: PostHog decides; `VITE_ENABLE_PPTX_CREATE=true` turns it on locally.
+ * show.
  */
 export const enablePptxCreate = defineFlag({
   key: 'enable-pptx-create',
-  env: 'ENABLE_PPTX_CREATE',
 });
 
 /**
@@ -1192,7 +1134,6 @@ export const enablePptxCreate = defineFlag({
  */
 export const enablePsdEditor = defineFlag({
   key: 'enable-psd-editor',
-  env: 'ENABLE_PSD_EDITOR',
 });
 
 /**
@@ -1201,7 +1142,16 @@ export const enablePsdEditor = defineFlag({
  */
 export const enableFigViewer = defineFlag({
   key: 'enable-fig-viewer',
-  env: 'ENABLE_FIG_VIEWER',
+});
+
+/**
+ * Artifacts (`block-artifact`): HTML pages agents publish as Rox items,
+ * shown in Rox's frame. Off shows an artifact as unavailable. Blocked: the
+ * backend reads the same key before creating or saving one and keeps it off.
+ */
+export const enableArtifacts = defineFlag({
+  key: 'enable-artifacts',
+  kind: 'blocked',
 });
 
 /**
@@ -1210,7 +1160,6 @@ export const enableFigViewer = defineFlag({
  */
 export const enableAiEditor = defineFlag({
   key: 'enable-ai-editor',
-  env: 'ENABLE_AI_EDITOR',
 });
 
 /**
@@ -1220,49 +1169,41 @@ export const enableAiEditor = defineFlag({
  */
 export const enableSlides = defineFlag({
   key: 'enable-slides',
-  env: 'ENABLE_SLIDES',
 });
 
 /**
- * Automatic in-app feature tours on desktop views (`features/tours`). Set
- * VITE_ENABLE_IN_APP_TOURS=false to turn tours off locally. Set it to true
- * on a localhost dev build to reopen every tour from its first step on each
- * mount while working on one.
+ * Automatic in-app feature tours on desktop views (`features/tours`).
+ * VITE_ENABLE_IN_APP_TOURS=true on a localhost dev build does not decide this
+ * flag: it reopens every tour from its first step on each mount while working
+ * on one.
  */
 export const enableInAppTours = defineFlag({
   key: 'enable-in-app-tours',
-  env: 'ENABLE_IN_APP_TOURS',
 });
 
 /**
  * Personal WhatsApp linked devices: the External tab, pairing, adding chats
  * to Rox and sharing them by mention in channels. The only rollout gate;
- * the backend always serves the routes. Override locally with
- * VITE_ENABLE_WHATSAPP_LINKED.
+ * the backend always serves the routes.
  */
 export const enableWhatsappLinked = defineFlag({
   key: 'enable-whatsapp-linked',
-  env: 'ENABLE_WHATSAPP_LINKED',
 });
 
 /**
  * Asks iOS app users for an App Store rating after a successful action
- * (`lib/core/mobile/appReview.ts`). Override locally with
- * VITE_ENABLE_IOS_APP_REVIEW_PROMPT=true.
+ * (`lib/core/mobile/appReview.ts`).
  */
 export const enableIosAppReviewPrompt = defineFlag({
   key: 'enable-ios-app-review-prompt',
-  env: 'ENABLE_IOS_APP_REVIEW_PROMPT',
 });
 
 /**
  * Passwords v1: the `/passwords` route and its rail and dock entries (which
- * also need a team). The backend evaluates the same key. Override locally with
- * VITE_ENABLE_PASSWORDS=true.
+ * also need a team). The backend evaluates the same key.
  */
 export const enablePasswords = defineFlag({
   key: 'enable-passwords-v1',
-  env: 'ENABLE_PASSWORDS',
 });
 
 /**
@@ -1272,17 +1213,14 @@ export const enablePasswords = defineFlag({
  */
 export const enableAsanaImport = defineFlag({
   key: 'enable-asana-import',
-  env: 'ENABLE_ASANA_IMPORT',
 });
 
 /**
  * The ClickUp import: its row in the tasks import dialog. The backend refuses
- * ImportFromClickup with the same key off. Override locally with
- * VITE_ENABLE_CLICKUP_IMPORT=true.
+ * ImportFromClickup with the same key off.
  */
 export const enableClickupImport = defineFlag({
   key: 'enable-clickup-import',
-  env: 'ENABLE_CLICKUP_IMPORT',
 });
 
 /**
@@ -1293,31 +1231,12 @@ export const enableClickupImport = defineFlag({
  */
 export const enableWholeDayDates = defineFlag({
   key: 'enable-whole-day-dates',
-  env: 'ENABLE_WHOLE_DAY_DATES',
 });
 
-/**
- * The third-party integrations outage notice, on Agents and at the top of
- * Settings → Integrations, while our main connector provider (Pipedream) is
- * down. Override locally with VITE_PIPEDREAM_OUTAGE_BANNER=true.
- */
-export const pipedreamOutageBanner = defineFlag({
-  key: 'pipedream-outage-banner',
-  env: 'PIPEDREAM_OUTAGE_BANNER',
-  kind: 'stop',
-});
-
-/**
- * ConnectV2: a user's third-party apps come from the connector service and
- * Rox's own integrations only (no Pipedream catalog, no native overlays).
- * The server applies it to what a user has and what the catalog lists; the
- * web reads it only through `useConnectV2Enabled` in lib/queries/connectors
- * to lay out Settings → Integrations. Override locally with
- * VITE_CONNECT_V2=true.
- */
-export const connectV2 = defineFlag({
-  key: 'connect-v2',
-  env: 'CONNECT_V2',
+/** Developer tools for Rox staff: their panel and its command. */
+export const enableDevtools = defineFlag({
+  key: 'enable-devtools',
+  kind: 'diagnostic',
 });
 
 /**
@@ -1326,11 +1245,10 @@ export const connectV2 = defineFlag({
  * reaches the screen, and the sidebar rail holds a fixed zone of at most four
  * extension panels with its own overflow menu. When off, those contributions
  * still register but change nothing on screen. Document providers are not
- * behind this flag. Override locally with VITE_ENABLE_EXTENSION_SURFACES_V2=false.
+ * behind this flag.
  */
 export const enableExtensionSurfacesV2 = defineFlag({
   key: 'enable-extension-surfaces-v2',
-  env: 'ENABLE_EXTENSION_SURFACES_V2',
 });
 
 // ---------------------------------------------------------------------------
@@ -1349,13 +1267,13 @@ export const enableRoxOverhaulNav = defineFlag({
   default: true,
 });
 
-/** Home Bento v4: imprinted macOS status strip, Ask Rox 2/3 + Top 7 sessions 1/3, shortcuts, videos, announcements, drag/resize, dock panels. */
+/** Home Bento v4: status strip, Ask Rox 2/3 + Top 7 sessions 1/3, shortcuts, videos, recent items, drag/resize, activity panel. */
 export const enableRoxOverhaulHomeBento = defineFlag({
   env: 'ENABLE_ROX_OVERHAUL_HOME_BENTO',
   default: true,
 });
 
-/** Universal per-section quick widgets / actions bar across all 16 product screens. */
+/** Quick actions bar at the top of the sections in `SECTION_QUICK_ORDER`. */
 export const enableRoxOverhaulSectionQuickBar = defineFlag({
   env: 'ENABLE_ROX_OVERHAUL_SECTION_QUICK_BAR',
   default: true,

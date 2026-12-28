@@ -47,6 +47,7 @@ export default function PostPage() {
     }
     setPageSeo({
       title: `${e.meta.seoTitle ?? e.meta.title} · Macro`,
+      keepTitle: true,
       description:
         e.meta.description ??
         `${e.meta.title} — writing from the team at Macro.`,

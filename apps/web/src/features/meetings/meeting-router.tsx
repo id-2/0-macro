@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { getActiveMeetingPath, getMeetingPath } from '@channel/Call/call-link';
 import { useLocation, useNavigate } from '@solidjs/router';
 import { createMemo, Match, Show, Suspense, Switch } from 'solid-js';
@@ -51,7 +52,7 @@ export function MeetingRouter() {
               )}
             </Match>
             <Match when={entry.kind === 'unavailable'}>
-              <div class="p-6 text-ink-muted">This call is unavailable</div>
+              <div class="p-6 text-ink-muted">{t('meetings.unavailable')}</div>
             </Match>
           </Switch>
         )}

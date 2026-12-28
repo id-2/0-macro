@@ -34,11 +34,13 @@ import {
 import { createStore, type Store } from 'solid-js/store';
 import { channelsSearch, channelsSearchCodec } from './channels-route';
 import { CHANNELS_DEFAULT_SORT_BY } from './constants';
+import type { DirectMessageGroup } from './core/teammate-dms';
 import { createChannelsViewPersistence } from './persistence';
 import type {
   ChannelListSort,
   ChannelSectionKey,
   ChannelSectionPreferences,
+  ChannelsList,
   ChannelsRailSection,
   ChannelsSortGroup,
   ChannelsTab,
@@ -88,6 +90,9 @@ export type ChannelsViewContext = {
   threadsChannelId: Accessor<string | undefined>;
   setThreadsChannelId: (channelId: string | undefined) => void;
   setTab: (tab: ChannelsTab) => void;
+  /** Conversations, or contacts in their place beside the open one. */
+  list: Accessor<ChannelsList>;
+  setList: (list: ChannelsList) => void;
   setSelectedChannel: (
     channel: ChannelPreviewSelection | undefined,
     options?: SelectChannelOptions
@@ -99,6 +104,8 @@ export type ChannelsViewContext = {
   setGroupOpen: (group: ChannelsRailSection, open: boolean) => void;
   /** Per-user collapse state of a team channel label. */
   setLabelOpen: (labelId: string, open: boolean) => void;
+  /** Per-user collapse state of a Direct messages group. */
+  setDirectMessageGroupOpen: (group: DirectMessageGroup, open: boolean) => void;
   setSortBy: (group: ChannelsSortGroup, sort: ChannelListSort) => void;
   setSectionPreferences: (
     section: ChannelSectionKey,
@@ -112,6 +119,7 @@ function createInitialState(
 ): ChannelsViewState {
   return {
     tab: initial.tab ?? 'browse',
+    list: initial.list ?? 'chats',
     expandedGroups: {
       favorites: initial.expandedGroups?.favorites ?? true,
       team_channels: initial.expandedGroups?.team_channels ?? true,
@@ -119,6 +127,7 @@ function createInitialState(
       direct_messages: initial.expandedGroups?.direct_messages ?? true,
     },
     collapsedLabels: initial.collapsedLabels ?? [],
+    collapsedDirectMessageGroups: initial.collapsedDirectMessageGroups ?? [],
     threadsChannelId: initial.threadsChannelId,
     sortBy: {
       team_channels:
@@ -175,6 +184,18 @@ export const [ChannelsViewProvider, useChannelsView] =
         )
       );
 
+      createEffect(
+        on(
+          () => [search.list, params.channelId] as const,
+          ([list, channelId]) => {
+            if (list) setState('list', list);
+            // Chat opened afresh starts on the chats. A conversation reached
+            // another way (its first message, a notification) keeps the list.
+            else if (!channelId) setState('list', 'chats');
+          }
+        )
+      );
+
       const mobileLayout = () =>
         isTouchDevice() && (shell.breakpoints.narrow?.() ?? false);
       const selectedChannel = createMemo<ChannelPreviewSelection | undefined>(
@@ -199,6 +220,7 @@ export const [ChannelsViewProvider, useChannelsView] =
         return channelsSearchCodec.serialize({
           ...channelsSearch.defaults,
           tab: state.tab,
+          list: state.list === 'chats' ? '' : state.list,
           messageId: target?.kind === 'message' ? target.messageId : '',
           threadId: target?.kind === 'message' ? (target.threadId ?? '') : '',
         });
@@ -312,6 +334,12 @@ export const [ChannelsViewProvider, useChannelsView] =
           setState('tab', tab);
           setSearch({ tab });
         },
+        list: () => state.list,
+        setList: (list) => {
+          if (state.list === list) return;
+          setState('list', list);
+          setSearch({ list: list === 'chats' ? '' : list });
+        },
         setSelectedChannel,
         focusRailRow: (channelId) => railRowFocus()?.(channelId) ?? false,
         registerRailRowFocus,
@@ -323,6 +351,14 @@ export const [ChannelsViewProvider, useChannelsView] =
               : collapsed.includes(labelId)
                 ? collapsed
                 : [...collapsed, labelId]
+          ),
+        setDirectMessageGroupOpen: (group, open) =>
+          setState('collapsedDirectMessageGroups', (collapsed) =>
+            open
+              ? collapsed.filter((collapsedGroup) => collapsedGroup !== group)
+              : collapsed.includes(group)
+                ? collapsed
+                : [...collapsed, group]
           ),
         setSortBy: (group, sort) => setState('sortBy', group, sort),
         setSectionPreferences: (section, preferences) =>

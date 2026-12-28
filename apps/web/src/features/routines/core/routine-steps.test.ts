@@ -1,5 +1,6 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { RoutineStep } from '@service-scheduled-action/generated/schemas';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   agentStep,
   assignedOutputs,
@@ -13,6 +14,9 @@ import {
   withAssignedOutputs,
   withNamedOutputs,
 } from './routine-steps';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 const model = { kind: 'model', model: 'm' } as const;
 

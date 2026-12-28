@@ -3,6 +3,7 @@ import { ViewShell } from '@app/components/view-shell';
 import { useInlinePreviewLayout } from '@app/components/view-shell/use-inline-preview-layout';
 import { startPendingSession } from '@app/features/block-agent/context/pending-session';
 import { leaveDeletedAgentSession } from '@app/features/block-agent/leave-deleted-agent-session';
+import { usePullRequestOpener } from '@app/features/block-pr/hooks/usePullRequestOpener';
 import { AgentSettings } from '@app/features/settings/AgentSettings';
 import { ConnectorsOutageBanner } from '@app/features/settings/connections/outage-banner';
 import { IntegrationsPage } from '@app/features/settings/IntegrationsPage';
@@ -71,7 +72,6 @@ import { enableAgentUpdates } from '@core/constant/featureFlags';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { writeClipboardData } from '@core/util/dataTransfer';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { openTeamAgentDirectMessage } from '@core/util/open-team-agent-direct-message';
 import { openExternalUrl } from '@core/util/url';
 import type { AgentSessionEntity } from '@entity';
 import { Telemetry } from '@rox-one/observability';
@@ -97,7 +97,7 @@ import {
   partitionArchived,
   selectRecentAgentConversations,
 } from '../core/recent-conversations';
-import { kindForBot } from '../core/roster';
+import { kindForBot, knownKindForBot } from '../core/roster';
 import {
   type AgentsRoute,
   agentsRouteId,
@@ -118,10 +118,8 @@ import { createAgentRosterSource } from '../queries/agent-roster-source';
 import { agentsTour } from '../tour';
 import { AgentDmPane } from './agent-dm-pane';
 import { DesktopAgentsSidebar } from './agents-sidebar/agents-sidebar';
-import {
-  TeammateAgentsSection,
-  useInvitesTeammates,
-} from './agents-sidebar/teammate-agents-section';
+import { RoxMatesHint } from './agents-sidebar/macro-mates-hint';
+import { MyBotsSection } from './agents-sidebar/my-bots-section';
 import { ArchivedConversations } from './archived-conversations/archived-conversations';
 import {
   ImportedArchiveDetail,
@@ -167,10 +165,10 @@ function AgentsWorkspace(props: AgentsViewProps) {
   const inlinePreviewLayout = useInlinePreviewLayout();
   const mobileLayout = () => !inlinePreviewLayout();
   const layout = useSplitLayout();
+  const pullRequests = usePullRequestOpener();
   const orchestrator = useGlobalBlockOrchestrator();
   const userId = useUserId();
   const updatesFlag = useFeatureFlag(enableAgentUpdates);
-  const invitesTeammates = useInvitesTeammates();
   useWarmAgentSessionQuery(userId);
   const notifications = useGlobalNotificationSource();
   const mode = (): AgentsMode => props.route?.mode ?? 'chat';
@@ -284,10 +282,10 @@ function AgentsWorkspace(props: AgentsViewProps) {
     );
   const modeForConversation = (conversation: AgentConversationEntity) =>
     conversationMode(conversation, (botId) =>
-      kindForBot(botId, rosterSource.roster())
+      knownKindForBot(botId, rosterSource.roster())
     );
 
-  onMount(() => panel.handle.setDisplayName('Agents'));
+  onMount(() => panel.handle.setDisplayName(t('agentWork.agents')));
 
   let composerFocus: (() => void) | undefined;
   const showComposer = () => {
@@ -476,7 +474,7 @@ function AgentsWorkspace(props: AgentsViewProps) {
       referredFrom: 'agents',
     });
     if (result.status === 'reused' && result.owner !== result.sourceOwner) {
-      toast.alert('Content already open');
+      toast.alert(t('agentWork.alreadyOpen'));
     }
   };
   const startConversation = (start: StartConversation) => {
@@ -517,9 +515,9 @@ function AgentsWorkspace(props: AgentsViewProps) {
   };
   const backToPreviousPage = () => leaveAgentsPage(panel.handle);
   const pageTitle = () => {
-    if (page() === 'routines') return 'Routines';
-    if (page() === 'agents') return 'Agents';
-    if (page() === 'connections') return 'Integrations';
+    if (page() === 'routines') return t('agentWork.routines');
+    if (page() === 'agents') return t('agentWork.agents');
+    if (page() === 'connections') return t('settingsNav.tabIntegrations');
     if (page() === 'archived') return t('viewMenus.archived');
     return undefined;
   };
@@ -559,24 +557,12 @@ function AgentsWorkspace(props: AgentsViewProps) {
     },
     currentId: () => panel.handle.content().id,
   });
-  // A phone opens a teammate's DM, or the creator, on its own page, with
-  // its sidebar as a sheet.
-  const openChannel = (channelId: string) =>
-    layout.openWithSplit(
-      { type: 'channel', id: channelId },
-      { referredFrom: 'agents' }
-    );
   const actions: ConversationActions = {
-    openPullRequest: (pr, event) => {
-      if (pr.id) {
-        layout.openWithSplit(
-          { type: 'pr', id: pr.id },
-          { preferNewSplit: event.shiftKey, referredFrom: 'agents' }
-        );
-      } else {
-        openExternalUrl(pr.url);
-      }
-    },
+    openPullRequest: (pr, event) =>
+      pullRequests.open(pr, event, {
+        newSplit: event.shiftKey,
+        referredFrom: 'agents',
+      }),
     openBranch: openExternalUrl,
     copyBranch: async (branch) => {
       const copied = await writeClipboardData({ 'text/plain': branch });
@@ -633,15 +619,17 @@ function AgentsWorkspace(props: AgentsViewProps) {
       importedArchives={importedArchiveSearch()}
       onOpenPage={openSidebarPage}
       onCreateAgent={(kind) => openPage('agents', kind)}
+      // The teammates moved to Chat's Macro mates section; this points there.
+      // Its + opens the agent creator beside the sidebar, as the list's did.
       teammates={
-        <TeammateAgentsSection
-          search={search()}
-          activeChannelId={props.dmChannelId}
-          onOpenChannel={teammateDm.show}
-          // The creator is the new teammate's DM, beside the sidebar.
-          onInvite={() => teammateDm.show(openAgentDraftId())}
-          onOpenTeammate={teammateDm.openTeammate}
-        />
+        <>
+          <MyBotsSection
+            search={search()}
+            activeChannelId={props.dmChannelId}
+            onOpenChannel={teammateDm.show}
+          />
+          <RoxMatesHint onInvite={() => teammateDm.show(openAgentDraftId())} />
+        </>
       }
       onCreateRoutine={() =>
         layout.popoverSplit({ type: 'component', id: 'routine-compose' })
@@ -824,6 +812,16 @@ function AgentsWorkspace(props: AgentsViewProps) {
                               <SectionQuickBar
                                 sectionId="agents"
                                 class="shrink-0"
+                                actions={{
+                                  'new-agent': () =>
+                                    openPage('agents', 'agent', 'agents'),
+                                  'open-prompts': () =>
+                                    layout.openWithSplit(
+                                      { type: 'component', id: 'skills' },
+                                      { referredFrom: 'agents' }
+                                    ),
+                                  'open-logs': () => openPage('routines'),
+                                }}
                               />
                               <div class="body">
                                 {/* Integrations shows its own copy; the new
@@ -1060,23 +1058,27 @@ function AgentsWorkspace(props: AgentsViewProps) {
                   }
                   roster={rosterSource.roster()}
                   rosterLoading={rosterSource.loading()}
-                  // A phone opens a teammate's DM on its own page.
+                  // A phone opens the agent creator on its own page.
                   teammates={
-                    <TeammateAgentsSection
-                      search={search()}
-                      onOpenChannel={openChannel}
-                      onInvite={() => openChannel(openAgentDraftId())}
-                      onOpenTeammate={(agentUserId) =>
-                        fireAndForget(
-                          openTeamAgentDirectMessage(agentUserId, (content) =>
-                            layout.openWithSplit(content, {
-                              referredFrom: 'agents',
-                            })
-                          ),
-                          'agents-view.teammate-dm'
-                        )
-                      }
-                    />
+                    <>
+                      <MyBotsSection
+                        search={search()}
+                        onOpenChannel={(id) =>
+                          layout.openWithSplit(
+                            { type: 'channel', id },
+                            { referredFrom: 'agents' }
+                          )
+                        }
+                      />
+                      <RoxMatesHint
+                        onInvite={() =>
+                          layout.openWithSplit(
+                            { type: 'channel', id: openAgentDraftId() },
+                            { referredFrom: 'agents' }
+                          )
+                        }
+                      />
+                    </>
                   }
                   search={page() === 'archived' ? archivedSearch() : search()}
                   onSearchChange={
@@ -1109,11 +1111,7 @@ function AgentsWorkspace(props: AgentsViewProps) {
                   onSelectAgent={(agent) =>
                     mobileAgentRequest.select(userId(), agent.id, agent.kind)
                   }
-                  onCreateAgent={
-                    invitesTeammates()
-                      ? undefined
-                      : () => openPage('agents', 'agent')
-                  }
+                  onCreateAgent={() => openPage('agents', 'agent')}
                   onFocusComposer={() => mobileAgentRequest.focus(userId())}
                   actions={actions}
                   scrollTop={phoneListScroll()[phoneListKey()]}

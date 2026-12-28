@@ -145,6 +145,22 @@ export type AgentMailboxResponse = {
     vendorMode: VendorMode;
 };
 
+/**
+ * The signature of one send-as alias of an inbox. An alias without one sends
+ * the inbox's own signature.
+ */
+export type AliasSignature = {
+    /**
+     * The alias's address, in lower case.
+     */
+    email_address: string;
+    /**
+     * Signature HTML. In a patch, an empty string removes the alias's own
+     * signature so it sends the inbox's again.
+     */
+    signature: string;
+};
+
 export type ApiAttachment = {
     contentId?: string | null;
     createdAt: string;
@@ -762,6 +778,12 @@ export type CalendarEvent = {
      * projections stored before calendars were attributed.
      */
     calendarId?: string | null;
+    /**
+     * Provider event color identifier of the canonical copy (`"1"`–`"11"` on
+     * Google). Omitted from stored projections when absent so events synced
+     * without an event color still compare equal.
+     */
+    colorId?: string | null;
     conferenceProvider?: null | ConferenceProvider;
     /**
      * Direct join URL when known.
@@ -898,6 +920,10 @@ export type CalendarEventSourceContent = {
      * Calendar this copy lives on.
      */
     calendarId: string;
+    /**
+     * Provider event color identifier on this copy (`"1"`–`"11"` on Google).
+     */
+    colorId?: string | null;
     /**
      * Provider-reported creator email.
      */
@@ -1167,6 +1193,7 @@ export type CreateImport = {
      * Client-generated UUID. Retrying the same immutable manifest is safe.
      */
     id: string;
+    source?: null | ImportSource;
     target_link_id: string;
 };
 
@@ -1725,7 +1752,11 @@ export type ImportControl = {
 };
 
 export type ImportCounts = {
+    already_present: number;
     failed: number;
+    /**
+     * Occurrences now in the inbox, including `already_present` ones.
+     */
     imported: number;
     imported_bytes: number;
     pending: number;
@@ -1760,7 +1791,27 @@ export type ImportErrorResponse = {
     message: string;
 };
 
+/**
+ * How far one complete snapshot read a source folder.
+ */
+export type ImportFolderCursor = {
+    /**
+     * Opaque digest of the source folder name, never the name itself.
+     */
+    folder: string;
+    /**
+     * Zero when the folder was empty.
+     */
+    last_uid: number;
+    uid_validity: number;
+};
+
 export type ImportItem = {
+    /**
+     * An earlier import of this inbox created the message; this job only
+     * refers to it, so its rollback never touches the message.
+     */
+    already_present: boolean;
     /**
      * A committed occurrence stays imported after its message is deleted.
      * Retrying never recreates it.
@@ -1772,6 +1823,7 @@ export type ImportItem = {
      */
     error?: string | null;
     message_id?: string | null;
+    rollback?: null | ImportRollbackOutcome;
     state: ImportItemState;
     thread_id?: string | null;
 };
@@ -1795,10 +1847,79 @@ export type ImportJob = {
     entries: Array<ImportItem>;
     fallback_received_at: string;
     id: string;
+    /**
+     * Set once a rollback has decided every message this job created.
+     */
+    rolled_back_at?: string | null;
+    source?: null | ImportSource;
     state: ImportState;
     target_link_id: string;
     updated_at: string;
 };
+
+/**
+ * One message a rollback leaves in the inbox.
+ */
+export type ImportKeptMessage = {
+    filename: string;
+    key: string;
+    message_id: string;
+    thread_id: string;
+};
+
+/**
+ * What a rollback decided for one message its job created. Both are final.
+ */
+export type ImportRollbackOutcome = 'removed' | 'kept';
+
+/**
+ * The preview before a rollback and its report afterwards share one shape:
+ * `removable` falls to zero as `removed` grows.
+ */
+export type ImportRollbackReport = {
+    /**
+     * Messages of this job their owner had already deleted.
+     */
+    already_deleted: number;
+    /**
+     * Messages an earlier import created; a rollback never touches them.
+     */
+    already_present: number;
+    job_id: string;
+    kept: Array<ImportKeptMessage>;
+    /**
+     * Untouched messages of this job that a rollback would remove now.
+     */
+    removable: number;
+    removed: number;
+    rolled_back_at?: string | null;
+    target_link_id: string;
+};
+
+/**
+ * The mailbox a complete snapshot came from. A manifest that names its source
+ * takes part in catch-up: occurrences an earlier import of the same inbox
+ * already delivered are adopted instead of being imported twice.
+ */
+export type ImportSource = {
+    cursors: Array<ImportFolderCursor>;
+    /**
+     * Opaque digest of the source account and tag.
+     */
+    key: string;
+    kind: ImportSourceKind;
+    /**
+     * A folder's `UIDVALIDITY` changed, so this snapshot reads the source from
+     * the start under new occurrence keys. Equal bytes in equal folders then
+     * identify what earlier imports already delivered.
+     */
+    reset?: boolean;
+};
+
+/**
+ * The protocol that names a source's occurrences.
+ */
+export type ImportSourceKind = 'imap' | 'gmail';
 
 export type ImportState = 'planned' | 'running' | 'paused' | 'completed' | 'cancelled';
 
@@ -2033,6 +2154,12 @@ export type Link = {
      */
     photo_url?: string | null;
     provider: UserProvider;
+    /**
+     * Whether removing this inbox disconnects it for everyone and deletes its
+     * data, rather than only removing the caller's access: true for the
+     * caller's own inbox and for a shared inbox no one else can still open.
+     */
+    removal_disconnects?: boolean;
     /**
      * Whether the inbox was disconnected and its data is still being deleted
      * in the background. It leaves the list once that finishes.
@@ -2411,6 +2538,10 @@ export type MessageReadReceipt = {
      */
     first_opened_at?: string | null;
     /**
+     * Approximate fetches recorded before detailed history was available.
+     */
+    historical_open_count: number;
+    /**
      * Latest counted fetch.
      */
     last_opened_at?: string | null;
@@ -2491,6 +2622,104 @@ export type QueuedSend = {
 };
 
 /**
+ * Stable keyset position, ordered newest first.
+ */
+export type ReadReceiptCursor = {
+    /**
+     * Tiebreaker for events with the same timestamp.
+     */
+    id: string;
+    /**
+     * Time of the last event on the preceding page.
+     */
+    observed_at: string;
+};
+
+/**
+ * A coarse device hint; proxies and ambiguous clients reveal no device.
+ */
+export type ReadReceiptDevice = 'computer' | 'phone' | 'unknown';
+
+/**
+ * One observed image load. Its timestamp is not a verified human read time.
+ */
+export type ReadReceiptEvent = {
+    /**
+     * Coarse device hint, if the request exposes one.
+     */
+    device: ReadReceiptDevice;
+    /**
+     * Stable event identity and pagination tiebreaker.
+     */
+    id: string;
+    /**
+     * Sent message carrying the tracking image.
+     */
+    message_id: string;
+    /**
+     * Time the tracking request reached the service.
+     */
+    observed_at: string;
+    /**
+     * Current display name, falling back to the authenticated account address.
+     */
+    reader_name?: string | null;
+    /**
+     * Whether an intermediary is known to have fetched the image.
+     */
+    source: ReadReceiptSource;
+    /**
+     * Authenticated reader; anonymous image fetches never infer an identity.
+     */
+    user_id?: string | null;
+};
+
+/**
+ * A page of per-message image loads.
+ */
+export type ReadReceiptEventPage = {
+    /**
+     * Events ordered newest first.
+     */
+    events: Array<ReadReceiptEvent>;
+    next_cursor?: null | ReadReceiptCursor;
+};
+
+/**
+ * What the image request tells us, never proof that a person read the message.
+ */
+export type ReadReceiptSource = 'image' | 'proxy' | 'macro';
+
+/**
+ * Recent activity with the existing thread destination and display name.
+ */
+export type RecentReadReceipt = {
+    /**
+     * The image load.
+     */
+    event: ReadReceiptEvent;
+    /**
+     * Inbox that owns the sent message.
+     */
+    link_id: string;
+    /**
+     * Thread to open from Mail's activity list.
+     */
+    thread_id: string;
+};
+
+/**
+ * A page of activity across accessible sending inboxes.
+ */
+export type RecentReadReceiptPage = {
+    /**
+     * Events and their thread destinations.
+     */
+    events: Array<RecentReadReceipt>;
+    next_cursor?: null | ReadReceiptCursor;
+};
+
+/**
  * Payload for the `refresh_email` connection gateway event: identifies the
  * inbox that changed and the kind of change.
  */
@@ -2523,6 +2752,24 @@ export type RefreshEmailEvent = {
     event: 'focus_updated';
     link_id: string;
     traceparent?: string | null;
+} | {
+    event: 'label_catalog_updated';
+    link_id: string;
+    traceparent?: string | null;
+};
+
+/**
+ * A new display name for an existing provider label.
+ */
+export type RenameLabelRequest = {
+    label_name: string;
+};
+
+/**
+ * Provider acceptance and whether catalog reconciliation has caught up.
+ */
+export type RenameLabelResponse = {
+    synchronized: boolean;
 };
 
 /**
@@ -2725,6 +2972,12 @@ export type ServerFeatures = {
 };
 
 export type Settings = {
+    /**
+     * Signatures of the inbox's send-as aliases that have their own; an alias
+     * left out sends `signature`. On a patch, each entry sets that alias's
+     * signature (an empty one removes it) and omitted aliases are unchanged.
+     */
+    alias_signatures?: Array<AliasSignature> | null;
     /**
      * Whether messages sent from this inbox carry an open-tracking pixel.
      */
@@ -4477,6 +4730,75 @@ export type UploadMailImportItemResponses = {
 
 export type UploadMailImportItemResponse = UploadMailImportItemResponses[keyof UploadMailImportItemResponses];
 
+export type PreviewMailImportRollbackData = {
+    body?: never;
+    path: {
+        /**
+         * Import ID
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/email/imports/{id}/rollback';
+};
+
+export type PreviewMailImportRollbackErrors = {
+    400: ImportErrorResponse;
+    /**
+     * A signed-in user session is required
+     */
+    401: unknown;
+    /**
+     * The mailbox owner must use an interactive user session
+     */
+    403: unknown;
+    404: ImportErrorResponse;
+    503: ImportErrorResponse;
+};
+
+export type PreviewMailImportRollbackError = PreviewMailImportRollbackErrors[keyof PreviewMailImportRollbackErrors];
+
+export type PreviewMailImportRollbackResponses = {
+    200: ImportRollbackReport;
+};
+
+export type PreviewMailImportRollbackResponse = PreviewMailImportRollbackResponses[keyof PreviewMailImportRollbackResponses];
+
+export type RollbackMailImportData = {
+    body?: never;
+    path: {
+        /**
+         * Import ID
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/email/imports/{id}/rollback';
+};
+
+export type RollbackMailImportErrors = {
+    400: ImportErrorResponse;
+    /**
+     * A signed-in user session is required
+     */
+    401: unknown;
+    /**
+     * The mailbox owner must use an interactive user session
+     */
+    403: unknown;
+    404: ImportErrorResponse;
+    409: ImportErrorResponse;
+    503: ImportErrorResponse;
+};
+
+export type RollbackMailImportError = RollbackMailImportErrors[keyof RollbackMailImportErrors];
+
+export type RollbackMailImportResponses = {
+    200: ImportRollbackReport;
+};
+
+export type RollbackMailImportResponse = RollbackMailImportResponses[keyof RollbackMailImportResponses];
+
 export type InitUserData = {
     body?: never;
     path?: never;
@@ -4485,6 +4807,10 @@ export type InitUserData = {
          * **OPTIONAL**. The in_progress_user_link id from a /link/gmail flow.
          */
         link_id?: string;
+        /**
+         * Required with `link_id`. The `token` the link's provider callback returned to the browser that consented.
+         */
+        completion_token?: string;
         /**
          * **OPTIONAL**. Confirms promoting a mailbox already connected by another user into a shared inbox.
          */
@@ -4555,6 +4881,26 @@ export type CreateLabelResponses = {
 
 export type CreateLabelResponse2 = CreateLabelResponses[keyof CreateLabelResponses];
 
+export type RefreshLabelsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/email/labels/refresh';
+};
+
+export type RefreshLabelsErrors = {
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type RefreshLabelsError = RefreshLabelsErrors[keyof RefreshLabelsErrors];
+
+export type RefreshLabelsResponses = {
+    202: EmptyResponse;
+};
+
+export type RefreshLabelsResponse = RefreshLabelsResponses[keyof RefreshLabelsResponses];
+
 export type DeleteLabelData = {
     body?: never;
     path: {
@@ -4581,6 +4927,35 @@ export type DeleteLabelResponses = {
 };
 
 export type DeleteLabelResponse = DeleteLabelResponses[keyof DeleteLabelResponses];
+
+export type RenameLabelData = {
+    body: RenameLabelRequest;
+    path: {
+        /**
+         * Local label ID.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/email/labels/{id}';
+};
+
+export type RenameLabelErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    403: ErrorResponse;
+    404: ErrorResponse;
+    429: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type RenameLabelError = RenameLabelErrors[keyof RenameLabelErrors];
+
+export type RenameLabelResponses = {
+    200: RenameLabelResponse;
+};
+
+export type RenameLabelResponse2 = RenameLabelResponses[keyof RenameLabelResponses];
 
 export type ListLinksData = {
     body?: never;
@@ -4949,6 +5324,31 @@ export type GetMessageEmlResponses = {
 };
 
 export type GetMessageEmlResponse = GetMessageEmlResponses[keyof GetMessageEmlResponses];
+
+export type GetRecentReadReceiptsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        before_at?: string | null;
+        before_id?: string | null;
+        /**
+         * Comma-separated inbox ids. Omission means all accessible inboxes.
+         */
+        inbox_ids?: string | null;
+    };
+    url: '/email/read-receipts';
+};
+
+export type GetRecentReadReceiptsErrors = {
+    400: unknown;
+    401: unknown;
+};
+
+export type GetRecentReadReceiptsResponses = {
+    200: RecentReadReceiptPage;
+};
+
+export type GetRecentReadReceiptsResponse = GetRecentReadReceiptsResponses[keyof GetRecentReadReceiptsResponses];
 
 export type PatchSettingsData = {
     body: PatchSettingsRequest;
@@ -5476,6 +5876,56 @@ export type GetThreadReadReceiptsResponses = {
 };
 
 export type GetThreadReadReceiptsResponse = GetThreadReadReceiptsResponses[keyof GetThreadReadReceiptsResponses];
+
+export type GetMessageReadReceiptEventsData = {
+    body?: never;
+    path: {
+        thread_id: string;
+        message_id: string;
+    };
+    query?: {
+        before_at?: string | null;
+        before_id?: string | null;
+        /**
+         * Comma-separated inbox ids. Omission means all accessible inboxes.
+         */
+        inbox_ids?: string | null;
+    };
+    url: '/email/threads/{thread_id}/read-receipts/{message_id}';
+};
+
+export type GetMessageReadReceiptEventsErrors = {
+    400: unknown;
+    401: unknown;
+    403: unknown;
+};
+
+export type GetMessageReadReceiptEventsResponses = {
+    200: ReadReceiptEventPage;
+};
+
+export type GetMessageReadReceiptEventsResponse = GetMessageReadReceiptEventsResponses[keyof GetMessageReadReceiptEventsResponses];
+
+export type RecordMessageReadReceiptData = {
+    body?: never;
+    path: {
+        thread_id: string;
+        message_id: string;
+    };
+    query?: never;
+    url: '/email/threads/{thread_id}/read-receipts/{message_id}/open';
+};
+
+export type RecordMessageReadReceiptErrors = {
+    401: unknown;
+    403: unknown;
+};
+
+export type RecordMessageReadReceiptResponses = {
+    204: void;
+};
+
+export type RecordMessageReadReceiptResponse = RecordMessageReadReceiptResponses[keyof RecordMessageReadReceiptResponses];
 
 export type HealthHandlerData = {
     body?: never;

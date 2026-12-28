@@ -20,11 +20,14 @@ import {
 } from 'solid-js';
 import { match } from 'ts-pattern';
 import { ConversationPicker } from '../components/conversation-picker';
+import {
+  formatBytes,
+  jobStatusLabel,
+  phaseLabel,
+} from '../components/import-labels';
 import { ImportProgress } from '../components/import-progress';
 import {
   DialogSectionTitle,
-  formatBytes,
-  humanize,
   jobTone,
   NativeCheckbox,
   Notice,
@@ -76,9 +79,6 @@ const UPLOAD_PHASES = new Set<ImportPhase>([
   'terminal',
 ]);
 
-const SOURCE_CONFIRMATION =
-  "I confirm this archive belongs to this team's Slack workspace, including when its identity is unknown.";
-
 function phaseDisplay(phase: ImportPhase): StatusDisplay {
   const tone = match(phase)
     .with('idle', 'disposed', () => 'neutral' as const)
@@ -94,7 +94,7 @@ function phaseDisplay(phase: ImportPhase): StatusDisplay {
     .with('interrupted', 'cancelling', () => 'warning' as const)
     .with('terminal', () => 'success' as const)
     .exhaustive();
-  return { tone, label: humanize(phase) };
+  return { tone, label: phaseLabel(phase) };
 }
 
 /** Confirmed jobs outlive dialog content; closing an unconfirmed review discards its file. */
@@ -161,9 +161,7 @@ export function ImportDialog(props: Props): JSX.Element {
     try {
       await props.onCompleted(job);
     } catch {
-      setRefreshWarning(
-        t('connectorImport.importResultsRefreshFailed')
-      );
+      setRefreshWarning(t('connectorImport.importResultsRefreshFailed'));
     }
   }
   // Cache invalidation is an imperative host effect, never derived feature state.
@@ -207,7 +205,7 @@ export function ImportDialog(props: Props): JSX.Element {
 
   async function chooseFile(file: File | undefined): Promise<void> {
     const page = source.page();
-    if (!file || !page || localActive()) return;
+    if (!file || !page || !page.importEnabled || localActive()) return;
     resetSession();
     setJobId(undefined);
     setHistoryReceipt(undefined);
@@ -270,9 +268,7 @@ export function ImportDialog(props: Props): JSX.Element {
         await commands.cancel({ teamId: props.teamId, jobId: receipt.jobId })
       );
     } catch {
-      setActionError(
-        t('connectorImport.cancelProgressNotConfirmed')
-      );
+      setActionError(t('connectorImport.cancelProgressNotConfirmed'));
     } finally {
       setCancelling(false);
     }
@@ -297,8 +293,14 @@ export function ImportDialog(props: Props): JSX.Element {
   }
 
   const discovery = () => controller()?.discovery();
-  const canCancel = () =>
-    (controller() && phase() !== 'terminal') || (job() && !terminal(job()!));
+  const importOff = () => source.page()?.importEnabled === false;
+  // Before the first server write there is nothing to cancel: Close discards.
+  const canCancel = () => {
+    const current = phase();
+    if (current !== undefined)
+      return current !== 'terminal' && !REVIEW_PHASES.has(current);
+    return Boolean(job() && !terminal(job()!));
+  };
   const cancelPending = () =>
     cancelling() || phase() === 'cancelling' || job()?.status === 'cancelling';
   const canChooseAnother = () =>
@@ -306,7 +308,8 @@ export function ImportDialog(props: Props): JSX.Element {
     (!localActive() ||
       phase() === 'selecting' ||
       (phase() === 'interrupted' && !discovery()));
-  const fileDisabled = () => !source.page() || localActive() || busy();
+  const fileDisabled = () =>
+    !source.page() || importOff() || localActive() || busy();
   const error = () => actionError() ?? controller()?.error();
   const warning = () => refreshWarning() ?? controller()?.warning();
   const unsupported = () =>
@@ -323,13 +326,13 @@ export function ImportDialog(props: Props): JSX.Element {
   const archiveSource = (): string => {
     const source = discovery()?.source;
     return source?.kind === 'known'
-    ? source.sourceId
-    : t('connectorImport.unknownSlackWorkspace');
+      ? source.sourceId
+      : t('connectorImport.unknownSlackWorkspace');
   };
   const boundSource = () => {
     const binding = source.page()?.sourceBinding;
     if (!binding || binding.kind === 'unbound')
-    return t('connectorImport.slackSourceNotBound');
+      return t('connectorImport.slackSourceNotBound');
     return binding.kind === 'known'
       ? binding.sourceId
       : t('connectorImport.confirmedUnknownWorkspace');
@@ -366,7 +369,9 @@ export function ImportDialog(props: Props): JSX.Element {
             )
           }
         >
-          Import selected channels ({selected().size})
+          {t('connectorImport.importSelectedChannels', {
+            count: selected().size,
+          })}
         </Button>
       );
     }
@@ -385,7 +390,7 @@ export function ImportDialog(props: Props): JSX.Element {
                 )
               }
             >
-              Recover job receipt
+              {t('connectorImport.recoverJobReceipt')}
             </Button>
           }
         >
@@ -399,7 +404,7 @@ export function ImportDialog(props: Props): JSX.Element {
               )
             }
           >
-            Finalize with skips
+            {t('connectorImport.finalizeWithSkips')}
           </Button>
         </Show>
       );
@@ -413,7 +418,7 @@ export function ImportDialog(props: Props): JSX.Element {
             fireAndForget(runAction(finalizeHistory), 'slack-import')
           }
         >
-          Finalize with skips
+          {t('connectorImport.finalizeWithSkips')}
         </Button>
       );
     }
@@ -454,6 +459,10 @@ export function ImportDialog(props: Props): JSX.Element {
               </ActionDialogShell.Description>
             </ActionDialogShell.Header>
 
+            <Show when={importOff()}>
+              <Notice tone="info">{t('connectorImport.importOff')}</Notice>
+            </Show>
+
             <Show
               when={choosingMethod()}
               fallback={
@@ -478,7 +487,8 @@ export function ImportDialog(props: Props): JSX.Element {
                   ref={methodButton}
                   type="button"
                   aria-label={t('connectorImport.importWithHistory')}
-                  class="flex w-full items-center gap-4 rounded-lg border border-edge-muted p-4 text-left hover:bg-ink/4 focus-visible:outline-accent"
+                  disabled={importOff()}
+                  class="flex w-full items-center gap-4 rounded-lg border border-edge-muted p-4 text-left hover:bg-ink/4 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-50"
                   onClick={() => {
                     setImportSelected(true);
                     queueMicrotask(() => fileInput?.focus());
@@ -564,7 +574,9 @@ export function ImportDialog(props: Props): JSX.Element {
                         <NativeCheckbox
                           class="mt-0.5"
                           checked={includeHistory()}
-                          aria-label={t('connectorImport.includeMessageHistory')}
+                          aria-label={t(
+                            'connectorImport.includeMessageHistory'
+                          )}
                           aria-describedby="slack-import-history-hint"
                           onChange={(event) =>
                             setIncludeHistory(event.currentTarget.checked)
@@ -609,14 +621,17 @@ export function ImportDialog(props: Props): JSX.Element {
                         <NativeCheckbox
                           class="mt-0.5"
                           checked={confirmed()}
-                          aria-label={SOURCE_CONFIRMATION}
+                          aria-labelledby="slack-import-source-label"
                           aria-describedby="slack-import-source-hint"
                           onChange={(event) =>
                             setConfirmed(event.currentTarget.checked)
                           }
                         />
                         <span class="min-w-0 flex-1">
-                          <span class="block text-sm text-ink">
+                          <span
+                            id="slack-import-source-label"
+                            class="block text-sm text-ink"
+                          >
                             {t('connectorImport.slackExportBelongsToTeam')}
                           </span>
                           <span
@@ -654,9 +669,7 @@ export function ImportDialog(props: Props): JSX.Element {
             </Show>
             <Show when={recoveredUpload()}>
               <Notice tone="warning">
-                Progress was recovered without the archive, and uploads do not
-                resume after a reload. Finalize with skips to process the
-                verified conversations, or cancel and start a new import.
+                {t('connectorImport.recoveredWithoutArchive')}
               </Notice>
             </Show>
 
@@ -667,7 +680,7 @@ export function ImportDialog(props: Props): JSX.Element {
                 class="text-xs text-ink-muted"
               >
                 <summary class="py-1">
-                  Previous imports
+                  {t('connectorImport.previousImports')}
                   {source.page()?.jobs.length
                     ? ` (${source.page()!.jobs.length})`
                     : ''}
@@ -711,7 +724,7 @@ export function ImportDialog(props: Props): JSX.Element {
                   disabled={cancelPending()}
                   onClick={() => fireAndForget(cancel(), 'slack-import')}
                 >
-                  Cancel import
+                  {t('connectorImport.cancelImport')}
                 </Button>
               </Show>
             </div>
@@ -728,7 +741,7 @@ export function ImportDialog(props: Props): JSX.Element {
                     queueMicrotask(() => methodButton?.focus());
                   }}
                 >
-                  Back
+                  {t('connectorImport.back')}
                 </Button>
               </Show>
               <Show when={canChooseAnother()}>
@@ -737,11 +750,11 @@ export function ImportDialog(props: Props): JSX.Element {
                   disabled={busy() || cancelling()}
                   onClick={resetSession}
                 >
-                  Choose another archive
+                  {t('connectorImport.chooseAnotherArchive')}
                 </Button>
               </Show>
               <Button variant="ghost" onClick={() => changeOpen(false)}>
-                Close
+                {t('connectorImport.closeDialog')}
               </Button>
               {primaryAction()}
             </div>
@@ -915,13 +928,12 @@ function JobHistory(props: {
                 >
                   <StatusDot tone={jobTone(receipt().status)} />
                   <span class="min-w-0 flex-1 truncate text-ink">
-                    {when(receipt())} · {humanize(receipt().status)}
+                    {when(receipt())} · {jobStatusLabel(receipt().status)}
                   </span>
                   <span class="shrink-0 text-xs text-ink-muted">
-                    {receipt().conversations.length}{' '}
-                    {receipt().conversations.length === 1
-                      ? t('connectorImport.conversationSingular')
-                      : t('connectorImport.conversationsPlural')}{' '}
+                    {t('connectorImport.conversationCount', {
+                      count: receipt().conversations.length,
+                    })}{' '}
                     ·{' '}
                     {receipt().includeMessageHistory
                       ? t('connectorImport.withHistory')

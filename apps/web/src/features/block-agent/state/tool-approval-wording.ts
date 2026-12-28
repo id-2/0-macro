@@ -21,6 +21,8 @@ const ROX_TOOLS: Record<RoxToolName, Wording | null> = {
   BulkSetEntityPropertyOptions: (whose) =>
     `change property options in ${whose} workspace`,
   CalculateSpreadsheet: (whose) => `calculate in ${whose} spreadsheets`,
+  // The agent's own permissions: no one's data, never held.
+  ChangePermissions: null,
   ChangeBooking: (whose) => `change a booking on ${whose} calendar`,
   Comment: (whose) => `comment on ${whose} items`,
   CommentOnText: (whose) => `comment on ${whose} documents`,
@@ -188,6 +190,7 @@ const ROX_TOOLS: Record<RoxToolName, Wording | null> = {
   SaveDatabaseView: (whose) => `save a view in ${whose} databases`,
   SearchSkills: (whose) => `search ${whose} skills`,
   SearchTools: null,
+  ShowPermissions: null,
   SelfKnowledge: null,
   SendChannelMessage: (whose) => `post a message from ${whose} account`,
   SendConfirmedEmail: (whose) => `send email from ${whose} account`,
@@ -199,6 +202,11 @@ const ROX_TOOLS: Record<RoxToolName, Wording | null> = {
   ShareWithChannel: (whose) =>
     `share an item from ${whose} account with a channel`,
   Subagent: (whose) => `start a helper agent with ${whose} access`,
+  Delegate: (whose) => `run a subagent with ${whose} access`,
+  StopRun: (whose) => `stop a subagent in ${whose} session`,
+  MessageRun: (whose) => `message a subagent in ${whose} session`,
+  SearchRuns: (whose) => `search subagent runs in ${whose} session`,
+  ReadRun: (whose) => `read a subagent run in ${whose} session`,
   TextEditorCodeExecution: (whose) => `edit files with ${whose} access`,
   UpdateBookingSettings: (whose) => `change ${whose} booking settings`,
   UpdateCalendarEvent: (whose) => `change an event on ${whose} calendar`,
@@ -220,6 +228,7 @@ const ROX_TOOLS: Record<RoxToolName, Wording | null> = {
   ListProfileExtensions: (whose) => `list ${whose} extensions`,
   PlanExtensionChange: (whose) => `plan a change to ${whose} extensions`,
   ApplyExtensionChange: (whose) => `change ${whose} extensions`,
+  DraftExtension: (whose) => `draft an extension for ${whose} account`,
   RevokeExtensionPermissions: (whose) =>
     `take permissions back from ${whose} extensions`,
   DeleteExtensionData: (whose) => `delete data of ${whose} extensions`,

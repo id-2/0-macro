@@ -162,14 +162,8 @@ async fn disconnected_session(
     repo: &InMemoryAgentSessionRepo,
     containers: &MockContainerManager,
 ) -> AgentSessionId {
-    let command = open_command();
-    let origin = mention_origin(&command);
-    disconnected_session_owned_by(
-        repo,
-        containers,
-        model_owner::Owner::User(origin.sender.clone()),
-    )
-    .await
+    // Staff: the coder's sandbox is brought back only for Macro staff.
+    disconnected_session_owned_by(repo, containers, model_owner::Owner::User(staff_sender())).await
 }
 
 /// [`disconnected_session`] for an arbitrary owner: the in-memory repo stores
@@ -252,6 +246,7 @@ async fn disconnected_session_of(
         .expect("the ACP session id should persist");
     containers
         .spawn(SpawnContainer {
+            reasoning_effort: None,
             session_id: id,
             kind,
             size: agent_session_core::model::SandboxSize::Default,
@@ -655,7 +650,9 @@ async fn forward_to_a_live_session_reuses_the_transport() {
     let ((service, repo, containers, announcer, _runtimes), mut turns) =
         harness_with_signals(PromptContextMock::default(), composer.clone());
     let id = AgentSessionId::new();
-    let container = live_session(&service, &containers, id).await;
+    // An in-process chat, so its owner need not be staff and the follow-up
+    // comes from someone else.
+    let container = live_session_of(&service, &containers, id, chat_open_command()).await;
     turns.settled(id).await;
 
     service
@@ -1186,7 +1183,16 @@ async fn live_session(
     containers: &MockContainerManager,
     id: AgentSessionId,
 ) -> ContainerMock {
-    let open = service.execute(id, HarnessCommand::Open(open_command()));
+    live_session_of(service, containers, id, open_command()).await
+}
+
+async fn live_session_of(
+    service: &TestHarness,
+    containers: &MockContainerManager,
+    id: AgentSessionId,
+    command: OpenSession,
+) -> ContainerMock {
+    let open = service.execute(id, HarnessCommand::Open(command));
     let drive = async {
         containers.first_spawned().await;
         let container = containers
@@ -1578,9 +1584,9 @@ async fn a_managed_bots_permission_request_is_accepted_on_arrival() {
     assert_eq!(
         permission_outcome(&agent, "perm-1"),
         Some(RequestPermissionOutcome::Selected(
-            SelectedPermissionOutcome::new("always")
+            SelectedPermissionOutcome::new("once")
         )),
-        "a sandboxed runtime keeps today's auto-accept"
+        "a sandboxed runtime is auto-accepted, one request at a time"
     );
 }
 
@@ -2715,6 +2721,8 @@ async fn a_managed_session_opens_as_the_managed_default_bot() {
 
     let session = service
         .open_managed_session(agent_session_core::ports::OpenManagedSession {
+            reasoning_effort: None,
+            parent_session_id: None,
             billing: Default::default(),
             origin: trigger_context::TriggerOrigin::Unknown,
             id: None,
@@ -2805,7 +2813,7 @@ async fn a_disconnected_external_session_never_gets_a_sandbox() {
     assert!(
         matches!(
             error,
-            HarnessError::Disconnected(id) if id == session.id,
+            HarnessError::Session(AgentSessionError::Disconnected(id)) if id == session.id,
         ),
         "got {error:?}"
     );
@@ -2926,7 +2934,7 @@ async fn an_announce_whose_bot_does_not_own_the_session_is_dropped() {
 #[tokio::test]
 async fn open_spawns_at_the_users_default_size() {
     let (service, repo, containers, _announcer, _runtimes) = harness();
-    repo.set_user_sandbox_size(&sender(), SandboxSize::Small)
+    repo.set_user_sandbox_size(&staff_sender(), SandboxSize::Small)
         .await
         .expect("the user default should persist");
     let command = open_command();
@@ -2966,6 +2974,8 @@ async fn managed_open_composes_its_prompt_without_channel_context() {
 
     let result = service
         .open_managed_session(OpenManagedSession {
+            reasoning_effort: None,
+            parent_session_id: None,
             billing: Default::default(),
             origin: trigger_context::TriggerOrigin::Unknown,
             id: None,
@@ -3005,6 +3015,8 @@ async fn open_managed_session_spawns_at_the_users_default_size() {
         .expect("the user default should persist");
 
     let open = service.open_managed_session(OpenManagedSession {
+        reasoning_effort: None,
+        parent_session_id: None,
         billing: Default::default(),
         origin: trigger_context::TriggerOrigin::Unknown,
         id: None,
@@ -3077,6 +3089,8 @@ async fn open_managed_session_refuses_a_bot_owner() {
 
     let error = service
         .open_managed_session(OpenManagedSession {
+            reasoning_effort: None,
+            parent_session_id: None,
             billing: Default::default(),
             origin: trigger_context::TriggerOrigin::Unknown,
             id: Some(id),
@@ -3103,6 +3117,133 @@ async fn open_managed_session_refuses_a_bot_owner() {
     assert!(repo.get(id).await.is_err(), "no session row is created");
     assert!(announcer.announced().is_empty());
     assert!(containers.spawn_sizes().is_empty());
+}
+
+/// A sandboxed coder session opened outside Macro staff before the open gate
+/// existed keeps its row, but its sandbox is never brought back for it.
+async fn coder_session_owned_outside_staff(
+    repo: &InMemoryAgentSessionRepo,
+    containers: &MockContainerManager,
+) -> AgentSessionId {
+    disconnected_session_owned_by(repo, containers, model_owner::Owner::User(sender())).await
+}
+
+#[tokio::test]
+async fn a_coder_session_owned_outside_staff_is_not_resumed_for_a_prompt() {
+    let (service, repo, containers, _announcer, _runtimes) = harness();
+    let id = coder_session_owned_outside_staff(&repo, &containers).await;
+
+    // A staff prompter passes the queue gate: the owner is what is refused.
+    let result = service
+        .execute(
+            id,
+            HarnessCommand::Deliver(forward_message("continue after reconnecting")),
+        )
+        .await;
+
+    assert!(
+        matches!(
+            result,
+            Err(HarnessError::Session(AgentSessionError::Forbidden))
+        ),
+        "unexpected result: {result:?}"
+    );
+    assert_eq!(containers.resumed(), 0);
+    assert_eq!(containers.spawned(), 1, "only the original sandbox");
+    assert!(
+        repo.list_queued_actions(id).await.unwrap().is_empty(),
+        "refused, not queued to be refused again at every dispatch"
+    );
+}
+
+#[tokio::test]
+async fn a_coder_session_owned_by_a_team_or_a_bot_is_never_resumed() {
+    for owner in [
+        model_owner::Owner::Team(Uuid::from_u128(0x7EA3)),
+        model_owner::Owner::Bot(BotId::TEST_A),
+    ] {
+        let (service, repo, containers, _announcer, _runtimes) = harness();
+        let id = disconnected_session_owned_by(&repo, &containers, owner.clone()).await;
+
+        // A prompt left waiting from before the gate is refused when it
+        // would dispatch, and dropped rather than put back.
+        repo.replace_queued_actions(
+            id,
+            &[StoredQueuedAction {
+                action_id: AgentActionId::mint(),
+                action: AgentAction::prompt("still waiting"),
+                actor: Some(staff_sender()),
+                created_at: chrono::Utc::now(),
+                announce: None,
+                announced_message_id: None,
+                context: None,
+                client: None,
+                prompter: agent_session_core::model::PrompterKind::User,
+            }],
+        )
+        .await
+        .expect("persist a waiting prompt");
+        let _ = service.execute(id, HarnessCommand::DispatchWaiting).await;
+
+        // A new staff prompt is refused when it arrives, never queued.
+        let result = service
+            .execute(id, HarnessCommand::Deliver(forward_message("continue")))
+            .await;
+        assert!(
+            matches!(
+                result,
+                Err(HarnessError::Session(AgentSessionError::Forbidden))
+            ),
+            "{owner:?}: unexpected result: {result:?}"
+        );
+
+        assert!(
+            repo.list_queued_actions(id).await.unwrap().is_empty(),
+            "{owner:?}"
+        );
+        // Every resume path meets the same check in `reconnect` itself.
+        let resumed = service.inner.reconnect(id).await;
+        assert!(
+            matches!(
+                resumed,
+                Err(HarnessError::Session(AgentSessionError::Forbidden))
+            ),
+            "{owner:?}: unexpected result: {:?}",
+            resumed.map(|session| session.id)
+        );
+        assert_eq!(containers.resumed(), 0, "{owner:?}");
+        assert_eq!(
+            containers.spawned(),
+            1,
+            "{owner:?}: only the original sandbox"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_coder_session_owned_outside_staff_is_neither_resized_nor_resumed() {
+    // Large resizes in place, Small restarts (and would resume) the sandbox.
+    for size in [SandboxSize::Large, SandboxSize::Small] {
+        let (service, repo, containers, _announcer, _runtimes) = harness();
+        let id = coder_session_owned_outside_staff(&repo, &containers).await;
+
+        let error = service
+            .set_sandbox_size(id, size)
+            .await
+            .expect_err("a coder session owned outside staff is not resized");
+
+        assert!(
+            matches!(error, AgentSessionError::Forbidden),
+            "{size}: unexpected error: {error:?}"
+        );
+        assert!(containers.resizes().is_empty(), "{size}");
+        assert_eq!(containers.resumed(), 0, "{size}");
+        assert_eq!(
+            repo.get(id).await.expect("session").sandbox_size,
+            SandboxSize::Default,
+            "{size}"
+        );
+    }
 }
 
 #[tokio::test]
@@ -3148,7 +3289,7 @@ async fn set_sandbox_size_hot_resizes_and_updates_the_user_default() {
         SandboxSize::Large
     );
     assert_eq!(
-        repo.user_sandbox_size(&sender())
+        repo.user_sandbox_size(&staff_sender())
             .await
             .expect("user default"),
         SandboxSize::Large
@@ -3314,7 +3455,13 @@ async fn commands_for_a_peer_managed_session_forward_through_redis() {
 #[tokio::test]
 async fn unmanaged_external_session_forwards_to_its_remote_harness() {
     let repo = InMemoryAgentSessionRepo::new();
-    let runtimes = TestConnections::new(MirrorBindings::default(), RuntimeRegistry::new());
+    let runtimes = TestConnections::new(
+        MirrorBindings {
+            online_elsewhere: true,
+            ..MirrorBindings::default()
+        },
+        RuntimeRegistry::new(),
+    );
     let forwarder = RecordingForwarder::default();
     let service = AgentHarnessService::new(
         None,
@@ -3367,6 +3514,262 @@ async fn unmanaged_external_session_forwards_to_its_remote_harness() {
     assert!(
         repo.get(session.id).await.is_ok(),
         "the command did not execute on this replica"
+    );
+}
+
+#[tokio::test]
+async fn a_prompt_for_a_runtime_no_replica_holds_is_refused_and_kept() {
+    let repo = InMemoryAgentSessionRepo::new();
+    let runtimes = TestConnections::new(MirrorBindings::default(), RuntimeRegistry::new());
+    let forwarder = RecordingForwarder::default();
+    let service = AgentHarnessService::new(
+        None,
+        AgentSessionServiceImpl::new(
+            repo.clone(),
+            FoldedMessageService::new(repo.clone()),
+            NoOpRealtime,
+            NoOpAgentSessionNameGenerator,
+            Arc::new(NoOpTurnObserver),
+            Arc::new(NoopLifecyclePublisher),
+            ReplicaId::mint(),
+        ),
+        MockContainerManager::new(),
+        AnnouncerMock::new(),
+        runtimes,
+        PromptContextMock::default(),
+        PromptComposerMock::default(),
+        EgressProvisionerMock::new(),
+        forwarder.clone(),
+        KindDefaultPolicies,
+        HarnessDefaultCodingAgents,
+        SessionDefaults {
+            bot_id: BotId::TEST_A,
+            model: "claude".to_owned(),
+            harness: "opencode".to_owned(),
+            repo_url: SessionRepository::parse("https://github.com/macro-inc/macro"),
+        },
+        NoopLifecyclePublisher,
+        crate::pending::PendingCommands::new(),
+        crate::ports::NoopAgentSessionNotifier,
+    )
+    .with_session_funding(admitting_funding());
+    let session = service
+        .open_external_session(open_external_request("/srv/agent"))
+        .await
+        .expect("external session opens without a local runtime");
+
+    let error = service
+        .execute(session.id, HarnessCommand::Deliver(forward_message("more")))
+        .await
+        .expect_err("the runtime is offline");
+
+    assert!(
+        matches!(
+            error,
+            HarnessError::Session(AgentSessionError::Disconnected(id)) if id == session.id
+        ),
+        "got {error:?}"
+    );
+    assert!(
+        forwarder.calls.lock().unwrap().is_empty(),
+        "nobody would have taken the broadcast"
+    );
+    let queued = repo.list_queued_actions(session.id).await.unwrap();
+    assert_eq!(queued.len(), 1, "the prompt waits for its own runtime");
+
+    service
+        .execute(session.id, HarnessCommand::Delete)
+        .await
+        .expect("a session can be deleted while its runtime is offline");
+    assert!(repo.get(session.id).await.is_err());
+}
+
+#[tokio::test]
+async fn route_then_execute_retries_once_on_not_owner_and_succeeds_on_new_owner() {
+    use agent_session_core::model::ClaimOutcome;
+    use agent_session_core::ports::SessionOwnership as _;
+
+    struct ReroutingForwarder {
+        repo: InMemoryAgentSessionRepo,
+        stale_peer: ReplicaId,
+        new_peer: ReplicaId,
+        calls: Arc<Mutex<Vec<ForwardCall>>>,
+    }
+
+    impl crate::ports::CommandForwarder for ReroutingForwarder {
+        async fn forward(
+            &self,
+            session: AgentSessionId,
+            _command: HarnessCommand,
+            target: crate::ports::CommandTarget,
+        ) -> crate::error::Result<CommandOutcome> {
+            self.calls.lock().unwrap().push((target, session));
+            if target == crate::ports::CommandTarget::Replica(self.stale_peer) {
+                // Ownership moves from stale_peer to new_peer before retry re-reads.
+                self.repo
+                    .begin_draining(self.stale_peer)
+                    .await
+                    .expect("stale peer drains");
+                self.repo
+                    .heartbeat(self.new_peer, None)
+                    .await
+                    .expect("new peer heartbeats");
+                match self
+                    .repo
+                    .claim(session, self.new_peer)
+                    .await
+                    .expect("new peer claims")
+                {
+                    ClaimOutcome::Claimed(_) => {}
+                    ClaimOutcome::ManagedElsewhere(_) => panic!("new peer should claim session"),
+                }
+                return Err(crate::error::HarnessError::NotOwner(session));
+            }
+            Ok(CommandOutcome::Queued)
+        }
+    }
+
+    let repo = InMemoryAgentSessionRepo::new();
+    let session = agent_session_core::testing::test_agent_session(AgentSessionId::new());
+    let id = session.id;
+    repo.insert_session(session);
+    let stale_claim = claim_as_peer(&repo, id).await;
+    let new_peer = ReplicaId::mint();
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let forwarder = ReroutingForwarder {
+        repo: repo.clone(),
+        stale_peer: stale_claim.replica,
+        new_peer,
+        calls: Arc::clone(&calls),
+    };
+    let service = AgentHarnessService::new(
+        None,
+        AgentSessionServiceImpl::new(
+            repo.clone(),
+            FoldedMessageService::new(repo.clone()),
+            NoOpRealtime,
+            NoOpAgentSessionNameGenerator,
+            Arc::new(NoOpTurnObserver),
+            Arc::new(NoopLifecyclePublisher),
+            ReplicaId::mint(),
+        ),
+        MockContainerManager::new(),
+        AnnouncerMock::new(),
+        TestConnections::new(
+            MirrorBindings::default(),
+            RuntimeRegistry::<ContainerSender>::new(),
+        ),
+        PromptContextMock::default(),
+        PromptComposerMock::default(),
+        EgressProvisionerMock::new(),
+        forwarder,
+        KindDefaultPolicies,
+        HarnessDefaultCodingAgents,
+        SessionDefaults {
+            bot_id: BotId::TEST_A,
+            model: "claude".to_owned(),
+            harness: "opencode".to_owned(),
+            repo_url: SessionRepository::parse("https://github.com/macro-inc/macro"),
+        },
+        NoopLifecyclePublisher,
+        crate::pending::PendingCommands::new(),
+        crate::ports::NoopAgentSessionNotifier,
+    )
+    .with_session_funding(admitting_funding());
+
+    let outcome = service
+        .execute(id, HarnessCommand::Delete)
+        .await
+        .expect("single retry after NotOwner should succeed on new owner");
+
+    assert_eq!(outcome, CommandOutcome::Queued);
+    assert_eq!(
+        *calls.lock().unwrap(),
+        vec![
+            (
+                crate::ports::CommandTarget::Replica(stale_claim.replica),
+                id
+            ),
+            (crate::ports::CommandTarget::Replica(new_peer), id),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn route_then_execute_bounds_not_owner_retries_to_one() {
+    struct AlwaysNotOwner {
+        calls: Arc<Mutex<Vec<ForwardCall>>>,
+    }
+
+    impl crate::ports::CommandForwarder for AlwaysNotOwner {
+        async fn forward(
+            &self,
+            session: AgentSessionId,
+            _command: HarnessCommand,
+            target: crate::ports::CommandTarget,
+        ) -> crate::error::Result<CommandOutcome> {
+            self.calls.lock().unwrap().push((target, session));
+            Err(crate::error::HarnessError::NotOwner(session))
+        }
+    }
+
+    let repo = InMemoryAgentSessionRepo::new();
+    let session = agent_session_core::testing::test_agent_session(AgentSessionId::new());
+    let id = session.id;
+    repo.insert_session(session);
+    let claim = claim_as_peer(&repo, id).await;
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let service = AgentHarnessService::new(
+        None,
+        AgentSessionServiceImpl::new(
+            repo.clone(),
+            FoldedMessageService::new(repo.clone()),
+            NoOpRealtime,
+            NoOpAgentSessionNameGenerator,
+            Arc::new(NoOpTurnObserver),
+            Arc::new(NoopLifecyclePublisher),
+            ReplicaId::mint(),
+        ),
+        MockContainerManager::new(),
+        AnnouncerMock::new(),
+        TestConnections::new(
+            MirrorBindings::default(),
+            RuntimeRegistry::<ContainerSender>::new(),
+        ),
+        PromptContextMock::default(),
+        PromptComposerMock::default(),
+        EgressProvisionerMock::new(),
+        AlwaysNotOwner {
+            calls: Arc::clone(&calls),
+        },
+        KindDefaultPolicies,
+        HarnessDefaultCodingAgents,
+        SessionDefaults {
+            bot_id: BotId::TEST_A,
+            model: "claude".to_owned(),
+            harness: "opencode".to_owned(),
+            repo_url: SessionRepository::parse("https://github.com/macro-inc/macro"),
+        },
+        NoopLifecyclePublisher,
+        crate::pending::PendingCommands::new(),
+        crate::ports::NoopAgentSessionNotifier,
+    )
+    .with_session_funding(admitting_funding());
+
+    let err = service
+        .execute(id, HarnessCommand::Delete)
+        .await
+        .expect_err("repeated NotOwner must fail after one retry");
+
+    assert!(matches!(err, crate::error::HarnessError::NotOwner(s) if s == id));
+    assert_eq!(
+        calls.lock().unwrap().len(),
+        2,
+        "must execute initial attempt plus at most 1 retry (zero infinite loops)"
+    );
+    assert_eq!(
+        calls.lock().unwrap()[0],
+        (crate::ports::CommandTarget::Replica(claim.replica), id)
     );
 }
 
@@ -3459,7 +3862,7 @@ mod lifecycle_events {
         };
         assert_eq!(settled.identity.session_id, id);
         // The mention's sender prompted the session and owns it: once each.
-        assert_eq!(settled.identity.audience, vec![sender()]);
+        assert_eq!(settled.identity.audience, vec![staff_sender()]);
     }
 
     #[tokio::test]
@@ -3471,7 +3874,7 @@ mod lifecycle_events {
             matches!(
                 notified.as_slice(),
                 [PlannedNotification::Settled(notify)]
-                    if notify.recipients == vec![sender()]
+                    if notify.recipients == vec![staff_sender()]
                         && notify.metadata.session.session_id == id.as_uuid()
             ),
             "one settled notification for the owner: {notified:#?}"
@@ -3753,6 +4156,8 @@ mod lifecycle_events {
 async fn codex_named_session_provisions_egress_without_advertising_mcp() {
     let (service, repo, containers, _, _) = harness();
     let open = service.open_managed_session(OpenManagedSession {
+        reasoning_effort: None,
+        parent_session_id: None,
         billing: Default::default(),
         origin: trigger_context::TriggerOrigin::Unknown,
         id: None,
@@ -3814,6 +4219,8 @@ async fn a_managed_open_delivers_its_first_prompt_under_the_callers_id() {
     let action_id = AgentActionId::mint();
     let tab = agent_session_core::model::UiClientId::from_uuid(Uuid::from_u128(0xc1));
     let open = service.open_managed_session(OpenManagedSession {
+        reasoning_effort: None,
+        parent_session_id: None,
         billing: Default::default(),
         origin: trigger_context::TriggerOrigin::Unknown,
         id: None,
@@ -3955,6 +4362,8 @@ impl crate::ports::ReachableRepositories for SelectedRepositories {
 async fn a_chosen_model_is_the_session_model_from_creation() {
     let (service, repo, containers, _, _) = harness();
     let open = service.open_managed_session(OpenManagedSession {
+        reasoning_effort: None,
+        parent_session_id: None,
         billing: Default::default(),
         origin: trigger_context::TriggerOrigin::Unknown,
         id: None,
@@ -3988,6 +4397,8 @@ async fn a_chosen_model_is_the_session_model_from_creation() {
 async fn a_chosen_model_is_selected_on_a_runtime_that_does_not_read_the_row() {
     let (service, _, containers, _, _) = harness();
     let open = service.open_managed_session(OpenManagedSession {
+        reasoning_effort: None,
+        parent_session_id: None,
         billing: Default::default(),
         origin: trigger_context::TriggerOrigin::Unknown,
         id: None,
@@ -4030,6 +4441,8 @@ async fn a_chosen_model_is_selected_on_a_runtime_that_does_not_read_the_row() {
 async fn a_managed_persona_profile_applies_unless_overridden() {
     let (service, repo, containers, _, _) = harness();
     let open = service.open_managed_session(OpenManagedSession {
+        reasoning_effort: None,
+        parent_session_id: None,
         billing: Default::default(),
         origin: trigger_context::TriggerOrigin::Unknown,
         id: None,
@@ -4070,6 +4483,8 @@ async fn a_managed_persona_profile_applies_unless_overridden() {
 async fn a_managed_persona_profile_is_used_when_nothing_overrides_it() {
     let (service, repo, containers, _, _) = harness();
     let open = service.open_managed_session(OpenManagedSession {
+        reasoning_effort: None,
+        parent_session_id: None,
         billing: Default::default(),
         origin: trigger_context::TriggerOrigin::Unknown,
         id: None,
@@ -4118,6 +4533,8 @@ async fn a_repository_without_a_persona_opens_as_cursor() {
         "https://github.com/macro-inc/macro",
     ])));
     let open = service.open_managed_session(OpenManagedSession {
+        reasoning_effort: None,
+        parent_session_id: None,
         billing: Default::default(),
         origin: trigger_context::TriggerOrigin::Unknown,
         id: None,
@@ -4155,6 +4572,8 @@ async fn a_repository_without_a_persona_opens_as_cursor() {
 async fn a_cursor_managed_session_is_always_stamped_cursor() {
     let (service, repo, containers, _, _) = harness();
     let open = service.open_managed_session(OpenManagedSession {
+        reasoning_effort: None,
+        parent_session_id: None,
         billing: Default::default(),
         origin: trigger_context::TriggerOrigin::Unknown,
         id: None,
@@ -4209,6 +4628,8 @@ async fn a_repository_for_a_persona_that_cannot_take_one_is_refused_by_name() {
 
 fn explicit_cursor_request() -> OpenManagedSession {
     OpenManagedSession {
+        reasoning_effort: None,
+        parent_session_id: None,
         billing: Default::default(),
         origin: trigger_context::TriggerOrigin::Unknown,
         id: None,

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { usePropertyEntityDisplay } from '@property/hooks/usePropertyEntityDisplay';
 import { queryReadyGate } from '@queries/gate';
 import { Skeleton } from '@ui/components/Skeleton';
@@ -5,7 +6,7 @@ import { type Accessor, ErrorBoundary, Show, Suspense } from 'solid-js';
 import {
   DatabaseMentionLabel,
   DatabaseMentionPlaceholder,
-} from '../database/components/database-mention-label';
+} from '../database-shared/database-mention-label';
 import { usePipelineRecordPreview } from './queries/pipeline-record-previews';
 
 type PipelineRecordProps = {
@@ -52,7 +53,7 @@ function ResolvedPipelineRecord(props: PipelineRecordProps) {
   return (
     <Show
       when={record.name()}
-      fallback={<Skeleton.Chip label="Loading record" />}
+      fallback={<Skeleton.Chip label={t('crmExtra.loadingRecord')} />}
     >
       {(name) => (
         <DatabaseMentionLabel

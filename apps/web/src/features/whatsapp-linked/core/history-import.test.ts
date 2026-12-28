@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ChatSummary } from '../../external-chat/core/chat';
 import { historyPromptText, waitingForPhone } from './history-import';
+
+beforeAll(() => setInterfaceLanguage('en'));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const OWNER = 'macro|owner@example.test';
 const chat: ChatSummary = {

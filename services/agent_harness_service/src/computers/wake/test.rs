@@ -51,7 +51,15 @@ impl RuntimeConnections for Offline {
         false
     }
 
+    async fn runtime_online(&self, _harness: HarnessId) -> anyhow::Result<bool> {
+        Ok(false)
+    }
+
     fn connection_of(&self, _harness: HarnessId) -> Option<RuntimeConnectionId> {
+        None
+    }
+
+    fn harness_of_connection(&self, _connection: RuntimeConnectionId) -> Option<HarnessId> {
         None
     }
 

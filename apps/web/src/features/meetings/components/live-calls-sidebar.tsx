@@ -1,8 +1,9 @@
 import { ViewSidebar } from '@app/components/view-shell/ViewSidebar';
+import { t } from '@app/lib/i18n';
 import PhoneCallIcon from '@icon/system/fill/phone-call-fill.svg';
 import XIcon from '@icon/system/regular/x.svg';
 import { Key } from '@solid-primitives/keyed';
-import { cn, Tooltip } from '@ui';
+import { cn, TruncatedText } from '@ui';
 import { createUniqueId, Show } from 'solid-js';
 
 export type LiveCallRow = {
@@ -20,7 +21,8 @@ export function LiveCallsSidebar<T extends LiveCallRow>(props: {
   onDismiss?: (call: T) => void;
 }) {
   const titleId = createUniqueId();
-  const action = (call: LiveCallRow) => (call.joined ? 'Open' : 'Join');
+  const action = (call: LiveCallRow) =>
+    call.joined ? t('meetings.open') : t('meetings.join');
 
   return (
     <Show when={props.calls.length > 0}>
@@ -34,7 +36,7 @@ export function LiveCallsSidebar<T extends LiveCallRow>(props: {
           class="flex h-(--sidebar-row-height) shrink-0 items-center gap-2 px-(--sidebar-item-inset) text-xs font-medium text-ink-muted"
         >
           <span class="size-1.5 rounded-full bg-accent motion-safe:animate-pulse" />
-          Live
+          {t('meetings.live')}
         </h2>
         <div class="flex min-h-0 flex-col gap-(--sidebar-row-gap) overflow-y-auto overscroll-contain">
           <Key each={props.calls} by="id">
@@ -42,38 +44,36 @@ export function LiveCallsSidebar<T extends LiveCallRow>(props: {
               const dismissable = () => !!call().ringing && !!props.onDismiss;
               return (
                 <div class="relative flex min-w-0 shrink-0 flex-col">
-                  <Tooltip
-                    label={call().label}
-                    placement="right"
-                    class="min-w-0"
+                  <ViewSidebar.Item
+                    aria-label={`${action(call())} ${call().label}`}
+                    class={cn(
+                      'bg-accent-bg text-ink not-disabled:hover:bg-accent-bg not-disabled:hover:overlay-hover',
+                      dismissable() && 'pr-9'
+                    )}
+                    onClick={() => props.onSelect(call())}
                   >
-                    <ViewSidebar.Item
-                      aria-label={`${action(call())} ${call().label}`}
-                      class={cn(
-                        'bg-accent-bg text-ink not-disabled:hover:bg-accent-bg not-disabled:hover:overlay-hover',
-                        dismissable() && 'pr-9'
-                      )}
-                      onClick={() => props.onSelect(call())}
+                    <ViewSidebar.Icon class="text-accent">
+                      <PhoneCallIcon />
+                    </ViewSidebar.Icon>
+                    <TruncatedText
+                      class="min-w-0 flex-1"
+                      text={call().label}
+                      placement="right"
+                    />
+                    <span
+                      aria-hidden="true"
+                      class="ml-auto shrink-0 text-xs font-medium text-accent"
                     >
-                      <ViewSidebar.Icon class="text-accent">
-                        <PhoneCallIcon />
-                      </ViewSidebar.Icon>
-                      <span class="min-w-0 flex-1 truncate">
-                        {call().label}
-                      </span>
-                      <span
-                        aria-hidden="true"
-                        class="ml-auto shrink-0 text-xs font-medium text-accent"
-                      >
-                        {action(call())}
-                      </span>
-                    </ViewSidebar.Item>
-                  </Tooltip>
+                      {action(call())}
+                    </span>
+                  </ViewSidebar.Item>
                   <Show when={dismissable()}>
                     <span class="absolute right-(--sidebar-action-inset) top-1/2 flex -translate-y-1/2">
                       <ViewSidebar.Control
                         class="rounded-md"
-                        aria-label={`Dismiss ${call().label}`}
+                        aria-label={t('meetings.dismiss', {
+                          label: call().label,
+                        })}
                         onClick={() => props.onDismiss?.(call())}
                       >
                         <XIcon class="size-3" />

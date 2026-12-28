@@ -317,6 +317,46 @@ export function withSharesFrom(
   };
 }
 
+/** Each split's shares, depth-first from the root: the sizes a shape leaves out. */
+export function layoutSizes(
+  layout: PaneLayout | undefined
+): readonly (readonly number[])[] {
+  if (layout?.type !== 'split') return [];
+
+  return [layout.shares, ...layout.children.flatMap(layoutSizes)];
+}
+
+const validShares = (shares: readonly number[], count: number) =>
+  shares.length === count &&
+  shares.every((share) => Number.isFinite(share) && share > 0);
+
+/**
+ * `layout` with the sizes `layoutSizes` read from one of the same shape. A
+ * split without valid sizes of its own keeps the ones it has.
+ */
+export function withLayoutSizes(
+  layout: PaneLayout | undefined,
+  sizes: readonly (readonly number[])[]
+): PaneLayout | undefined {
+  if (!layout) return;
+
+  let next = 0;
+  const apply = (node: PaneLayout): PaneLayout => {
+    if (node.type === 'pane') return node;
+
+    const shares = sizes[next++] ?? [];
+    const total = shares.reduce((sum, share) => sum + share, 0);
+    const children = node.children.map(apply);
+    if (!validShares(shares, node.children.length)) {
+      return { ...node, children };
+    }
+
+    return { ...node, children, shares: shares.map((share) => share / total) };
+  };
+
+  return apply(layout);
+}
+
 export function layoutShape(layout: PaneLayout): LayoutShape {
   if (layout.type === 'pane') return 'pane';
 

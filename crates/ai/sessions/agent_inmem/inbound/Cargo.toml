@@ -11,6 +11,7 @@ agent_inmem_core = { workspace = true, default-features = false }
 agent_loop = { workspace = true }
 agent_prompts = { workspace = true }
 agent_tools = { workspace = true }
+ai_admission = { workspace = true, default-features = false }
 ai_toolset = { workspace = true }
 anyhow = { workspace = true }
 async-trait = { workspace = true }
@@ -38,8 +39,10 @@ skills_registry_core = { workspace = true }
 agent_code_mode_core = {workspace = true, default-features = false}
 agent_code_mode_inbound = {workspace = true, default-features = false}
 agent_session_core = {workspace = true, features = ["admission", "schema"], default-features = true}
+agent_session_inbound = { workspace = true, default-features = false, features = ["ai_tools"] }
 
 [dev-dependencies]
+rox_uuid = { workspace = true }
 agent_inmem_core = { workspace = true, features = ["test-utils"] }
 bot_id = { workspace = true, features = ["test-utils"] }
 rmcp = { workspace = true, features = ["client", "transport-streamable-http-client"] }

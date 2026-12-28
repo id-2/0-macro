@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import type { DocumentPreview } from '../../src/lib/service-clients/service-storage/generated/schemas/documentPreview';
 
 for (const mobile of [false, true]) {
@@ -66,13 +66,37 @@ for (const mobile of [false, true]) {
     const button = (page: Page, name: string) =>
       page.getByRole('button', { name, exact: true });
 
+    // When this fails, the sparkle icon of the Draft reply or Rewrite row is
+    // no longer on its instruction's first line: higher or lower than the
+    // placeholder, or centred on a wrapped instruction instead of its start.
+    for (const [opener, name] of [
+      ['Draft reply', 'Tell Rox what to say, or press Enter to let it decide'],
+      ['Rewrite', 'How should Rox change it?'],
+    ] as const) {
+      test(`${opener}'s sparkle icon sits on the instruction's first line`, async ({
+        page,
+      }) => {
+        await button(page, opener).click();
+        const input = page.getByRole('textbox', { name });
+        await expect(input).toBeFocused();
+        await expectIconOnFirstLine(input);
+        await input.fill(
+          'Accept the invitation and thank them for organising the day.\nAsk whether the venue has parking near the entrance.'
+        );
+        await expect
+          .poll(() => input.evaluate((area) => area.clientHeight))
+          .toBeGreaterThan(48);
+        await expectIconOnFirstLine(input);
+      });
+    }
+
     test('inline Draft reply supports empty Enter, Shift+Enter, Escape, and tab order', async ({
       page,
     }) => {
       const draft = button(page, 'Draft reply');
       await draft.click();
       const input = page.getByRole('textbox', {
-        name: 'Tell Macro what to say, or press Enter to let it decide',
+        name: 'Tell Rox what to say, or press Enter to let it decide',
       });
       await expect(input).toBeFocused();
       await input.dispatchEvent('keydown', { key: 'Enter', keyCode: 229 });
@@ -105,7 +129,7 @@ for (const mobile of [false, true]) {
     }) => {
       await button(page, 'Draft reply').click();
       const input = page.getByRole('textbox', {
-        name: 'Tell Macro what to say, or press Enter to let it decide',
+        name: 'Tell Rox what to say, or press Enter to let it decide',
       });
       await input.fill('Say yes');
       await input.press('Enter');
@@ -130,7 +154,7 @@ for (const mobile of [false, true]) {
       page,
     }) => {
       const input = page.getByRole('textbox', {
-        name: 'How should Macro change it?',
+        name: 'How should Rox change it?',
       });
       for (const text of ['Original reply', 'Rewritten reply!']) {
         await button(page, 'Rewrite').click();
@@ -177,7 +201,7 @@ for (const mobile of [false, true]) {
     }) => {
       await button(page, 'Rewrite').click();
       await page
-        .getByRole('textbox', { name: 'How should Macro change it?' })
+        .getByRole('textbox', { name: 'How should Rox change it?' })
         .press('Escape');
       await expect(editor(page)).toBeFocused();
       await expect(editor(page)).toContainText('Original reply');
@@ -189,7 +213,7 @@ for (const mobile of [false, true]) {
     }) => {
       await button(page, 'Rewrite').click();
       await page
-        .getByRole('textbox', { name: 'How should Macro change it?' })
+        .getByRole('textbox', { name: 'How should Rox change it?' })
         .press('Enter');
       await button(page, 'Leave thread').click();
       await button(page, 'Complete writing').click();
@@ -203,7 +227,7 @@ for (const mobile of [false, true]) {
     }) => {
       await button(page, 'Rewrite').click();
       const input = page.getByRole('textbox', {
-        name: 'How should Macro change it?',
+        name: 'How should Rox change it?',
       });
       await input.fill('Keep this instruction');
       await button(page, 'Refresh draft').click();
@@ -237,7 +261,7 @@ for (const mobile of [false, true]) {
       ).toBeDisabled();
       await button(page, 'Rewrite').click();
       const input = page.getByRole('textbox', {
-        name: 'How should Macro change it?',
+        name: 'How should Rox change it?',
       });
       await expect(input).toHaveCount(0);
       await expect(editor(page)).toContainText('Original reply');
@@ -263,7 +287,7 @@ for (const mobile of [false, true]) {
         `/tests/functional/email-draft-reply/index.html?rewrite=1${mobile ? '&mobile=1' : ''}`
       );
       const input = page.getByRole('textbox', {
-        name: 'How should Macro change it?',
+        name: 'How should Rox change it?',
       });
       await expect(input).toBeEnabled();
       await input.fill('Keep the attachment');
@@ -309,10 +333,10 @@ for (const mobile of [false, true]) {
           .fill(answer);
         await button(page, 'Rewrite').click();
         await page
-          .getByRole('textbox', { name: 'How should Macro change it?' })
+          .getByRole('textbox', { name: 'How should Rox change it?' })
           .fill('Keep the attachments');
         await page
-          .getByRole('textbox', { name: 'How should Macro change it?' })
+          .getByRole('textbox', { name: 'How should Rox change it?' })
           .press('Enter');
         await button(page, 'Complete writing').click();
         await expect(editor(page)).toContainText(answer);
@@ -336,4 +360,25 @@ for (const mobile of [false, true]) {
       });
     });
   });
+}
+
+/** The sparkle icon before an instruction field and that field's first line share a centre. */
+async function expectIconOnFirstLine(input: Locator) {
+  const { icon, firstLine } = await input.evaluate((area) => {
+    const glyph = area
+      .closest('[data-slot="text-field"]')
+      ?.previousElementSibling?.getBoundingClientRect();
+    if (!glyph) throw new Error('no sparkle icon before the instruction');
+    const style = getComputedStyle(area);
+    const box = area.getBoundingClientRect();
+    return {
+      icon: glyph.top + glyph.height / 2,
+      firstLine:
+        box.top +
+        Number.parseFloat(style.borderTopWidth) +
+        Number.parseFloat(style.paddingTop) +
+        Number.parseFloat(style.lineHeight) / 2,
+    };
+  });
+  expect(Math.abs(icon - firstLine)).toBeLessThanOrEqual(1);
 }

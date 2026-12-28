@@ -1,7 +1,9 @@
+import { t } from '@app/lib/i18n';
 import ArrowUpRightIcon from '@icon/system/regular/arrow-up-right.svg';
 import ArrowsClockwiseIcon from '@icon/system/regular/arrows-clockwise.svg';
 import DotsThreeIcon from '@icon/system/regular/dots-three.svg';
 import GearIcon from '@icon/system/regular/gear.svg';
+import KeyIcon from '@icon/system/regular/key.svg';
 import LinkBreakIcon from '@icon/system/regular/link-break.svg';
 import PencilSimpleIcon from '@icon/system/regular/pencil-simple.svg';
 import PowerIcon from '@icon/system/regular/power.svg';
@@ -12,6 +14,7 @@ import { match } from 'ts-pattern';
 export type ConnectionMenuIcon =
   | 'disable'
   | 'rename'
+  | 'key'
   | 'reconnect'
   | 'disconnect'
   | 'settings'
@@ -29,6 +32,7 @@ function MenuItemIcon(props: { item: ConnectionMenuItem }): JSX.Element {
   return match(props.item.icon)
     .with('disable', () => <PowerIcon class="size-4" />)
     .with('rename', () => <PencilSimpleIcon class="size-4" />)
+    .with('key', () => <KeyIcon class="size-4" />)
     .with('reconnect', () => <ArrowsClockwiseIcon class="size-4" />)
     .with('disconnect', () => <LinkBreakIcon class="size-4" />)
     .with('settings', () => <GearIcon class="size-4" />)
@@ -43,21 +47,21 @@ export function ConnectionMore(props: {
     <Show when={props.items.length > 0}>
       <Dropdown>
         <Dropdown.Trigger
-          aria-label="More"
+          aria-label={t('settingsIntegrations.more')}
           variant="ghost"
           size="icon-md"
           class="text-ink-muted hover:text-ink touch:min-h-11 touch:min-w-11"
         >
           <DotsThreeIcon class="size-5" />
         </Dropdown.Trigger>
-        <Dropdown.Content class="w-48">
+        <Dropdown.Content class="min-w-48 max-w-80">
           <Dropdown.Group>
             <For each={props.items}>
               {(item) => (
                 <Dropdown.Item
                   class={
                     item.danger
-                      ? 'text-failure data-highlighted:bg-failure-bg'
+                      ? 'text-failure data-highlighted:text-failure data-highlighted:bg-failure-bg'
                       : undefined
                   }
                   disabled={item.disabled}

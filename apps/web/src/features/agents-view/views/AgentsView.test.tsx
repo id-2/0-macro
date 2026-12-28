@@ -26,7 +26,13 @@ import {
   SplitPanelContext,
   type SplitPanelContextType,
 } from '@components/app/split-layout/context';
-import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@solidjs/testing-library';
 import {
   type ComponentProps,
   createResource,
@@ -38,7 +44,8 @@ import {
   type ParentProps,
   Suspense,
 } from 'solid-js';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { routineContent } from '../../routines/routine-navigation';
 import { EMPTY_CONVERSATION_FILTERS } from '../core/conversation-filters';
 import {
   type AgentsRoute,
@@ -189,6 +196,9 @@ vi.mock('@app/features/settings/AgentSettings', () => ({
       <button onClick={props.onCloseCreate}>Close creation</button>
     </>
   ),
+}));
+vi.mock('@app/features/settings/connections/outage-banner', () => ({
+  ConnectorsOutageBanner: () => null,
 }));
 vi.mock('@app/features/settings/IntegrationsPage', () => ({
   IntegrationsPage: () => null,
@@ -348,6 +358,7 @@ vi.mock('../components/AgentSessionPane', () => ({
 vi.mock('../components/AgentsSidebar', () => ({
   AgentsSidebar: (props: DesktopAgentsSidebarProps) => (
     <>
+      {props.teammates}
       <button onClick={() => props.onOpenPage('new')}>Conversations</button>
       <button onClick={() => props.onOpenPage('agents')}>Roster</button>
       <button onClick={() => props.onOpenPage('routines')}>Routines</button>
@@ -380,10 +391,12 @@ vi.mock('../components/AgentsSidebar', () => ({
     </>
   ),
 }));
-// The teammates list reads the team; it has its own tests.
-vi.mock('./agents-sidebar/teammate-agents-section', () => ({
-  TeammateAgentsSection: () => null,
-  useInvitesTeammates: () => () => false,
+vi.mock('./agents-sidebar/my-bots-section', () => ({
+  MyBotsSection: () => <div data-testid="my-bots" />,
+}));
+// The pointer to Chat's Macro mates reads the team.
+vi.mock('./agents-sidebar/macro-mates-hint', () => ({
+  RoxMatesHint: () => null,
 }));
 vi.mock('./agents-sidebar/agents-sidebar', async () => ({
   DesktopAgentsSidebar: (await import('../components/AgentsSidebar'))
@@ -662,6 +675,11 @@ it('renders the phone archive heading in its collection without a hidden compose
   ).toHaveLength(0);
 });
 
+it("lists the viewer's own bots in the sidebar", () => {
+  render(() => <AgentsView />);
+  expect(screen.getByTestId('my-bots')).not.toBeNull();
+});
+
 it('renders Archived without a second workspace header above its content', () => {
   state.contentId.current = 'agents-archive';
   render(() => <AgentsView />);
@@ -725,7 +743,7 @@ it.each(['restored', 'selected'])(
   }
 );
 
-it('does not restore a sent Ask Macro draft when Back mounts the composer again', () => {
+it('does not restore a sent Ask Rox draft when Back mounts the composer again', () => {
   const asked = composerEntry('request-1', '@message ');
   state.entry.current = () => asked;
   render(() => <AgentsView />);
@@ -740,7 +758,7 @@ it('does not restore a sent Ask Macro draft when Back mounts the composer again'
   expect(composer().value).toBe('');
 });
 
-it('does not restore a sent Ask Macro draft when Back returns to the mounted composer', () => {
+it('does not restore a sent Ask Rox draft when Back returns to the mounted composer', () => {
   const asked = composerEntry('request-1', '@message ');
   const session: FakeEntry = {
     content: {
@@ -764,7 +782,7 @@ it('does not restore a sent Ask Macro draft when Back returns to the mounted com
   expect(composer().value).toBe('');
 });
 
-it('seeds a new Ask Macro draft but not an earlier one reached by Back', () => {
+it('seeds a new Ask Rox draft but not an earlier one reached by Back', () => {
   const first = composerEntry('request-1', '@first ');
   const [current, setCurrent] = createSignal(first);
   state.entry.current = current;
@@ -790,7 +808,7 @@ it('seeds a new Ask Macro draft but not an earlier one reached by Back', () => {
   expect(composer().value).toBe('');
 });
 
-it('does not restore a sent Ask Macro draft when a stacked pane remounts without leaving its entry', () => {
+it('does not restore a sent Ask Rox draft when a stacked pane remounts without leaving its entry', () => {
   const asked = composerEntry('request-1', '@message ');
   state.entry.current = () => asked;
   render(() => <AgentsView />);
@@ -1247,3 +1265,33 @@ it.each([
     expect(state.mounts).toEqual(['a']);
   }
 );
+
+describe('quick actions', () => {
+  it.each([
+    {
+      tile: 'Новый агент',
+      opens: {
+        id: 'agents',
+        params: { agentPage: 'agents', createAgentKind: 'agent' },
+      },
+    },
+    { tile: 'Библиотека промптов', opens: { id: 'skills' } },
+    { tile: 'Журнал запусков', opens: routineContent() },
+  ])('$tile leaves the page it was pressed on', ({ tile, opens }) => {
+    const opened: unknown[] = [];
+    state.open.current = (next) => opened.push(next);
+    state.replace.current = (next) => opened.push(next);
+    render(() => <AgentsView />);
+    const bar = within(
+      screen.getByRole('region', { name: /^Быстрые действия/ })
+    );
+    // A real, enabled button, so Tab reaches it and Enter and Space press it.
+    const button = bar.getByRole<HTMLButtonElement>('button', {
+      name: new RegExp(tile),
+    });
+    expect(button.disabled).toBe(false);
+    fireEvent.click(button);
+    expect(opened).toHaveLength(1);
+    expect(opened[0]).toMatchObject(opens);
+  });
+});

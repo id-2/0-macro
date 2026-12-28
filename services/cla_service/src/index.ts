@@ -450,21 +450,12 @@ function escapeHtml(text: string): string {
     .replaceAll("'", "&#39;");
 }
 
-// The Macro M mark (apps/web/src/components/icon/rox-logo.svg), inlined so
-// the page stays a single self-contained response.
-const LOGO_SVG = `<svg width="34" height="34" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-  <path d="M0 10.014v6.801a.75.75 0 0 0 .225.513l2.742 2.644 2.002-.8v-7.099l-2.97-2.859z"/>
-  <path d="M4.078 4.8v5.786l1.36 1.309v1.313L12.481 20l2.002-.8-.001-7.1L6.078 4z"/>
-  <path d="M13.594 4.8v5.786l1.36 1.311-.013 1.3L22 20 24 19.2V12.42a.75.75 0 0 0-.225-.533L15.595 4z"/>
+// Serve a single response even before external assets become available.
+const LOGO_SVG = `<svg width="36" height="36" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <rect width="100" height="100" rx="21.5" fill="#EAF5FE"/>
+  <path fill="none" stroke="#486780" stroke-width="10.2" stroke-linecap="round" stroke-linejoin="round" d="M25.1 25.1V74.9M25.1 25.1H61.08C68.71 25.1 74.9 31.29 74.9 38.92S68.71 52.74 61.08 52.74H25.1M52.12 52.74L74.9 74.9"/>
 </svg>`;
-
-// The app's favicon (apps/web/public/rox-mark.png) in white, inlined as
-// a data URI so the worker serves a single self-contained page.
-const FAVICON_DATA_URI =
-  "data:image/svg+xml," +
-  "%3Csvg width='100%25' height='100%25' fill='%23ffffff' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E" +
-  "%3Cpath d='m6.25 4.038-2.242 0.8792v5.8184l-1.756-1.6582-2.242 0.8792v6.6766c0 0.2568 0.106 0.502 0.292 0.6784l2.794 2.6422 2.244-0.879v-5.8184l7.084 6.6974 2.244-0.879v-5.8184l7.086 6.6976 2.24-0.8792v-6.6766c0-0.2568-0.104-0.5022-0.292-0.6784l-8.124-7.6816-2.244 0.879v5.8184z'/%3E" +
-  "%3C/svg%3E";
+const FAVICON_DATA_URI = "data:image/svg+xml," + encodeURIComponent(LOGO_SVG);
 
 function pageShell(title: string, content: string): string {
   return `<!doctype html>

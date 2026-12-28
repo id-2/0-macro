@@ -40,7 +40,7 @@ pub enum NotionImportAction {
 #[serde(rename_all = "camelCase")]
 #[schemars(
     title = "ImportFromNotion",
-    description = "Import the user's Notion workspace (or part of it) into Macro: pages become documents in folders mirroring Notion's page tree, databases become Macro databases with their rows and relations, and task-tracker databases become Macro tasks. `plan` reads the workspace through the user's Notion connection, decides per page and database what to do (and, with `sharing` \"ai\", who sees it), links anything a teammate already imported and shared, and stages a plan without writing anything. Who sees the import: unless the user already said, call `plan` without `sharing` first. A user who is not on a team gets a personal import straight away; tell them so and do not offer team sharing. For a user on a team it answers that `sharing` is required: then ask them in one short question with three options (shared with their team, only them, or let AI decide per page), do not guess, and plan again with their answer. `plan` answers within seconds while planning goes on in the background: present the plan right away with PresentReview (kind \"import\", drafts [{\"source\":\"notion\"}]). The review fills in as Notion is read and each object is decided, and the user approves it there once it is ready; do not wait for planning or check `status` in a loop. Approving that review writes the plan; never import plan items with other tools. Once the plan is ready, end your message after presenting it by asking \"Should I kick it off?\"; if the user says yes, approve it yourself with DecideReview, submitting the reviewId PresentReview returned. While it is still being planned, do not ask or approve: the user approves it on the card once it is ready. `status` reports progress; `cancel` stops planning or importing. Use this for anything bigger than a single page instead of ImportNotionPage."
+    description = "Import the user's Notion workspace (or part of it) into Rox: pages become documents in folders mirroring Notion's page tree, databases become Rox databases with their rows and relations, and task-tracker databases become Rox tasks. `plan` reads the workspace through the user's Notion connection, decides per page and database what to do (and, with `sharing` \"ai\", who sees it), links anything a teammate already imported and shared, and stages a plan without writing anything. Who sees the import: unless the user already said, call `plan` without `sharing` first. A user who is not on a team gets a personal import straight away; tell them so and do not offer team sharing. For a user on a team it answers that `sharing` is required: then ask them in one short question with three options (shared with their team, only them, or let AI decide per page), do not guess, and plan again with their answer. `plan` answers within seconds while planning goes on in the background: present the plan right away with PresentReview (kind \"import\", drafts [{\"source\":\"notion\"}]). The review fills in as Notion is read and each object is decided, and the user approves it there once it is ready; do not wait for planning or check `status` in a loop. Approving that review writes the plan; never import plan items with other tools. Once the plan is ready, end your message after presenting it by asking \"Should I kick it off?\"; if the user says yes, approve it yourself with DecideReview, submitting the reviewId PresentReview returned. While it is still being planned, do not ask or approve: the user approves it on the card once it is ready. `status` reports progress; `cancel` stops planning or importing. Use this for anything bigger than a single page instead of ImportNotionPage."
 )]
 pub struct ImportFromNotion {
     /// What to do.
@@ -182,7 +182,7 @@ pub(super) fn message(action: NotionImportAction, report: &NotionImportReport) -
     let present = "PresentReview (kind \"import\", a short title such as \"Import from Notion\", drafts [{\"source\":\"notion\"}])";
     match (action, report.status) {
         (NotionImportAction::Cancel, _) => format!(
-            "The Notion import is stopped. {} objects were already imported and stay in Macro.",
+            "The Notion import is stopped. {} objects were already imported and stay in Rox.",
             report.imported
         ),
         (_, Some(RunStatus::Running)) => {
@@ -312,7 +312,7 @@ pub(super) fn already_in_macro(report: &NotionImportReport) -> String {
         .collect::<Vec<_>>()
         .join(", ");
     format!(
-        " {} more are already in Macro, imported and shared with the team by {by}; they link to those copies and are not imported again.",
+        " {} more are already in Rox, imported and shared with the team by {by}; they link to those copies and are not imported again.",
         report.already_in_macro
     )
 }

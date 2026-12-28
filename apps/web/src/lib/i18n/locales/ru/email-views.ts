@@ -120,4 +120,5 @@ export default {
   searchTipPhrase: 'Содержит «{{words}}»',
   searchTipLeaveOut: 'Исключает «{{words}}»',
   archived: 'В архиве',
+  loadingEmail: 'Загрузка почты',
 };

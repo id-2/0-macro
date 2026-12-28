@@ -1,4 +1,14 @@
 export default {
+  roxMark: 'Rox icon',
+  roxMarkHint:
+    'The fourth tile shows current activity. Choose how the other three symbols move.',
+  roxPalette: 'Palette',
+  roxAuto: 'Auto · {{value}}',
+  roxCross: 'X shape',
+  roxMotion: 'Symbol motion',
+  roxHover: 'On hover',
+  roxLoop: 'Loop',
+  roxStatic: 'Still',
   title: 'Change icon',
   shared: 'Everyone with access sees this icon',
   source: 'Icon source',

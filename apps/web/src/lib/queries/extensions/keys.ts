@@ -12,4 +12,5 @@ export const extensionKeys = createQueryKeys('extensions', {
   catalog: (profileId: string, request: CatalogQuery) => [profileId, request],
   details: (profileId: string, packageId: string) => [profileId, packageId],
   effective: (userId: string) => [userId],
+  testBundle: (packageId: string, version: string) => [packageId, version],
 });

@@ -5,8 +5,8 @@ use super::ABOUT_MACRO;
 #[test]
 fn macrod_section_gives_the_current_setup_steps() {
     for step in [
-        "crates/ai/teammates/roxd/install/install.sh",
-        "Run `macrod`",
+        "https://github.com/rox-one/rox/releases/latest/download/macrod-install.sh",
+        "Run `roxd`",
         "**Quickstart**",
         "**Workspace**",
         "Claude Code in herdr",
@@ -18,7 +18,7 @@ fn macrod_section_gives_the_current_setup_steps() {
         "**Settings → Agents**",
         "**Add agent**",
         "**On your machine** under **Where it runs**",
-        "dials out to Macro",
+        "dials out to Rox",
         "On a cloud server",
         "https://rox.one/docs/AI/bring-your-own",
     ] {

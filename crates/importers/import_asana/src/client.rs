@@ -6,8 +6,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use connectors_core::service::ApiConnectionsService;
 use http::Method;
+use integrations_core::service::ApiConnectionsService;
 use rox_user_id::user_id::RoxUserIdStr;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -22,7 +22,7 @@ use {
 use {
     import_tracker_outbound::connection::Connections,
     import_tracker_outbound::connection::RateLimitHeaders,
-    import_tracker_outbound::connection::Session,
+    import_tracker_outbound::connection::Session, import_tracker_outbound::connection::import_job,
 };
 
 mod wire;
@@ -237,9 +237,10 @@ impl<S: ApiConnectionsService> TrackerConnections for AsanaConnections<S> {
     async fn inventory(
         &self,
         user: &RoxUserIdStr<'static>,
+        job: &str,
         progress: &(dyn Fn(usize, usize) + Send + Sync),
     ) -> Result<Inventory, TrackerError> {
-        let client = Client(self.0.open(user).await?);
+        let client = Client(self.0.open(user, import_job(job)).await?);
         let mut inventory = Inventory::default();
         let mut losses = Losses::default();
         let workspaces: Vec<Workspace> = client
@@ -365,8 +366,8 @@ impl Losses {
         if self.unreadable_deadlines > 0 {
             warnings.push(tasks(
                 self.unreadable_deadlines,
-                "had a deadline Macro could not read; it was left off.",
-                "had deadlines Macro could not read; they were left off.",
+                "had a deadline Rox could not read; it was left off.",
+                "had deadlines Rox could not read; they were left off.",
             ));
         }
         if self.timed_deadlines > 0 {

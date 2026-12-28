@@ -1,4 +1,5 @@
 import { webcrypto } from 'node:crypto';
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { createRoot } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ImportUploadError } from '../context/contracts';
@@ -20,6 +21,7 @@ import { createImportController } from './import-controller';
 
 const cleanups: (() => void)[] = [];
 beforeEach(() => {
+  setInterfaceLanguage('en');
   vi.stubGlobal('crypto', webcrypto);
 });
 afterEach(() => {

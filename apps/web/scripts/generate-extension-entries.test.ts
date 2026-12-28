@@ -25,6 +25,7 @@ const CURRENT = {
   version: '1.1.0',
   license: 'MIT',
   limits: { callsPerMinute: 60 },
+  internalNote: 'package only',
 };
 const PREVIOUS = { ...CURRENT, version: '1.0.0' };
 
@@ -47,7 +48,7 @@ describe('generate-extension-entries', () => {
     expect(entries).toContain("load: () => import('@app/extensions/rox.demo'),");
     expect(entries).toContain("load: () => import('@app/extensions/rox.demo/previous'),");
     // Only host fields reach the startup data.
-    expect(renderManifests(releases)).not.toContain('callsPerMinute');
+    expect(renderManifests(releases)).not.toContain('internalNote');
     expect(renderManifests(releases)).toContain('"license": "MIT"');
   });
 

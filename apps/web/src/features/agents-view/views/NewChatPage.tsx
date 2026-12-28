@@ -3,6 +3,7 @@ import { createRecentAgentSelections } from '@app/features/block-agent/context/r
 import { draftAfterFailedSend } from '@app/features/block-agent/primitives/session-composer-draft';
 import { EmptyBotChat } from '@app/features/bot-profile/scenarios/empty-bot-chat';
 import { requestRuntimeAccess } from '@app/features/runtime-sharing/core/request-access';
+import { LocalRuntimePrompt } from '@app/features/settings/components/local-runtime-prompt';
 import { interfaceLanguage, t } from '@app/lib/i18n';
 import {
   type InputAttachmentData,
@@ -41,6 +42,7 @@ import CodeIcon from '@icon/system/regular/code.svg';
 import AutoIcon from '@icon/system/regular/sparkle.svg';
 import { useAgentCapabilitiesQuery } from '@queries/agents/capabilities';
 import { chooseAgentMode } from '@queries/agents/mode-choice';
+import { isPairedRuntime } from '@queries/agents/paired-runtime';
 import { useAiBillingSummaryQuery } from '@queries/auth/ai-billing';
 import type { PromptAttachment } from '@service-agent-harness/generated/schemas';
 import { Tabs } from '@ui';
@@ -68,7 +70,12 @@ import { requestAgentDetail } from '../../settings/agentSettingsState';
 import { createChatUsage } from '../../usage/chat-usage';
 import { ChatComposer } from '../components/ChatComposer';
 import type { SelectorDefaultsState } from '../components/unified-model-selector/root';
-import { type AgentKind, kindForMode, modeForKind } from '../core/agent-kind';
+import {
+  type AgentKind,
+  composerModeForAgent,
+  kindForMode,
+  modeForKind,
+} from '../core/agent-kind';
 import {
   type ConversationDefault,
   type ConversationDefaultProblem,
@@ -76,6 +83,7 @@ import {
   defaultModelLabel,
   isOnDefault,
   resolveConversationDefault,
+  startingAgent,
 } from '../core/conversation-defaults';
 import {
   type AgentsMode,
@@ -93,6 +101,7 @@ import { UnifiedModelSelector } from '../model-selector';
 import {
   createPersistedComposerAttachments,
   createPersistedComposerDraft,
+  HOME_CONVERSATION_ATTACHMENTS_KEY,
   NEW_CONVERSATION_ATTACHMENTS_KEY,
 } from '../primitives/composer-draft';
 import { createKeptAgentModels } from '../primitives/kept-agent-model';
@@ -144,9 +153,8 @@ function offers(
 
 /** One agent choice determines the session kind, default model, and repository context. */
 export function NewChatPage(props: {
+  /** The phone accessory: collapses on blur, settings drawer inside. */
   compact?: boolean;
-  /** Keep Home's original settings drawer and mode tabs. */
-  homeLayout?: boolean;
   active?: boolean;
   workspaceId?: string;
   draft?: string;
@@ -285,25 +293,14 @@ export function NewChatPage(props: {
    * The picked agent, else the saved default, else the last one used, else
    * Macro, else any that can start.
    */
-  const preferredAgent = (kind: AgentsMode, picked?: string) => {
-    const options = optionsFor(kind);
-    // Falling back to Macro before availability is known would open the
-    // compact composer, then swap to the last agent's layout once it settles.
-    const settling = props.rosterLoading || props.availabilityLoading;
-    const saved = resolvedDefault(kind)?.agent?.id;
-    const recent = recentAgents()
-      .ids()
-      .find((id) =>
-        options.some(
-          (agent) => agent.id === id && (settling || !agent.unavailableReason)
-        )
-      );
-    for (const wanted of [picked, saved, recent, ROX_PERSONA_ID]) {
-      const agent = options.find((option) => option.id === wanted);
-      if (agent) return agent;
-    }
-    return options.find((agent) => !agent.unavailableReason) ?? options[0];
-  };
+  const preferredAgent = (kind: AgentsMode, picked?: string) =>
+    startingAgent({
+      agents: optionsFor(kind),
+      settling: Boolean(props.rosterLoading || props.availabilityLoading),
+      picked,
+      saved: resolvedDefault(kind)?.agent?.id,
+      recent: recentAgents().ids(),
+    })?.agent;
   const selected = createMemo(() => preferredAgent(agentsMode(), agentId()));
   const selectedCatalog = createComposerModels(selected);
   // Auto starts the coding default with its own catalog; loaded only when a
@@ -528,9 +525,11 @@ export function NewChatPage(props: {
   const coding = () => mode() === 'code';
   // Auto holds the send while the backend picks Chat or Code.
   const [choosingMode, setChoosingMode] = createSignal(false);
-  const localRuntime = () => selected()?.harness === 'macrod';
+  const localRuntime = () => isPairedRuntime(selected()?.harness);
+  // A resident (a chat agent on a machine) takes no repository.
   const canSelectRepository = () =>
-    selected()?.harness === 'cursor' || localRuntime();
+    selected()?.kind === 'coder' &&
+    (selected()?.harness === 'cursor' || localRuntime());
   const blocked = () => {
     const en = interfaceLanguage() === 'en';
     if (choosingMode())
@@ -612,8 +611,8 @@ export function NewChatPage(props: {
       return;
     }
     // Both land on Settings → Runtimes: Cursor to save an API key, macrod to
-    // re-pair its runtime.
-    if (agent.harness === 'cursor' || agent.harness === 'macrod') {
+    // restart the local runtime (one click on desktop) or re-pair it.
+    if (agent.harness === 'cursor' || isPairedRuntime(agent.harness)) {
       openSettings('Harness');
     }
   };
@@ -817,6 +816,13 @@ export function NewChatPage(props: {
     if (harness === 'in-memory') setPreferredSpeed('standard');
   };
 
+  /** A selector pick, switching modes when the agent is of the other kind. */
+  const pickAgent = (agent: RosterAgent) => {
+    const next = composerModeForAgent(mode(), agent.kind);
+    if (next !== mode()) setMode(next);
+    selectAgent(agent);
+  };
+
   // An @mentioned agent becomes the active one, switching to its mode, as
   // mentioning it in a channel starts it; the mention stays in the prompt.
   // An unavailable one is selected too, so the send is blocked with its
@@ -866,7 +872,8 @@ export function NewChatPage(props: {
   };
   /** The selected agent when it is a personal bot and answers this chat. */
   const personalBot = () => {
-    if (props.homeLayout || mode() !== 'chat') return;
+    const onHome = props.attachmentsKey === HOME_CONVERSATION_ATTACHMENTS_KEY;
+    if (onHome || mode() !== 'chat') return;
     const agent = selected();
     return isPersonalBot(agent) ? agent?.persisted?.bot : undefined;
   };
@@ -1051,7 +1058,9 @@ export function NewChatPage(props: {
     <UnifiedModelSelector
       state={{
         agent: selected(),
-        agents: options().filter((agent) => agent.id !== ROX_PERSONA_ID),
+        // Every agent, whatever the mode: picking one of the other kind
+        // switches to its mode, as an @mention does.
+        agents: props.roster.filter((agent) => agent.id !== ROX_PERSONA_ID),
         model:
           composerModelOverride() ??
           selected()?.defaultModel ??
@@ -1101,7 +1110,7 @@ export function NewChatPage(props: {
           selectPickerModel(agent, model);
           return true;
         },
-        onAgent: (agent) => selectAgent(agent),
+        onAgent: (agent) => pickAgent(agent),
         onConnect: connect,
         onCreate: () => props.onOpenRoster(coding() ? 'coder' : 'agent'),
         onEffort: rememberEffort,
@@ -1124,7 +1133,7 @@ export function NewChatPage(props: {
   const phoneComposer = () => !!props.compact && isTouchDevice();
   // Full new-session views share Home's below-composer mode/repository row.
   // Only the collapsed phone accessory keeps its compact upper drawer.
-  const homeLayout = () => Boolean(props.homeLayout || !props.compact);
+  const homeLayout = () => !props.compact;
   const modeSwitch = () => (
     <div
       ref={tourTarget(AGENTS_TOUR.modeSwitch)}
@@ -1132,9 +1141,7 @@ export function NewChatPage(props: {
       class={homeLayout() ? 'min-w-0' : 'shrink-0'}
     >
       <Tabs
-        aria-label={
-          interfaceLanguage() === 'en' ? 'Conversation mode' : 'Режим диалога'
-        }
+        aria-label={t('agentsView.conversationMode')}
         options={[
           ...(ownMode.autoAvailable()
             ? [
@@ -1148,21 +1155,10 @@ export function NewChatPage(props: {
           { value: 'chat', label: agentsModeLabel('chat'), icon: ChatIcon },
           { value: 'code', label: agentsModeLabel('code'), icon: CodeIcon },
         ]}
-        {...(homeLayout()
-          ? {
-              variant: 'track' as const,
-              fullWidth: true,
-              class: ownMode.autoAvailable()
-                ? 'w-72 max-w-full touch:w-36'
-                : 'w-56 max-w-full touch:w-24',
-            }
-          : {
-              variant: 'grouped' as const,
-              touch: 'inset' as const,
-              size: isTouchDevice() ? ('composer' as const) : ('sm' as const),
-            })}
-        // Phones keep the icons; the name stays for assistive tech.
-        iconOnly={isTouchDevice()}
+        variant="choices-filled"
+        size="sm"
+        // A phone's row also holds the repository, which needs the width.
+        iconOnly={isTouchDevice() && coding()}
         value={mode()}
         onChange={setMode}
       />
@@ -1240,13 +1236,7 @@ export function NewChatPage(props: {
         </div>
       }
       drawerOpen
-      placeholder={
-        coding()
-          ? interfaceLanguage() === 'en'
-            ? 'Describe what you want to build'
-            : 'Опишите, что хотите создать'
-          : undefined
-      }
+      placeholder={coding() ? t('agentsView.describeBuild') : undefined}
       onSend={send}
       optionsKey={optionsKey()}
       onOpenAgentSettings={() => {
@@ -1287,9 +1277,7 @@ export function NewChatPage(props: {
       <section
         class="page newchat"
         data-active
-        aria-label={
-          interfaceLanguage() === 'en' ? 'New conversation' : 'Новый диалог'
-        }
+        aria-label={t('agentsView.newConversation')}
       >
         <Show when={notice()}>
           <div class="notice">{notice()}</div>
@@ -1322,6 +1310,7 @@ export function NewChatPage(props: {
             >
               {usage.notice()}
               {placementNotice()}
+              <LocalRuntimePrompt />
               {composer()}
             </div>
           </FloatRegionOrInline>

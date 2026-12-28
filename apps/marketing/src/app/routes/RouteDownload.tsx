@@ -1,6 +1,5 @@
 import AppStoreQr from '@assets/mobile-qr/app-store.svg';
 import PlayStoreQr from '@assets/mobile-qr/play-store.svg';
-import RoxLogo from '@icon/macro-logo.svg';
 import ArrowUpRight from '@phosphor/arrow-up-right.svg';
 import { Tabs } from '@ui/components/Tabs';
 import { createSignal, For, type JSX, onMount, Show } from 'solid-js';
@@ -52,8 +51,8 @@ async function loadMacArchitecture(set: (answer: ChipAnswer) => void) {
 
 export function RouteDownload() {
   setPageSeo({
-    title: 'Download Macro Alpha',
-    description: 'Download the Macro alpha desktop app for macOS and Linux.',
+    title: 'Download Rox Alpha',
+    description: 'Download the Rox alpha desktop app for macOS and Linux.',
     path: '/download',
   });
 
@@ -77,16 +76,22 @@ export function RouteDownload() {
     <FeaturePage>
       <div class="downloads-page">
         <header class="downloads-header">
-          <div class="downloads-app-icon" aria-hidden="true">
-            <RoxLogo />
-          </div>
+          {/* Some browsers ignore motion preferences inside an external SVG. */}
+          <picture class="downloads-app-icon" aria-hidden="true">
+            <source
+              media="(prefers-reduced-motion: no-preference)"
+              type="image/svg+xml"
+              srcset="/rox-intro.svg"
+            />
+            <img src="/logo-rox-256.png" alt="" width="88" height="88" />
+          </picture>
           {/* Phones get the mobile apps, never the desktop installers. */}
           <h1>
-            Download Macro
+            Download Rox
             <span class="downloads-desktop-only"> Alpha</span>
           </h1>
           <p class="downloads-desktop-only">Available for macOS and Linux</p>
-          <p class="downloads-phone-only">Get Macro on your phone.</p>
+          <p class="downloads-phone-only">Get Rox on your phone.</p>
         </header>
 
         <ul
@@ -222,9 +227,9 @@ function VisitorInstaller(props: {
 }
 
 /**
- * Every installer as an equal choice, for a computer Macro has no installer
+ * Every installer as an equal choice, for a computer Rox has no installer
  * for (Windows, ChromeOS) or one it can't detect, with the web app as the way
- * to use Macro there.
+ * to use Rox there.
  */
 function AnyInstaller(props: {
   visitor: VisitorPlatform | undefined;
@@ -251,7 +256,7 @@ function AnyInstaller(props: {
             <>
               On another computer?{' '}
               <a href="/app" target="_self">
-                Use Macro in your browser
+                Use Rox in your browser
               </a>
               .
             </>
@@ -259,7 +264,7 @@ function AnyInstaller(props: {
         >
           A native Windows app is on the way. Until then,{' '}
           <a href="/app" target="_self">
-            use Macro in your browser
+            use Rox in your browser
           </a>
           .
         </Show>
@@ -283,7 +288,7 @@ function MobileQrCodes(props: { initial: PhonePlatform | undefined }) {
       aria-labelledby="mobile"
     >
       <h2 id="mobile">Mobile app</h2>
-      <p>Scan the code to get Macro on your phone.</p>
+      <p>Scan the code to get Rox on your phone.</p>
       <Tabs
         aria-label="Phone"
         list={STORE_TABS}

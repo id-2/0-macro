@@ -226,6 +226,7 @@ impl DriveConnections for Reader {
     async fn inventory(
         &self,
         _: &RoxUserIdStr<'static>,
+        _: &str,
         progress: &(dyn Fn(ReadProgress) + Send + Sync),
     ) -> std::result::Result<Inventory, DriveError> {
         *self.listings.lock().unwrap() += 1;
@@ -251,6 +252,7 @@ impl DriveConnections for Reader {
     async fn export(
         &self,
         _: &RoxUserIdStr<'static>,
+        _: &str,
         file: &FileId,
         format: ExportFormat,
         limit: u64,
@@ -275,6 +277,7 @@ impl DriveConnections for Reader {
     async fn download(
         &self,
         _: &RoxUserIdStr<'static>,
+        _: &str,
         file: &FileId,
         limit: u64,
     ) -> std::result::Result<Vec<u8>, DriveError> {
@@ -528,7 +531,7 @@ impl Macro {
     fn pool(&self) -> &PgPool {
         self.pool
             .get()
-            .expect("the fake Macro is attached to the test database")
+            .expect("the fake Rox is attached to the test database")
     }
 
     /// Read back what the import's statements did to the documents table:

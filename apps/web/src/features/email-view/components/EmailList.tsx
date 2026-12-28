@@ -4,6 +4,7 @@ import { usePending } from '@app/observability/flow';
 import { useGlobalNotificationSource } from '@components/app/GlobalAppState';
 import { markRowNotificationsSeenOnOpen } from '@notifications/mark-row-seen';
 import { QueuedSendStatus } from '../../email-compose/queued-send-status';
+import { ReadReceiptActivityMarker } from '../../email-message/views/read-receipt-history';
 import '@entity/composed/ListEntity.css';
 import {
   type ListActivation,
@@ -29,6 +30,7 @@ import {
 import { DEBUG_SETTING_KEYS, useDebugSetting } from '@app/lib/debugSettings';
 import { t } from '@app/lib/i18n';
 import { makePersistedState } from '@app/lib/persistence';
+import { useHotkeyInterceptor } from '@app/signal/hotkeyRoot';
 import { PullToRefresh } from '@components/app/mobile/PullToRefresh';
 import { holdRowPress } from '@components/app/mobile/rowPress';
 import { SwipableRowProvider } from '@components/app/mobile/SwipableRow';
@@ -36,6 +38,7 @@ import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
 import { createSplitAutofocus } from '@components/app/split-layout/utils/createSplitAutofocus';
 import { toast } from '@core/component/Toast/Toast';
 import { useAddInboxFlow } from '@core/email-link';
+import { hotkeyScopeTree } from '@core/hotkey/state';
 import { TOKENS } from '@core/hotkey/tokens';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { createScrollTopFade } from '@core/util/createScrollTopFade';
@@ -450,6 +453,7 @@ export function EmailList(props: EmailListProps) {
     scopeId: panel.splitHotkeyScope,
     scrollHandle: virtualizer,
     enabled: listHasKeyboard,
+    element: grid,
     navigation: {
       onNavigate: (event) => {
         const row = event.result?.item;
@@ -470,7 +474,7 @@ export function EmailList(props: EmailListProps) {
     activation: {
       shouldHandleKeyEvent: emailListHandlesKeyEvent,
       createMetadata: (intent) => ({ newSplit: intent === 'alternate' }),
-      alternateDescription: 'Open in new split',
+      alternateDescription: t('mailView.openInNewSplit'),
     },
   });
 
@@ -567,6 +571,44 @@ export function EmailList(props: EmailListProps) {
       }
     });
   }
+
+  // The row under the pointer, while it is also the list's cursor: a keyboard
+  // move since the pointer last moved takes the cursor, and E with it.
+  const hoveredRow = (): EmailActionRow | undefined => {
+    const element = grid()?.querySelector('[data-soup-entity]:hover');
+    if (!element || list.focus.key() !== element.id) return;
+    const row = rows().find((item) => item.id === element.id);
+    if (row?.kind !== 'entity') return;
+    return { entity: row.entity, rowId: row.id };
+  };
+
+  // Beside the reading pane the open thread keeps the keyboard, and its own E
+  // would mark it done. E over another row marks that row instead, as its
+  // hover Done button does, and never the open thread: a row that cannot be
+  // marked done takes the key and does nothing. A leader key (g, c) waiting
+  // for its second key activates a command scope under the reader's, and
+  // keeps its E.
+  useHotkeyInterceptor((context) => {
+    if (context.eventType !== 'keydown') return false;
+    if (context.pressedKeysString !== 'e' || context.isEditableFocused) {
+      return false;
+    }
+    if (isTouchDevice()) return false;
+    if (!props.pane?.readerHasKeyboard() || !panel.isPanelActive()) {
+      return false;
+    }
+    if (hotkeyScopeTree.get(context.activeScopeId)?.type === 'command') {
+      return false;
+    }
+
+    const row = hoveredRow();
+    if (!row || row.entity.id === selectedThread()?.id) return false;
+
+    if (!context.event.repeat) {
+      fireAndForget(runRowAction(row, 'mark-done'), 'email-view');
+    }
+    return true;
+  });
 
   function RowActions(props: { row: EmailActionRow }) {
     const archived = () =>
@@ -782,7 +824,7 @@ export function EmailList(props: EmailListProps) {
           props.ref?.(element);
         }}
         role="grid"
-        aria-label="Email"
+        aria-label={t('viewMenus.mail')}
         aria-multiselectable="true"
         aria-activedescendant={list.focus.key()}
         tabIndex={0}
@@ -846,7 +888,7 @@ export function EmailList(props: EmailListProps) {
                 }
               >
                 <div class="min-h-0 flex-1 overflow-hidden touch:pt-(--mobile-content-inset-top) touch:pb-(--mobile-content-inset-bottom)">
-                  <SoupListSkeleton label="Loading email" />
+                  <SoupListSkeleton label={t('mailView.loading')} />
                 </div>
               </Match>
 
@@ -857,7 +899,7 @@ export function EmailList(props: EmailListProps) {
                   ref={setEmptyViewport}
                   class="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-y-auto text-sm text-ink-muted touch:pt-(--mobile-content-inset-top) touch:pb-(--mobile-content-inset-bottom)"
                 >
-                  <span>Email couldn’t be loaded.</span>
+                  <span>{t('mailView.loadFailed')}</span>
                   <Button
                     variant="secondary"
                     size="sm"
@@ -865,7 +907,7 @@ export function EmailList(props: EmailListProps) {
                       fireAndForget(source.refresh(), 'email-view')
                     }
                   >
-                    Try again
+                    {t('mailView.tryAgain')}
                   </Button>
                 </div>
               </Match>
@@ -906,7 +948,9 @@ export function EmailList(props: EmailListProps) {
                   {/* A row subtree that suspends (the project crumb's preview query, say)
                       detaches only itself, not the list and its scroll position. */}
                   <Suspense
-                    fallback={<SoupListSkeleton label="Loading email" />}
+                    fallback={
+                      <SoupListSkeleton label={t('mailView.loading')} />
+                    }
                   >
                     <StickyVirtualizer
                       ref={registerVirtualizer}
@@ -983,10 +1027,28 @@ export function EmailList(props: EmailListProps) {
                                           />
                                         </>
                                       }
+                                      timestamp={
+                                        source.receiptForThread?.(
+                                          entityRow().entity.id
+                                        )?.observedAt
+                                      }
                                       metaEnd={
-                                        <EmailFocusScore
-                                          entity={entityRow().entity}
-                                        />
+                                        <>
+                                          <EmailFocusScore
+                                            entity={entityRow().entity}
+                                          />
+                                          <Show
+                                            when={source.receiptForThread?.(
+                                              entityRow().entity.id
+                                            )}
+                                          >
+                                            {(activity) => (
+                                              <ReadReceiptActivityMarker
+                                                activity={activity()}
+                                              />
+                                            )}
+                                          </Show>
+                                        </>
                                       }
                                       previewLeading={
                                         <EmailFocusPreviewLeading
@@ -1156,7 +1218,7 @@ export function EmailList(props: EmailListProps) {
                                     class="bg-surface"
                                   >
                                     <CaretDownIcon class="size-2.5" />
-                                    {loadMore().label ?? 'Load More'}
+                                    {loadMore().label ?? t('mailView.loadMore')}
                                   </Button>
                                 </div>
                               </div>

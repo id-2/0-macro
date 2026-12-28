@@ -1,27 +1,40 @@
 //! The adapters the search routes read through, over Postgres and OpenSearch.
 
-use std::{collections::HashMap, marker::PhantomData, sync::Arc};
+use std::{
+    collections::{HashMap, HashSet},
+    marker::PhantomData,
+    sync::Arc,
+};
 
 use agent_session_core::search::AgentSessionSearchMetadataService;
 use calendar_events_core::ports::CalendarEventLabelReader;
+use channels_outbound::pg_channel_search::PgChannelSearch;
 use crm_core::search_service::CrmSearchService;
+use email_links_outbound::PgEmailLinks;
 use entity_access_core::service::EntityAccessServiceImpl;
-use entity_access_outbound::PgAccessRepository;
+use entity_access_outbound::{
+    PgAccessRepository, documents_withheld_from_agent, threads_withheld_from_agent,
+};
 use favorites_outbound::pg_favorites_repo::PgFavoritesRepo;
+use messages_outbound::pg_channel_message_search::PgChannelMessageSearch;
 use opensearch_client::OpensearchClient;
 use properties_outbound::entity_properties_get_query::get_bulk_entity_properties_values_filtered;
 use properties_types::EntityReference;
 use properties_types::service::entity_property_with_definition::EntityPropertyWithDefinition;
 use readonly_pool::ReadOnlyPool;
 use rox_authorization_core::ports::RoxAuthorizationService;
-use rox_user_id::user_id::RoxUserIdStr;
+use rox_user_id::{
+    lowercased::Lowercase,
+    user_id::{RoxUserId, RoxUserIdStr},
+};
 use search_service_core::adapters::SearchAdapters;
 use search_service_core::operator_names::SearchPeopleNames;
 use uuid::Uuid;
 
 use crate::agent_session::AgentSessionSearchMetadataSource;
 use crate::content_index::OpensearchContentIndex;
-use crate::email_search::EmailSearchPgSource;
+use crate::email_correspondents::EmailCorrespondentsPgSource;
+use crate::email_search::{EmailSearchPgSource, WindowIndexes};
 use crate::operator_names::OperatorNamesPgSource;
 
 /// The production search adapters: read-only Postgres and OpenSearch.
@@ -35,6 +48,8 @@ pub struct PgSearchAdapters<Authorization, Crm> {
     pub db: ReadOnlyPool,
     /// OpenSearch client for full-text search.
     pub opensearch_client: Arc<OpensearchClient>,
+    /// Whether the index a sender search's window reads is ready on `db`.
+    pub window_indexes: WindowIndexes,
     /// Agent-session domain service used after the search layer resolves its
     /// authorized session allowlist.
     pub agent_session_search_metadata: Arc<dyn AgentSessionSearchMetadataService>,
@@ -54,8 +69,12 @@ where
     type Crm = Crm;
     type TeamAccess = EntityAccessServiceImpl<PgAccessRepository>;
     type Emails = EmailSearchPgSource;
+    type Correspondents = EmailCorrespondentsPgSource;
     type OperatorNames = OperatorNamesPgSource;
+    type EmailLinks = PgEmailLinks;
     type AgentSessions = AgentSessionSearchMetadataSource;
+    type Channels = PgChannelSearch;
+    type ChannelMessages = PgChannelMessageSearch;
     type IndexError = opensearch_client::error::OpensearchClientError;
     type Content<'a> = OpensearchContentIndex<'a>;
 
@@ -78,10 +97,36 @@ where
         .await
     }
 
+    async fn withheld_from_agent(
+        &self,
+        viewer: &RoxUserId<Lowercase<'_>>,
+        documents: &[Uuid],
+        email_threads: &[Uuid],
+    ) -> anyhow::Result<HashSet<Uuid>> {
+        let document_ids: Vec<String> = documents.iter().map(Uuid::to_string).collect();
+        let (documents, threads) = tokio::try_join!(
+            documents_withheld_from_agent(&self.db, viewer, &document_ids),
+            threads_withheld_from_agent(&self.db, viewer, email_threads),
+        )?;
+        let mut withheld: HashSet<Uuid> = threads.into_keys().collect();
+        for id in documents.into_keys() {
+            withheld.insert(id.parse()?);
+        }
+        Ok(withheld)
+    }
+
     fn emails(&self) -> EmailSearchPgSource {
         EmailSearchPgSource {
             db: self.db.clone(),
             favorites: PgFavoritesRepo::new((*self.db).clone()),
+            window_indexes: self.window_indexes.clone(),
+        }
+    }
+
+    fn correspondents(&self) -> EmailCorrespondentsPgSource {
+        EmailCorrespondentsPgSource {
+            db: self.db.clone(),
+            opensearch_client: self.opensearch_client.clone(),
         }
     }
 
@@ -93,11 +138,23 @@ where
         }
     }
 
+    fn email_links(&self) -> PgEmailLinks {
+        PgEmailLinks::new((*self.db).clone())
+    }
+
     fn agent_sessions(&self) -> AgentSessionSearchMetadataSource {
         AgentSessionSearchMetadataSource {
             db: self.db.clone(),
             service: self.agent_session_search_metadata.clone(),
         }
+    }
+
+    fn channels(&self) -> PgChannelSearch {
+        PgChannelSearch::new((*self.db).clone())
+    }
+
+    fn channel_messages(&self) -> PgChannelMessageSearch {
+        PgChannelMessageSearch::new((*self.db).clone())
     }
 
     fn content(&self) -> OpensearchContentIndex<'_> {

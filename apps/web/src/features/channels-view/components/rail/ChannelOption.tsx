@@ -1,4 +1,5 @@
 import { ViewSidebar } from '@app/components/view-shell';
+import { t } from '@app/lib/i18n';
 import { ChannelMutedIndicator } from '@channel/components/ChannelMutedIndicator';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { type ChannelEntity, Entity } from '@entity';
@@ -7,7 +8,7 @@ import {
   createDroppable,
   useDragDropContext,
 } from '@thisbeyond/solid-dnd';
-import { cn, Tooltip } from '@ui';
+import { cn, Tooltip, TruncatedText } from '@ui';
 import { tourTarget } from '@ui/components/Tour';
 import { Match, Show, Switch } from 'solid-js';
 import { canLabelChannel } from '../../core/channel-label-eligibility';
@@ -204,12 +205,10 @@ export function ChannelOption(props: {
           </span>
           <Show when={props.teamName}>
             {(name) => (
-              <Tooltip
-                label={name()}
-                class="max-w-24 truncate text-xs text-ink-extra-muted"
-              >
-                {name()}
-              </Tooltip>
+              <TruncatedText
+                class="max-w-24 text-xs text-ink-extra-muted"
+                text={name()}
+              />
             )}
           </Show>
           <Show when={unjoined()}>
@@ -268,7 +267,7 @@ export function ChannelOption(props: {
                 <Match when={item().unread}>
                   {/* `mx-1` centers the dot where a one-digit count sits. */}
                   <span
-                    aria-label="Unread"
+                    aria-label={t('channelsUi.unread')}
                     class="mx-1 size-2 shrink-0 rounded-full bg-accent"
                   />
                 </Match>

@@ -39,6 +39,7 @@ export default {
   listExtensions: 'List extensions',
   planExtensionChange: 'Plan a change of',
   applyExtensionChange: 'Change extensions',
+  draftExtension: 'Draft an extension',
   revokeExtensionPermissions: 'Take permissions back from',
   deleteExtensionData: 'Delete data of',
   safeModeOn: 'Turn safe mode on',

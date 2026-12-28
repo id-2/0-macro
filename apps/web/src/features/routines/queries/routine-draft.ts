@@ -1,3 +1,5 @@
+import { t } from '@app/lib/i18n';
+import { appsByIntegration } from '@core/connectors/integration-id';
 import {
   buildCron,
   deriveRoutineName,
@@ -43,7 +45,7 @@ import { getCronTrigger } from './triggers';
 
 /** The apps a program requires, stored beside its steps. */
 function programApps(task: RoutineTask): ScheduleDraft['apps'] {
-  return 'steps' in task ? (task.mcp_servers ?? []) : [];
+  return 'steps' in task ? appsByIntegration(task.mcp_servers ?? []) : [];
 }
 
 /** The sub-routines a program defines, kept as stored. */
@@ -186,7 +188,7 @@ export function draftFromTemplateDraft(
     ...rest,
     prompt,
     id: undefined,
-    enabled: true,
+    enabled: false,
     appearance: opened.template.appearance,
     template: {
       id: opened.template.id,
@@ -286,7 +288,7 @@ function programTaskFor(
 /** Refused: a template's placeholder for an item to pick is never saved. */
 export class MissingMentionError extends Error {
   constructor() {
-    super('Mention one of your own items, or delete each missing one.');
+    super(t('routinesUi.mentionOneOfYourOwnItemsOr'));
   }
 }
 
@@ -298,7 +300,7 @@ export function draftToCreateBody(draft: ScheduleDraft): ActionConfiguration {
     trigger: triggerFromDraft(draft),
     kind: 'Agent',
     task: buildTask(draft),
-    enabled: draft.enabled ?? true,
+    enabled: draft.enabled ?? false,
     run_visibility: draft.runVisibility ?? DEFAULT_RUN_VISIBILITY,
     ...(draft.description?.trim()
       ? { description: draft.description.trim() }
@@ -443,7 +445,7 @@ export function draftToUpdateBody(
       name:
         draft.name === previous.name
           ? previous.name
-          : draft.name.trim() || 'Untitled',
+          : draft.name.trim() || t('routinesUi.untitled'),
       trigger: serializedTrigger(
         { ...draft, triggers: draft.triggers },
         previous

@@ -9,6 +9,14 @@ import PlusIcon from '@icon/system/regular/plus.svg';
 import TrashIcon from '@icon/system/regular/trash.svg';
 import XIcon from '@icon/system/regular/x.svg';
 import {
+  formatUserApiKeyExpirationDate,
+  isUserApiKeyExpired,
+  minCustomExpirationDate,
+  resolveUserApiKeyExpiration,
+  USER_API_KEY_EXPIRATION_OPTIONS,
+  type UserApiKeyExpirationPreset,
+} from '@queries/user-api-keys/expiration';
+import {
   MAX_USER_API_KEYS,
   normalizeUserApiKeyName,
 } from '@queries/user-api-keys/name';
@@ -19,9 +27,10 @@ import {
 } from '@queries/user-api-keys/user-api-keys';
 import type { CreatedUserApiKey } from '@service-storage/generated/schemas/createdUserApiKey';
 import type { UserApiKeyInfo } from '@service-storage/generated/schemas/userApiKeyInfo';
-import { Button, Dialog, Panel, Tooltip } from '@ui';
+import { Badge, Button, Dialog, Panel, Tooltip } from '@ui';
 import { Spinner } from '@ui/components/Spinner';
-import { createSignal, For, type JSX, Show } from 'solid-js';
+import { createMemo, createSignal, For, type JSX, Show } from 'solid-js';
+import { SettingsSelect } from './components/settings-select';
 import { SettingsRowsSkeleton } from './components/settings-skeletons';
 import { SettingsCard, SettingsPage, SettingsSection } from './primitives';
 
@@ -48,15 +57,13 @@ export function ApiKeys(props: { onOpenModelKeys?: () => void } = {}) {
 
   return (
     <SettingsPage
-      title="API Keys"
+      title={t('settingsApiKeys.title')}
       description={
         <>
           <span class="mr-2 inline-block rounded bg-edge-muted px-2 py-0.5 text-xs font-medium text-ink">
             {t('roxAccount.appApiKeysBadge')}
           </span>
-          Authenticate as yourself from scripts and integrations. Send the key
-          in the <code class="font-mono text-xs">{USER_API_KEY_HEADER}</code>{' '}
-          header. The secret is shown only once when you create a key.
+          {t('settingsApiKeys.description', { header: USER_API_KEY_HEADER })}
         </>
       }
       signpost={
@@ -79,7 +86,7 @@ export function ApiKeys(props: { onOpenModelKeys?: () => void } = {}) {
       }
       actions={
         <Tooltip
-          label={`You can have at most ${MAX_USER_API_KEYS} API keys`}
+          label={t('settingsApiKeys.limit', { max: MAX_USER_API_KEYS })}
           disabled={!atLimit()}
         >
           <Button
@@ -89,25 +96,41 @@ export function ApiKeys(props: { onOpenModelKeys?: () => void } = {}) {
             onClick={openCreate}
           >
             <PlusIcon class="size-3 touch:size-6 shrink-0 pointer-events-none" />
-            Create key
+            {t('settingsApiKeys.createKey')}
           </Button>
         </Tooltip>
       }
     >
       <SettingsSection
-        title="Your keys"
-        description={`Up to ${MAX_USER_API_KEYS} keys. Anyone with a key can act as you, so treat them like passwords.`}
+        title={t('settingsApiKeys.yourKeys')}
+        description={t('settingsApiKeys.keysDescription', {
+          max: MAX_USER_API_KEYS,
+        })}
       >
         <SettingsCard>
           <Show
             when={!keysQuery.isLoading}
-            fallback={<SettingsRowsSkeleton label="Loading API keys" />}
+            fallback={
+              <SettingsRowsSkeleton label={t('settingsApiKeys.loading')} />
+            }
           >
             <Show
               when={!keysQuery.isError}
               fallback={
-                <div class="px-6 py-8 text-center text-sm text-ink-muted">
-                  Couldn’t load API keys.
+                <div
+                  class="flex flex-col items-center gap-3 px-6 py-8 text-center text-sm text-ink-muted"
+                  role="alert"
+                >
+                  {t('settingsApiKeys.loadFailed')}
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() =>
+                      fireAndForget(keysQuery.refetch(), 'api-key-settings')
+                    }
+                  >
+                    {t('settingsApiKeys.retry')}
+                  </Button>
                 </div>
               }
             >
@@ -119,11 +142,10 @@ export function ApiKeys(props: { onOpenModelKeys?: () => void } = {}) {
                       <KeyIcon class="size-6" />
                     </div>
                     <div class="mt-3 text-sm font-medium text-ink">
-                      Create your first API key
+                      {t('settingsApiKeys.createFirst')}
                     </div>
                     <div class="mt-1 max-w-80 text-xs text-ink-muted">
-                      Use a key to call Rox on your behalf. The full secret is
-                      shown only at creation.
+                      {t('settingsApiKeys.createFirstText')}
                     </div>
                     <Button
                       class="mt-4"
@@ -132,7 +154,7 @@ export function ApiKeys(props: { onOpenModelKeys?: () => void } = {}) {
                       onClick={openCreate}
                     >
                       <PlusIcon class="size-3 touch:size-6 shrink-0 pointer-events-none" />
-                      Create key
+                      {t('settingsApiKeys.createKey')}
                     </Button>
                   </div>
                 }
@@ -157,14 +179,14 @@ export function ApiKeys(props: { onOpenModelKeys?: () => void } = {}) {
       <CreateApiKeyDialog
         open={createOpen()}
         pending={createKey.isPending}
-        onCreate={async (name) => {
+        onCreate={async (input) => {
           try {
-            return await createKey.mutateAsync({ name });
+            return await createKey.mutateAsync(input);
           } catch (error) {
             toast.failure(
               error instanceof Error
                 ? error.message
-                : 'Failed to create API key'
+                : t('settingsApiKeys.createFailed')
             );
             return undefined;
           }
@@ -174,8 +196,8 @@ export function ApiKeys(props: { onOpenModelKeys?: () => void } = {}) {
 
       <ConfirmDialog
         open={pendingDelete() !== null}
-        title="Delete API key"
-        confirmLabel="Delete key"
+        title={t('settingsApiKeys.deleteTitle')}
+        confirmLabel={t('settingsApiKeys.deleteKey')}
         pending={deleteKey.isPending}
         danger
         onConfirm={async () => {
@@ -183,21 +205,16 @@ export function ApiKeys(props: { onOpenModelKeys?: () => void } = {}) {
           if (!key) return;
           try {
             await deleteKey.mutateAsync({ id: key.id });
-            toast.success('API key deleted');
+            toast.success(t('settingsApiKeys.deleted'));
             setPendingDelete(null);
           } catch {
-            toast.failure('Failed to delete API key');
+            toast.failure(t('settingsApiKeys.deleteFailed'));
           }
         }}
         onClose={() => !deleteKey.isPending && setPendingDelete(null)}
       >
         <Show when={pendingDelete()}>
-          {(key) => (
-            <>
-              Delete <span class="font-medium text-ink">{key().name}</span>?
-              This cannot be undone. Anything using this key will stop working.
-            </>
-          )}
+          {(key) => t('settingsApiKeys.deleteText', { name: key().name })}
         </Show>
       </ConfirmDialog>
     </SettingsPage>
@@ -209,24 +226,60 @@ function ApiKeyRow(props: {
   deleting: boolean;
   onDelete: () => void;
 }) {
+  const expired = () => isUserApiKeyExpired(props.keyInfo.expiresAt);
+
   return (
     <div class="flex min-h-14 items-center gap-3 px-6 py-3.5">
       <div class="min-w-0 flex-1">
-        <div class="truncate text-sm font-medium text-ink">
-          {props.keyInfo.name}
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="truncate text-sm font-medium text-ink">
+            {props.keyInfo.name}
+          </div>
+          <Show when={expired()}>
+            <Badge
+              variant="outline"
+              size="xs"
+              class="border-failure/30 bg-failure/10 text-failure"
+            >
+              {t('settingsApiKeys.expired')}
+            </Badge>
+          </Show>
         </div>
-        <div
-          class="mt-0.5 text-xs text-ink-extra-muted"
-          title={props.keyInfo.createdAt}
-        >
-          Created {formatRelativeTimestamp(props.keyInfo.createdAt)}
+        <div class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-ink-extra-muted">
+          <span title={props.keyInfo.createdAt}>
+            {t('settingsApiKeys.createdAt', {
+              time: formatRelativeTimestamp(props.keyInfo.createdAt),
+            })}
+          </span>
+          <span aria-hidden="true">·</span>
+          <Show
+            when={props.keyInfo.expiresAt}
+            fallback={<span>{t('settingsApiKeys.neverExpires')}</span>}
+          >
+            {(expiresAt) => (
+              <span
+                class={expired() ? 'text-failure' : undefined}
+                title={expiresAt()}
+              >
+                {expired()
+                  ? t('settingsApiKeys.expiredAt', {
+                      date: formatUserApiKeyExpirationDate(expiresAt()),
+                    })
+                  : t('settingsApiKeys.expiresAt', {
+                      date: formatUserApiKeyExpirationDate(expiresAt()),
+                    })}
+              </span>
+            )}
+          </Show>
         </div>
       </div>
       <Button
-        aria-label={`Delete ${props.keyInfo.name}`}
+        aria-label={t('settingsApiKeys.deleteNamed', {
+          name: props.keyInfo.name,
+        })}
         variant="ghost"
         size="icon-sm"
-        tooltip="Delete key"
+        tooltip={t('settingsApiKeys.deleteKey')}
         disabled={props.deleting}
         onClick={props.onDelete}
       >
@@ -247,18 +300,49 @@ function ApiKeyRow(props: {
 function CreateApiKeyDialog(props: {
   open: boolean;
   pending: boolean;
-  onCreate: (name: string) => Promise<CreatedUserApiKey | undefined>;
+  onCreate: (input: {
+    name: string;
+    expiresAt: string | null;
+  }) => Promise<CreatedUserApiKey | undefined>;
   onClose: () => void;
 }) {
   const [name, setName] = createSignal('');
+  const [expirationPreset, setExpirationPreset] =
+    createSignal<UserApiKeyExpirationPreset>('none');
+  const [customExpirationDate, setCustomExpirationDate] = createSignal('');
   const [created, setCreated] = createSignal<CreatedUserApiKey>();
   const [nameError, setNameError] = createSignal<string>();
+  const [expirationError, setExpirationError] = createSignal<string>();
   let nameInputRef: HTMLInputElement | undefined;
+
+  const expirationOptions = USER_API_KEY_EXPIRATION_OPTIONS.map((option) => ({
+    id: option.id,
+    name: option.name,
+  }));
+
+  const expirationPreview = createMemo(() => {
+    const preset = expirationPreset();
+    if (preset === 'none') return 'Key will never expire unless deleted.';
+    if (preset === 'custom' && customExpirationDate().trim().length === 0) {
+      return 'Choose a future date for this key to expire.';
+    }
+    const resolved = resolveUserApiKeyExpiration(
+      preset,
+      customExpirationDate()
+    );
+    if (!resolved.ok || !resolved.expiresAt) return undefined;
+    return t('settingsApiKeys.expiresOn', {
+      date: formatUserApiKeyExpirationDate(resolved.expiresAt),
+    });
+  });
 
   const reset = () => {
     setName('');
+    setExpirationPreset('none');
+    setCustomExpirationDate('');
     setCreated(undefined);
     setNameError(undefined);
+    setExpirationError(undefined);
   };
 
   const close = () => {
@@ -274,8 +358,20 @@ function CreateApiKeyDialog(props: {
       setNameError(normalized.error);
       return;
     }
+    const expiration = resolveUserApiKeyExpiration(
+      expirationPreset(),
+      customExpirationDate()
+    );
+    if (!expiration.ok) {
+      setExpirationError(expiration.error);
+      return;
+    }
     setNameError(undefined);
-    const result = await props.onCreate(normalized.name);
+    setExpirationError(undefined);
+    const result = await props.onCreate({
+      name: normalized.name,
+      expiresAt: expiration.expiresAt,
+    });
     if (result) setCreated(result);
   };
 
@@ -289,19 +385,21 @@ function CreateApiKeyDialog(props: {
         nameInputRef?.focus();
       }}
       position="center"
-      class="w-105"
+      class="w-105 max-w-[calc(100vw-2rem)]"
     >
       <Panel depth={2} active class="rounded-xl text-ink">
         <Panel.Header class="px-5">
           <Dialog.Title class="text-sm font-semibold">
-            {created() ? 'API key created' : 'New API key'}
+            {created()
+              ? t('settingsApiKeys.created')
+              : t('settingsApiKeys.newKey')}
           </Dialog.Title>
           <div class="ml-auto">
             <Button
-              tooltip="Close"
+              tooltip={t('settingsApiKeys.close')}
               variant="ghost"
               size="icon-sm"
-              aria-label="Close"
+              aria-label={t('settingsApiKeys.close')}
               disabled={props.pending}
               onClick={close}
             >
@@ -315,11 +413,13 @@ function CreateApiKeyDialog(props: {
             fallback={
               <div class="flex flex-col gap-5">
                 <label class="flex flex-col gap-1.5">
-                  <span class="text-xs font-medium text-ink">Name</span>
+                  <span class="text-xs font-medium text-ink">
+                    {t('settingsApiKeys.name')}
+                  </span>
                   <input
                     ref={nameInputRef}
                     value={name()}
-                    placeholder="e.g. CI, local scripts"
+                    placeholder={t('settingsApiKeys.namePlaceholder')}
                     class="settings-input w-full"
                     aria-invalid={nameError() ? true : undefined}
                     onInput={(event) => {
@@ -335,7 +435,7 @@ function CreateApiKeyDialog(props: {
                     when={nameError()}
                     fallback={
                       <span class="text-xs text-ink-muted">
-                        A label so you can tell keys apart later.
+                        {t('settingsApiKeys.nameHint')}
                       </span>
                     }
                   >
@@ -344,9 +444,61 @@ function CreateApiKeyDialog(props: {
                     )}
                   </Show>
                 </label>
+
+                <div class="flex flex-col gap-1.5">
+                  <span class="text-xs font-medium text-ink">
+                    {t('settingsApiKeys.expiration')}
+                  </span>
+                  <SettingsSelect
+                    label={t('settingsApiKeys.expiration')}
+                    options={expirationOptions}
+                    value={expirationPreset()}
+                    disabled={props.pending}
+                    onChange={(id) => {
+                      setExpirationPreset(id as UserApiKeyExpirationPreset);
+                      setExpirationError(undefined);
+                    }}
+                  />
+                  <Show when={expirationPreset() === 'custom'}>
+                    <input
+                      type="date"
+                      aria-label="Custom expiration date"
+                      min={minCustomExpirationDate()}
+                      value={customExpirationDate()}
+                      disabled={props.pending}
+                      class="settings-input mt-1 w-full dark-mode:scheme-dark light-mode:scheme-light"
+                      aria-invalid={expirationError() ? true : undefined}
+                      onInput={(event) => {
+                        setCustomExpirationDate(event.currentTarget.value);
+                        setExpirationError(undefined);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter')
+                          fireAndForget(submit(), 'api-key-settings');
+                      }}
+                    />
+                  </Show>
+                  <Show
+                    when={expirationError()}
+                    fallback={
+                      <Show when={expirationPreview()}>
+                        {(preview) => (
+                          <span class="text-xs text-ink-muted">
+                            {preview()}
+                          </span>
+                        )}
+                      </Show>
+                    }
+                  >
+                    {(error) => (
+                      <span class="text-xs text-failure">{error()}</span>
+                    )}
+                  </Show>
+                </div>
+
                 <div class="flex justify-end gap-2 border-t border-edge-muted pt-4">
                   <Button variant="ghost" size="sm" onClick={close}>
-                    Cancel
+                    {t('settingsApiKeys.cancel')}
                   </Button>
                   <Button
                     variant="primary"
@@ -354,7 +506,9 @@ function CreateApiKeyDialog(props: {
                     disabled={props.pending}
                     onClick={() => fireAndForget(submit(), 'api-key-settings')}
                   >
-                    {props.pending ? 'Creating…' : 'Create key'}
+                    {props.pending
+                      ? t('settingsApiKeys.creating')
+                      : t('settingsApiKeys.createKey')}
                   </Button>
                 </div>
               </div>
@@ -363,17 +517,35 @@ function CreateApiKeyDialog(props: {
             {(key) => (
               <div class="flex flex-col gap-5">
                 <CredentialField
-                  label="API key"
+                  label={t('settingsApiKeys.apiKey')}
                   value={key().key}
-                  help="Shown only once"
+                  help={t('settingsApiKeys.shownOnce')}
                 />
+                <div class="flex items-center justify-between rounded-lg border border-edge-muted bg-control/40 px-3 py-2 text-xs">
+                  <span class="text-ink-muted">
+                    {t('settingsApiKeys.expiration')}
+                  </span>
+                  <span
+                    class="font-medium text-ink"
+                    title={key().expiresAt ?? undefined}
+                  >
+                    {key().expiresAt
+                      ? t('settingsApiKeys.expiresAt', {
+                          date: formatUserApiKeyExpirationDate(
+                            key().expiresAt ?? ''
+                          ),
+                        })
+                      : t('settingsApiKeys.neverExpires')}
+                  </span>
+                </div>
                 <div class="rounded-lg border border-alert/30 bg-alert-bg px-3 py-2.5 text-xs text-alert-ink">
-                  Store this key somewhere secure before closing. Send it as{' '}
-                  <code class="font-mono">{USER_API_KEY_HEADER}</code>.
+                  {t('settingsApiKeys.storeText', {
+                    header: USER_API_KEY_HEADER,
+                  })}
                 </div>
                 <div class="flex justify-end border-t border-edge-muted pt-4">
                   <Button variant="secondary" size="sm" onClick={close}>
-                    Done
+                    {t('settingsApiKeys.done')}
                   </Button>
                 </div>
               </div>
@@ -422,7 +594,7 @@ function ConfirmDialog(props: {
               disabled={props.pending}
               onClick={props.onClose}
             >
-              Cancel
+              {t('settingsApiKeys.cancel')}
             </Button>
             <Button
               variant={props.danger ? 'danger' : 'primary'}

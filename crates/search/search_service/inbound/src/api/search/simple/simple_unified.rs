@@ -11,7 +11,7 @@ use search_service_core::unified_search::{
     UnifiedSearchError, UnifiedSearchService,
 };
 
-use crate::api::search::caller::{caller_label, draws_api_key_allowance, search_caller};
+use crate::api::search::caller::{caller_label, draws_api_key_allowance, reaches, search_caller};
 use crate::api::search::email_operators::{
     EmailQuery, QueryClock, apply_email_operators, reported_filters, time_zone,
 };
@@ -30,6 +30,7 @@ use axum::{
 use crm_core::auth::CrmTeamReceipt;
 use entity_access_core::models::MemberTeamRole;
 use opensearch_client::search::model::SearchHit;
+use opensearch_types::SearchEntityType;
 use rox_user_id::{lowercased::Lowercase, user_id::RoxUserId};
 use search_cursor_types::SearchCursor;
 use search_service_core::operator_names::NamedIds;
@@ -319,9 +320,23 @@ fn unified_search_span(
         search.email_state_threads_checked = tracing::field::Empty,
         search.email_state_threads_kept = tracing::field::Empty,
         search.email_state_bound_reached = tracing::field::Empty,
+        search.email_calendar_path = tracing::field::Empty,
+        search.email_calendar_allowlist_threads = tracing::field::Empty,
+        search.email_sent_path = tracing::field::Empty,
+        search.email_sent_allowlist_threads = tracing::field::Empty,
+        search.email_drafts_path = tracing::field::Empty,
+        search.email_drafts_allowlist_threads = tracing::field::Empty,
+        search.email_set_window_rounds = tracing::field::Empty,
+        search.email_set_window_threads = tracing::field::Empty,
+        search.email_set_window_filled = tracing::field::Empty,
+        search.sender_path = tracing::field::Empty,
+        search.sender_rounds = tracing::field::Empty,
+        search.sender_allowlist_threads = tracing::field::Empty,
+        search.sender_window_filled = tracing::field::Empty,
         search.lane = tracing::field::Empty,
         search.lane_wait_ms = tracing::field::Empty,
         search.lane_outcome = tracing::field::Empty,
+        search.channel_names_outcome = tracing::field::Empty,
         search.rate_limit = tracing::field::Empty,
         search.rate_limit_remaining = tracing::field::Empty,
         search.rate_limit_wait_ms = tracing::field::Empty,
@@ -355,6 +370,9 @@ pub(in crate::api::search) async fn perform_unified_search<
     req: UnifiedSearchRequest,
 ) -> Result<UnifiedSearchPage, SearchError> {
     let span = unified_search_span(user, &query_params, &req);
+    // An account manager searches only the kinds its grant reaches; CRM is
+    // outside every grant.
+    let include_crm = include_crm && reaches(user, &SearchEntityType::CrmCompanies);
     async {
         search_unified_sources(
             ctx,
@@ -366,6 +384,10 @@ pub(in crate::api::search) async fn perform_unified_search<
             req,
         )
         .await
+        .map(|mut page| {
+            page.hits.retain(|hit| reaches(user, &hit.entity_type));
+            page
+        })
         .inspect_err(|error| {
             // A limited search is the allowance working, marked on the span
             // by `search.rate_limit`, and the typed operators' refusals are
@@ -499,6 +521,35 @@ impl<Adapters: SearchAdapters> TurnInputs for RequestSources<'_, Adapters> {
             },
         })
     }
+}
+
+/// `hits` without the documents and email threads whose content their owners
+/// keep from the agent searching. A hit says the object matches the query, so
+/// none is left as a placeholder, whatever level the agent holds.
+async fn drop_withheld_from_agent<Adapters: SearchAdapters>(
+    adapters: &Adapters,
+    viewer: &RoxUserId<Lowercase<'_>>,
+    mut hits: Vec<SearchHit>,
+) -> Result<Vec<SearchHit>, SearchError> {
+    if !viewer.is_agent_account() {
+        return Ok(hits);
+    }
+    let ids = |kind: SearchEntityType| -> Vec<Uuid> {
+        hits.iter()
+            .filter(|hit| hit.entity_type == kind)
+            .map(|hit| hit.entity_id)
+            .collect()
+    };
+    let withheld = adapters
+        .withheld_from_agent(
+            viewer,
+            &ids(SearchEntityType::Documents),
+            &ids(SearchEntityType::Emails),
+        )
+        .await
+        .map_err(SearchError::InternalError)?;
+    hits.retain(|hit| !withheld.contains(&hit.entity_id));
+    Ok(hits)
 }
 
 async fn search_unified_sources<
@@ -700,7 +751,7 @@ async fn search_unified_sources<
         })?;
 
     Ok(UnifiedSearchPage {
-        hits: page.hits,
+        hits: drop_withheld_from_agent(&ctx.adapters, &user_id, page.hits).await?,
         next_cursor: page.next_cursor,
         crm_access: page.crm_access,
         query_filters: email_query.as_ref().map(reported_filters),

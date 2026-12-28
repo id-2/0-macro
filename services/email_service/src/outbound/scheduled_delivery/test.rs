@@ -7,7 +7,7 @@ use {
     email_core::scheduled_delivery::SubmissionError,
 };
 
-use super::{apply_sent_ids, classify_preparation_error, classify_submission_error};
+use super::{apply_sent_ids, classify_preparation_error, classify_submission_error, may_resubmit};
 
 #[test]
 fn response_decode_failure_is_ambiguous_only_after_submission() {
@@ -22,6 +22,17 @@ fn response_decode_failure_is_ambiguous_only_after_submission() {
         classify_submission_error(error),
         SubmissionError::Uncertain(_)
     ));
+}
+
+#[test]
+fn a_rox_send_is_repeated_only_while_its_key_is_kept() {
+    let now = chrono::Utc::now();
+    let hours_ago = |hours| Some(now - chrono::Duration::hours(hours));
+    assert!(may_resubmit(hours_ago(0), now));
+    assert!(may_resubmit(hours_ago(22), now));
+    assert!(!may_resubmit(hours_ago(23), now));
+    // A claim from before submissions were recorded.
+    assert!(!may_resubmit(None, now));
 }
 
 #[test]
@@ -106,7 +117,7 @@ fn message_to_send() -> MessageToSend {
 #[sqlx::test(
     migrator = "ROX_DB_MIGRATIONS",
     fixtures(
-        path = "../../../../../crates/email/email_db_client/fixtures",
+        path = "../../../../../crates/email/email_messages/fixtures",
         scripts("mark_message_as_sent")
     )
 )]
@@ -160,7 +171,7 @@ async fn recovered_completion_publishes_canonical_thread_and_keeps_message_ident
         },
     );
     let mut tx = pool.begin().await?;
-    email_db_client::threads::provider_identity::lock_provider_thread(
+    email_threads_outbound::provider_identity::lock_provider_thread(
         &mut tx,
         link,
         "confirmed-thread",
@@ -234,4 +245,80 @@ fn strip_bcc_headers_removes_folded_bcc_without_touching_body_or_other_headers()
     assert!(cleaned.contains("To: Bob <bob@rox.one>\r\n"));
     assert!(cleaned.contains("Cc: Carol <carol@rox.one>\r\n"));
     assert!(cleaned.contains("\r\n\r\nBcc: literal text inside body must stay\r\n"));
+}
+
+#[cfg(feature = "contacts_sync")]
+#[tokio::test]
+async fn record_sent_contacts_publishes_own_and_plus_subaddresses_and_skips_generic() {
+    use crate::outbound::inbox_source::{
+        inbox_source,
+        recording::{Recorded, RecordingContactLists},
+    };
+    use contacts_core::models::messages::ContactConnection;
+    use email_types::service::{
+        address::ContactInfo,
+        link::{Link, UserProvider},
+    };
+    use rox_user_id::{email::EmailStr, user_id::RoxUserIdStr};
+
+    let owner = RoxUserIdStr::try_from("macro|owner@example.com").unwrap();
+    let link = Link {
+        id: Uuid::from_u128(0x42),
+        rox_id: owner.clone(),
+        fusionauth_user_id: "fa-owner".into(),
+        email_address: EmailStr::try_from("Owner@example.com".to_owned()).unwrap(),
+        provider: UserProvider::Gmail,
+        is_sync_active: true,
+        is_primary: true,
+        needs_reauth: false,
+        last_sync_error_at: None,
+        created_at: Default::default(),
+        updated_at: Default::default(),
+    };
+    let contact = |email: &str| ContactInfo {
+        email: email.into(),
+        name: None,
+        photo_url: None,
+    };
+    let mut message = message_to_send();
+    message.to = Some(vec![
+        contact("alice@example.com"),
+        contact("Owner@example.com"),
+    ]);
+    message.cc = Some(vec![
+        contact("  Alice+Ops@Example.com "),
+        contact("noreply@example.com"),
+    ]);
+    message.bcc = Some(vec![
+        contact("alice+ops@example.com"),
+        contact("bob+tag@example.com"),
+    ]);
+
+    let recorded = RecordingContactLists::default();
+    super::record_sent_contacts(&recorded, &link, &message).await;
+
+    let alice = RoxUserIdStr::try_from_email("alice@example.com").unwrap();
+    let own = RoxUserIdStr::try_from_email("owner@example.com").unwrap();
+    let alice_ops = RoxUserIdStr::try_from_email("alice+ops@example.com").unwrap();
+    let bob_tag = RoxUserIdStr::try_from_email("bob+tag@example.com").unwrap();
+    assert_eq!(
+        recorded.calls(),
+        vec![
+            Recorded::Connections(vec![
+                ContactConnection::new(owner.clone(), alice.clone()),
+                ContactConnection::new(owner.clone(), own.clone()),
+                ContactConnection::new(owner.clone(), alice_ops.clone()),
+                ContactConnection::new(owner, bob_tag.clone()),
+            ]),
+            Recorded::InboxContacts(
+                inbox_source(&link).expect("Gmail link has a contact list"),
+                vec![alice, own, alice_ops, bob_tag]
+            ),
+        ]
+    );
+
+    // Queue failures are best-effort after commit and never fail delivery.
+    let failing = RecordingContactLists::failing();
+    super::record_sent_contacts(&failing, &link, &message).await;
+    assert!(failing.calls().is_empty());
 }

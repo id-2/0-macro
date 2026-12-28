@@ -7,9 +7,9 @@ import {
   waitFor,
 } from '@solidjs/testing-library';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { OwnerAdminClient, OwnerCommand } from './client';
 import { Limits } from './Limits';
 import { OwnerAdminProvider } from './OwnerAdmin';
-import type { OwnerAdminClient, OwnerCommand } from './client';
 
 afterEach(() => {
   cleanup();
@@ -41,6 +41,8 @@ beforeEach(() => {
     },
   });
 });
+
+const DAILY_CAP = { id: 'daily-cap', level: 'account', subject: 'spend' };
 
 const POLICY_PAGE = {
   version: 3,
@@ -193,13 +195,13 @@ describe('policy draft commands', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Режим JSON' }));
     const editor = screen.getByLabelText('Черновик политики в JSON');
     fireEvent.input(editor, {
-      target: { value: JSON.stringify({ rules: [{ id: 'daily-cap' }] }) },
+      target: { value: JSON.stringify({ rules: [DAILY_CAP] }) },
     });
     fireEvent.click(screen.getByText('Сохранить черновик'));
     await waitFor(() => {
       expect(screen.getByText('Предварительный эффект')).toBeTruthy();
     });
-    fireEvent.click(screen.getByLabelText(/Подтверждаю применение/));
+    fireEvent.click(screen.getByLabelText(/Подтверждаю именно/));
     const apply = screen.getByText('Применить с ключом');
     // The command runs only with explicit confirmation: wait until the
     // control reflects it, so apply never fires on an unconfirmed draft.
@@ -208,7 +210,7 @@ describe('policy draft commands', () => {
     });
     fireEvent.click(apply);
     await waitFor(() => {
-      expect(screen.getByText(/Применено: команда/)).toBeTruthy();
+      expect(screen.getByText(/Применено и записано/)).toBeTruthy();
     });
     expect(seenCommands).toHaveLength(1);
     const firstId = seenCommands[0].command_id;
@@ -219,11 +221,11 @@ describe('policy draft commands', () => {
     fireEvent.input(editor, {
       target: {
         value: JSON.stringify({
-          rules: [{ id: 'daily-cap' }, { id: 'extra' }],
+          rules: [DAILY_CAP, { id: 'extra' }],
         }),
       },
     });
-    const pending = screen.queryByText(/Применено: команда/);
+    const pending = screen.queryByText(/Применено и записано/);
     expect(pending).toBeNull();
     fireEvent.click(screen.getByText('Сохранить черновик'));
     await waitFor(() => {
@@ -284,7 +286,7 @@ describe('policy draft commands', () => {
     await waitFor(() => {
       expect(screen.getByText('Предварительный эффект')).toBeTruthy();
     });
-    fireEvent.click(screen.getByLabelText(/Подтверждаю применение/));
+    fireEvent.click(screen.getByLabelText(/Подтверждаю именно/));
     const apply = screen.getByText('Применить с ключом');
     // The command runs only with explicit confirmation: wait until the
     // control reflects it, so apply never fires on an unconfirmed draft.
@@ -296,11 +298,11 @@ describe('policy draft commands', () => {
       expect(screen.getByText(/Шлюз недоступен/)).toBeTruthy();
     });
     // No success is shown after the failure: the receipt area stays empty.
-    expect(screen.queryByText(/Применено: команда/)).toBeNull();
+    expect(screen.queryByText(/Применено и записано/)).toBeNull();
 
     fireEvent.click(screen.getByText(/Повторить безопасно/));
     await waitFor(() => {
-      expect(screen.getByText(/Применено: команда/)).toBeTruthy();
+      expect(screen.getByText(/Применено и записано/)).toBeTruthy();
     });
     expect(executed).toHaveLength(2);
     expect(executed[0]).toBe(executed[1]);

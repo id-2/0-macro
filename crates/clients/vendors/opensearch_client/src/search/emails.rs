@@ -13,12 +13,12 @@ use opensearch_query_builder::{
 };
 use opensearch_types::OpenSearchEntityType;
 pub use opensearch_types::search::emails::{
-    EmailLabelCondition, EmailSenderCondition, EmailTextCondition, EmailTextFields,
+    EmailLabelCondition, EmailSenderCondition, EmailTextCondition, EmailTextFields, NarrowedSender,
 };
 
 mod terms;
 
-use terms::{MAX_TERM_CLAUSES, clauses, terms_query};
+use terms::{MAX_TERM_CLAUSES, clauses, domain_words, terms_query};
 
 pub(crate) struct EmailSearchConfig;
 
@@ -100,6 +100,8 @@ fn fields_of(part: EmailTextFields) -> (&'static [&'static str], &'static [&'sta
 /// A message's sent time, read as the unified sort reads it.
 const SENT_AT_MILLIS: &str = "doc['sent_at_millis'].value.toInstant().toEpochMilli()";
 
+const SENT_AT_FIELD: &str = "sent_at_millis";
+
 /// Messages sent at or after `after_millis` and before `before_millis`; mail
 /// with no sent time never matches. A range query on a date field fails the
 /// whole request under the plain highlighter unified search uses (OpenSearch
@@ -125,6 +127,35 @@ fn sent_between_query<'a>(
     Some(ScriptQuery::new(script).into())
 }
 
+/// `matched`, the query of the `from:` condition `narrowed` narrows, split in
+/// three: mail from the sender's own address in one of its threads, mail from
+/// anyone else, and mail without a sent time, each as `matched` alone meets
+/// it. Mail without a sent time sorts by when it was indexed, which the
+/// threads, read by sent time, do not bound. Lucene leads each part with its
+/// cheapest clause, the thread ids and the sender's own postings, so none
+/// reads a busy sender's mail message by message; one filter of all beside
+/// `matched` would.
+fn narrowed_query<'a>(matched: QueryType<'a>, narrowed: &NarrowedSender) -> QueryType<'a> {
+    let mut in_threads = BoolQueryBuilder::new();
+    in_threads.must(matched.clone());
+    in_threads.filter(QueryType::terms(
+        "entity_id",
+        narrowed.thread_ids.iter().cloned(),
+    ));
+    let mut from_others = BoolQueryBuilder::new();
+    from_others.must(matched.clone());
+    from_others.must_not(QueryType::term("sender", narrowed.address.clone()));
+    let mut unsent = BoolQueryBuilder::new();
+    unsent.must(matched);
+    unsent.must_not(QueryType::Exists(SENT_AT_FIELD.into()));
+    let mut any = BoolQueryBuilder::new();
+    any.minimum_should_match(1);
+    any.should(in_threads.build().into());
+    any.should(from_others.build().into());
+    any.should(unsent.build().into());
+    any.build().into()
+}
+
 pub(crate) struct EmailQueryBuilder {
     inner: SearchQueryBuilder<EmailSearchConfig>,
     /// The inboxes the caller reads: their own and those delegated to them.
@@ -148,6 +179,9 @@ pub(crate) struct EmailQueryBuilder {
     /// The inboxes whose labels the caller may read: their own and the ones
     /// they manage. A label matches a message only in one of these.
     label_link_ids: Vec<String>,
+    /// The words of the domains of the inboxes the caller reads, which match
+    /// no address on their own
+    own_domain_words: Vec<String>,
     /// Labels to include (emails must have at least one)
     include_labels: Vec<String>,
     /// Labels to exclude (emails must not have any)
@@ -167,6 +201,8 @@ pub(crate) struct EmailQueryBuilder {
     label_conditions: Vec<EmailLabelCondition>,
     /// Senders each hit must, or must not, be from
     sender_condition: Option<EmailSenderCondition>,
+    /// The one `from:` sender whose mail is narrowed to some of its threads
+    narrowed_sender: Option<NarrowedSender>,
     /// Threads no hit may belong to
     exclude_thread_ids: Vec<String>,
     /// Only messages sent at or after this time, in epoch milliseconds
@@ -188,6 +224,7 @@ impl EmailQueryBuilder {
             bcc: Vec::new(),
             recipients: Vec::new(),
             label_link_ids: Vec::new(),
+            own_domain_words: Vec::new(),
             include_labels: Vec::new(),
             exclude_labels: Vec::new(),
             importance: None,
@@ -196,6 +233,7 @@ impl EmailQueryBuilder {
             text_conditions: Vec::new(),
             label_conditions: Vec::new(),
             sender_condition: None,
+            narrowed_sender: None,
             exclude_thread_ids: Vec::new(),
             sent_after_millis: None,
             sent_before_millis: None,
@@ -319,6 +357,12 @@ impl EmailQueryBuilder {
         self
     }
 
+    /// The domains of the inboxes the caller reads.
+    pub fn own_domains(mut self, own_domains: &[String]) -> Self {
+        self.own_domain_words = domain_words(own_domains);
+        self
+    }
+
     /// Messages carrying any of `labels` in an inbox whose labels the caller
     /// may read. Labels people make are theirs, so a thread shared from
     /// someone else's inbox never carries them for the caller.
@@ -331,6 +375,11 @@ impl EmailQueryBuilder {
 
     pub fn label_conditions(mut self, label_conditions: Vec<EmailLabelCondition>) -> Self {
         self.label_conditions = label_conditions;
+        self
+    }
+
+    pub fn narrowed_sender(mut self, narrowed_sender: Option<NarrowedSender>) -> Self {
+        self.narrowed_sender = narrowed_sender;
         self
     }
 
@@ -371,6 +420,12 @@ impl EmailQueryBuilder {
             .iter()
             .map(|condition| (&condition.text, condition.fields));
         let sender_clauses = usize::from(self.sender_condition.is_some());
+        // A narrowed condition runs three times, beside the thread ids, the
+        // sender's own address and the sent time.
+        let narrowed_clauses = self.narrowed_sender.as_ref().map_or(0, |narrowed| {
+            let (keyword_fields, text_fields) = fields_of(EmailTextFields::From);
+            2 * clauses(&narrowed.condition_text, keyword_fields, text_fields) + 3
+        });
         let term_clauses: usize = terms
             .chain(conditions)
             .map(|(text, fields)| {
@@ -378,7 +433,8 @@ impl EmailQueryBuilder {
                 clauses(text, keyword_fields, text_fields)
             })
             .sum::<usize>()
-            + sender_clauses;
+            + sender_clauses
+            + narrowed_clauses;
         // Each address filter a request lists is a clause of its own; the
         // excluded labels are two together: their names and the inboxes.
         let excluded_labels = if self.exclude_labels.is_empty() { 0 } else { 2 };
@@ -403,6 +459,7 @@ impl EmailQueryBuilder {
                 &self.inner.match_type,
                 EMAIL_KEYWORD_FIELDS,
                 EMAIL_TEXT_FIELDS,
+                &self.own_domain_words,
                 compact,
             ));
         }
@@ -411,15 +468,27 @@ impl EmailQueryBuilder {
         // that must not leaves its messages out.
         for condition in &self.text_conditions {
             let (keyword_fields, text_fields) = fields_of(condition.fields);
+            // A condition on the sender or a recipient names an address.
+            let own_domain_words: &[String] = match condition.fields {
+                EmailTextFields::Any => &self.own_domain_words,
+                _ => &[],
+            };
             let query = terms_query(
                 std::slice::from_ref(&condition.text),
                 &self.inner.match_type,
                 keyword_fields,
                 text_fields,
+                own_domain_words,
                 compact,
             );
             if condition.exclude {
                 content_bool_query.must_not(query);
+            } else if let Some(narrowed) = self
+                .narrowed_sender
+                .as_ref()
+                .filter(|narrowed| narrowed.narrows(condition))
+            {
+                content_bool_query.must(narrowed_query(query, narrowed));
             } else {
                 content_bool_query.must(query);
             }
@@ -643,6 +712,7 @@ pub struct EmailSearchArgs {
     pub bcc: Vec<String>,
     pub recipients: Vec<String>,
     pub label_link_ids: Vec<String>,
+    pub own_domains: Vec<String>,
     pub include_labels: Vec<String>,
     pub exclude_labels: Vec<String>,
     pub importance: Option<bool>,
@@ -656,6 +726,7 @@ pub struct EmailSearchArgs {
     pub text_conditions: Vec<EmailTextCondition>,
     pub label_conditions: Vec<EmailLabelCondition>,
     pub sender_condition: Option<EmailSenderCondition>,
+    pub narrowed_sender: Option<NarrowedSender>,
     pub exclude_thread_ids: Vec<String>,
     pub sent_after_millis: Option<i64>,
     pub sent_before_millis: Option<i64>,
@@ -678,6 +749,7 @@ impl From<EmailSearchArgs> for EmailQueryBuilder {
             .bcc(args.bcc)
             .recipients(args.recipients)
             .label_link_ids(args.label_link_ids)
+            .own_domains(&args.own_domains)
             .include_labels(args.include_labels)
             .exclude_labels(args.exclude_labels)
             .importance(args.importance)
@@ -688,6 +760,7 @@ impl From<EmailSearchArgs> for EmailQueryBuilder {
             .text_conditions(args.text_conditions)
             .label_conditions(args.label_conditions)
             .sender_condition(args.sender_condition)
+            .narrowed_sender(args.narrowed_sender)
             .exclude_thread_ids(args.exclude_thread_ids)
             .sent_between(args.sent_after_millis, args.sent_before_millis)
     }

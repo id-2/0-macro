@@ -145,7 +145,7 @@ vi.mock('@app/features/calendar/views/composer/AgentComposer', async () => {
             type="button"
             onClick={() => controller.setField('conference', 'macro')}
           >
-            Pick Macro call
+            Pick Rox call
           </button>
           <button
             disabled={!model.canSave() || model.formIsDisabled()}
@@ -168,6 +168,7 @@ const link = (id: string, overrides: Partial<Link> = {}): Link =>
   ({
     id,
     rox_id: 'macro|self',
+    provider: 'GMAIL',
     email_address: `${id}@example.com`,
     is_primary: id === 'work',
     needs_reauth: false,
@@ -543,7 +544,7 @@ describe('AI calendar draft account selection', () => {
       primaryExpired: true,
       consent: {
         scopes: 'gmail_and_calendar',
-        provider: undefined,
+        provider: 'GMAIL',
         reconnectLinkId: 'work',
         emailAddress: 'work@example.com',
         purpose: 'calendar',
@@ -568,20 +569,20 @@ describe('AI calendar draft account selection', () => {
   );
 });
 
-describe('AI calendar draft Macro calls', () => {
+describe('AI calendar draft Rox calls', () => {
   it('opens on the conferencing the agent drafted', () => {
     showDraft(undefined, { addMacroCall: true });
     expect(screen.getByLabelText('Conference').textContent).toBe('macro');
   });
 
-  it('executes the tool with addMacroCall when the user picks a Macro call', async () => {
+  it('executes the tool with addMacroCall when the user picks a Rox call', async () => {
     showDraft(undefined, {
       attendees: [{ email: 'guest@example.com' }],
       addConference: false,
     });
     expect(screen.getByLabelText('Conference').textContent).toBe('none');
     await fireEvent.click(
-      screen.getByRole('button', { name: 'Pick Macro call' })
+      screen.getByRole('button', { name: 'Pick Rox call' })
     );
     expect(screen.getByLabelText('Conference').textContent).toBe('macro');
     await fireEvent.click(screen.getByRole('button', { name: 'Create event' }));

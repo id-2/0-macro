@@ -55,7 +55,7 @@ impl TaskTeammates for PgTaskTeammates {
             .into_iter()
             .filter_map(|row| {
                 let Ok(agent) = RoxUserIdStr::try_from(row.user_id) else {
-                    tracing::warn!("a team agent's user id is not a Macro user id; not pushed");
+                    tracing::warn!("a team agent's user id is not a Rox user id; not pushed");
                     return None;
                 };
                 Some(TaskTeammate {

@@ -6,6 +6,7 @@ pub mod bot_limits;
 pub mod catalog;
 pub mod code_check;
 pub mod code_upgrade;
+pub mod confirmed_plan;
 pub mod drafts;
 pub mod dry_run;
 pub mod event_rollout;
@@ -29,6 +30,7 @@ pub mod sponsorship;
 pub mod suggestions;
 pub mod target_runner;
 pub mod target_validation;
+pub mod task_plan;
 pub mod templates;
 
 pub mod trace_context;

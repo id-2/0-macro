@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { Telemetry } from '@rox-one/observability';
 import { createRoot } from 'solid-js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type {
   MeetingCredentials,
   MeetingSessionCapabilities,
@@ -9,6 +10,8 @@ import type {
 import { fakeTrack } from '../tests/fake-media';
 import { createMeetingSession } from './meeting-session';
 import { createMeetingSessionLifecycle } from './meeting-session-lifecycle';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const token: MeetingCredentials = {
   callId: 'call-1',

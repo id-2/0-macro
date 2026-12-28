@@ -324,6 +324,12 @@ impl EventRunRepository for PgEventRunRepo {
               AND (a.claimed IS NULL OR a.claimed < $1)
               AND (a.postponed_until IS NULL OR a.postponed_until <= now())
               AND NOT EXISTS (SELECT 1 FROM scheduled_action_event_run s WHERE s.action_id = a.id AND s.state = 'started')
+              AND NOT EXISTS (
+                  SELECT 1 FROM account_user_links link JOIN accounts account ON account.id = link.account_id
+                  WHERE account.status = 'closed'
+                    AND (link.user_profile_id = a.owner
+                         OR link.rox_user_id = (SELECT p.rox_user_id FROM "User" p WHERE p.id = a.owner))
+              )
             ORDER BY r.admission_order
             LIMIT $2 FOR UPDATE OF a SKIP LOCKED
             "#,
@@ -435,6 +441,12 @@ impl EventRunRepository for PgEventRunRepo {
               AND event_filters IS NOT NULL AND configuration_revision = $2
               AND (claimed IS NULL OR claimed < $3)
               AND NOT EXISTS (SELECT 1 FROM scheduled_action_event_run WHERE action_id = $1 AND state = 'started')
+              AND NOT EXISTS (
+                  SELECT 1 FROM account_user_links link JOIN accounts account ON account.id = link.account_id
+                  WHERE account.status = 'closed'
+                    AND (link.user_profile_id = scheduled_action.owner
+                         OR link.rox_user_id = (SELECT p.rox_user_id FROM "User" p WHERE p.id = scheduled_action.owner))
+              )
             "#,
             key.action_id,
             run.pending.revision.get(),

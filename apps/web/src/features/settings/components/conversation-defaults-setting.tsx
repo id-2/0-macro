@@ -4,12 +4,15 @@ import {
   defaultModelChoice,
   defaultModelLabel,
   resolveConversationDefault,
+  startingAgent,
 } from '@app/features/agents-view/core/conversation-defaults';
 import type { AgentsMode } from '@app/features/agents-view/core/mode';
 import {
   ROX_PERSONA_ID,
   type RosterAgent,
 } from '@app/features/agents-view/core/roster';
+import { createKeptAgentModels } from '@app/features/agents-view/primitives/kept-agent-model';
+import { createPreferredInmemModel } from '@app/features/agents-view/primitives/preferred-inmem-model';
 import { createAgentRosterSource } from '@app/features/agents-view/queries/agent-roster-source';
 import { createComposerModels } from '@app/features/agents-view/queries/composer-models';
 import {
@@ -17,13 +20,15 @@ import {
   createConversationDefaults,
 } from '@app/features/agents-view/queries/conversation-defaults';
 import { AgentModelPicker } from '@app/features/agents-view/views/agent-model-picker';
+import { createRecentAgentSelections } from '@app/features/block-agent/context/recent-agent-selections';
 import { t } from '@app/lib/i18n';
 import { useHasPaidAccess } from '@core/auth/license';
 import { PAID_MODELS } from '@core/component/AI/constant';
 import { toast } from '@core/component/Toast/Toast';
+import { useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { Button } from '@ui';
-import { Show } from 'solid-js';
+import { Badge, Button } from '@ui';
+import { createMemo, Show } from 'solid-js';
 import { SettingsCard, SettingsRow, SettingsSection } from '../primitives';
 
 type Hosts = {
@@ -85,15 +90,29 @@ function DefaultRow(
   const saved = () => props.defaults.defaults()[props.mode];
   const savedAgent = () =>
     agents().find((agent) => agent.id === saved()?.agentId);
-  /** Unset, it shows what a fresh account would start on. */
-  const shown = () =>
-    savedAgent() ??
-    (saved()
+  const userId = useUserId();
+  const recentAgents = createMemo(() => createRecentAgentSelections(userId()));
+  const lastRoxModel = createMemo(() => createPreferredInmemModel(userId()));
+  const lastAgentModels = createMemo(() => createKeptAgentModels(userId()));
+  /** What new conversations start on while nothing is saved. */
+  const unsaved = () =>
+    saved()
       ? undefined
-      : (agents().find((agent) => agent.id === ROX_PERSONA_ID) ??
-        agents().find((agent) => !agent.unavailableReason) ??
-        agents()[0]));
-  const catalog = createComposerModels(savedAgent);
+      : startingAgent({
+          agents: agents(),
+          settling: props.settling,
+          recent: recentAgents().ids(),
+        });
+  const shown = () => savedAgent() ?? unsaved()?.agent;
+  const shownModel = () => {
+    if (saved()) return saved()?.model;
+    const agent = shown();
+    if (!agent) return;
+    return agent.id === ROX_PERSONA_ID
+      ? lastRoxModel().model()
+      : lastAgentModels().model(agent.id);
+  };
+  const catalog = createComposerModels(shown);
   const resolved = () =>
     resolveConversationDefault({
       saved: saved(),
@@ -120,7 +139,7 @@ function DefaultRow(
       // Picking only an agent saves its own default, which then follows it.
       // A model is saved as its channel, so the default follows the
       // channel's newest release.
-      const known = agent?.id === savedAgent()?.id ? catalog.models() : [];
+      const known = agent?.id === shown()?.id ? catalog.models() : [];
       const value = agent
         ? {
             agentId: agent.id,
@@ -142,18 +161,38 @@ function DefaultRow(
     const problem = resolved()?.problem;
     if (problem)
       return <span class="text-negative">{problemText(problem)}</span>;
-    if (!saved())
-      return props.mode === 'code'
-        ? t('agentControls.defaultsNotSetCode')
-        : t('agentControls.defaultsNotSetChat');
-    const agent = savedAgent();
-    return agent
-      ? t('agentControls.defaultsRunsOn', { runtime: agent.runtime.label })
-      : undefined;
+    if (saved()) {
+      const agent = savedAgent();
+      return agent
+        ? `${t('agentControls.defaultsSet')} ${t('agentControls.defaultsRunsOn', { runtime: agent.runtime.label })}`
+        : undefined;
+    }
+    const start = unsaved();
+    if (!start || props.settling) return t('agentControls.defaultsNotSet');
+    const model = shownModel();
+    const name = model
+      ? `${start.agent.name} · ${defaultModelLabel(model, catalog.models())}`
+      : start.agent.name;
+    return start.reason === 'recent' || model
+      ? t('agentControls.defaultsNotSetRecent', { name })
+      : t('agentControls.defaultsNotSetStandard', { name });
   };
 
   return (
-    <SettingsRow label={label()} description={description()} stackOnNarrow>
+    <SettingsRow
+      label={
+        <span class="flex flex-wrap items-center gap-2">
+          {label()}
+          <Badge variant={saved() ? 'secondary' : 'outline'} size="xs">
+            {saved()
+              ? t('agentControls.defaultsStateSet')
+              : t('agentControls.defaultsStateNotSet')}
+          </Badge>
+        </span>
+      }
+      description={description()}
+      stackOnNarrow
+    >
       <div
         role="group"
         aria-label={
@@ -177,7 +216,7 @@ function DefaultRow(
         <AgentModelPicker
           agents={agents()}
           selected={shown()}
-          modelOverride={saved()?.model}
+          modelOverride={shownModel()}
           loading={props.settling}
           openOnList
           onSelect={(agent, model) =>

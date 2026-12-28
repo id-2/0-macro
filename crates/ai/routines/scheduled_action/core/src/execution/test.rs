@@ -1,3 +1,4 @@
+mod confirmed;
 mod waiting;
 
 use super::*;
@@ -1566,10 +1567,20 @@ impl crate::sponsorship::SponsorshipRepository for InMemorySponsorshipRepo {
     fn pause_paid_runs(
         &self,
         action_id: Uuid,
+        judged_terms: Option<i64>,
         reason: crate::sponsorship::SponsorshipPauseReason,
     ) -> futures::future::BoxFuture<'_, Result<()>> {
         let mut state = self.state.lock().unwrap();
         state.pause_calls.push((action_id, reason));
+        let latest_terms = state
+            .records
+            .iter()
+            .filter(|r| r.action_id == action_id)
+            .map(|r| r.terms_version)
+            .max();
+        if latest_terms != judged_terms {
+            return Box::pin(async { Ok(()) });
+        }
         if let Some(action) = state.action.as_mut().filter(|a| a.id == Some(action_id)) {
             action.enabled = false;
         }
@@ -1916,6 +1927,7 @@ impl crate::sponsorship::RepositorySponsorshipGate<InMemorySponsorshipRepo> {
             crate::sponsorship::ConfirmSponsorshipRequest {
                 ceiling_micro_usd: 5_000_000,
                 ends_at: None,
+                scope_digest: None,
             },
         )
         .await

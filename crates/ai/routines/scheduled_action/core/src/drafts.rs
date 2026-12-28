@@ -763,6 +763,8 @@ impl<Code: RoutineCode, Sessions: RoutineSessions> RoutineDrafts<Code, Sessions>
     ) -> Result<Ending, RoutineSessionError> {
         self.sessions
             .prepare(PrepareRoutineSession {
+                parent_session_id: None,
+                reasoning_effort: None,
                 billing: Default::default(),
                 instructions: brief.instructions,
                 selection: ValidateRoutineSession {
@@ -1335,7 +1337,7 @@ fn catalog_examples(conditions: bool) -> String {
         })
         .collect();
     format!(
-        "Macro's own routines that are code, as worked examples (a cron trigger here leaves out its `timezone`; yours needs one):\n{examples}"
+        "Rox's own routines that are code, as worked examples (a cron trigger here leaves out its `timezone`; yours needs one):\n{examples}"
     )
 }
 

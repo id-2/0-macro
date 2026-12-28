@@ -1,6 +1,7 @@
 import { teamInviteLinkUrl } from '@app/features/settings/TeamInviteLinkSection';
 import { confirmJoiningTeam } from '@app/features/team-invitations/confirm-join-team';
 import { useAnalytics } from '@app/lib/analytics/analytics-context';
+import { t } from '@app/lib/i18n';
 import { defaultPage } from '@components/app/sidebar-next/default-page';
 import { toast } from '@core/component/Toast/Toast';
 import { SERVER_HOSTS } from '@core/constant/servers';
@@ -339,11 +340,17 @@ export function createAppOnboardingContext(): OnboardingContext {
         refresh: async () => invalidateEmailLinks(),
       };
     },
-    connectInbox: (provider) => {
+    connectInbox: (provider, emailAddress) => {
       if (!provider) return startAddInbox();
       return match(provider)
         .with('google', () => startAddInbox({ provider: 'GMAIL' }))
-        .with('imap', () => startAddInbox({ provider: 'IMAP' }))
+        .with('imap', () =>
+          startAddInbox({
+            provider: 'IMAP',
+            emailAddress,
+            autoDiscover: !!emailAddress,
+          })
+        )
         .with('microsoft', () =>
           startAddInbox({ provider: 'OUTLOOK', scopes: 'gmail_and_calendar' })
         )
@@ -475,6 +482,9 @@ export function createAppOnboardingContext(): OnboardingContext {
           }),
         existingSubscription: () =>
           queryReadyGate(query) && query.data.existingSubscription,
+        // An older server leaves the field out, which means available.
+        billingAvailable: () =>
+          !queryReadyGate(query) || query.data.billingAvailable !== false,
         managing: () => billingPortal.isPending,
         manage: async () => {
           try {
@@ -483,9 +493,7 @@ export function createAppOnboardingContext(): OnboardingContext {
             });
             window.location.href = result;
           } catch {
-            toast.failure(
-              "Couldn't open billing management. Please try again."
-            );
+            toast.failure(t('settingsPlans.manageFailed'));
           }
         },
         retry: () => {

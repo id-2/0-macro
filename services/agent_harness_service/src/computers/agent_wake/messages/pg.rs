@@ -67,7 +67,7 @@ impl TeammateAudience for PgTeammateAudience {
             .into_iter()
             .filter_map(|row| {
                 let Ok(agent) = RoxUserIdStr::try_from(row.user_id) else {
-                    tracing::warn!("a team agent's user id is not a Macro user id; not woken");
+                    tracing::warn!("a team agent's user id is not a Rox user id; not woken");
                     return None;
                 };
                 let cause = if row.mentioned {

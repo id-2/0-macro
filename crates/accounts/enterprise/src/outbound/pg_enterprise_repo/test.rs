@@ -3,7 +3,8 @@ use crate::audit::AuditResult;
 use crate::domain::RuntimePresetAllowlist;
 use sqlx::{PgPool, Row};
 
-static TEST_MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("../rox_db_client/migrations");
+static TEST_MIGRATOR: sqlx::migrate::Migrator =
+    sqlx::migrate!("../../rox_db/rox_db_client/migrations");
 
 async fn migrate_for_test(pool: &PgPool) {
     // The integrated source currently has two migrations at 20261110150956.

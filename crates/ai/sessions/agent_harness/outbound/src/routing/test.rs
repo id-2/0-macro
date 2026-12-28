@@ -187,6 +187,7 @@ impl AgentSessionRepo for FixedBotSessions {
             external: None,
             status: SessionStatus::NoMessages,
             runtime_credential_stale: false,
+            parent_session_id: None,
             created_at: chrono::Utc::now(),
             modified_at: chrono::Utc::now(),
             source: agent_session_core::model::SessionSource::User,
@@ -227,6 +228,14 @@ impl AgentSessionRepo for FixedBotSessions {
         _acp_session_id: agent_client_protocol::schema::v1::SessionId,
     ) -> SessionResult<()> {
         unimplemented!("the router never persists acp ids")
+    }
+
+    async fn set_processing_pinned(&self, _id: AgentSessionId, _pinned: bool) -> SessionResult<()> {
+        Ok(())
+    }
+
+    async fn processing_pinned(&self, _id: AgentSessionId) -> SessionResult<bool> {
+        Ok(false)
     }
 
     async fn set_model(&self, _id: AgentSessionId, _model: &str) -> SessionResult<()> {
@@ -389,6 +398,7 @@ impl AgentSessionRepo for FixedBotSessions {
 
 fn spawn_for(kind: AgentKind) -> SpawnContainer {
     SpawnContainer {
+        reasoning_effort: None,
         session_id: AgentSessionId::new(),
         kind,
         size: SandboxSize::Default,

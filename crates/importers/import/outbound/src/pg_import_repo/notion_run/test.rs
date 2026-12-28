@@ -950,7 +950,7 @@ async fn a_failed_plan_keeps_its_error_kind_until_the_next_plan(pool: PgPool) {
         &alice,
         &[RunStatus::Running],
         RunStatus::Failed,
-        Some("Notion no longer accepts Macro's connection (it was revoked or expired); reconnect Notion"),
+        Some("Notion no longer accepts Rox's connection (it was revoked or expired); reconnect Notion"),
         Some(RunErrorKind::AccessLost),
         None,
         |_| None,

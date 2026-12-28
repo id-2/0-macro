@@ -1,5 +1,6 @@
 import { hideImportPromotion } from '@app/features/connector-import/primitives/promotion';
 import { SettingsSurface } from '@app/features/settings/primitives';
+import { t } from '@app/lib/i18n';
 import { requestConnectApp } from '@core/connectors/pendingConnect';
 import { useSettingsState } from '@core/constant/SettingsState';
 import { useChannelDirectory } from '@core/context/channels';
@@ -17,7 +18,6 @@ import {
   getGraphqlSoupClient,
 } from '@service-storage/graphql-soup';
 import { uploadSlackImport } from '@service-storage/slack-import-upload';
-import { t } from '@app/lib/i18n';
 import { Skeleton } from '@ui/components/Skeleton';
 import { type JSX, Show, Suspense } from 'solid-js';
 import type { ImportJob } from './context/contracts';
@@ -85,7 +85,7 @@ function SlackImportSettings(props: {
   const client = getGraphqlSoupClient();
   const { openSettings } = useSettingsState();
   const connectSlack = () => {
-    requestConnectApp('slack', 'import-slack-channels');
+    requestConnectApp('slack', { intent: 'import-slack-channels' });
     openSettings('Connected');
   };
   function channelHref(id: string): string | undefined {

@@ -8,6 +8,7 @@ version = "0.1.0"
 email_thread_id = { workspace = true }
 graphql_passwords = { workspace = true }
 graphql_team_agent_mail = { workspace = true }
+rootcause = { workspace = true }
 serde_json = { workspace = true }
 chrono = { workspace = true }
 anyhow = { workspace = true }
@@ -69,6 +70,7 @@ saved_views_core = {workspace = true, default-features = false}
 agent_session_core = {workspace = true, default-features = false}
 
 [dev-dependencies]
+agent_object_access_core = { workspace = true }
 async-trait = { workspace = true }
 item_filters = { workspace = true, default-features = true }
 filter_ast = { workspace = true }
@@ -88,11 +90,15 @@ permissions_types = { workspace = true }
 properties_types = { workspace = true }
 properties_core = { workspace = true, default-features = false }
 soup_types = { workspace = true }
-rootcause = { workspace = true }
 serde = { workspace = true }
 uuid = { workspace = true }
 time_tracking_core = {workspace = true, default-features = false}
 crm_core = {workspace = true,  default-features = false}
+call_core = { workspace = true }
+channels_core = { workspace = true, features = ["list"] }
+foreign_entity_core = { workspace = true }
+frecency_core = { workspace = true }
+github_pull_requests_core = { workspace = true }
 database_sql_runner_core = {workspace = true, default-features = false}
 attention_feed_core = {workspace = true,  default-features = false}
 attention_feed_inbound = {workspace = true,  default-features = false}

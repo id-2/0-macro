@@ -1,8 +1,10 @@
+import { t } from '@app/lib/i18n';
 import { PropertyValueIcon } from '@property/component/propertyValue/PropertyValueIcon';
 import { TagDot } from '@property/tags/TagDot';
 import type { PropertyDefinitionDomain } from '@property/types';
 import { cn, Tooltip } from '@ui';
 import { For, Show } from 'solid-js';
+import { capitalize } from '../core/capitalize';
 import type { ActivityAction } from '../core/event';
 import {
   propertyValueLabel,
@@ -79,7 +81,10 @@ export function PropertyChangeText(props: {
 }) {
   const definition = () => props.definition;
   const sides = () => changeSides(props.action, definition(), props.valueLabel);
-  const cleared = () => sides().cleared;
+  const verb = () =>
+    sides().cleared
+      ? t('activity.propertyCleared')
+      : t('activity.propertyChangedShort');
   const hasFrom = () => !props.valuesBelow && sides().from;
   const hasTo = () => !props.valuesBelow && sides().to;
   const optionIds = (raw: unknown) =>
@@ -99,13 +104,7 @@ export function PropertyChangeText(props: {
       )}
     >
       <span class="shrink-0">
-        {cleared()
-          ? props.capitalize
-            ? 'Cleared'
-            : 'cleared'
-          : props.capitalize
-            ? 'Changed'
-            : 'changed'}
+        {props.capitalize ? capitalize(verb()) : verb()}
       </span>
       <Show
         when={definition()?.displayName}
@@ -114,7 +113,7 @@ export function PropertyChangeText(props: {
             class="shrink-0 truncate font-medium text-ink"
             data-activity-gives-way-last
           >
-            a property
+            {t('activity.propertyUnnamed')}
           </span>
         }
       >
@@ -128,7 +127,7 @@ export function PropertyChangeText(props: {
         )}
       </Show>
       <Show when={hasFrom()}>
-        <span class="shrink-0">from</span>
+        <span class="shrink-0">{t('activity.propertyFrom')}</span>
         <PropertyValueDisplay
           raw={props.action.from}
           lead={leadOf(props.action.from, props.action.to)}
@@ -137,7 +136,7 @@ export function PropertyChangeText(props: {
         />
       </Show>
       <Show when={hasTo()}>
-        <span class="shrink-0">to</span>
+        <span class="shrink-0">{t('activity.propertyTo')}</span>
         <PropertyValueDisplay
           raw={props.action.to}
           lead={leadOf(props.action.to, props.action.from)}
@@ -165,14 +164,14 @@ export function PropertyChangeValues(props: {
       data-activity-property-values
     >
       <Show when={sides().from}>
-        <span>from</span>
+        <span>{t('activity.propertyFrom')}</span>
         <PropertyValueList
           raw={props.action.from}
           definition={props.definition}
         />
       </Show>
       <Show when={sides().to}>
-        <span>to</span>
+        <span>{t('activity.propertyTo')}</span>
         <PropertyValueList
           raw={props.action.to}
           definition={props.definition}
@@ -308,7 +307,11 @@ function OptionPill(props: {
         props.class
       )}
     >
-      <PropertyValueIcon optionId={props.entry.id} class="size-3 shrink-0" />
+      <PropertyValueIcon
+        optionId={props.entry.id}
+        status={props.entry.status}
+        class="size-3 shrink-0"
+      />
       <Show when={props.entry.color}>
         {(color) => <TagDot color={color()} class="size-2" />}
       </Show>

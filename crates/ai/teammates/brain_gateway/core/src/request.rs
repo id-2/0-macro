@@ -213,7 +213,7 @@ fn gemini(
     )
     .ok_or(Rejection::new(
         RejectionKind::UnsupportedEndpoint,
-        "Macro's Gemini gateway serves only models/{model}:generateContent and :streamGenerateContent",
+        "Rox's Gemini gateway serves only models/{model}:generateContent and :streamGenerateContent",
     ))?;
     let operation = if method == "streamGenerateContent" {
         Operation::StreamGenerateContent

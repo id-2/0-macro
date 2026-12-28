@@ -160,7 +160,9 @@ export function createNotificationInboxSource(
         lastPage.user.notificationInbox.nextCursor ?? undefined,
       enabled: enabled(),
       requestPolicy: 'cache-and-network',
-      keepPreviousData: true,
+      // A changed filter shows its own rows or its own loading, never the
+      // previous filter's rows under the new one.
+      keepPreviousData: false,
       onResult: pageWrites.observe,
       select: ({ pages, pageParams }) => ({
         groups: pages

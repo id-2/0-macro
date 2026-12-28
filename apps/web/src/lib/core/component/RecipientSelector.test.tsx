@@ -1,4 +1,10 @@
-import { recipientEntityMapper, type WithCustomUserInput } from '@core/user';
+import { t } from '@app/lib/i18n';
+import {
+  type CombinedRecipientItem,
+  recipientEntityMapper,
+  type WithCustomUserInput,
+} from '@core/user';
+import type { RecipientSource } from '@core/user/recipient-source';
 import {
   cleanup,
   fireEvent,
@@ -132,13 +138,19 @@ describe('RecipientSelector remove buttons', () => {
     input.focus();
     await user.tab({ shift: true });
     expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: 'Remove cat@example.com' })
+      screen.getByRole('button', {
+        name: t('channelsUi.recipientRemove', { name: 'cat@example.com' }),
+      })
     );
     await user.keyboard('{Enter}');
     expect(emails()).toEqual(['ann@example.com', 'bob@example.com']);
     expect(document.activeElement).toBe(input);
 
-    screen.getByRole('button', { name: 'Remove ann@example.com' }).focus();
+    screen
+      .getByRole('button', {
+        name: t('channelsUi.recipientRemove', { name: 'ann@example.com' }),
+      })
+      .focus();
     await user.keyboard(' ');
     expect(emails()).toEqual(['bob@example.com']);
     expect(document.activeElement).toBe(input);
@@ -170,7 +182,11 @@ describe('RecipientSelector remove buttons', () => {
         option.kind === 'user' ? option.data.name : option.kind
       );
 
-    screen.getByRole('button', { name: 'Remove cat' }).focus();
+    screen
+      .getByRole('button', {
+        name: t('channelsUi.recipientRemove', { name: 'cat' }),
+      })
+      .focus();
     await user.keyboard('{Enter}');
     expect(names()).toEqual(['ann', 'bob']);
     // Back in the field, which lists suggestions again.
@@ -179,7 +195,9 @@ describe('RecipientSelector remove buttons', () => {
     await user.tab({ shift: true });
     expect(names()).toEqual(['ann', 'bob']);
     expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: 'Remove bob' })
+      screen.getByRole('button', {
+        name: t('channelsUi.recipientRemove', { name: 'bob' }),
+      })
     );
     await nextFrame();
   });
@@ -318,5 +336,157 @@ describe('RecipientSelector when full', () => {
     await user.keyboard('ana');
     expect(input.value).toBe('ana');
     expect(await screen.findByRole('listbox')).toBeTruthy();
+  });
+});
+
+describe('RecipientSelector highlight', () => {
+  const person = (name: string) =>
+    recipientEntityMapper('user')({
+      id: `macro|${name}@example.com`,
+      email: `${name}@example.com`,
+      name,
+    });
+
+  /** A picker over a directory page whose rows and key the test sets, with
+   * `added` already in the field and `elsewhere` in the message's other
+   * fields, both listed as added. */
+  function renderWithPage(
+    added: string[] = [],
+    elsewhere: CombinedRecipientItem[] = []
+  ) {
+    const [rows, setRows] = createSignal<CombinedRecipientItem<'user'>[]>([]);
+    const [windowKey, setWindowKey] = createSignal<string>();
+    const [selected, setSelected] = createSignal<WithCustomUserInput<'user'>[]>(
+      added.map(person)
+    );
+    const [othersAdded, setOthersAdded] = createSignal(elsewhere);
+    const source: RecipientSource<'user'> = {
+      items: rows,
+      loading: () => false,
+      error: () => null,
+      incomplete: () => false,
+      hasNext: () => false,
+      windowKey,
+      next: async () => {},
+      retry: async () => {},
+    };
+    render(() => (
+      <RecipientSelector<'user'>
+        createSource={() => source}
+        selectedOptions={selected()}
+        setSelectedOptions={setSelected}
+        openOnFocus={false}
+        markAlreadyAdded
+        addedElsewhere={othersAdded()}
+      />
+    ));
+    const input = screen.getByRole<HTMLInputElement>('combobox');
+    return {
+      /** Types the text and lands its first page. */
+      async search(text: string, names: string[]) {
+        fireEvent.input(input, { target: { value: text } });
+        await Promise.resolve();
+        setRows(names.map(person));
+        setWindowKey(text);
+        await Promise.resolve();
+      },
+      /** The same page read again, as the cache catches up. */
+      async reread(names: string[]) {
+        setRows(names.map(person));
+        await Promise.resolve();
+      },
+      async press(key: string) {
+        fireEvent.keyDown(input, { key });
+        await Promise.resolve();
+      },
+      type: (text: string) =>
+        fireEvent.input(input, { target: { value: text } }),
+      text: () => input.value,
+      /** Another field's recipients change while this list is open. */
+      async addElsewhere(names: string[]) {
+        setOthersAdded(names.map(person));
+        await Promise.resolve();
+      },
+      picked: () =>
+        selected().map((option) =>
+          option.kind === 'user' ? option.data.email : option.kind
+        ),
+    };
+  }
+
+  it('highlights the new first row when the same page is read again', async () => {
+    const picker = renderWithPage();
+    await picker.search('sa', ['sam', 'sara']);
+    await picker.reread(['sasha', 'sam', 'sara']);
+    await picker.press('Enter');
+    expect(picker.picked()).toEqual(['sasha@example.com']);
+  });
+
+  it('highlights the first row when the highlighted row leaves the list', async () => {
+    const picker = renderWithPage();
+    await picker.search('sa', ['sam', 'sara']);
+    await picker.reread(['sasha', 'sara']);
+    await picker.press('Enter');
+    expect(picker.picked()).toEqual(['sasha@example.com']);
+  });
+
+  it('keeps a row picked with the arrow keys while it stays listed', async () => {
+    const picker = renderWithPage();
+    await picker.search('sa', ['sam', 'sara']);
+    await picker.press('ArrowDown');
+    await picker.reread(['sasha', 'sam', 'sara']);
+    await picker.reread(['sasha', 'sam', 'sara', 'saul']);
+    await picker.press('Enter');
+    expect(picker.picked()).toEqual(['sara@example.com']);
+  });
+
+  it('highlights the first row that can be picked below one already added', async () => {
+    const picker = renderWithPage(['sam']);
+    await picker.search('sa', ['sam']);
+    await picker.search('sar', ['sam', 'sara']);
+    await picker.press('Enter');
+    expect(picker.picked()).toEqual(['sam@example.com', 'sara@example.com']);
+  });
+
+  it('lists a person already in another field as added and highlights the row after it', async () => {
+    const picker = renderWithPage([], [person('sam')]);
+    await picker.search('sa', ['sam', 'sara']);
+    await picker.press('Enter');
+    expect(picker.picked()).toEqual(['sara@example.com']);
+  });
+
+  it('knows a person in another field by the address typed there', async () => {
+    const typed = recipientEntityMapper('custom')({
+      id: 'sam@example.com',
+      email: 'Sam@example.com',
+      invalid: false,
+    });
+    const picker = renderWithPage([], [typed]);
+    await picker.search('sa', ['sam', 'sara']);
+    await picker.press('Enter');
+    expect(picker.picked()).toEqual(['sara@example.com']);
+  });
+
+  it('opens on the first row that can be picked when the arrow key opens the list', async () => {
+    const picker = renderWithPage([], [person('sam')]);
+    await picker.reread(['sam', 'sara']);
+    await picker.press('ArrowDown');
+    await picker.press('Enter');
+    expect(picker.picked()).toEqual(['sara@example.com']);
+  });
+
+  it('moves the highlight off a person added in another field while the list is open', async () => {
+    const picker = renderWithPage();
+    await picker.search('sa', ['sam', 'sara']);
+    await picker.addElsewhere(['sam']);
+    await picker.press('Enter');
+    expect(picker.picked()).toEqual(['sara@example.com']);
+  });
+
+  it('clears an address typed in full that another field already has', () => {
+    const picker = renderWithPage([], [person('ana')]);
+    picker.type('ana@example.com;');
+    expect(picker.picked()).toEqual([]);
+    expect(picker.text()).toBe('');
   });
 });

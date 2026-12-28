@@ -99,7 +99,30 @@ impl AccessRepository for Memory {
         _: &ObjectRef,
         _: Option<Uuid>,
     ) -> Result<Holdings, AccessError> {
-        Ok(Holdings::default())
+        Ok(Holdings {
+            default: self.defaults.lock().unwrap().first().cloned(),
+            grants: self.grants.lock().unwrap().clone(),
+        })
+    }
+
+    async fn defaults_of(
+        &self,
+        owner: &RoxUserIdStr<'_>,
+        _: i64,
+    ) -> Result<Vec<AgentDefault>, AccessError> {
+        let defaults = self.defaults.lock().unwrap();
+        let theirs = defaults
+            .iter()
+            .filter(|set| set.owner.as_ref() == owner.as_ref());
+        Ok(theirs.cloned().collect())
+    }
+
+    async fn grants_of(&self, owner: &RoxUserIdStr<'_>, _: i64) -> Result<Vec<Grant>, AccessError> {
+        let grants = self.grants.lock().unwrap();
+        let theirs = grants
+            .iter()
+            .filter(|held| held.owner.as_ref() == owner.as_ref());
+        Ok(theirs.cloned().collect())
     }
 
     async fn set_default(&self, default: &AgentDefault) -> Result<(), AccessError> {
@@ -113,11 +136,14 @@ impl AccessRepository for Memory {
 
     async fn revoke(
         &self,
-        _: &RoxUserIdStr<'_>,
-        _: Uuid,
+        owner: &RoxUserIdStr<'_>,
+        grant: Uuid,
         _: DateTime<Utc>,
     ) -> Result<bool, AccessError> {
-        Ok(false)
+        let mut grants = self.grants.lock().unwrap();
+        let before = grants.len();
+        grants.retain(|held| held.id != grant || held.owner.as_ref() != owner.as_ref());
+        Ok(grants.len() < before)
     }
 
     async fn open_request(
@@ -199,11 +225,54 @@ impl AccessRepository for Memory {
     }
 }
 
+/// Every object is the owner's and reads as "text"; task 7 is the agent's.
+struct Contents;
+
+#[async_trait::async_trait]
+impl ObjectContents for Contents {
+    async fn metadata(
+        &self,
+        _: &RoxUserIdStr<'_>,
+        _: &ObjectRef,
+    ) -> Result<Option<ObjectMetadata>, AccessError> {
+        Ok(Some(ObjectMetadata {
+            has_attachments: Some(true),
+            ..ObjectMetadata::default()
+        }))
+    }
+
+    async fn text(
+        &self,
+        _: &RoxUserIdStr<'_>,
+        _: &ObjectRef,
+    ) -> Result<Option<String>, AccessError> {
+        Ok(Some("text".into()))
+    }
+
+    async fn attachment_text(
+        &self,
+        _: &RoxUserIdStr<'_>,
+        _: &ObjectRef,
+        attachment: &str,
+    ) -> Result<Option<String>, AccessError> {
+        Ok(Some(format!("text of {attachment}")))
+    }
+}
+
+#[async_trait::async_trait]
+impl AgentTasks for Contents {
+    async fn works_on(&self, _: &RoxUserIdStr<'_>, task: Uuid) -> Result<bool, AccessError> {
+        Ok(task == Uuid::from_u128(7))
+    }
+}
+
 fn app() -> (Router, Memory) {
     let memory = Memory::default();
     let state = AccessRouterState {
         service: Arc::new(AgentObjectAccess::new(memory.clone())),
         owners: Arc::new(Owners),
+        contents: Arc::new(Contents),
+        tasks: Arc::new(Contents),
         authorization: RoxAuthorizationState::new(Arc::new(Authorization)),
     };
     let app = Router::new()
@@ -251,6 +320,7 @@ fn ask() -> serde_json::Value {
         "objectId": "message-1",
         "level": "read_fragment",
         "fragment": {"part": "attachment", "attachment_id": "a1"},
+        "externalModel": true,
         "taskId": Uuid::from_u128(7),
         "reason": "Quote the invoice total",
     })
@@ -318,6 +388,69 @@ async fn request_approve_and_read_over_http() {
     .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(seen["status"], "approved");
+
+    let read = format!("/agent-object-access/agent/requests/{id}/read");
+    let task = |task: u128| Some(serde_json::json!({ "taskId": Uuid::from_u128(task) }));
+    let (status, opened) = send(&app, "POST", &read, &agent, task(7)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        opened,
+        serde_json::json!({
+            "objectKind": "email_message",
+            "objectId": "message-1",
+            "text": "text of a1",
+        })
+    );
+    // The person's own session is no agent, and a session is no agent key.
+    let (status, _) = send(&app, "POST", &read, &owner, task(7)).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+    // The person sees the grant, only they can take it back, and then it
+    // opens nothing.
+    let grants = "/agent-requests/object-access/grants";
+    let (status, listed) = send(&app, "GET", grants, &owner, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(listed[0]["objectId"], "message-1");
+    let revoke = format!("{grants}/{}", listed[0]["id"].as_str().unwrap());
+    let (status, _) = send(&app, "DELETE", &revoke, &stranger, None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _) = send(&app, "DELETE", &revoke, &owner, None).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (_, listed) = send(&app, "GET", grants, &owner, None).await;
+    assert_eq!(listed, serde_json::json!([]));
+}
+
+#[tokio::test]
+async fn a_refused_read_says_why_and_nothing_else() {
+    let (app, memory) = app();
+    let agent = format!("key:{AGENT}");
+    memory.defaults.lock().unwrap().push(AgentDefault {
+        agent: user(AGENT),
+        owner: user(OWNER),
+        kind: ObjectKind::EmailMessage,
+        level: AccessLevel::Discover,
+        external_model: false,
+    });
+    let requests = "/agent-object-access/agent/requests";
+    let mut body = ask();
+    body["externalModel"] = false.into();
+    let (status, created) = send(&app, "POST", requests, &agent, Some(body)).await;
+    assert_eq!(status, StatusCode::CREATED);
+    let id = created["id"].as_str().unwrap();
+    let read = format!("{requests}/{id}/read");
+    let task = |task: u128| Some(serde_json::json!({ "taskId": Uuid::from_u128(task) }));
+    let (status, refused) = send(&app, "POST", &read, &agent, task(7)).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(refused, serde_json::json!({"code": "conflict"}));
+
+    let approve = format!("/agent-requests/object-access/requests/{id}/approve");
+    let owner = format!("session:{OWNER}");
+    send(&app, "POST", &approve, &owner, Some(serde_json::json!({}))).await;
+    for (number, code) in [(7, "external_model"), (8, "outside_task")] {
+        let (status, refused) = send(&app, "POST", &read, &agent, task(number)).await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
+        assert_eq!(refused, serde_json::json!({ "code": code }));
+    }
 }
 
 #[tokio::test]
@@ -401,6 +534,12 @@ async fn invalid_requests_and_fragment_defaults_are_refused() {
     )
     .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
+    let path = "/agent-requests/object-access/defaults";
+    let (_, set) = send(&app, "GET", path, &owner, None).await;
+    assert_eq!(set, serde_json::json!([default("discover")]));
+    let stranger = format!("session:{STRANGER}");
+    let (_, set) = send(&app, "GET", path, &stranger, None).await;
+    assert_eq!(set, serde_json::json!([]));
     let (status, _) = send(
         &app,
         "PUT",

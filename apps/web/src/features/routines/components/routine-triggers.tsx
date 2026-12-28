@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { MobileDrawer } from '@components/app/mobile/MobileDrawer';
 import { isMobile } from '@core/mobile/isMobile';
 import CalendarIcon from '@icon/system/regular/calendar-blank.svg';
@@ -11,6 +12,7 @@ import {
   type ButtonVariant,
   badgeTriggerClasses,
   cn,
+  Tooltip,
 } from '@ui';
 import {
   type Accessor,
@@ -65,6 +67,31 @@ function TriggerIcon(props: { trigger: RoutineTriggerDraft; class: string }) {
   return <Dynamic component={icon()} class={props.class} />;
 }
 
+/** A trigger's one-line summary; the line shows whole as a tooltip only while it is cut off. */
+function EventLabelSlot(props: { children: JSX.Element; class?: string }) {
+  let slot!: HTMLSpanElement;
+  const [text, setText] = createSignal('');
+  return (
+    <Tooltip.Root
+      measureTarget={() => slot}
+      onOpenChange={(open) => {
+        if (open) setText(slot.textContent ?? '');
+      }}
+    >
+      <Tooltip.Trigger
+        as="span"
+        ref={slot}
+        class={cn('min-w-0 truncate', props.class)}
+      >
+        {props.children}
+      </Tooltip.Trigger>
+      <Tooltip.Portal>
+        <Tooltip.Content>{text()}</Tooltip.Content>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  );
+}
+
 /** Whether an event trigger watches particular items, read as "in …". */
 function hasScope(trigger: EventTriggerDraft) {
   return !isGlobalEvent(trigger.events) || trigger.ids !== undefined;
@@ -72,12 +99,12 @@ function hasScope(trigger: EventTriggerDraft) {
 
 function scopeFieldLabel(trigger: EventTriggerDraft) {
   return match(eventScopeKind(trigger))
-    .with('THREAD', () => 'Inbox')
-    .with('TASK', () => 'Which tasks')
-    .with('DOCUMENT', () => 'Which documents')
-    .with('CHANNEL', () => 'Which channels')
-    .with('CALL_RECORD', () => 'Which calls')
-    .with('GITHUB', () => 'Repositories')
+    .with('THREAD', () => t('routinesUi.inbox'))
+    .with('TASK', () => t('routinesUi.whichTasks'))
+    .with('DOCUMENT', () => t('routinesUi.whichDocuments'))
+    .with('CHANNEL', () => t('routinesUi.whichChannels'))
+    .with('CALL_RECORD', () => t('routinesUi.whichCalls'))
+    .with('GITHUB', () => t('routinesUi.repositories'))
     .exhaustive();
 }
 
@@ -113,9 +140,7 @@ function EventSettings(
             })}
             onClick={() => setChoosing(!choosing())}
           >
-            <span class="min-w-0 truncate">
-              {props.renderEventLabel(trigger)}
-            </span>
+            <EventLabelSlot>{props.renderEventLabel(trigger)}</EventLabelSlot>
             <CaretDownIcon
               class={cn(
                 'size-3 shrink-0 transition-transform',
@@ -167,7 +192,9 @@ function PanelBody(
   const title = () => {
     const value = event();
     if (value) return eventTriggerLabel(value);
-    return schedule()?.frequency === 'once' ? 'Once' : 'On a schedule';
+    return schedule()?.frequency === 'once'
+      ? t('routinesUi.once')
+      : t('routinesUi.onASchedule');
   };
   const save = () => {
     const value = pending();
@@ -190,7 +217,7 @@ function PanelBody(
               variant="ghost"
               size="icon-xs"
               class="-ml-1"
-              aria-label="Back to triggers"
+              aria-label={t('routinesUi.backToTriggers')}
               onClick={() => back()()}
             >
               <CaretLeftIcon class="size-3.5" />
@@ -240,16 +267,16 @@ function PanelBody(
                 remove()();
               }}
             >
-              Remove trigger
+              {t('routinesUi.removeTrigger')}
             </Button>
           )}
         </Show>
         <span class="flex-1" />
         <Button variant="ghost" size="sm" onClick={() => props.onClose()}>
-          Cancel
+          {t('routinesUi.cancel')}
         </Button>
         <Button variant="primary" size="sm" onClick={save}>
-          {props.isNew ? 'Add trigger' : 'Done'}
+          {props.isNew ? t('routinesUi.addTrigger') : t('routinesUi.done')}
         </Button>
       </div>
     </>
@@ -280,7 +307,8 @@ function TriggerPanel(
 ) {
   let triggerRef: HTMLButtonElement | undefined;
   const anchor = () => props.anchorRef?.() ?? triggerRef;
-  const title = () => (props.isNew ? 'Add trigger' : 'Edit trigger');
+  const title = () =>
+    props.isNew ? t('routinesUi.addTrigger') : t('routinesUi.editTrigger');
   const body = () => (
     <PanelBody
       trigger={props.trigger}
@@ -395,7 +423,7 @@ function AddTrigger(
         renderGroup={props.renderEventGroup}
         offerEvents={props.offerEvents}
         hiddenEvents={props.hiddenEvents}
-        triggerLabel="Add trigger"
+        triggerLabel={t('routinesUi.addTrigger')}
         triggerVariant={props.variant}
         triggerSize={props.size}
         ref={(element) => {
@@ -521,7 +549,9 @@ function EventToken(
           if (next !== props.trigger) props.onSave(next);
         }}
         onRemove={props.onRemove}
-        triggerLabel={`Change ${eventTriggerLabel(props.trigger)} trigger`}
+        triggerLabel={t('routinesUi.changeTriggerTrigger', {
+          trigger: eventTriggerLabel(props.trigger),
+        })}
         triggerTitle={eventTriggerLabel(props.trigger)}
         triggerVariant="secondary"
         triggerSize="md"
@@ -572,7 +602,10 @@ function ScopeToken(
     <Popover placement="bottom-start" gutter={6}>
       <Popover.Trigger
         ref={triggerRef}
-        aria-label={`${scopeFieldLabel(props.trigger)} for ${eventTriggerLabel(props.trigger)}`}
+        aria-label={t('routinesUi.fieldForTrigger', {
+          field: scopeFieldLabel(props.trigger),
+          trigger: eventTriggerLabel(props.trigger),
+        })}
         class={badgeTriggerClasses({
           variant: 'ghost',
           size: 'md',
@@ -582,7 +615,7 @@ function ScopeToken(
           ),
         })}
       >
-        <span class="min-w-0 truncate">{props.renderEventLabel(trigger)}</span>
+        <EventLabelSlot>{props.renderEventLabel(trigger)}</EventLabelSlot>
         <CaretDownIcon class="size-3 shrink-0 text-ink-muted" />
       </Popover.Trigger>
       <Popover.Portal mount={menuMount(triggerRef)}>
@@ -620,7 +653,10 @@ function SettingsToken(
       onOpenChange={setOpen}
       isNew={false}
       anchor={{
-        label: `${scopeFieldLabel(props.trigger)} for ${eventTriggerLabel(props.trigger)}`,
+        label: t('routinesUi.fieldForTrigger', {
+          field: scopeFieldLabel(props.trigger),
+          trigger: eventTriggerLabel(props.trigger),
+        }),
         class: badgeTriggerClasses({
           variant: 'ghost',
           size: 'md',
@@ -628,9 +664,7 @@ function SettingsToken(
         }),
         content: (
           <>
-            <span class="min-w-0 truncate">
-              {props.renderEventLabel(trigger)}
-            </span>
+            <EventLabelSlot>{props.renderEventLabel(trigger)}</EventLabelSlot>
             <CaretDownIcon class="size-3 shrink-0 text-ink-muted" />
           </>
         ),
@@ -679,7 +713,9 @@ function TriggerSentence(
               onOpenChange={setOpen}
               isNew={false}
               anchor={{
-                label: `Edit ${describeTrigger(value())} trigger`,
+                label: t('routinesUi.editTriggerTrigger', {
+                  trigger: describeTrigger(value()),
+                }),
                 title: `${describeTrigger(value())} · ${value().timezone.replace(/_/g, ' ')}`,
                 class: badgeTriggerClasses({
                   variant: 'secondary',
@@ -713,22 +749,28 @@ function TriggerSentence(
                     {/* The labels an email label trigger watches, picked in its panel. */}
                     <Match when={value().events.includes('email.labeled')}>
                       <span class="flex min-w-0 max-w-full items-center gap-2">
-                        <span class="text-sm text-ink-muted">with</span>
+                        <span class="text-sm text-ink-muted">
+                          {t('routinesUi.with')}
+                        </span>
                         <SettingsToken {...props} trigger={value()} />
                       </span>
                     </Match>
                     {/* Email watches the owner's inboxes; an inbox filter narrows them. */}
                     <Match when={eventScopeKind(value()) === 'THREAD'}>
                       <span class="flex min-w-0 max-w-full items-center gap-2">
-                        <span class="text-sm text-ink-muted">in</span>
-                        <span class="truncate px-1 text-sm font-medium text-ink">
-                          {props.renderEventLabel(value)}
+                        <span class="text-sm text-ink-muted">
+                          {t('routinesUi.in')}
                         </span>
+                        <EventLabelSlot class="px-1 text-sm font-medium text-ink">
+                          {props.renderEventLabel(value)}
+                        </EventLabelSlot>
                       </span>
                     </Match>
                     <Match when={eventScopeKind(value()) === 'GITHUB'}>
                       <span class="flex min-w-0 max-w-full items-center gap-2">
-                        <span class="text-sm text-ink-muted">in</span>
+                        <span class="text-sm text-ink-muted">
+                          {t('routinesUi.in')}
+                        </span>
                         <SettingsToken {...props} trigger={value()} />
                       </span>
                     </Match>
@@ -737,7 +779,9 @@ function TriggerSentence(
               >
                 {/* "in" wraps with its scope, never alone at a line's end. */}
                 <span class="flex min-w-0 max-w-full items-center gap-2">
-                  <span class="text-sm text-ink-muted">in</span>
+                  <span class="text-sm text-ink-muted">
+                    {t('routinesUi.in')}
+                  </span>
                   <ScopeToken
                     {...props}
                     trigger={value()}
@@ -746,7 +790,9 @@ function TriggerSentence(
                 </span>
                 <Show when={value().events.includes('email.labeled')}>
                   <span class="flex min-w-0 max-w-full items-center gap-2">
-                    <span class="text-sm text-ink-muted">with</span>
+                    <span class="text-sm text-ink-muted">
+                      {t('routinesUi.with')}
+                    </span>
                     <SettingsToken {...props} trigger={value()} />
                   </span>
                 </Show>
@@ -803,7 +849,7 @@ export function RoutineTriggers(
       <Match when={props.layout === 'add'}>
         <AddTrigger
           {...slots()}
-          label="Add trigger"
+          label={t('routinesUi.addTrigger')}
           variant="ghost"
           size="sm"
           onAdd={add}
@@ -819,7 +865,7 @@ export function RoutineTriggers(
                     <Show when={index() > 0}>
                       <div class="flex items-center gap-2.5 text-xs text-ink-extra-muted">
                         <span class="h-px flex-1 bg-edge-divider" />
-                        or
+                        {t('routinesUi.or')}
                         <span class="h-px flex-1 bg-edge-divider" />
                       </div>
                     </Show>

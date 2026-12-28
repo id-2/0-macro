@@ -1,8 +1,9 @@
+import { t } from '@app/lib/i18n';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CallsEmptyState } from './CallsEmptyState';
 import {
   CALLS_QUICK_ACTIONS,
-  type CallsQuickActionId,
   CallsQuickActionsPanel,
 } from './CallsQuickActionsPanel';
 import {
@@ -11,121 +12,139 @@ import {
   UpcomingMeetingCard,
 } from './UpcomingMeetingCard';
 
-const sampleMeeting: UpcomingMeeting = {
+afterEach(cleanup);
+
+const meeting: UpcomingMeeting = {
   id: 'mtg-1',
   title: 'Обзор спринта',
-  timeRange: '15:00 – 15:45',
+  when: '15:00 – 15:45',
   startsInMinutes: 15,
   attendeeCount: 5,
-  attendeePreview: 'Анна, Денис и ещё 3',
-  aiNotesEnabled: true,
-  channelName: '#product',
+  joinable: true,
 };
 
 describe('CallsQuickActionsPanel', () => {
-  afterEach(() => {
-    cleanup();
-  });
-
-  it('renders all 6 quick action tiles in a responsive 2-column grid', () => {
-    render(() => <CallsQuickActionsPanel />);
-
-    expect(CALLS_QUICK_ACTIONS).toHaveLength(6);
-    const expectedLabels = [
-      'Новая встреча',
-      'Войти по коду',
-      'Запланировать',
-      'Показать экран',
-      'AI-конспекты',
-      'Телефония',
-    ];
-    for (const label of expectedLabels) {
-      expect(screen.getByText(label)).toBeTruthy();
-    }
-
-    const panel = screen.getByLabelText('Быстрые действия звонков');
-    const grid = panel.querySelector('.grid');
-    expect(grid?.className).toContain('grid-cols-2');
-  });
-
-  it('invokes onAction with the corresponding action id when clicked', () => {
-    const onAction = vi.fn<(id: CallsQuickActionId) => void>();
+  it('reports each action when its tile is pressed', () => {
+    const onAction = vi.fn();
     render(() => <CallsQuickActionsPanel onAction={onAction} />);
 
     for (const item of CALLS_QUICK_ACTIONS) {
-      fireEvent.click(screen.getByText(item.label));
+      fireEvent.click(screen.getByText(t(item.label)));
       expect(onAction).toHaveBeenLastCalledWith(item.id);
     }
-    expect(onAction).toHaveBeenCalledTimes(6);
   });
 });
 
 describe('UpcomingMeetingCard', () => {
-  afterEach(() => {
-    cleanup();
-  });
-
-  it('renders countdown, metadata, AI-notes status, and fires onJoin', () => {
-    const onJoin = vi.fn<(meeting: UpcomingMeeting) => void>();
-    const onViewDetails = vi.fn<(meeting: UpcomingMeeting) => void>();
-
+  const card = (next: UpcomingMeeting | null) => {
+    const onJoin = vi.fn();
+    const onOpenCalendar = vi.fn();
     render(() => (
       <UpcomingMeetingCard
-        meeting={sampleMeeting}
+        meeting={next}
         onJoin={onJoin}
-        onViewDetails={onViewDetails}
+        onOpenCalendar={onOpenCalendar}
       />
     ));
+    return { onJoin, onOpenCalendar };
+  };
+  const joinButton = () =>
+    screen.queryByRole('button', {
+      name: t('callsView.joinNamed', { title: meeting.title }),
+    });
 
-    expect(screen.getByText('Обзор спринта')).toBeTruthy();
-    expect(screen.getByText('Через 15 мин')).toBeTruthy();
-    expect(screen.getByText('15:00 – 15:45')).toBeTruthy();
-    expect(screen.getByText(/5 участников/)).toBeTruthy();
-    expect(screen.getByText('AI-конспект включён')).toBeTruthy();
-    expect(screen.getByText('#product')).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Войти' }));
-    expect(onJoin).toHaveBeenCalledWith(sampleMeeting);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Подробнее' }));
-    expect(onViewDetails).toHaveBeenCalledWith(sampleMeeting);
+  it('joins a meeting that has a call link', () => {
+    const { onJoin } = card(meeting);
+    fireEvent.click(joinButton()!);
+    expect(onJoin).toHaveBeenCalledWith(meeting);
   });
 
-  it('renders disabled AI-notes badge when aiNotesEnabled is false', () => {
-    render(() => (
-      <UpcomingMeetingCard
-        meeting={{
-          ...sampleMeeting,
-          aiNotesEnabled: false,
-          startsInMinutes: 0,
-        }}
-      />
-    ));
-
-    expect(screen.getByText('Сейчас')).toBeTruthy();
-    expect(screen.getByText('AI-конспект выключен')).toBeTruthy();
+  it('offers the calendar instead of a new call when there is no link', () => {
+    const { onOpenCalendar } = card({ ...meeting, joinable: false });
+    expect(joinButton()).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: t('callsView.openCalendar') })
+    );
+    expect(onOpenCalendar).toHaveBeenCalledOnce();
   });
 
-  it('renders empty state when no meeting is provided', () => {
-    render(() => <UpcomingMeetingCard meeting={null} />);
-    expect(screen.getByText('Ближайших встреч пока нет')).toBeTruthy();
-  });
-
-  it('hides empty state when showEmptyState is false', () => {
-    const { container } = render(() => (
-      <UpcomingMeetingCard meeting={null} showEmptyState={false} />
-    ));
-    expect(container.innerHTML).toBe('');
+  it('shows no attendee count when the event has none', () => {
+    card({ ...meeting, attendeeCount: undefined });
+    expect(
+      screen.queryByText(t('callsView.attendees', { count: 5 }))
+    ).toBeNull();
   });
 });
 
 describe('formatCountdownLabel', () => {
-  it('formats current, minute, and hour countdowns', () => {
-    expect(formatCountdownLabel(undefined)).toBe('Сейчас');
-    expect(formatCountdownLabel(0)).toBe('Сейчас');
-    expect(formatCountdownLabel(-5)).toBe('Сейчас');
-    expect(formatCountdownLabel(12)).toBe('Через 12 мин');
-    expect(formatCountdownLabel(60)).toBe('Через 1 ч');
-    expect(formatCountdownLabel(95)).toBe('Через 1 ч 35 мин');
+  it('picks the unit by distance', () => {
+    expect(formatCountdownLabel(undefined)).toBe(t('callsView.now'));
+    expect(formatCountdownLabel(-5)).toBe(t('callsView.now'));
+    expect(formatCountdownLabel(12)).toBe(
+      t('callsView.inMinutes', { minutes: 12 })
+    );
+    expect(formatCountdownLabel(60)).toBe(t('callsView.inHours', { hours: 1 }));
+    expect(formatCountdownLabel(95)).toBe(
+      t('callsView.inHoursMinutes', { hours: 1, minutes: 35 })
+    );
+    expect(formatCountdownLabel(3 * 24 * 60)).toBe(
+      t('callsView.inDays', { count: 3 })
+    );
+  });
+});
+
+describe('CallsEmptyState', () => {
+  const empty = (
+    options: Partial<Parameters<typeof CallsEmptyState>[0]> = {}
+  ) => {
+    const handlers = {
+      onClearFilters: vi.fn(),
+      onClearSearch: vi.fn(),
+      onShowAll: vi.fn(),
+    };
+    render(() => (
+      <CallsEmptyState
+        tab="missed"
+        query=""
+        filtered={false}
+        filterNames={[]}
+        {...handlers}
+        {...options}
+      />
+    ));
+    return handlers;
+  };
+  const press = (name: string) =>
+    fireEvent.click(screen.getByRole('button', { name }));
+
+  it('says there are no missed calls and leads back to all calls', () => {
+    const { onShowAll } = empty();
+    expect(screen.getByText(t('callsView.emptyMissedTitle'))).toBeTruthy();
+    expect(screen.queryByText(t('callsView.clearFilters'))).toBeNull();
+    press(t('callsView.showAll'));
+    expect(onShowAll).toHaveBeenCalledOnce();
+  });
+
+  it('blames the filters, and names them, when they hide missed calls', () => {
+    const { onClearFilters } = empty({
+      filtered: true,
+      filterNames: [t('callsView.external')],
+    });
+    expect(
+      screen.getByText(t('callsView.emptyFilteredMissedTitle'))
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        t('callsView.emptyFilteredBy', { filters: t('callsView.external') })
+      )
+    ).toBeTruthy();
+    press(t('callsView.clearFilters'));
+    expect(onClearFilters).toHaveBeenCalledOnce();
+  });
+
+  it('offers to clear a search that found nothing', () => {
+    const { onClearSearch } = empty({ query: 'abc' });
+    press(t('callsView.clearSearch'));
+    expect(onClearSearch).toHaveBeenCalledOnce();
   });
 });

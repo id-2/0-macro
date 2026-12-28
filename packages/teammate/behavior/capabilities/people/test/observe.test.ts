@@ -191,7 +191,7 @@ test("a From header's name and address, or nothing when it holds no single addre
   expect(fromHeader('')).toBeUndefined();
 });
 
-test("mail: its sender is seen under their Macro id; never the agent's own, and never what it was sent", () => {
+test("mail: its sender is seen under their Rox id; never the agent's own, and never what it was sent", () => {
   const own = 'pip@agents.example';
   expect(mailSaid(mail(), own, ago(0))).toMatchObject({
     id: 'mail:mail-1',

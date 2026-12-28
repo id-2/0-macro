@@ -16,6 +16,7 @@ import {
   StaticMarkdown,
   StaticMarkdownContext,
 } from '@core/component/LexicalMarkdown/component/core/StaticMarkdown';
+import { ScrollArea } from '@core/component/ScrollArea';
 import { Permissions } from '@core/component/SharePermissions';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -27,15 +28,7 @@ import IconLink from '@icon/system/regular/link.svg';
 import { NotificationReadMarker } from '@notifications';
 import type { GithubPullRequestWithDetails } from '@queries/storage/github-pull-requests';
 import { normalizeGithubMarkdown } from '@rox-one/lexical-core';
-import {
-  Button,
-  ButtonGroup,
-  CopyButton,
-  cn,
-  Layer,
-  Scroll,
-  Tooltip,
-} from '@ui';
+import { Button, ButtonGroup, CopyButton, cn, Layer } from '@ui';
 import { createMemo, Show, Suspense } from 'solid-js';
 import { confirmMergePullRequest } from '../component/MergePullRequestButton';
 import { PrChangesProvider } from '../component/PrChanges';
@@ -84,42 +77,47 @@ export function PrDetailBody(props: PrDetailBodyProps) {
         notificationSource={notificationSource}
         entity={{ type: 'foreign_entity', id: props.foreignEntityId }}
       />
-      <Scroll class="flex-1 min-h-0">
-        <div class="max-w-3xl mx-auto px-6 pt-12 pb-12 min-w-0 touch:pt-[calc(var(--mobile-content-inset-top,0px)+1.5rem)] touch:pb-[calc(var(--mobile-content-inset-bottom,0px)+3rem)]">
-          <Show
-            when={props.data}
-            fallback={
+      <ScrollArea.Root class="h-full w-full flex-1 min-h-0">
+        <ScrollArea.Viewport class="h-full flex-auto">
+          <div>
+            <div class="max-w-3xl mx-auto px-6 pt-12 pb-12 min-w-0 touch:pt-[calc(var(--mobile-content-inset-top,0px)+1.5rem)] touch:pb-[calc(var(--mobile-content-inset-bottom,0px)+3rem)]">
               <Show
-                when={props.status !== 'error'}
-                fallback={<PrLoadErrorBanner onRetry={props.onRetry} />}
+                when={props.data}
+                fallback={
+                  <Show
+                    when={props.status !== 'error'}
+                    fallback={<PrLoadErrorBanner onRetry={props.onRetry} />}
+                  >
+                    <PrDetailSkeleton />
+                  </Show>
+                }
               >
-                <PrDetailSkeleton />
+                {(data) => (
+                  <>
+                    <PrTitle
+                      prRef={data().prRef}
+                      pullRequest={data().pullRequest}
+                    />
+                    <div class="spacer h-3" />
+                    <PrMetadata
+                      prRef={data().prRef}
+                      pullRequest={data().pullRequest}
+                    />
+                    <PrDescription pullRequest={data().pullRequest} />
+                    <Suspense fallback={<PrTimelineSkeleton />}>
+                      <PrTimeline
+                        githubItems={data().pullRequest.comments ?? []}
+                        source={props.discussionSource}
+                      />
+                    </Suspense>
+                  </>
+                )}
               </Show>
-            }
-          >
-            {(data) => (
-              <>
-                <PrTitle
-                  prRef={data().prRef}
-                  pullRequest={data().pullRequest}
-                />
-                <div class="spacer h-3" />
-                <PrMetadata
-                  prRef={data().prRef}
-                  pullRequest={data().pullRequest}
-                />
-                <PrDescription pullRequest={data().pullRequest} />
-                <Suspense fallback={<PrTimelineSkeleton />}>
-                  <PrTimeline
-                    githubItems={data().pullRequest.comments ?? []}
-                    source={props.discussionSource}
-                  />
-                </Suspense>
-              </>
-            )}
-          </Show>
-        </div>
-      </Scroll>
+            </div>
+          </div>
+        </ScrollArea.Viewport>
+        <ScrollArea.Scrollbar />
+      </ScrollArea.Root>
     </>
   );
 }
@@ -134,11 +132,16 @@ export function PrDetailContent(props: PrDetailBodyProps) {
     >
       <Suspense
         fallback={
-          <Scroll class="size-full min-h-0">
-            <div class="max-w-3xl mx-auto px-6 pt-12 pb-12 min-w-0 touch:pt-[calc(var(--mobile-content-inset-top,0px)+1.5rem)] touch:pb-[calc(var(--mobile-content-inset-bottom,0px)+3rem)]">
-              <PrDetailSkeleton />
-            </div>
-          </Scroll>
+          <ScrollArea.Root class="h-full w-full size-full min-h-0">
+            <ScrollArea.Viewport class="h-full flex-auto">
+              <div>
+                <div class="max-w-3xl mx-auto px-6 pt-12 pb-12 min-w-0 touch:pt-[calc(var(--mobile-content-inset-top,0px)+1.5rem)] touch:pb-[calc(var(--mobile-content-inset-bottom,0px)+3rem)]">
+                  <PrDetailSkeleton />
+                </div>
+              </div>
+            </ScrollArea.Viewport>
+            <ScrollArea.Scrollbar />
+          </ScrollArea.Root>
         }
       >
         <SidePanel.Layout headerToggle={false} floating>
@@ -186,16 +189,15 @@ export function PrDetailActions(props: {
               />
             </HeaderActionGroup>
             <HeaderActionGroup label={t('prPage.sharing')}>
-              <Tooltip label={t('prPage.sharePullRequest')}>
-                <HeaderActionButton
-                  grouped
-                  label={t('prPage.share')}
-                  icon={
-                    <IconShared class="size-3.5 touch:size-6 shrink-0 pointer-events-none" />
-                  }
-                  onClick={openShare}
-                />
-              </Tooltip>
+              <HeaderActionButton
+                grouped
+                label={t('prPage.share')}
+                tooltip={t('prPage.sharePullRequest')}
+                icon={
+                  <IconShared class="size-3.5 touch:size-6 shrink-0 pointer-events-none" />
+                }
+                onClick={openShare}
+              />
               <CopyButton
                 as={ButtonGroup.Button}
                 variant="ghost"

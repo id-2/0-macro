@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import {
   createHotkeyGroup,
   registerHotkey,
@@ -86,7 +87,7 @@ export function createThreadHotkeys(options: CreateThreadHotkeysOptions) {
     scopeId: scope,
     hotkey: 'arrowright',
     hotkeyToken: TOKENS.channel.expandThread,
-    description: 'Enter thread',
+    description: () => t('channelView.enterThread'),
     registrationType: 'add',
     handlerPriority: HOTKEY_PRIORITY_HIGH,
     condition: () => options.isSelected() && options.hasReplies(),
@@ -104,7 +105,7 @@ export function createThreadHotkeys(options: CreateThreadHotkeysOptions) {
     scopeId: scope,
     hotkey: 'arrowup',
     hotkeyToken: TOKENS.channel.threadPreviousReply,
-    description: 'Previous reply',
+    description: () => t('channelView.previousReply'),
     registrationType: 'add',
     handlerPriority: HOTKEY_PRIORITY_HIGH,
     condition: () => options.isThreadFocused() && options.isThreadExpanded(),
@@ -124,7 +125,7 @@ export function createThreadHotkeys(options: CreateThreadHotkeysOptions) {
     scopeId: scope,
     hotkey: 'arrowdown',
     hotkeyToken: TOKENS.channel.threadNextReply,
-    description: 'Next reply',
+    description: () => t('channelView.nextReply'),
     registrationType: 'add',
     handlerPriority: HOTKEY_PRIORITY_HIGH,
     condition: () => options.isThreadFocused() && options.isThreadExpanded(),
@@ -143,7 +144,7 @@ export function createThreadHotkeys(options: CreateThreadHotkeysOptions) {
     scopeId: scope,
     hotkey: 'arrowleft',
     hotkeyToken: TOKENS.channel.threadCollapse,
-    description: 'Collapse thread',
+    description: () => t('channelView.collapseThread'),
     registrationType: 'add',
     handlerPriority: HOTKEY_PRIORITY_HIGH,
     condition: () => options.isThreadFocused() && options.isThreadExpanded(),
@@ -158,7 +159,7 @@ export function createThreadHotkeys(options: CreateThreadHotkeysOptions) {
     scopeId: scope,
     hotkey: 'escape',
     hotkeyToken: TOKENS.channel.threadExit,
-    description: 'Exit thread',
+    description: () => t('channelView.exitThread'),
     registrationType: 'add',
     handlerPriority: HOTKEY_PRIORITY_HIGH,
     condition: options.isThreadFocused,
@@ -172,7 +173,7 @@ export function createThreadHotkeys(options: CreateThreadHotkeysOptions) {
     scopeId: scope,
     hotkey: 'enter',
     hotkeyToken: TOKENS.channel.threadReply,
-    description: 'Reply to thread',
+    description: () => t('channelView.replyToThread'),
     registrationType: 'add',
     handlerPriority: HOTKEY_PRIORITY_HIGH,
     condition: () =>
@@ -200,7 +201,7 @@ export function createThreadHotkeys(options: CreateThreadHotkeysOptions) {
     scopeId: scope,
     hotkey: 'e',
     hotkeyToken: TOKENS.channel.threadEditReply,
-    description: 'Edit reply',
+    description: () => t('channelView.editReply'),
     registrationType: 'add',
     handlerPriority: HOTKEY_PRIORITY_HIGH,
     condition: () => {
@@ -231,7 +232,7 @@ export function createThreadHotkeys(options: CreateThreadHotkeysOptions) {
   registerHotkey({
     scopeId: scope,
     hotkey: 'e',
-    description: 'Keep edit shortcut on selected reply',
+    description: () => t('channelView.keepEditReply'),
     registrationType: 'add',
     handlerPriority: HOTKEY_PRIORITY_HIGH,
     hide: true,
@@ -248,7 +249,7 @@ export function createThreadHotkeys(options: CreateThreadHotkeysOptions) {
     scopeId: scope,
     hotkey: 'backspace',
     hotkeyToken: TOKENS.channel.threadDeleteReply,
-    description: 'Delete reply',
+    description: () => t('channelView.deleteReply'),
     registrationType: 'add',
     handlerPriority: HOTKEY_PRIORITY_HIGH,
     condition: () => {
@@ -285,7 +286,7 @@ export function createThreadHotkeys(options: CreateThreadHotkeysOptions) {
     scopeId: replyInputScope,
     hotkey: 'escape',
     hotkeyToken: TOKENS.channel.cancelReply,
-    description: 'Cancel reply',
+    description: () => t('channelView.cancelReply'),
     runWithInputFocused: true,
     keyDownHandler: () => {
       options.setIsReplying(false);

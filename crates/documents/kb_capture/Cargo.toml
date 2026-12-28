@@ -8,6 +8,7 @@ version = "0.1.0"
 default = ["connectors"]
 connectors = [
   "dep:egress_guard",
+  "dep:email_utils",
   "dep:quick-xml",
   "dep:reqwest",
   "dep:scraper",
@@ -20,6 +21,7 @@ watch = ["dep:notify"]
 [dependencies]
 chrono = { workspace = true }
 egress_guard = { workspace = true, optional = true }
+email_utils = { workspace = true, optional = true }
 notify = { workspace = true, optional = true }
 quick-xml = { workspace = true, optional = true }
 reqwest = { workspace = true, optional = true }

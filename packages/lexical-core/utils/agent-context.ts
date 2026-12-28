@@ -130,6 +130,7 @@ export type CommentAnchor =
       /** The mark as the document reads now. */
       current?: MarkedPassage;
     }
+  | { type: 'markdown_block'; block_id: string; block_type?: string }
   | { type: 'pdf_highlight'; anchor_id: string; marked_text?: string }
   | { type: 'pdf_pin'; anchor_id: string };
 
@@ -889,6 +890,13 @@ function commentAnchorNode(anchor: CommentAnchor): FxpNode {
         { type: 'spreadsheet', sheet_id, sheet_name, range }
       )
     )
+    .with({ type: 'markdown_block' }, ({ block_id, block_type }) =>
+      el(
+        'anchor',
+        [note(`a comment on the ${block_type ?? 'Markdown'} block`)],
+        { type: 'markdown_block', block_id }
+      )
+    )
     .with({ type: 'pdf_pin' }, ({ anchor_id }) =>
       el(
         'anchor',
@@ -1601,7 +1609,7 @@ function agentNode(agent: AgentContextAgent): FxpNode {
     'you',
     [
       note(
-        `You are ${agent.name}, an agent in Macro. People address you as ${agent.name} or @${agent.handle}. A message that names another person or agent is meant for them, not you.`
+        `You are ${agent.name}, an agent in Rox. People address you as ${agent.name} or @${agent.handle}. A message that names another person or agent is meant for them, not you.`
       ),
     ],
     { name: agent.name, handle: agent.handle, id: agent.id }

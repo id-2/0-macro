@@ -13,6 +13,8 @@
 mod call_tool_result;
 mod combined;
 mod mangle;
+/// MCP over an HTTP client whose every request is signed.
+pub mod signed;
 mod toolset;
 
 pub use call_tool_result::CallToolResultExt;
@@ -28,7 +30,7 @@ use rmcp::model::{ClientConfig, Implementation, ProtocolVersion};
 use rmcp::service::RunningService;
 
 /// Our MCP client publishes this name to servers on-connect.
-pub const MCP_CLIENT_NAME: &str = "Macro";
+pub const MCP_CLIENT_NAME: &str = "Rox";
 
 /// A connected MCP server session.
 pub type McpServer = RunningService<RoleClient, ClientConfig>;

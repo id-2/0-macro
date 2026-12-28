@@ -1,4 +1,4 @@
-import { interfaceLanguage } from '@app/lib/i18n';
+import { interfaceLanguage, t } from '@app/lib/i18n';
 import { ThrownResultError, throwOnErr } from '@core/util/result';
 import { queryClient } from '@queries/client';
 import { type Span, Telemetry } from '@rox-one/observability';
@@ -46,9 +46,7 @@ function validateReceipt(receipt: BookingReceipt): BookingReceipt {
     typeof receipt.scheduleTimeZone !== 'string' ||
     !receipt.scheduleTimeZone
   ) {
-    throw new Error(
-      'The booking response is incomplete. Retry the original request.'
-    );
+    throw new Error(t('schedulingExtra.receiptIncomplete'));
   }
   return receipt;
 }
@@ -83,6 +81,33 @@ function slotsQueryOptions(
           schedulingClient.slots(profile, event, date, timeZone)
         )
       ).slots,
+  });
+}
+
+/**
+ * A month's days are read again on a later visit only after this long, so
+ * paging back and forth spends none of the link's public availability budget.
+ * A day that filled up since says it has no times when it is picked. A month
+ * that can't be read is not read again: the page offers its days without
+ * knowing which have times, and the next month shown asks again.
+ */
+const DAYS_STALE_MS = 60_000;
+
+function daysQueryOptions(
+  profile: string,
+  event: string,
+  from: string,
+  to: string,
+  timeZone: string
+) {
+  return queryOptions({
+    queryKey: schedulingKeys.days(profile, event, from, to, timeZone).queryKey,
+    staleTime: DAYS_STALE_MS,
+    retry: false,
+    queryFn: () =>
+      throwOnErr(() =>
+        schedulingClient.days(profile, event, from, to, timeZone)
+      ),
   });
 }
 
@@ -272,6 +297,14 @@ export function createPublicBookingSource() {
     },
   }));
   return {
+    days: (
+      profile: string,
+      event: string,
+      from: string,
+      to: string,
+      timeZone: string
+    ) =>
+      client.fetchQuery(daysQueryOptions(profile, event, from, to, timeZone)),
     slots: (profile: string, event: string, date: string, timeZone: string) =>
       client.fetchQuery(slotsQueryOptions(profile, event, date, timeZone)),
     book: (profile: string, event: string, request: BookingRequest) =>

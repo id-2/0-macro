@@ -9,6 +9,7 @@ export default {
 
   // Row actions
   actionOpen: 'Open',
+  actionContinue: 'See the error and continue',
   actionAnswer: 'Answer',
   actionReview: 'Review',
   actionApprove: 'Approve',
@@ -32,6 +33,7 @@ export default {
   kindInvite: 'Invite',
   kindAccess: 'Access',
   kindTeamMemberJoined: 'New team member',
+  kindAccountManager: 'Account manager',
   memberJoined: '{{member}} joined',
   memberJoinedTeam: '{{member}} joined {{team}}',
   unknownTeamMember: 'A new member',
@@ -126,7 +128,6 @@ export default {
   // Filters
   filter: 'Filter notifications',
   filters: 'Notification filters',
-  resetFilters: 'Reset filters',
   selectAll: 'Select all',
   selectNone: 'None',
   only: 'Only',

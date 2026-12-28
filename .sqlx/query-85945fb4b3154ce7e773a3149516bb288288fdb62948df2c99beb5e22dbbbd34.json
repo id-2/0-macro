@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT DISTINCT i.message_id AS \"message_id!\"\n        FROM email_import_jobs j\n        CROSS JOIN LATERAL (\n            SELECT message_id FROM email_import_items\n            WHERE job_id = j.id AND already_present AND message_id = ANY($2) OFFSET 0\n        ) i\n        WHERE j.target_link_id = $1 AND j.source IS NOT NULL AND j.rolled_back_at IS NULL\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "message_id!",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "85945fb4b3154ce7e773a3149516bb288288fdb62948df2c99beb5e22dbbbd34"
+}

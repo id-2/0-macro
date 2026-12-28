@@ -101,6 +101,7 @@ const mocks = vi.hoisted(() => ({
   editDocument: vi.fn(),
   copyLink: vi.fn(),
   blockPermissionsRead: vi.fn(),
+  blockRefetch: vi.fn(),
   blockEditPermissionEnabled: true,
   inBlock: true,
   blockId: 'launcher-placeholder',
@@ -144,24 +145,44 @@ vi.mock('@core/constant/allBlocks', () => ({
   resolveBlockAlias: (name: string) =>
     ['task', 'snippet', 'skill'].includes(name) ? 'md' : name,
 }));
-vi.mock('@core/block', () => ({
-  isInBlock: () => mocks.inBlock,
-  useBlockAliasedName: () => 'agent',
-  useBlockId: () => 'launcher-placeholder',
-  createBlockEffect: vi.fn(),
-  createBlockResource: () => [
-    {
-      get latest() {
-        return mocks.blockPermissionsRead();
-      },
+vi.mock('@core/block', async () => {
+  const { getOwner } = await import('solid-js');
+  return {
+    isInBlock: () => mocks.inBlock,
+    useBlockAliasedName: () => 'agent',
+    useBlockId: () => 'launcher-placeholder',
+    createBlockEffect: vi.fn(),
+    // Like the real block resource, it resolves only under a block's owner and
+    // reads as undefined from an event handler or after an await.
+    createBlockResource: () => {
+      const entry = [
+        {
+          get latest() {
+            return mocks.blockPermissionsRead();
+          },
+        },
+        { refetch: mocks.blockRefetch },
+      ];
+      const read = (index: number) => (getOwner() ? entry[index] : undefined);
+      return {
+        get 0() {
+          return read(0);
+        },
+        get 1() {
+          return read(1);
+        },
+        *[Symbol.iterator]() {
+          yield read(0);
+          yield read(1);
+        },
+      };
     },
-    { refetch: vi.fn() },
-  ],
-  useBlockName: () => 'md',
-  useMaybeBlockName: () => 'md',
-  useMaybeBlockAliasedName: () => 'md',
-  useMaybeBlockId: () => (mocks.inBlock ? mocks.blockId : undefined),
-}));
+    useBlockName: () => 'md',
+    useMaybeBlockName: () => 'md',
+    useMaybeBlockAliasedName: () => 'md',
+    useMaybeBlockId: () => (mocks.inBlock ? mocks.blockId : undefined),
+  };
+});
 vi.mock('@core/component/CustomScrollbar', () => ({
   CustomScrollbar: () => null,
 }));
@@ -327,7 +348,7 @@ vi.mock('@queries/call/call', () => ({
 vi.mock('@queries/team/teams', () => ({
   useCurrentTeamQuery: () => ({
     isSuccess: mocks.hasTeam,
-    data: mocks.hasTeam ? { team: { id: 'team-1', name: 'Macro' } } : undefined,
+    data: mocks.hasTeam ? { team: { id: 'team-1', name: 'Rox' } } : undefined,
   }),
 }));
 vi.mock('@solidjs/router', () => ({ useNavigate: () => vi.fn() }));
@@ -830,6 +851,30 @@ describe('agent session sharing', () => {
       expect(mocks.getDocumentPermissions).toHaveBeenCalledWith({
         document_id: 'focus-prefetch',
       })
+    );
+  });
+
+  it('warms a block’s shared channels when Share gains hover or focus', async () => {
+    mocks.inBlock = true;
+    mocks.blockPermissionsRead.mockReturnValue({
+      isErr: () => false,
+      value: {
+        channelSharePermissions: [
+          { channel_id: 'warm-channel', access_level: 'view' },
+        ],
+      },
+    });
+    render(() => <ShareTrigger onClick={vi.fn()} />);
+    const share = screen.getByRole('button', { name: 'Share' });
+
+    fireEvent.pointerEnter(share);
+    fireEvent.focusIn(share);
+
+    await vi.waitFor(() =>
+      expect(mocks.getBatchChannelPreviews).toHaveBeenCalled()
+    );
+    expect(JSON.stringify(mocks.getBatchChannelPreviews.mock.calls)).toContain(
+      'warm-channel'
     );
   });
 
@@ -1678,7 +1723,7 @@ describe('native project sharing', () => {
       <ShareTrigger onClick={vi.fn()} id="task-1" blockType="task" />
     ));
     expect(tooltip()).toContain(
-      'Sending this link in a Macro message will automatically update permissions'
+      'Sending this link in a Rox message will automatically update permissions'
     );
     view.unmount();
 
@@ -1946,6 +1991,18 @@ describe('database team sharing', () => {
       })
     );
     expect(mocks.editDocument).not.toHaveBeenCalled();
+  });
+
+  it('reloads the block’s permissions after a team access change', async () => {
+    mocks.hasTeam = true;
+    mocks.updateDatabasePermissions.mockResolvedValue(ok(undefined));
+    mountDatabaseShare();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Set Team access level edit' })
+    );
+
+    await vi.waitFor(() => expect(mocks.blockRefetch).toHaveBeenCalled());
   });
 
   it('hides database team access when the owner has no team', () => {

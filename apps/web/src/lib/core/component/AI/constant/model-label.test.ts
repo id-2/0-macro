@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { describe, expect, it } from 'vitest';
 import { catalogModelLabel, modelLabel } from './model-label';
 
@@ -50,7 +51,7 @@ describe('modelLabel', () => {
   });
 
   it('falls back to a placeholder before a model is known', () => {
-    expect(modelLabel(undefined)).toBe('Model');
+    expect(modelLabel(undefined)).toBe(t('aiStudio.model'));
   });
 
   it("names the model a runtime's default choice resolves to", () => {

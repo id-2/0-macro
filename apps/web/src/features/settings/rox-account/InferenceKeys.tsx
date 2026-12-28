@@ -9,7 +9,6 @@ import {
   SettingsSection,
 } from '../primitives';
 import {
-  ScopeOwnershipNotice,
   useAccountScope,
   useScopedDraft,
   useScopedQuery,
@@ -186,7 +185,6 @@ const client = new OpenAI({
     <SettingsPage
       title={t('roxAccount.inferenceKeysTitle')}
       description={t('roxAccount.inferenceKeysDescription')}
-      signpost={<ScopeOwnershipNotice />}
     >
       <Show
         when={isPersonalScope()}

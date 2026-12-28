@@ -19,11 +19,11 @@ use call_outbound::s3_recording_storage::S3RecordingStorage;
 use channels_core::list_service::ChannelListServiceImpl;
 use channels_outbound::pg_channels_repo::PgChannelsRepo;
 use connection_gateway_client::ConnectionGatewayClient;
+use document_storage_rpc::DynSearch;
 use document_storage_service_client::DocumentStorageServiceClient;
 use email_core::ports::ReadonlyEmailPreviewAdapter;
 use email_core::service::EmailServiceImpl;
 use email_outbound::EmailPgRepo;
-use email_service_client::{EmailServiceClient, EmailServiceClientExternal};
 use entity_access_core::service::EntityAccessServiceImpl;
 use entity_access_outbound::PgAccessRepository;
 use entity_registry_core::OwnerGrantPolicy;
@@ -33,12 +33,11 @@ use frecency_outbound::postgres::FrecencyPgStorage;
 use notification_outbound::queue::SqsQueue;
 use notification_outbound::repository::DbNotificationRepository;
 use readonly_pool::ReadOnlyPool;
+use rootcause::compat::anyhow1::IntoAnyhow as _;
 use rox_auth::middleware::decode_jwt::JwtValidationArgs;
-use search_service_client::SearchServiceClient;
 use service_urls::{
-    AppServiceUrl, AuthServiceUrl, CalendarServiceUrl, ConnectionGatewayUrl,
-    DocumentStorageServiceUrl, EmailServiceUrl, LexicalServiceUrl, StaticFileServiceUrl,
-    SyncServiceUrl,
+    AppServiceUrl, CalendarServiceUrl, ConnectionGatewayUrl, DocumentStorageServiceUrl,
+    LexicalServiceUrl, StaticFileServiceUrl, SyncServiceUrl,
 };
 use {call_core::service::CallRecordQueryServiceImpl, call_core::service::CallServiceImpl};
 use {
@@ -81,6 +80,9 @@ mod test;
 pub struct CognitionRuntime {
     /// Routes mounted on the harness's public listener.
     pub router: axum::Router,
+    /// In-process cognition operations shared by harness tools, code-mode
+    /// routing, and routine steps without loopback HTTP.
+    pub cognition: Arc<dyn cognition_core::Cognition>,
     workers: Vec<tokio_util::task::AbortOnDropHandle<()>>,
     cancellation: tokio_util::sync::CancellationToken,
 }
@@ -103,20 +105,42 @@ impl CognitionRuntime {
     }
 }
 
+/// Shared harness dependencies injected into [`build`].
+pub struct CognitionDeps<'a> {
+    /// Shared RoxDB pool.
+    pub db: sqlx::PgPool,
+    /// Tracker drained on harness shutdown for pending event publishes.
+    pub event_broker_tracker: TaskTracker,
+    /// Harness import jobs shared with Notion imports and the stalled-import sweeper.
+    pub import_jobs: agent_tools::ImportJobs,
+    /// The process's connectors composition for chat, imports, sync, onboarding, and `/connectors`.
+    pub composed: &'a integration_catalog::composition::Composed,
+    /// In-process coding-agent and session-action adapter.
+    pub coding_agent_tool_context: agent_tools::ToolCodingAgentToolContext,
+    /// In-process routine CRUD adapter.
+    pub schedule_tool_context: agent_tools::RoutineToolContext,
+    /// Internal mTLS authentication RPC client.
+    pub auth_rpc_client: authentication_service_rpc::client::AuthRpcClient,
+    /// Internal mTLS document storage search RPC client.
+    pub search_service_client: Arc<dyn DynSearch>,
+    /// Tells the people who can see a CRM record that the cognition routes'
+    /// tools and imports created or changed it.
+    pub crm_record_changes: Arc<dyn crm_core::record_changes::RecordChanges>,
+}
+
 /// Compose chat, completions, integrations, and workers in the harness process.
-///
-/// `import_jobs` are the harness's import jobs: this runtime's Notion imports
-/// and the stalled-import sweeper run on them, and the harness hands them
-/// over on shutdown. `composed` is the process's one connectors composition:
-/// chat, imports, Granola's sync and onboarding read connections through it
-/// and the `/connectors` routes serve it.
-pub async fn build(
-    config: Config,
-    db: sqlx::PgPool,
-    event_broker_tracker: TaskTracker,
-    import_jobs: agent_tools::ImportJobs,
-    composed: &connectors_outbound::composition::Composed,
-) -> anyhow::Result<CognitionRuntime> {
+pub async fn build(config: Config, deps: CognitionDeps<'_>) -> anyhow::Result<CognitionRuntime> {
+    let CognitionDeps {
+        db,
+        event_broker_tracker,
+        import_jobs,
+        composed,
+        coding_agent_tool_context,
+        schedule_tool_context,
+        auth_rpc_client,
+        search_service_client,
+        crm_record_changes,
+    } = deps;
     let public_url = service_urls::CognitionPublicUrl::new()?;
     let aws_config = rox_aws_config::get_macro_aws_config().await;
     let secretsmanager_client = secretsmanager_client::SecretsManager::new(
@@ -126,6 +150,12 @@ pub async fn build(
         .resolve_remote_secrets(Environment::new_or_prod(), &secretsmanager_client)
         .await
         .context("failed to resolve cognition secrets")?;
+    let flag_settings = feature_flags_outbound::FlagSettings::new(
+        config.feature_flags_source,
+        config.feature_flags_refresh_secs,
+        config.environment,
+    )
+    .map_err(|error| anyhow::anyhow!("invalid feature flag configuration: {error}"))?;
     let non_user_owners = config.non_user_owners()?;
     let dynamodb_client = aws_sdk_dynamodb::Client::new(&aws_config);
     let queue_aws_client = aws_sdk_sqs::Client::new(&aws_config);
@@ -159,15 +189,6 @@ pub async fn build(
     );
     tracing::info!("initialized sync service client");
 
-    let search_service_client = SearchServiceClient::new(
-        config
-            .document_storage_service_auth_key
-            .as_ref()
-            .to_string(),
-        DocumentStorageServiceUrl::new()?.to_string(),
-    );
-    tracing::info!("initialized search service client");
-
     let jwt_args =
         JwtValidationArgs::new_with_secret_manager(config.environment, &secretsmanager_client)
             .await
@@ -187,11 +208,6 @@ pub async fn build(
     let lexical_client = Arc::new(lexical_client::LexicalClient::new(
         internal_api_key.clone(),
         LexicalServiceUrl::new()?.to_string(),
-    ));
-
-    let email_service_client = Arc::new(EmailServiceClient::new(
-        internal_api_key.clone(),
-        EmailServiceUrl::new()?.to_string(),
     ));
 
     tracing::info!("initialized static file service client");
@@ -324,12 +340,43 @@ pub async fn build(
         &internal_api_key,
     )?;
     let s3_upload_adapter = S3UploadUrlAdapter::new(
-        s3_client,
+        s3_client.clone(),
         config.document_storage_bucket.to_string(),
         config.docx_document_upload_bucket.to_string(),
     );
     let owned_entity_registrar =
         OwnedEntityRegistrar::new(OwnerGrantPolicy::new(PgBotsRepo::new(db.clone())));
+    let office_runtime = Arc::new(office_runtime_core::OfficeDocumentRuntime::with_executor(
+        office_runtime_outbound::DocumentsCoreOfficeRepo::new(PgDocumentRepo::new(
+            db.clone(),
+            owned_entity_registrar.clone(),
+        )),
+        office_runtime_outbound::S3LegacyOfficeArchive::new(
+            db.clone(),
+            s3_client.clone(),
+            config.document_storage_bucket.to_string(),
+        ),
+        office_runtime_outbound::SyncServiceOfficeRoom::with_migration_jwt_secret(
+            sync_service_client.clone(),
+            config.document_permission_jwt.as_ref().to_string(),
+        ),
+        office_assets_core::OfficeAssetOrchestrator::new(
+            office_assets_outbound::DocumentS3AssetBlobStore::new(
+                s3_client,
+                config.document_storage_bucket.to_string(),
+            ),
+        ),
+        office_runtime_outbound::TokioBlockingComputeExecutor::default(),
+    ));
+    let office_presentation_adapter = Arc::new(
+        office_runtime_outbound::OfficeRuntimePresentationAdapter::new(
+            Arc::clone(&office_runtime),
+            config.document_permission_jwt.as_ref(),
+        ),
+    );
+    let office_word_adapter = Arc::new(office_runtime_outbound::OfficeRuntimeWordAdapter::new(
+        office_runtime,
+    ));
     let document_repo = PgDocumentRepo::new(db.clone(), owned_entity_registrar.clone());
 
     let cloudfront_config = CloudFrontConfig {
@@ -386,7 +433,8 @@ pub async fn build(
     )
     // Sharing changes name the viewers they left out, for Soup to remove the
     // document from their lists.
-    .with_audience(entity_access_service.clone());
+    .with_audience(entity_access_service.clone())
+    .with_live_word(office_word_adapter.clone());
     // Messages sent by AI tools (chat, agents) dispatch the same side effects
     // as the document-storage message API, so mentions, replies and document
     // comments notify recipients and stream to connected clients.
@@ -396,10 +444,10 @@ pub async fn build(
         rox_event_broker: rox_event_broker.clone(),
         environment: config.environment,
         feature_flags: agent_tools::service_feature_flags(
+            &flag_settings,
             config.posthog_api_key.value(),
-            config.posthog_host.value(),
-            config.environment,
         )?,
+        flag_refresh: flag_settings.refresh(),
         static_files: static_file_service_client::StaticFileServiceClient::with_timeout(
             internal_api_key.clone(),
             service_urls::StaticFileServiceUrl::new()?.to_string(),
@@ -407,8 +455,8 @@ pub async fn build(
         ),
     };
     let whole_days = properties_outbound::whole_day_dates::whole_day_dates(
-        matches!(config.environment, rox_env::Environment::Local),
         side_effect_clients.feature_flags.clone(),
+        side_effect_clients.flag_refresh,
     );
     let lexical_client_for_tools = (*lexical_client).clone();
     let document_tool_context = DocumentToolContext::new(
@@ -433,13 +481,14 @@ pub async fn build(
     )
     .with_presentation_files(
         Arc::new(document_files.clone()),
+        office_presentation_adapter,
         Arc::new(
             documents_outbound::static_file_images::StaticFileRenderedImages::new(
                 side_effect_clients.static_files.clone(),
             ),
         ),
     )
-    .with_word_document_files(Arc::new(document_files.clone()))
+    .with_word_document_upgrader(office_word_adapter)
     .with_design_files(Arc::new(document_files.clone()))
     .with_photoshop_files(Arc::new(document_files.clone()))
     .with_illustrator_files(Arc::new(document_files));
@@ -481,12 +530,6 @@ pub async fn build(
 
     tracing::info!("initialized attachment provider");
 
-    let email_service_client_external = Arc::new(EmailServiceClientExternal::new(
-        email_service_client.url().to_owned(),
-    ));
-
-    let search_service_client = Arc::new(search_service_client);
-
     let properties_tool_context = agent_tools::build_properties_tool_context(
         properties_service.clone(),
         entity_access_service.clone(),
@@ -497,13 +540,7 @@ pub async fn build(
 
     // The AI billing gate below and the email tools' send-as lookup both
     // reach the authentication service.
-    let auth_service_client = Arc::new(authentication_service_client::AuthServiceClient::new(
-        config
-            .authentication_service_secret_key
-            .as_ref()
-            .to_string(),
-        AuthServiceUrl::new()?.to_string(),
-    ));
+    let auth_service_client = Arc::new(auth_rpc_client);
     let user_email_service = Arc::new(
         EmailServiceImpl::new(
             EmailPgRepo::new(
@@ -609,21 +646,25 @@ pub async fn build(
             ),
             ai_billing_outbound::PgUsageReader::new(db.clone()),
             ai_billing_outbound::PgBillingRepo::new(db.clone(), ai_pricing),
-            ai_billing_outbound::HttpPaymentGateway::new(auth_service_client.clone()),
+            ai_billing_outbound::RpcPaymentGateway::new(&auth_service_client),
             ai_pricing,
         )
         .with_enforcement(config.enable_ai_usage_enforcement),
     );
+    let consented = ai_billing_core::admission::RoutineConsentAdmission::new(
+        Arc::new(ai_billing_core::BillingAdmissionService::new(
+            ai_billing.clone(),
+            config.enable_ai_usage_enforcement,
+        )),
+        scheduled_action_outbound::pg_sponsorship_repo::pg_routine_consents(
+            db.clone(),
+            owned_entity_registrar.clone(),
+        ),
+    );
     let admission: Arc<dyn ai_billing_core::AiAdmissionService> =
-        Arc::new(ai_billing_core::admission::RoutineConsentAdmission::new(
-            Arc::new(ai_billing_core::BillingAdmissionService::new(
-                ai_billing.clone(),
-                config.enable_ai_usage_enforcement,
-            )),
-            scheduled_action_outbound::pg_sponsorship_repo::pg_routine_consents(
-                db.clone(),
-                owned_entity_registrar.clone(),
-            ),
+        Arc::new(ai_billing_core::admission::PinnedSessionAdmission::new(
+            Arc::new(consented),
+            agent_session_outbound::pinned_sessions::pg_pinned_sessions(db.clone()),
         ));
     let recorder: Arc<dyn ai_usage_core::UsageRecorder> =
         Arc::new(ai_billing_outbound::SettlingUsageRecorder::new(
@@ -634,7 +675,7 @@ pub async fn build(
                 .with_enforcement(config.enable_ai_usage_enforcement),
             ),
             ai_billing.clone(),
-            ai_billing_outbound::HttpSettlementTrigger::new(auth_service_client.clone()),
+            ai_billing_outbound::RpcSettlementTrigger::new(auth_service_client.as_ref().clone()),
             config.enable_ai_usage_billing,
         ));
 
@@ -678,31 +719,17 @@ pub async fn build(
     // and the Notion page import job. Built before the tool service context
     // so the chat toolset gets a wired import context. Granola's webhook
     // secrets are sealed with a key derived from the MCP credentials key.
-    let mcp_encryption_key = connectors_outbound::composition::AesKey::try_from(
+    let mcp_encryption_key = integration_catalog::config::CredentialsKey::from_base64(
         config.mcp_credentials_key_secret_name.as_ref(),
     )
-    .context("invalid MCP credentials encryption key")?;
+    .map_err(|report| anyhow::anyhow!("invalid MCP credentials encryption key: {report:?}"))?;
     let granola_signing_key = *mcp_encryption_key.as_bytes();
     let connections = Arc::new(composed.connectors.clone());
 
     // One flag client for this server's per-user rollouts. Without a PostHog
     // key there is none: Granola backfill stays off and memory refresh runs.
-    let feature_flags = config
-        .posthog_api_key
-        .value()
-        .map(|key| {
-            feature_flags_outbound::posthog::PostHogFeatureFlags::new(
-                config
-                    .posthog_host
-                    .value()
-                    .unwrap_or(crate::DEFAULT_POSTHOG_HOST),
-                key.to_owned(),
-                std::time::Duration::from_secs(3),
-                config.environment,
-            )
-            .map_err(|error| anyhow::anyhow!("invalid feature flag configuration: {error}"))
-        })
-        .transpose()?;
+    let feature_flags =
+        agent_tools::service_feature_flags(&flag_settings, config.posthog_api_key.value())?;
     let granola_sync: Option<Arc<dyn granola_sync_core::service::SyncService>> =
         Some(Arc::new(granola_sync_core::service::Service {
             repo: granola_sync_outbound::pg_repo::PgSyncRepository::new(
@@ -746,7 +773,6 @@ pub async fn build(
         rox_event_broker.clone(),
         connection_gateway_client.as_ref().clone(),
         event_broker_tracker.clone(),
-        config.environment,
         side_effect_clients.feature_flags.clone(),
     );
 
@@ -775,9 +801,11 @@ pub async fn build(
         Arc::new(
             crm_outbound::company_logo_images::StaticCompanyLogoImages::new(
                 side_effect_clients.static_files.clone(),
-                service_urls::UnfurlServiceUrl::new()?.as_ref(),
+                service_urls::ImageProxyServiceUrl::new()?.as_ref(),
+                &internal_api_key,
             )?,
         ),
+        Some(crm_record_changes),
     );
     let pipeline_tool_context = agent_tools::build_pipeline_tool_context(
         db.clone(),
@@ -917,15 +945,28 @@ pub async fn build(
     );
 
     let skills_registry_tool_context = agent_tools::build_skills_registry_tool_context(db.clone());
+    let cognition_service: Arc<dyn cognition_core::Cognition> = Arc::new(
+        super::in_process::InProcessCognition::new(
+            (*user_permissions_service).clone(),
+            admission.clone(),
+            tool_free_completions.clone(),
+            decisions.clone(),
+        )
+        .map_err(rootcause::Report::into_anyhow)?,
+    );
+
     let tool_service_context = agent_tools::ToolServiceContext {
         memory_tool_context: agent_tools::memory::build_memory_tool_context(
             db.clone(),
             recorder.clone(),
         ),
-        cognition_tool_context: agent_tools::build_cognition_tool_context()?,
-        connector_tool_context: agent_tools::build_connector_tool_context(Some(composed)),
+        cognition_tool_context: agent_tools::ToolCognitionToolContext {
+            service: Some(Arc::clone(&cognition_service)),
+        },
+        connector_tool_context: agent_tools::build_connector_tool_context(Some(
+            &composed.connectors,
+        )),
         search_service_client: search_service_client.clone(),
-        email_service_client: email_service_client_external.clone(),
         soup_service: soup_service.clone(),
         email_service: email_service_for_tools.clone(),
         activity_service: agent_tools::build_activity_read_service(
@@ -989,10 +1030,7 @@ pub async fn build(
                     .to_string(),
             ),
         )),
-        coding_agent_tool_context: agent_tools::build_coding_agent_tool_context(
-            service_urls::AgentHarnessServiceUrl::new()?,
-            internal_api_key.clone(),
-        )?,
+        coding_agent_tool_context,
         project_tool_context,
         favorites_tool_context: agent_tools::build_favorites_tool_context(
             favorites_service,
@@ -1012,7 +1050,7 @@ pub async fn build(
         pipeline_tool_context,
         merge_tool_context,
         crm_transfer_tool_context,
-        schedule_tool_context: agent_tools::build_routine_tool_context()?,
+        schedule_tool_context,
         web_search_provider: agent_tools::build_web_search_provider_from_env(),
         admission,
         recorder,
@@ -1051,8 +1089,13 @@ pub async fn build(
 
     // The `/connectors` routes and the public callbacks over the process's
     // connectors, recording connects and disconnects for product analytics.
-    let integration_analytics = IntegrationAnalytics::from_config(&config, &db);
-    let connectors_state = connectors_inbound::axum_router::ConnectorsRouterState::new(
+    let integration_analytics =
+        IntegrationAnalytics::from_config(&config, service_urls::PosthogUrl::new()?, &db);
+    let catalog_admin_state = integrations_inbound::catalog_admin::CatalogAdminRouterState::new(
+        composed.catalog_admin.clone(),
+        authorization_state.clone(),
+    );
+    let connectors_state = integrations_inbound::axum_router::ConnectorsRouterState::new(
         composed.connectors.clone(),
         composed.catalog.clone(),
         authorization_state.clone(),
@@ -1064,7 +1107,7 @@ pub async fn build(
         Some(flags) => connectors_state.with_import_flags(Arc::new(flags)),
         None => connectors_state,
     }
-    .with_connected_hook(connectors_inbound::each_of(
+    .with_connected_hook(integrations_inbound::each_of(
         std::iter::once(integration_analytics.hook(IntegrationChange::Connected))
             .chain(
                 granola_sync
@@ -1078,9 +1121,11 @@ pub async fn build(
     .with_managed_accounts(Arc::new(super::teammate_owners::TeammateOwners(
         team_agents_outbound::pg_team_agents_repo::PgTeamAgentsRepo::new(db.clone()),
     )));
-    let callbacks_state =
-        connectors_inbound::callbacks::CallbacksState::new(composed.sign_ins.clone())
-            .with_connected_hook(integration_analytics.hook(IntegrationChange::Connected));
+    let callbacks_state = integrations_inbound::callbacks::CallbacksState::new(
+        Arc::new(composed.connectors.clone()),
+        composed.client_metadata.clone(),
+    )
+    .with_connected_hook(integration_analytics.hook(IntegrationChange::Connected));
 
     let cancellation = tokio_util::sync::CancellationToken::new();
     if !matches!(config.environment, Environment::Local) {
@@ -1092,9 +1137,32 @@ pub async fn build(
             cancellation.clone(),
         )?;
     }
+    let translation_service = Arc::new(message_translation_core::TranslationService::new(
+        message_translation_outbound::RedisTranslationCache((*redis_client).clone()),
+        message_translation_outbound::GeminiTranslator(tool_service_context.recorder.clone()),
+        Arc::new(
+            super::service::translation_source::AuthorizedTranslationSource {
+                messages: document_tool_context.messages.clone(),
+                emails: email_core::message_body::MessageBodyService::new(
+                    email_outbound::EmailPgRepo::new(
+                        db.clone(),
+                        Arc::new(entity_access_outbound::PgAccessRepository::new(db.clone())),
+                    ),
+                    (*entity_access_service).clone(),
+                ),
+                access: entity_access_service.clone(),
+            },
+        ),
+        Arc::new(message_translation_outbound::LexicalTextMasking(
+            lexical_client.clone(),
+        )),
+        // Without a PostHog key translation stays off.
+        Arc::new(message_translation_outbound::FlagTranslationRollout(
+            agent_tools::service_feature_flags(&flag_settings, config.posthog_api_key.value())?,
+        )),
+    ));
     let router = api::build_router(ApiContext {
         db: db.clone(),
-        email_service_client_external,
         sqs_client: Arc::new(sqs_client),
         document_storage_client: Arc::new(document_storage_client),
         search_service_client,
@@ -1127,15 +1195,16 @@ pub async fn build(
         ai_stream_registry: service::ai_stream_registry::AiStreamRegistry::new(
             redis_client.clone(),
         ),
+        translation_service,
         web_rate_limiter: rate_limit_core::RateLimitServiceImpl {
             repo: rate_limit_outbound::redis::RedisRateLimitAdapter {
                 redis: (*redis_client).clone(),
             },
         },
         connectors_state,
+        catalog_admin_state,
         callbacks_state,
-        connector_events: composed.connector_events.clone(),
-        client_jwks: composed.client_jwks.clone(),
+        vendor_routes: composed.vendor_routes(),
         connectors: composed.connectors.clone(),
         granola_sync,
         import_service,
@@ -1148,6 +1217,7 @@ pub async fn build(
         .collect();
     Ok(CognitionRuntime {
         router,
+        cognition: cognition_service,
         workers,
         cancellation,
     })
@@ -1161,9 +1231,9 @@ pub async fn build(
 /// Google Drive's reviewed import reads its REST API, through a connection
 /// that downloads file contents, where its rollout flag is on; elsewhere it
 /// stays an agent-led import.
-fn importable_apps() -> anyhow::Result<connectors_inbound::dto::Importable> {
-    use connectors_core::models::ConnectorId;
-    use {connectors_inbound::dto::ImportSurface, connectors_inbound::dto::Importable};
+fn importable_apps() -> anyhow::Result<integrations_inbound::dto::Importable> {
+    use integrations_core::models::ConnectorId;
+    use {integrations_inbound::dto::ImportSurface, integrations_inbound::dto::Importable};
 
     let mut importable = Importable::new();
     for (slug, surface) in [
@@ -1180,9 +1250,9 @@ fn importable_apps() -> anyhow::Result<connectors_inbound::dto::Importable> {
         ("confluence", ImportSurface::Mcp),
         ("dropbox", ImportSurface::Mcp),
         ("github", ImportSurface::Mcp),
-        ("google_drive", ImportSurface::Mcp),
+        ("google", ImportSurface::Mcp),
         ("hubspot", ImportSurface::Mcp),
-        ("microsoft_onedrive", ImportSurface::Mcp),
+        ("microsoft", ImportSurface::Mcp),
         ("monday", ImportSurface::Mcp),
         ("salesforce_rest_api", ImportSurface::Mcp),
         ("trello", ImportSurface::Mcp),

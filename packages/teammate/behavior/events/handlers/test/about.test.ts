@@ -14,7 +14,7 @@ const ports = (browser: () => Promise<boolean>) => {
   const about: AboutPorts = {
     ownerName: async () => {
       asked.owner += 1;
-      if (asked.owner === 1) throw new Error('Macro is down');
+      if (asked.owner === 1) throw new Error('Rox is down');
       return 'Olive';
     },
     teamName: async () => 'Launch',
@@ -71,7 +71,7 @@ const shown = async (
 test('each wake says what the agent is; a name that answered is kept, one that failed is asked again', async () => {
   const { about, asked } = ports(async () => true);
   const first = await shown(about);
-  expect(first).toContain('You are Ada, a Macro teammate');
+  expect(first).toContain('You are Ada, a Rox teammate');
   expect(first).toContain('working for your owner in the Launch team');
   expect(first).toContain('ada@mail.example');
   expect(first).toContain('your own computer');

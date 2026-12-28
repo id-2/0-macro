@@ -157,6 +157,7 @@ impl AgentSessionRepo for StubSessions {
             external: None,
             status: SessionStatus::NoMessages,
             runtime_credential_stale: false,
+            parent_session_id: None,
             created_at: chrono::Utc::now(),
             modified_at: chrono::Utc::now(),
             source: agent_session_core::model::SessionSource::User,
@@ -197,6 +198,14 @@ impl AgentSessionRepo for StubSessions {
         _acp_session_id: SessionId,
     ) -> SessionResult<()> {
         unimplemented!("persisting the acp session id is the session actor's job")
+    }
+
+    async fn set_processing_pinned(&self, _id: AgentSessionId, _pinned: bool) -> SessionResult<()> {
+        Ok(())
+    }
+
+    async fn processing_pinned(&self, _id: AgentSessionId) -> SessionResult<bool> {
+        Ok(false)
     }
 
     async fn set_model(&self, _id: AgentSessionId, _model: &str) -> SessionResult<()> {
@@ -670,6 +679,7 @@ async fn injected_server_carries_frames_and_reload_to_the_host() {
     );
     let attachment = manager
         .spawn(SpawnContainer {
+            reasoning_effort: None,
             session_id: AgentSessionId::new(),
             kind: AgentKind::Cursor,
             size: SandboxSize::Default,
@@ -735,6 +745,7 @@ async fn spawning_and_prompting_records_the_minted_agent() {
 
     let transport = manager
         .spawn(SpawnContainer {
+            reasoning_effort: None,
             session_id,
             kind: AgentKind::Cursor,
             size: SandboxSize::Default,
@@ -816,6 +827,7 @@ async fn spawn_uses_the_owners_default_model_and_effort() {
 
     let transport = manager
         .spawn(SpawnContainer {
+            reasoning_effort: None,
             session_id,
             kind: AgentKind::Cursor,
             size: SandboxSize::Default,
@@ -884,6 +896,7 @@ async fn session_new_mcp_servers_reach_the_created_agent() {
 
     let transport = manager
         .spawn(SpawnContainer {
+            reasoning_effort: None,
             session_id,
             kind: AgentKind::Cursor,
             size: SandboxSize::Default,
@@ -1039,6 +1052,7 @@ async fn an_idle_pipe_is_shut_down() {
 
     let transport = manager
         .spawn(SpawnContainer {
+            reasoning_effort: None,
             session_id: AgentSessionId::new(),
             kind: AgentKind::Cursor,
             size: SandboxSize::Default,
@@ -1148,6 +1162,7 @@ async fn spawning_without_a_registered_key_says_so() {
 
     let refused = manager
         .spawn(SpawnContainer {
+            reasoning_effort: None,
             session_id: AgentSessionId::new(),
             kind: AgentKind::Cursor,
             size: SandboxSize::Default,

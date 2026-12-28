@@ -179,6 +179,7 @@ export function OwnerSettingsSection(props: {
                 empty={
                   owner.awaitingCalendar() ? (
                     <ConnectCalendarPrompt
+                      error={capabilities.calendarError?.()}
                       onConnect={capabilities.connectCalendar}
                     />
                   ) : undefined
@@ -253,7 +254,10 @@ export function OwnerSettingsSection(props: {
               <Show when={props.kind === 'page' && props.pageTitle}>
                 {(title) => <ListHeader title={title()} />}
               </Show>
-              <ConnectCalendarPrompt onConnect={capabilities.connectCalendar} />
+              <ConnectCalendarPrompt
+                error={capabilities.calendarError?.()}
+                onConnect={capabilities.connectCalendar}
+              />
             </div>
           </Match>
           <Match when={props.kind === 'availability'}>
@@ -314,9 +318,7 @@ export function OwnerSettingsSection(props: {
                     fireAndForget(
                       action(async () => {
                         if (p().eventTypes.some((e) => e.scheduleId === s.id))
-                          throw new Error(
-                            'Move booking links to another schedule first.'
-                          );
+                          throw new Error(t('schedulingExtra.moveLinksFirst'));
                         const schedules = p().schedules.filter(
                           (x) => x.id !== s.id
                         );
@@ -348,6 +350,7 @@ export function OwnerSettingsSection(props: {
                 </div>
               </Show>
               <BookingPageEditor
+                error={owner.pageError()}
                 headerTitle={props.pageTitle}
                 shareAction={props.pageTitle ? pageShare() : undefined}
                 profile={{

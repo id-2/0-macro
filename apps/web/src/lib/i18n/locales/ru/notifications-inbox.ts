@@ -9,6 +9,7 @@ export default {
 
   // Row actions
   actionOpen: 'Открыть',
+  actionContinue: 'Посмотреть ошибку и продолжить',
   actionAnswer: 'Ответить',
   actionReview: 'Проверить',
   actionApprove: 'Одобрить',
@@ -143,7 +144,6 @@ export default {
   // Filters
   filter: 'Фильтр уведомлений',
   filters: 'Фильтры уведомлений',
-  resetFilters: 'Сбросить фильтры',
   selectAll: 'Выбрать все',
   selectNone: 'Ничего',
   only: 'Только',

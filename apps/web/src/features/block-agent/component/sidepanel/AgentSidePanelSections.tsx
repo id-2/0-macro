@@ -10,27 +10,32 @@
  */
 
 import { DiffCounts } from '@app/components/diff-view';
+import { AgentEvidenceSection } from '@app/features/agent-evidence/agent-evidence-section';
 import { AgentActivitySourceProvider } from '@app/features/agent-session-activity/context/agent-activity-source';
 import { createAgentActivitySource } from '@app/features/agent-session-activity/queries/create-agent-activity-source';
 import { AgentActivitySection } from '@app/features/agent-session-activity/views/agent-activity-section';
 import { useOptionalChanges } from '@app/features/changes/context/changes-controller';
-import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { ExtensionSidePanelSections } from '@app/lib/extension-host/views/extension-side-panel-sections';
 import { t } from '@app/lib/i18n';
 import { SidePanel } from '@components/app/side-panel';
 import { EntityMetadata } from '@components/app/side-panel/EntityMetadata';
 import { ModelIcon } from '@core/component/AI/component/ProviderIcon';
 import { References } from '@core/component/References';
-import { enableAgentSessionActivity } from '@core/constant/featureFlags';
 import { openExternalUrl } from '@core/util/url';
 import GitBranch from '@icon/system/regular/git-branch.svg';
 import { useAttachmentReferencesQuery } from '@queries/storage/attachment-references';
+import { TruncatedText } from '@ui';
 import { Skeleton } from '@ui/components/Skeleton';
 import { createMemo, For, Show, Suspense } from 'solid-js';
+import { match } from 'ts-pattern';
 import { useAgentSession } from '../../context/AgentSessionContext';
 import { shownSessionModel } from '../../state/session-model';
 import { sessionStatus } from '../../state/session-status';
-import { activityCounts, latestPlan } from '../../state/session-summary';
+import {
+  activityCounts,
+  lastRunStop,
+  latestPlan,
+} from '../../state/session-summary';
 import { CountSummary, SessionStatusPill, TodoList } from '../../ui';
 import { AgentPullRequestChip } from '../AgentPullRequestChip';
 import { AgentTaskChip } from '../AgentTaskChip';
@@ -41,6 +46,17 @@ import {
   showsSessionHarness,
 } from '../compose-agent-session-options';
 
+const lastRunLabel = (stop: NonNullable<ReturnType<typeof lastRunStop>>) =>
+  match(stop.kind)
+    .with('failed', () => t('common.agentLastRunFailed'))
+    .with('cancelled', () => t('common.agentLastRunCancelled'))
+    .with('max_tokens', 'max_turn_requests', () =>
+      t('common.agentLastRunLimited')
+    )
+    .with('refusal', () => t('common.agentLastRunRefused'))
+    .with('end_turn', 'other', () => t('common.agentLastRunFinished'))
+    .exhaustive();
+
 export function AgentSidePanelSections() {
   const state = useAgentSession();
   const { sessionId, session, bot, metadata, messages } = state;
@@ -50,11 +66,11 @@ export function AgentSidePanelSections() {
     return model && shownSessionModel(model, session()?.harness);
   };
   const plan = createMemo(() => latestPlan(messages()));
+  const lastRun = createMemo(() => lastRunStop(messages()));
   const changes = useOptionalChanges();
   const files = () => changes?.model.files() ?? [];
   const activity = createMemo(() => activityCounts(messages()));
   const totals = () => changes?.changeCounts();
-  const sessionActivityFlag = useFeatureFlag(enableAgentSessionActivity);
 
   return (
     <>
@@ -65,7 +81,7 @@ export function AgentSidePanelSections() {
           updatedAt={session()?.modifiedAt}
         />
       </SidePanel.Footer>
-      <Show when={sessionActivityFlag().enabled && sessionId()}>
+      <Show when={sessionId()}>
         {(id) => <SessionActivitySection sessionId={id()} />}
       </Show>
       <SidePanel.Section
@@ -78,6 +94,20 @@ export function AgentSidePanelSections() {
           <SidePanel.Row label={t('common.status')}>
             <SessionStatusPill status={sessionStatus(metadata())} />
           </SidePanel.Row>
+          <Show when={lastRun()}>
+            {(stop) => (
+              <SidePanel.Row label={t('common.agentLastRun')}>
+                <SidePanel.Pill>
+                  <span
+                    class="truncate"
+                    classList={{ 'text-failure': stop().kind === 'failed' }}
+                  >
+                    {lastRunLabel(stop())}
+                  </span>
+                </SidePanel.Pill>
+              </SidePanel.Row>
+            )}
+          </Show>
           <Show when={bot()?.name}>
             {(name) => (
               <SidePanel.Row label={t('common.agent')}>
@@ -160,6 +190,15 @@ export function AgentSidePanelSections() {
         )}
       </Show>
 
+      <Show when={sessionId()}>
+        {(id) => (
+          <AgentEvidenceSection
+            sessionId={id()}
+            canReview={session()?.canEdit === true}
+          />
+        )}
+      </Show>
+
       <Show when={files().length > 0}>
         <SidePanel.Section
           id="files"
@@ -181,12 +220,10 @@ export function AgentSidePanelSections() {
             <For each={files()}>
               {(file) => (
                 <div class="flex items-center gap-2 text-xs">
-                  <span
-                    class="min-w-0 flex-1 truncate text-ink"
-                    title={file.path}
-                  >
-                    {file.path}
-                  </span>
+                  <TruncatedText
+                    class="min-w-0 flex-1 text-ink"
+                    text={file.path}
+                  />
                   <DiffCounts
                     additions={file.additions}
                     deletions={file.deletions}

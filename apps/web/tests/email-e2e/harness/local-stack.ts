@@ -352,11 +352,13 @@ export class LocalStack implements EmailStack {
     });
     const returned = new URL(location(recorded));
     const pending = returned.searchParams.get('link_id');
-    if (!pending) throw new Error(`the link did not finish: ${returned}`);
+    const completion = returned.searchParams.get('token');
+    if (!pending || !completion)
+      throw new Error(`the link did not finish: ${returned}`);
 
     const { link_id: linkId } = await this.as<{ link_id: string }>(
       user,
-      `/email/email/init?link_id=${pending}`,
+      `/email/email/init?link_id=${pending}&completion_token=${completion}`,
       { method: 'POST' }
     );
     this.linked.push({ user, linkId });
@@ -378,7 +380,7 @@ export class LocalStack implements EmailStack {
       if (subscriptions.some(({ mailbox }) => mailbox === address)) return;
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
-    throw new Error(`Macro never subscribed to ${address}`);
+    throw new Error(`Rox never subscribed to ${address}`);
   }
 
   private async synced(user: SignedInUser, linkId: string): Promise<void> {
@@ -443,7 +445,7 @@ export class LocalStack implements EmailStack {
   }
 
   failNextServiceRequest(): never {
-    return needsOwnStack('A failing Macro service');
+    return needsOwnStack('A failing Rox service');
   }
 
   refuseQueueSends(): never {

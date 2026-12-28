@@ -1,6 +1,7 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { CellWrite } from '@core/database-sql/generated/types';
 import { createRoot, createSignal } from 'solid-js';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { DatabaseViewColumn } from '../../database/core/database-view';
 import type { PipelineTransfer } from '../context/pipelines';
 import type { TrackedPipeline } from '../core/pipeline';
@@ -12,6 +13,8 @@ import {
   createPipelineExport,
   createPipelineImport,
 } from './pipeline-transfer';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const pipeline: TrackedPipeline = {
   id: 'pipeline',
@@ -249,7 +252,10 @@ it('waits for phone settings and replans with the current setting when importing
     ),
     dispose,
   }));
-  await state.read(file('Email,Phone\nperson@example.com,+12025550143'));
+  // The second number is outside its country's ranges, so the phone rule leaves it out.
+  await state.read(
+    file('Email,Phone\nperson@example.com,+12025550143; +12115550143')
+  );
   expect(state.plan()).toBeUndefined();
   await state.run();
   expect(records).toEqual([]);

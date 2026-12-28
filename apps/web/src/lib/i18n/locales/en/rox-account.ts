@@ -3,8 +3,8 @@ export default {
   scopeSwitcherLabel: 'Account scope switcher',
   scopePersonal: 'Personal',
   scopeTeam: 'Team',
-  scopeOwnerPersonal: 'Resource owner: Personal · Payer: You',
-  scopeOwnerTeam: 'Resource owner: {{team}} · Payer: {{team}}',
+  scopeSwitcherHint:
+    'Changes whose data you see in overview, privacy, storage, contacts, model keys, and model usage',
   scopeActiveContext: 'Active scope: {{scope}}',
   scopeNoTeamHint: 'No team yet',
   scopeCreateTeam: 'Create',

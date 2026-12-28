@@ -128,16 +128,23 @@ fn segment_fields(keyword_fields: &'static [&'static str]) -> Vec<&'static str> 
 /// Matches `terms`: every group of them ([`term_groups`]), each against the
 /// address fields or the text fields. In the compact form, for a search whose
 /// terms would cost too many clauses, a term of several tokens matches them
-/// adjacent and whole, as one clause per field.
+/// adjacent and whole, as one clause per field. `own_domain_words` are the
+/// words of the searcher's own domains ([`domain_words`]).
 pub(super) fn terms_query<'a>(
     terms: &'a [String],
     match_type: &str,
     keyword_fields: &'static [&'static str],
     text_fields: &'static [&'static str],
+    own_domain_words: &[String],
     compact: bool,
 ) -> QueryType<'a> {
-    let group_query =
-        |group: &[&'a str]| group_query(group, match_type, keyword_fields, text_fields, compact);
+    let group_query = |group: &[&'a str]| {
+        let address_fields = AddressFields {
+            fields: keyword_fields,
+            segments: !all_name_own_domain(group, own_domain_words),
+        };
+        group_query(group, match_type, address_fields, text_fields, compact)
+    };
     let groups = term_groups(terms, match_type);
     if let [group] = groups.as_slice() {
         return group_query(group);
@@ -153,8 +160,8 @@ pub(super) fn terms_query<'a>(
 /// The groups of `terms` that each match on their own. An address or a domain
 /// is one, as a typed `from:` or `to:` is, so that it stands beside a word of
 /// the text. The words are one together, because a word in many addresses,
-/// such as the name of the searcher's own domain, would otherwise match nearly
-/// every message. A word with no letter or digit (`½`, an emoji) may match
+/// such as a common provider's name, would otherwise match much of the mail. A
+/// word with no letter or digit (`½`, an emoji) may match
 /// nothing on its own, so beside an address it is left out. Regexp syntax may
 /// span terms, so input that uses it stays whole.
 fn term_groups<'a>(terms: &'a [String], match_type: &str) -> Vec<Vec<&'a str>> {
@@ -194,18 +201,57 @@ fn names_address(term: &str) -> bool {
         && (term.contains('@') || is_domain())
 }
 
+/// The words of `domains`, lowercased: the segments the `email_parts` analyzer
+/// splits each into.
+pub(super) fn domain_words(domains: &[String]) -> Vec<String> {
+    domains
+        .iter()
+        .flat_map(|domain| segments_of(domain))
+        .collect()
+}
+
+/// The runs of letters and digits in `text`, lowercased.
+fn segments_of(text: &str) -> impl Iterator<Item = String> + '_ {
+    text.split(|c: char| !c.is_alphanumeric())
+        .filter(|segment| !segment.is_empty())
+        .map(str::to_lowercase)
+}
+
+/// Whether `terms` are only words of the searcher's own domains. Every message
+/// they have holds such a domain in an address, so by segment these words
+/// would match all of it, and the newest mail would fill the pages ahead of
+/// everything that says them. A term quoted in the address fields, such as the
+/// whole domain, asks for addresses and is not one.
+fn all_name_own_domain(terms: &[&str], own_domain_words: &[String]) -> bool {
+    !own_domain_words.is_empty()
+        && terms.iter().all(|term| {
+            let mut segments = segments_of(term).peekable();
+            !is_address_phrase(term)
+                && segments.peek().is_some()
+                && segments.all(|segment| own_domain_words.contains(&segment))
+        })
+}
+
+/// The address fields a group of terms matches, and whether it matches their
+/// `.parts` by segment.
+#[derive(Clone, Copy)]
+struct AddressFields {
+    fields: &'static [&'static str],
+    segments: bool,
+}
+
 /// Matches `terms`, all of them, against the address fields or the text
 /// fields.
 fn group_query<'a>(
     terms: &[&'a str],
     match_type: &str,
-    keyword_fields: &'static [&'static str],
+    address_fields: AddressFields,
     text_fields: &'static [&'static str],
     compact: bool,
 ) -> QueryType<'a> {
     let mut combined = BoolQueryBuilder::new();
     combined.minimum_should_match(1);
-    for query in addresses_query(terms, match_type, keyword_fields, compact) {
+    for query in addresses_query(terms, match_type, address_fields, compact) {
         combined.should(query);
     }
     combined.should(text_terms_query(terms, match_type, text_fields, compact));
@@ -216,23 +262,31 @@ fn group_query<'a>(
 /// `.parts` by segment, which match everything the whole addresses do except
 /// mail indexed before it had any. They are two queries, because a pattern for
 /// one never matches the other's fields and would cost a clause in each of
-/// them. Regexp syntax runs in all of them.
+/// them. Regexp syntax runs in all of them. Without the segments, a word still
+/// matches a whole local part (`example@…`).
 fn addresses_query<'a>(
     terms: &[&str],
     match_type: &str,
-    keyword_fields: &'static [&'static str],
+    address_fields: AddressFields,
     compact: bool,
 ) -> Vec<QueryType<'a>> {
     let regexp_syntax = match_type == "regexp" && terms.iter().any(|term| holds_syntax(term));
     let queries = if regexp_syntax {
-        vec![(build_regexp_address_string(terms), keyword_fields.to_vec())]
+        vec![(
+            build_regexp_address_string(terms),
+            address_fields.fields.to_vec(),
+        )]
     } else {
-        let segments = segment_fields(keyword_fields);
-        let addresses = keyword_fields
+        let mut segments = segment_fields(address_fields.fields);
+        let addresses = address_fields
+            .fields
             .iter()
             .copied()
             .filter(|field| !segments.contains(field))
             .collect();
+        if !address_fields.segments {
+            segments.clear();
+        }
         vec![
             (build_address_query_string(terms, compact), addresses),
             (build_segment_query_string(terms, compact), segments),

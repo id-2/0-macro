@@ -16,8 +16,8 @@ import {
 import {
   buildForkDraft,
   isValidSha256Hex,
-  parseMarkdownBlocks,
   shortSha256,
+  splitSkillMarkdown,
 } from './skills-catalog';
 import {
   createSkillsWorkspaceController,
@@ -436,16 +436,12 @@ describe('skills workspace catalog filtering, runtime BroadcastChannel sync, for
     const starterDetail = await tabA.selectSkill('skill-starter-research');
 
     // Parse markdown instructions and frontmatter metadata cleanly.
-    const parsed = parseMarkdownBlocks(starterDetail.latestMarkdownBody);
+    const parsed = splitSkillMarkdown(starterDetail.latestMarkdownBody);
     expect(parsed.frontmatterEntries).toEqual([
       ['name', 'research-and-synthesis'],
       ['category', 'research'],
     ]);
-    expect(parsed.blocks[0]).toEqual({
-      kind: 'heading',
-      level: 1,
-      text: 'Research & Synthesis',
-    });
+    expect(parsed.body.startsWith('# Research & Synthesis')).toBe(true);
 
     // Fork starter skill into personal scope (strips 'starter' tag).
     const forkDraft = buildForkDraft(starterDetail);

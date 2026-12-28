@@ -1,11 +1,11 @@
 use crate::cognition::model::stream::ToolSet;
 use agent_tools::{AiToolSet, ToolServiceContext};
-use connectors_outbound::composition::McpHandle;
+use integrations_core::mcp_runtime::McpHandle;
 use mcp_toolset::McpServer;
 use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::{Arc, LazyLock};
 use {
-    connectors_core::service::McpConnectionsService, connectors_outbound::mcp_runtime::UserMcpTools,
+    integrations_core::mcp_runtime::UserMcpTools, integrations_core::service::McpConnectionsService,
 };
 
 #[cfg(test)]
@@ -18,7 +18,7 @@ pub(crate) type SelectedTools<Context> = Arc<dyn ai_toolset::ToolSet<Context> + 
 /// work, from `DatabaseNamespace`'s `@agent` guidance.
 static DATABASE_TOOL_USE_PROMPT: LazyLock<String> = LazyLock::new(|| {
     format!(
-        "{}# Macro databases\n{}\n",
+        "{}# Rox databases\n{}\n",
         agent_prompts::BASE_PROMPT,
         agent_code_mode_core::entity_guide("databases").unwrap_or_default()
     )
@@ -111,7 +111,11 @@ pub(crate) async fn user_mcp_tools<
     connectors: &S,
     user_id: &RoxUserIdStr<'static>,
 ) -> UserMcpTools {
-    let handles: Vec<McpHandle> = match connectors.connections(user_id).await {
+    // A chat in the app: the user's own calls.
+    let handles: Vec<McpHandle> = match connectors
+        .connections(user_id, integrations_core::served::Actor::User)
+        .await
+    {
         Ok(connections) => connections.handles().cloned().collect(),
         Err(error) => {
             tracing::warn!(error = ?error, "could not list the user's connections; loading no MCP tools");

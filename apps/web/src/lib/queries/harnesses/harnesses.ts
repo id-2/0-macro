@@ -12,7 +12,13 @@ import {
   type HarnessResident,
   storageServiceClient,
 } from '@service-storage/client';
-import { queryOptions, useMutation, useQuery } from '@tanstack/solid-query';
+import {
+  queryOptions,
+  type SkipToken,
+  skipToken,
+  useMutation,
+  useQuery,
+} from '@tanstack/solid-query';
 import type { Accessor } from 'solid-js';
 import { harnessKeys } from './keys';
 import { runnableHarnesses } from './runnable';
@@ -37,8 +43,17 @@ export type DeleteHarnessParams = {
 // Cached callbacks outlive the hooks; keep hook scope out of these closures.
 const harnessesQueryOptions = queryOptions({
   queryKey: harnessKeys.list.queryKey,
-  queryFn: async (): Promise<Harness[]> =>
-    await throwOnErr(() => storageServiceClient.getHarnesses()),
+  queryFn: async (): Promise<Harness[]> => {
+    const startedAt = performance.now();
+    const harnesses = await throwOnErr(() =>
+      storageServiceClient.getHarnesses()
+    );
+    queryClient.setQueryData<number>(
+      harnessKeys.roundTrip.queryKey,
+      Math.round(performance.now() - startedAt)
+    );
+    return harnesses;
+  },
   // A dead session answers every poll with a 401, so wait for the next
   // successful fetch (login invalidates every query) before polling again.
   refetchInterval: (query) =>
@@ -57,6 +72,20 @@ export function useHarnessesQuery() {
 }
 
 /**
+ * How long the server took to answer the last harness list read, in
+ * milliseconds from this browser. It does not include the way from the server
+ * to the machine, which the server doesn't report.
+ */
+export function useHarnessRoundTrip(): Accessor<number | undefined> {
+  const query = useQuery(() => ({
+    queryKey: harnessKeys.roundTrip.queryKey,
+    queryFn: skipToken as SkipToken | (() => Promise<number>),
+    staleTime: Number.POSITIVE_INFINITY,
+  }));
+  return () => (query.isSuccess ? query.data : undefined);
+}
+
+/**
  * The same list without agent teammates' computers: for everything that
  * starts an agent or binds one to a runtime. Their agent is reached by
  * message instead.
@@ -71,6 +100,11 @@ export function useRunnableHarnessesQuery() {
 /** The same list, for code outside components; fresh data is reused. */
 export function fetchHarnesses(): Promise<Harness[]> {
   return queryClient.fetchQuery(harnessesQueryOptions);
+}
+
+/** The same list, read from the server now: for a runtime paired moments ago. */
+export function fetchCurrentHarnesses(): Promise<Harness[]> {
+  return queryClient.fetchQuery({ ...harnessesQueryOptions, staleTime: 0 });
 }
 
 const harnessDirectoryQueryOptions = queryOptions({
@@ -225,8 +259,8 @@ export function useApproveHarnessPairingMutation() {
 export function useApproveOwnHarnessPairingMutation() {
   return useMutation(() => ({
     gcTime: 0,
-    // Approved as a private runtime that prompts; its owner can turn bypass
-    // on later in the runtime's web setting.
+    // Approved as a private runtime that prompts; setup turns bypass on
+    // through the runtime's web setting when the user chose Full access in setup.
     mutationFn: async (code: string) =>
       await throwOnErr(() =>
         storageServiceClient.approveHarnessPairing({
@@ -240,7 +274,7 @@ export function useApproveOwnHarnessPairingMutation() {
   }));
 }
 
-async function patchHarness(vars: PatchHarnessParams) {
+export async function patchHarness(vars: PatchHarnessParams) {
   const updated = await throwOnErr(() =>
     storageServiceClient.patchHarness({
       harness_id: vars.harnessId,

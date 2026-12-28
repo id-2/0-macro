@@ -228,6 +228,16 @@ const DETAILS: Record<string, CreateMenuDetails> = {
     'create.agentExample2',
     'create.agentExample3',
   ]),
+  'New agent': details(
+    'ai',
+    'create.newAgentTagline',
+    'create.newAgentDetails',
+    [
+      'create.newAgentExample1',
+      'create.newAgentExample2',
+      'create.newAgentExample3',
+    ]
+  ),
   Routine: details('ai', 'create.routineTagline', 'create.routineDetails', [
     'create.routineExample1',
     'create.routineExample2',
@@ -340,6 +350,7 @@ const SHORT_TAGLINES: Record<string, TranslationKey> = {
   Project: 'create.projectShortTagline',
   Reminder: 'create.reminderShortTagline',
   Agent: 'create.agentShortTagline',
+  'New agent': 'create.newAgentShortTagline',
   Routine: 'create.routineShortTagline',
   Skill: 'create.skillShortTagline',
   Form: 'create.formTagline',

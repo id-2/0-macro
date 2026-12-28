@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { useUserId } from '@core/context/user';
 import { isNativeMobilePlatform } from '@core/mobile/isNativeMobilePlatform';
 import { getDisplayName } from '@core/user/displayName';
@@ -114,8 +115,7 @@ export function createWhatsAppLinkedCapabilities(host: {
                 submitPasskey.mutateAsync({ pairingId, response }),
                 () => ({
                   kind: 'passkey-failed' as const,
-                  message:
-                    "Your phone confirmed, but Rox couldn't pass it on to WhatsApp. Try again.",
+                  message: t('externalChat.passkeyNotPassed'),
                 })
               ).map(() => undefined)
           ),
@@ -138,8 +138,8 @@ export function createWhatsAppLinkedCapabilities(host: {
         (chats) =>
           decodeChats(chats, (ownerId) =>
             isRoxId(ownerId)
-              ? getDisplayName(ownerId) || 'a teammate'
-              : 'a teammate'
+              ? getDisplayName(ownerId) || t('externalChat.teammate')
+              : t('externalChat.teammate')
           )
       );
       setChatsRead(() => read);

@@ -42,9 +42,10 @@ import {
 } from '@core/component/LexicalMarkdown/plugins';
 import {
   BlameTooltip,
-  blameTooltipPlugin,
+  blameStateForHandle,
   createBlameTooltipStore,
 } from '@core/component/LexicalMarkdown/plugins/blame-tooltip';
+import { emptyLineHintPlugin } from '@core/component/LexicalMarkdown/plugins/empty-line-hint/emptyLineHintPlugin';
 import {
   DO_SEARCH_COMMAND,
   FloatingSearchHighlight,
@@ -89,6 +90,7 @@ import { isNativeMobilePlatform } from '@core/mobile/isNativeMobilePlatform';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { onElementConnect } from '@core/util/onElementConnect';
 import { bufToString } from '@core/util/string';
+import { useDocTags } from '@property/tags';
 import type { LoroManager } from '@rox-one/collaboration/collab/manager';
 import {
   $isInlineSearchNode,
@@ -96,7 +98,6 @@ import {
   type PeerIdValidator,
 } from '@rox-one/lexical-core';
 import { Telemetry } from '@rox-one/observability';
-import { useDocTags } from '@property/tags';
 import { EntityType } from '@service-properties/generated/schemas/entityType';
 import { isIOS } from '@solid-primitives/platform';
 import { createCallback } from '@solid-primitives/rootless';
@@ -127,16 +128,10 @@ false && fileFolderDrop;
 const EDITOR_CLICK_TARGET_HEIGHT = 80;
 
 function getBlankMarkdownPlaceholder(canEdit: boolean) {
-  if (!canEdit) return 'This document is blank...';
-
-  const hints = [
-    "'/' for commands",
-    "'@' to reference files",
-    "';' for snippets",
-  ];
-  if (ENABLE_MARKDOWN_AI_GENERATE) hints.push("'space' for AI writing");
-
-  return `Press ${hints.join(', ')}...`;
+  if (!canEdit) return t('markdownEditor.blankReadOnly');
+  return ENABLE_MARKDOWN_AI_GENERATE
+    ? t('markdownEditor.blankPlaceholderWithAi')
+    : t('markdownEditor.blankPlaceholder');
 }
 
 export function MarkdownEditor(props: {
@@ -388,6 +383,7 @@ export function MarkdownEditor(props: {
       isIOS || isNativeMobilePlatform() ? () => md.scrollContainer : undefined,
     slots: {
       afterMentions: [
+        emptyLineHintPlugin(),
         tagsPlugin({
           menu: tagsMenuOperations,
           peerIdValidator: peerIdValidator(),
@@ -666,7 +662,6 @@ export function MarkdownEditor(props: {
   });
 
   const [blameTooltipStore, setBlameTooltipStore] = createBlameTooltipStore();
-  plugins.use(blameTooltipPlugin({ setState: (s) => setBlameTooltipStore(s) }));
 
   const [wordcountStats, setWordcountStats] = createWordcountStatsStore();
   plugins.use(
@@ -695,7 +690,7 @@ export function MarkdownEditor(props: {
       </Show>
       {/* Note: the mt-1.5 here is to preserve markdown node margin tops. which means this div should avoid padding and border. */}
       <div
-        class="relative mt-1.5 text-base"
+        class="group/md-editor relative mt-1.5 text-base"
         ref={editorContainerRef}
         use:fileFolderDrop={{
           onDrop: (fileEntries, folderEntries, e) => {
@@ -752,7 +747,8 @@ export function MarkdownEditor(props: {
           </Skeleton.Root>
         </Show>
         <Show when={editorReady() && isBlankMarkdown()}>
-          <div class="pointer-events-none text-ink-placeholder absolute top-0">
+          {/* A pending embed's placeholder takes the blank line's place. */}
+          <div class="pointer-events-none text-ink-placeholder absolute top-0 group-has-[[data-pending-embed]]/md-editor:hidden">
             {getBlankMarkdownPlaceholder(canEdit())}
           </div>
         </Show>
@@ -785,6 +781,9 @@ export function MarkdownEditor(props: {
           canEdit={() => canEdit() ?? false}
           useBlockBoundary={true}
           showOpenTabs
+          onBlockHandleHover={(hover) =>
+            setBlameTooltipStore(blameStateForHandle(editor, hover))
+          }
           floatingMenus={
             <MarkdownPopup
               highlightLayerRef={highlightLayerRef() ?? editorContainerRef}

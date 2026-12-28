@@ -3,6 +3,7 @@ import { displaySubject } from '@app/features/email-compose/core/subject-text';
 import type { EmailThreadHost } from '@app/features/email-thread/context/email-thread-context';
 import { createEmailThreadSource } from '@app/features/email-thread/queries/thread-source';
 import { useBlockEntityCommands } from '@app/features/next-soup/actions';
+import { t } from '@app/lib/i18n';
 import { createSearchParams, useRouteParams } from '@app/lib/split-router';
 import { usePending } from '@app/observability/flow';
 import { emailThreadRoute } from '@app/routes/routes';
@@ -37,7 +38,10 @@ import {
   untrack,
   useContext,
 } from 'solid-js';
-import { threadBackStepsThroughHistory } from '../core/thread-back';
+import {
+  LIST_OPENED_THREAD_STATE,
+  threadBackStepsThroughHistory,
+} from '../core/thread-back';
 import { emailDetailSearch } from '../email-route';
 import { useEmailView } from '../email-view-context';
 import { useEmailReaderPane } from '../reader-pane';
@@ -128,19 +132,12 @@ export function EmailDetailView(props: {
     else if (isNativeMobilePlatform()) panel.handle.close();
     else closeThread();
   };
-  const back = () => {
-    if (threadBackStepsThroughHistory(previousContent())) {
-      stepBack();
-      return;
-    }
-    closeThread();
-  };
   // The reading pane's cursor replaces Mail's history entry, so whether Mail's
   // list opened the thread is kept on its own entry: read once as it mounts,
   // since the list also records threads it opens beside, and back on Back and
   // Forward.
   const [listOpened, setListOpened] = useEntryState<string | undefined>(
-    'email.listOpenedThread',
+    LIST_OPENED_THREAD_STATE,
     { default: undefined }
   );
   if (untrack(() => openedFromList()?.id === threadId())) {
@@ -206,13 +203,13 @@ export function EmailDetailView(props: {
   // back to the list when the thread failed to load and never rendered.
   registerScopeSignalHotkey(hotkeyScope, {
     hotkey: 'escape',
-    description: 'Collapse message or back to list',
+    description: t('mailView.collapseOrBack'),
     // Escape unwinds thread state first (reply, expanded body, focused
     // message). Once nothing is left to unwind it goes back to the list
     // this thread was opened from.
     keyDownHandler: () => {
       if (cancelThread?.()) return true;
-      (pane?.focusList ?? back)();
+      (pane?.focusList ?? leave)();
       return true;
     },
     hotkeyToken: TOKENS.email.cancelReply,
@@ -231,7 +228,7 @@ export function EmailDetailView(props: {
       registerEmailHotkeys(hotkeyScope(), handlers);
       registerScopeSignalHotkey(hotkeyScope, {
         hotkey: 'enter',
-        description: 'Reply all to message',
+        description: t('mailView.replyAll'),
         keyDownHandler: handlers.activate,
         hotkeyToken: TOKENS.block.focus,
         hide: true,
@@ -288,7 +285,7 @@ export function EmailDetailView(props: {
             listNavigation={mailListNavigation()}
             inReadingPane={!!pane}
             hotkeyScope={keyScope}
-            onBack={back}
+            onBack={leave}
             onClose={leave}
             onTrashed={closeTrashed}
             onTrashUndone={returnToRow}

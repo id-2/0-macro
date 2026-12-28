@@ -98,6 +98,8 @@ struct Progress {
     enables: Vec<(Change, Install)>,
     /// The bot a template install created. It exists whether or not the transaction commits.
     bot: Option<Uuid>,
+    /// The bot the person already had from the template. The run did not create it, so nothing here deletes it.
+    existing_bot: Option<Uuid>,
 }
 
 impl<Store, Cat, Broker, Audit, Host, Clk> ExtensionLifecycle<Store, Cat, Broker, Audit, Host, Clk>
@@ -290,7 +292,7 @@ where
             }
             permission_diff.push(verdict.permission_diff);
         }
-        let bot = self.preview_bot(actor, &profile, &changes).await?;
+        let bot = self.preview_bot(&mut tx, actor, &profile, &changes).await?;
         if let Some(preview) = &bot {
             consent = ConsentNeed::Required;
             blocked_by.extend(preview.blocked.clone());
@@ -633,7 +635,7 @@ where
             restart_scope: progress.restart,
             review_id: None,
             installs: progress.installs.clone(),
-            bot_id: progress.bot,
+            bot_id: progress.bot.or(progress.existing_bot),
         };
         operation.phase = OperationPhase::Committed;
         operation.outcome = Some(outcome.clone());

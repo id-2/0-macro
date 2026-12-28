@@ -209,6 +209,10 @@ export const mentionsAccessories = (
     if (comment?.trim()) {
       return { icon: 'message', note: 'Comment' };
     }
+
+    // The value is `<document id>/<view name>`.
+    const view = params[URL_PARAMS_MD.view]?.split('/').slice(1).join('/');
+    if (view) return { note: view };
   } else if (blockName === 'initiative') {
     if (params[COMMENT_LINK_PARAM]?.trim()) {
       return { icon: 'message', note: 'Comment' };
@@ -1052,6 +1056,12 @@ export function DocumentPreviewContent(props: DocumentPreviewContentProps) {
             });
           const bylineTime = () =>
             messageContext()?.created_at || accessibleItem().updatedAt;
+          const blocked = () => {
+            const item = accessibleItem();
+            return item.type === 'document'
+              ? item.documentMetadata?.isBlocked
+              : undefined;
+          };
 
           return (
             <TaskPropertiesPreviewProvider
@@ -1083,6 +1093,7 @@ export function DocumentPreviewContent(props: DocumentPreviewContentProps) {
                             taskName={accessibleItem().name}
                             previewProperties={documentProperties()}
                             mode="status"
+                            blocked={blocked()}
                           />
                         </Suspense>
                       </Show>

@@ -397,7 +397,7 @@ impl<
         if authors.is_empty() {
             tracing::trace!(
                 author_github_user_id=%author_github_user_id,
-                "pull request author has no Macro mapping"
+                "pull request author has no Rox mapping"
             );
         }
 
@@ -421,7 +421,7 @@ impl<
                 tracing::warn!(
                     error=?error,
                     github_user_id=%github_user_id,
-                    "failed to map GitHub user ID to Macro users"
+                    "failed to map GitHub user ID to Rox users"
                 );
                 return HashSet::new();
             }
@@ -440,7 +440,7 @@ impl<
                         error=?error,
                         rox_id=%rox_id,
                         github_user_id=%github_user_id,
-                        "GitHub user mapping is not a valid Macro user ID"
+                        "GitHub user mapping is not a valid Rox user ID"
                     );
                     None
                 }
@@ -467,7 +467,7 @@ impl<
             Err(error) => {
                 tracing::warn!(
                     error=?error,
-                    "failed to map GitHub mention logins to Macro users"
+                    "failed to map GitHub mention logins to Rox users"
                 );
                 return HashSet::new();
             }
@@ -482,7 +482,7 @@ impl<
                     tracing::warn!(
                         error=?error,
                         rox_id=%rox_id,
-                        "GitHub mention mapping is not a valid Macro user ID"
+                        "GitHub mention mapping is not a valid Rox user ID"
                     );
                     None
                 }

@@ -15,7 +15,7 @@ split has no room to divide. Its tooltip is “New split” and displays the
 registered new-split shortcut (`\`). The icon before it, “New split below”
 (`|`), opens the default page stacked below the active split.
 
-## Desktop tabs (macOS and Linux, `enable-desktop-tabs` flag)
+## Desktop tabs (macOS and Linux)
 
 The title bar's center holds browser-style tabs on macOS; on Linux the same
 strip is its own row under the native title bar. Each tab is a whole split
@@ -54,11 +54,20 @@ and each tab keeps its own instance, scroll, and history. Within one tab an
 entity still has one split: opening it again focuses that split, while
 Cmd+click or **Open in new tab** on it opens another instance in a new tab.
 
-Deleting a project, document, or task removes it from Back and Forward in
-parked tabs as well as the active tab. A parked split currently showing the
-deleted item returns to its preceding page, or its list when nothing came
-before it; it stays in its tab. The active tab and its focus stay unchanged.
-Browser Back and Forward also skip the deleted item.
+**Workspace layouts** saves the open tabs, their splits and split sizes under a
+name, per user, and opens them on any device. Open it from the rail's **More**
+menu or by that name in Cmd+K (not on touch devices). The dialog has a name field with
+**Save**, and one row per layout: the row opens it, its `…` menu offers
+**Replace with current layout**, **Rename**, and **Delete**. Opening one closes
+every open tab, running the active tab's unsaved-changes guards. Where there
+are no tabs (browser, Windows), a layout opens its active tab only, and
+replacing a layout updates that tab and keeps the others.
+
+Deleting a project, document, task, or agent conversation removes it from Back
+and Forward in parked tabs as well as the active tab. A parked split currently
+showing the deleted item returns to its preceding page, or its list when nothing
+came before it; it stays in its tab. The active tab and its focus stay
+unchanged. Browser Back and Forward also skip the deleted item.
 
 Reference captures (browser fixture with the desktop gates forced):
 [a three-split tab beside a second tab](media/desktop-tabs/three-split-tab.png)
@@ -159,7 +168,12 @@ first, and verify that cached reads and live updates continue in the second.
 Repeat through another handoff and while requests are pending. Interrupted
 optimistic enqueues must not be sent twice. A `graphql_cache.owner` event with
 `ownerEvent: coordinator-restarted` distinguishes this from engine replacement
-or a BFCache restore.
+or a BFCache restore. A coordinator that restarts again within a minute of
+reconnecting is reconnected after 1 s, then twice as long each time up to 30 s
+(a hidden page once it is shown), while the page reads from the network; if
+the wait refused a cache write, its views then refetch as after an outage. `cache.restart_count`,
+`cache.backoff_ms`, `cache.restart_reason` and `cache.uptime_ms` on the event
+show such a loop.
 
 Firefox can stop starting the SharedWorker under its name after the process of the
 page that started it crashes. Open three tabs and crash the first
@@ -316,7 +330,7 @@ successfully rather than hashing the empty JavaScript placeholder.
 | `/app/routines` | Routines list in the Agents workspace |
 | `/app/routines/new` | A new routine's page, saved only by **Create routine** |
 | `/app/routines/<uuid>` | Routine settings, triggers, and run history in the Agents workspace |
-| `/app/agent/<uuid>` | An agent session (opened from `@macro`, `@coder` or `@cursor`) |
+| `/app/agent/<uuid>` | An agent session (opened from `@rox`, `@coder` or `@cursor`) |
 | `/app/md/<doc>/chat/<chat>` | Doc + doc-scoped chat in a split |
 | `/app/md/<doc>/channel/<channel>` | Doc + channel in a split |
 | `/app/settings/account` | Settings (also `/app/settings/api-keys`, `/mcp-server`, `/shortcuts`, etc.) |
@@ -570,7 +584,11 @@ before search and **Hide navigation**.
 A desktop view's name opens the view switcher: clicking it shows the rail's apps
 in rail order, then the More apps, with a check on the current one. Choosing one
 replaces the view in that split, not the active split; Shift opens it in a new
-split. The navigation panel's title shows the name with a caret, sharing one
+split. A view another split already shows (Notifications, Agents, Customers)
+opens in this split too, leaving the other split as it is; only Calendar brings
+up the split already showing it. The keyboard lands in the split the choice
+opened in, so its list keys (`j`/`k`, arrows, tabs) work without a click.
+The navigation panel's title shows the name with a caret, sharing one
 hover background. Short names stay whole; long names ellipsize without shrinking
 the caret. Saved-view icons stay beside their labels on one line. List headers
 reserve the title's natural width and scroll the controls beside it when space
@@ -700,7 +718,9 @@ the rail by default; Home answers `g h`. Its unread dot follows Home's unread do
 External (plug icon, `g x`) appears on the rail only with the
 `enable-whatsapp-linked` flag; it starts shown and can be hidden like other apps.
 
-- Top: buttons `Create` and `Search`. Clicking `Search` (or `/`) opens and
+- Top: the Rox mark, then `Create` and `Search`. The mark shows what Rox is
+  doing across all sessions (its tooltip says it in words) and opens Home;
+  Shift+click opens Home in a new split. Clicking `Search` (or `/`) opens and
   focuses global search with an empty query and no rows, or brings forward a
   split already showing Search as it is; Shift+click opens another empty one in
   a new split, including when Search is already active. The command menu stays
@@ -709,12 +729,16 @@ External (plug icon, `g x`) appears on the rail only with the
   `Agents`, `Customers`. Customers is
   hidden only once CRM access is proven denied, including in More, customization,
   and the phone dock, and stays while that check is pending or has failed.
+  Captions are shown whole; a long name has a shorter caption (`Knowledge` for
+  Knowledge Base), and the button's accessible name stays the full one.
   Calendar shows a next-meeting badge (`Now`, or
   minutes under an hour away) unless **Next meeting countdown** is off in
   **Settings → Calendar**.
-- Bottom: `Settings` (`Ctrl ;`) — a gear with the signed-in account's profile
-  photo as a badge in its corner. It opens Settings directly in the active
-  split (Shift-click for a new split); there is no account menu. Log out lives
+- Bottom: `Settings` (`Ctrl ;`), a gear, and under it `Account`, the signed-in
+  person's photo. The gear opens Settings directly in the active split
+  (Shift-click for a new split) and keeps an open Settings page's section; the
+  photo opens **Settings → Account**. Only one of them is marked as the current
+  page. There is no account menu. Log out lives
   on **Settings → Account**, and the command menu is `Ctrl K`.
 
 Above Settings, the question-mark **Help** button opens a menu: **Message
@@ -937,8 +961,7 @@ Home keeps its usual agent or classic chat composer.
 PostHog **enable-universal-input** is the only control for Universal Input in
 Command K and mobile Search. When enabled, the composer is available immediately;
 there is no Settings page, account-domain restriction, or saved opt-out.
-Development/local builds enable the flag by default. Use
-`VITE_ENABLE_UNIVERSAL_INPUT` for a local override; deployed builds follow PostHog.
+Deployed builds follow PostHog; locally, set it in the stack's flagPig dashboard.
 
 Command K’s Lexical input supports rich text and **@** mentions; there are no formatting
 or mention instruction cues and no Suggestions list beneath it. Its text is
@@ -979,6 +1002,9 @@ edits still lock the type. Addressing distinguishes the channel from actionable 
 in its body. For example, “email julia” followed by “can we reschedule the thing
 tomorrow? let the investors know” prepares an email to Julia with that outgoing
 body. “Remind me to email Julia tomorrow” prepares a task instead.
+In email mode, **Cc/Bcc** reveals the rows still hidden and puts the cursor in
+the first of them; the button shows only while Cc or Bcc is hidden, including
+after Command K reopens a kept draft.
 Email mode offers **Save as draft** beside **Send email**. Typing and prediction
 only update the open menu’s transient draft; they do not create email-service drafts.
 **Save as draft** explicitly saves the visible email without sending it, including
@@ -1056,7 +1082,9 @@ input opens the selected result in a new split. Multiline input hides the
 Macro logo and removes its reserved spacing so text uses the full width. **Escape** exits
 result navigation; a second Escape closes the menu. In the composer, Escape first
 closes an open editor menu (the formatting bar or one of its menus, a link,
-mention or skill menu), and the next one closes Command K, keeping the draft. The
+mention or skill menu) or the focused field's open suggestion list (a
+recipient field's, for example), and the next one closes Command K, keeping the
+draft. The
 link editor closes back to the formatting bar, so from it Command K closes on the
 third Escape. The content type selector
 uses the shared styled dropdown with a selection checkmark and platform-specific
@@ -1197,18 +1225,23 @@ changes roll back rather than becoming committed local favorites.
 ## Create menu
 
 On desktop, the rail **Create** button, **C**, and the command menu’s **Create**
-entry open the detailed launcher at standard dialog width. Selecting **Create**
-closes the command menu and hands focus to the launcher; individual creation
-commands remain searchable in the command menu. The left side is one continuous
-list without section labels or gaps. Up to three recently used choices appear
+entry open a single launcher pane at standard dialog width, even on the first
+open after a reload. Selecting **Create** closes the command menu and hands
+focus to the launcher. Individual creation commands remain searchable in the
+command menu. The left side is one continuous list without section labels or
+gaps. Up to three recently used choices appear
 first, followed by the remaining choices in this order: **Docs** (Document, Snippet, PowerPoint), **Organization**
 (Folder), **Design** (Canvas, Design, Photoshop file, Illustrator file), **Data**
 (Database, Spreadsheet, Form), **Comms** (Email, Message, Channel, Call), **Tasks**
 (Task, Project, Reminder), **AI** (Agent, Routine, Skill), and **Other** (Code and
 any uncategorized entries). Only available entries appear.
 Recent items appear only at the top, not again in their categories. With no
-history, the list starts with Document. Hover or keyboard navigation updates the right detail panel;
-click a row or press Enter to start that creation flow. List icons are monochrome:
+history, the list starts with Document. Keyboard navigation moves the selection and the right detail panel.
+Hovering a row only previews it: the panel describes it under **Preview. Click the row to create it.**, while the
+selected row, the main button and Enter keep the selection, and the preview ends when the pointer leaves the list.
+Click a row or press Enter to start that creation flow. The agent entry reads **Chat with agent** and its button
+**Start agent chat**: it starts a session. **New agent** (`J` in shortcut mode), for team
+administrators who may invite agents, creates an agent instead. List icons are monochrome:
 muted normally and full ink on the selected row. The detail panel centers
 its block-colored icon tile with a solid theme-aware fill and shared glass rim,
 and description over
@@ -1235,14 +1268,15 @@ the default; the preference persists across opens. Search filters both Recents
 and categories; a recent choice appears only under Recents, not again in its
 category. Up/Down moves through the displayed order and scrolls the selected row into view; Left/Right
 edits the search input. Enter creates the selected item, Shift+Enter opens it in a
-new split where supported, and Escape closes the launcher. Typing in search mode
-never runs an entity shortcut, including the first key after **C**: **C then E**
-types `e` with search on and creates an email only with search off. Switching
-modes preserves selection and dimensions.
+new split where supported, and Escape closes the launcher. With Search mode on,
+typing a letter searches even if **C** is still held, the menu is still opening,
+or the toggle or dialog has focus. With Search mode off, **C then E** creates an
+email. Switching modes preserves selection and dimensions.
 
 The detailed layout replaces the old desktop launcher, including the onboarding
 Create lesson. The PostHog flag `enable-carousel-create-menu` opts into the
-carousel instead; when off, unknown, or loading, the detailed layout is used.
+carousel instead. If the flag is off, unknown, or loading when the menu opens,
+it uses the detailed layout. Flag updates apply the next time the menu opens.
 For local testing, set `VITE_ENABLE_CAROUSEL_CREATE_MENU=true` (or `false` to force
 the detailed layout). The carousel shares creation actions, recents ordering,
 search mode, and shortcuts; Left/Right also navigates its cards outside search.
@@ -1472,24 +1506,25 @@ show progress in **New routine**, then open for review before saving.
 The grid fits up to three cards per row and drops columns in narrower panes.
 A card shows a tile with the routine's icon tinted by its colour (or its
 trigger's area, grey while off), its name with room for two lines, its
-**…** menu and an on/off switch. The line below the name says:
+**…** menu and an on/off switch. The first line below the name says what
+starts it, such as **Weekdays at 9:00 AM**. The second says:
 
-- what starts it and its last run, such as **Weekdays at 9:00 AM · Ran 9:00
-  AM** after a green dot (grey for a skipped or stopped run), or **Not run
-  yet**, then **· N sub-routines** when its runs created any;
+- **On** or **Off**, then its last run and when, or **Not run yet** when it has
+  never run, then **N sub-routines** when its runs created any;
 - **Running now** with a spinning mark and, for its owner, **Stop** (named
   **Stop the run of <name>**), which ends the run in progress; it reads **Stopping…** until the
   run ends (**Stop** comes back after 15 seconds if that end never arrives),
   and the run's details then say it was stopped;
-- **Failed <when> · <why>** in failure colour, the whole reason in a tooltip;
-- **<trigger> · Off** while it is off.
+- a failed last run in failure colour with its reason, the whole reason in a
+  tooltip.
 
 Clicking a card opens the routine in the same pane. Switching one off shows
 **<name> is off**, **Its settings and past runs are kept**, with **Undo**,
 which switches it back on (no Undo while a run is in progress or once a
-one-time routine has run, which its switch can't turn back on). With no routines, the page shows **Nothing is
-running yet** with **New routine** and, where suggestions are on, **Browse
-Discover**, which opens the Discover tab.
+one-time routine has run, which its switch can't turn back on). With no routines, the page shows **No routines yet**
+with **New routine** and, where suggestions are on, **Browse
+Discover**, which opens the Discover tab. When **On only** hides every routine,
+the page says none is on, how many are off, and offers **Show all**.
 
 When `enable-routine-starter-templates` is on (on in development; PostHog
 decides in deployed environments), **Templates** above the routines shows the
@@ -1525,6 +1560,13 @@ search. Opening a routine and going back restores the search results.
 In a draft, the floating **New** button hides so **Create routine** is
 available at the bottom.
 
+A routine that isn't created yet, from a template, a description or blank,
+opens with a card saying when it starts, what it does, what it can access and
+what happens after it is created. A bar fixed under the page says it is a draft
+and holds **Turn on at once**, **Cancel** and **Create routine**. The switch is off
+by default, so a created routine runs nothing until its owner turns it on; only
+**Turn on** on a suggestion creates one that is already on.
+
 Right-clicking a row (a long press on a tablet) opens its menu, and the row
 stays highlighted while it is open: **Open in new split** (disabled without
 room for another split) and **Open in new tab** (with desktop tabs); **Run
@@ -1533,8 +1575,7 @@ started**) and **Turn off** / **Turn on** (the switch's rules); **Duplicate**
 (the routine page's copy: same steps, triggers, description, run visibility and
 on/off state, named "<name> copy"; it stays in the list with a **Duplicated**
 toast whose **Open** opens the copy) and, on a sub-routine, **Keep as my
-routine**; **Copy Link**, **Copy ID** and, with `enable-routine-sharing`,
-**Share**; then **Delete**, which confirms first and names the sub-routines
+routine**; **Copy Link**, **Copy ID**, **Share**; then **Delete**, which confirms first and names the sub-routines
 deleted with it. A routine someone else owns offers the open entries, **Copy
 Link** and **Copy ID**. On a phone a long press opens the same actions in a
 drawer under the routine's name, without the split and tab entries, in Agents
@@ -1569,6 +1610,14 @@ templates as compact cards. **Browse Discover** opens the full library where
 Discover is available. Elsewhere, **Show all templates** expands the preview.
 **Use template** opens the editor with the template's
 steps and schedule. **Start fresh** opens a blank editor.
+
+**Preview plan**, beside **Draft it** (also in the touch sheet), shows what AI
+would do before anything is created: the goal and numbered steps, or **One
+question first** with **Continue**, or why it can't be done. **Edit task** goes
+back to the description. **Create routine from plan** drafts a routine and opens
+it with **Enabled** off; it is saved only by **Create routine**. When its steps
+aren't one code step followed by one **Ask AI** step, a toast says that it
+can't be confirmed as a plan.
 
 On touch devices, the floating **Routine** button and the header's **Create
 routine** button open the same AI creation sheet. Describe what should happen
@@ -1738,7 +1787,15 @@ routine starts with the sentence it was drafted from, a template's with the
 template's description), then a line with the **Enabled** switch (disabled
 while a run is going or the routine can't run, with the reason in its tooltip
 and, on touch, under the line), **Owned by**
-and **Last run**, with **Compose with agent** at the right end of that line. Below are labelled sections, each on a raised surface:
+and **Last run**, with **Compose with agent** at the right end of that line.
+The owner of a routine that is off, with one code step followed by one **Ask
+AI** step, then sees a **Plan** panel. **Review plan** shows exactly what would
+run, with **Show code**; **Confirm and run once** runs that version one time
+and leaves the routine off. While a paid routine's **Payment sponsorship
+consent** isn't confirmed, no run starts: the panel says so, and **Go to
+payment consent** jumps to that card. The panel then follows the run to its result, with
+**Open the run**, **All runs** and **Review again**. If the routine changed
+since the plan was shown, it has to be reviewed again. Below are labelled sections, each on a raised surface:
 **Trigger** (with **Next run** at its right) holds the trigger sentences above;
 **Steps** (with the AI calls per run at its right) holds
 the steps (a single **Ask AI** step for routines without other steps; it holds
@@ -1820,21 +1877,14 @@ routine isn't shared.
 Only the owner sees a routine's editor and can edit, enable, run, duplicate,
 delete, or view run history; the server reads a routine only to its owner.
 Anyone else who opens a routine link sees its template when the owner shared
-one and routine sharing is enabled, and otherwise an unavailable message.
+one, and otherwise a message that it isn't shared.
 Run conversations keep their own permissions.
 
 ### Routine templates
 
-Templates require the per-user PostHog flag `enable-routine-sharing`, which is
-off unless explicitly enabled, including in development. Configure it for both
-client and server evaluation. While off, sharing actions, message cards, and
-**Created from template** links are hidden; someone else's routine link shows
-**Routine sharing is unavailable.** after flags finish loading. Template queries
-and template drafts do not mount. The API also rejects publishing, reading,
-and activation with 404 when the flag is off, missing, or cannot be evaluated.
-Owners can still stop sharing through the API; their existing routines and
-already activated copies keep working. `VITE_ENABLE_ROUTINE_SHARING` overrides
-only the web gate; exercising templates needs the backend flag enabled too.
+The API gates templates per user with the PostHog flag `enable-routine-sharing-v2`,
+on by default; an explicit `false` makes publishing, reading and activating
+return 404. Owners can still stop sharing, and activated copies keep working.
 
 A routine runs as its owner, so it is shared as a template, never directly.
 The three-dot menu's **Share** opens the standard Share dialog, **Share:
@@ -1922,7 +1972,7 @@ any text with a search operator (`type:task`, `from:me`, `type:doc frogs`), leav
 `MCP setup`. Keys: Tab cycles category, Esc closes; clicking a category, the
 selected one too, leaves focus in the field, so typing goes on there (arrow
 keys on a focused category still move between categories); the menu opens on All again,
-except that a category shortcut opens it on its category. Esc, a click outside
+except that a category shortcut (`o` then a letter) opens it on its category; those category shortcuts stay keyboard-only and are not listed in the command menu (the `?` shortcut sheet still lists them). Esc, a click outside
 and Cmd+K again (`CommandState.dismiss`) keep what was typed, with the
 composer's draft (Search for included); the next opening on All shows it again
 with its text selected (decided as it opens, `beginOpening`), so typing
@@ -2078,16 +2128,32 @@ list: desktop and mobile should show one DM row, including after a same-email CR
 contact arrives, with its alias still searchable.
 
 People outside the viewer's team (email and CRM contacts, Macro users on other
-teams, and one-to-one DMs with them) list after every row from the team in
-Cmd+K and mobile name search, typed or not: after teammates, channels,
-documents and group DMs, even rows that only contain the query (before typing,
-ahead of the command catalog that ends the list). Among themselves they keep the
-usual order, people the viewer messages first. Typing such a person's exact
-email address, or a full name of two or more words, ranks them among the team's
+teams, and one-to-one DMs with them) list after the team's rows in Cmd+K and
+mobile name search. Typed, they follow every row from the team that matches by
+name: teammates, channels, documents and group DMs, even rows that only contain
+the query. A row matches by name when every typed word is in its own name, or
+runs across its words from the start of one (`userzero` for User Zero): a
+person's names and addresses, the person in a one-to-one DM, a company's name
+and domains, any other row's title.
+The rest follow every name match, an outside person's included, the team's
+first: rows only the server's content search found, and rows matched through
+other text (a mail's sender, a channel's member addresses). Cmd+K, mobile name
+search and the Search page's on-device rows (the menu, the channel directory
+and the local cache alike) match a typed word only where it occurs whole or
+runs across words from a word's start; its letters spread anywhere else match
+nothing, so `acme` no longer lists a channel that only holds its letters apart.
+Pickers and other lists still find a name holding a word's letters in order
+(`@qtr` finds Quarterly plan). Before typing, outside people follow the team's recent rows, ahead of
+the command catalog that ends the list. Among themselves they keep the usual
+order, people the viewer messages first. Typing such a person's exact email
+address, or a full name of two or more words, ranks them among the team's
 results where someone never messaged would rank, even when the viewer messages
-them. Verify with a team member and
-outside contacts sharing a first name, a one-letter query, the empty **All**
-list, a full name a teammate and an outside contact share, and an outside email.
+them. Verify with a team member and outside contacts sharing a first name, a
+one-letter query, the empty **All** list, a full name a teammate and an
+outside contact share, an outside email, a team document or channel whose name
+starts with an outside person's first letters (it stays above them), and on a
+phone that person's name typed whole and in part: their DM lists above mail
+from them and mail that doesn't match by name.
 
 The [desktop](media/command/deduplicated-person-desktop.png) and
 [phone](media/command/deduplicated-person-mobile.png) captures show a sample
@@ -2218,7 +2284,7 @@ restart rules still apply.
 - `g` then a letter goes to a view, the same from every view (no view takes
   over an app-wide letter) and never while an editor or input has focus:
   `h` Home, `i` Notifications, `a` Agents, `e` Email on Signal, `s` Email on
-  Sent, `f` Files, `d` Documents, `t` Tasks, `r` Calendar, `c` Channels, `o`
+  Sent, `f` Files, `d` Documents, `t` Tasks, `p` Projects (My projects), `r` Calendar, `c` Channels, `o`
   Customers, and with their flags `n` Recent, `y` Activity, `l` Calls, `v`
   Reviews, `x` External. A view may add letters the app doesn't use (`g g` jumps to the top
   of a list).
@@ -2246,6 +2312,11 @@ tasks** and **Open pull requests** switches, then **Auto-archive**: **When its
 pull requests merge** and **When its machine session closes** switches. The
 switches are off by default; each saves on toggle and reverts with a toast if the
 save fails.
+The same page has what agents may read of the viewer's email and documents, each
+section hidden while it has nothing: open access requests with approve and decline;
+**What agents may read**, one select per agent the viewer created and kind of
+object (a failed save keeps the old level and shows a toast); **Approved for a task**
+with **Take back** on each row; and **Recently refused**, the latest 20 refusals.
 
 Home does not bind Delete or Backspace to deleting list items. These keys remain
 available to the open editor (for example, clearing a selected spreadsheet range).
@@ -2437,13 +2508,53 @@ drawer has no Cancel or Close: dismissing it cancels, or finishes after a
 partial share. Its title-row button reads Retry while something can be retried
 and Done once nothing can.
 
+Below the share form, a `Current access` card (a section further down the
+drawer on phones) shows who already has the selected items you own and takes
+access away from all of them at once. `People with access` lists every channel,
+group, or person granted access directly, most widely shared first, each with
+`All N items` or `X of N items`, its level (`Mixed access` when it differs),
+and Remove, which removes that recipient from every selected item that has it.
+`General access` shows link sharing (`Off on all 3 items`, `Anyone with the
+link · 2 of 3 items`) and team access, each with a Turn off button while any
+item has it on. A folder's link shows only while it is on, since its own
+Share dialog doesn't offer one; an email thread's link isn't read. Turning off
+a document's link also removes everyone added to it directly when the change
+runs, as the document's own Share dialog does, so on a document Turn off link
+sharing asks first (`Keep link sharing` or `Turn off link sharing`), names how
+many people on how many items it removes now, and says anyone added before it
+runs goes too. Just before turning a document's link off, the card reads its
+people again; if that read finds anyone added since the card read them, it
+leaves that document as is and says so. Someone added after that read is still
+removed, as the confirmation says. `Restrict access` asks to confirm (`Keep access`
+or `Restrict N items`), then removes everyone and turns off link and team
+sharing; access through a folder that isn't selected stays. It waits while
+channel names load, and its confirmation counts conversations whose names
+couldn't be loaded. Taking access away from a folder also takes away the
+access it gave to everything in the folder, and a note says so when a
+selected folder is shared with anyone or the team. Items you don't own, and items whose access could not be read (or
+read again), are named in a note and left out of every change, Try again
+included. The card reads the items' access again when it opens, and its
+actions wait while access is being read. A channel whose name couldn't be read
+has no Remove; Restrict removes it. A change ends in one line such as `Removed
+general from 2 items.`, or names the items it couldn't finish changing with
+`Try again`, which retries only what those items still have of the first
+change. Turning off a document's link still removes everyone added to it
+directly, so when people were added since, Try again asks first. Try again
+also reads again the items it couldn't, so the next one can include them. The writes
+are the ones an item's own Share dialog makes, so that dialog shows the change
+at once.
+Once anything has changed, even in part, Cancel reads Close; Share, Close and
+Escape wait while a change is being sent.
+On short windows the card scrolls inside itself. Removing access is real; use
+items you created for the check.
+
 Email snoozing uses a command menu with quick or typed times, **If no reply** /
 **Regardless**, and **Remove reminder**. Saving waits for confirmation and shows
 retry errors inline. See [Email reminders](reminders.md).
 
 Action dialogs share `ActionDialogShell` presentation slots: the same capped selection badges for single and multiple items, compact heading and copy, prominent fields, and an attached footer. Rename, delete, and shared confirmations use this layout. Bulk rename keeps bubble tabs and one first-item preview.
 
-The Move to folder picker is a command menu, like Snooze, over the same folder list as the Drive sidebar. Folders are a flat list with their parent path: **Open in split** (Drive folders and folder splits, in split order, first row selected), **Created by you**, then **Shared with you**, each newest first. It leaves out folders that already hold every item and, for a moved folder, the folder itself and everything under it. Enter or a click moves at once. Typing ranks by name like Cmd+K and adds **New folder “name”** unless a folder has that name; choosing it creates the folder and moves the items into it. Phones show the same list in the drawer with the path under the name.
+The Move to folder picker is a command menu, like Snooze, over the same folders as Drive's sidebar, shown as a tree: **My Drive** with the folders you own, then **Shared folders**. It opens on the items' folder, marked **Current**, with that folder and any folder open in a split revealed. A moved folder shows **Being moved**; it and everything under it stay visible but can't be chosen. **My Drive** itself is a destination and takes items out of their folders. Focus stays in the search field: ↑ ↓ choose a row, → opens or steps in, ← closes or steps out, Home and End jump, Enter moves, and Esc cancels; a click chooses a row, a double-click moves there. **New folder** in the footer names a folder inline inside the chosen folder you own (else in My Drive) and chooses it. Typing switches to a flat list ranked like Cmd+K, each folder with its parent path, plus **New folder “name”** (in My Drive) unless a folder has that name. Phones show the same picker in the drawer.
 
 ### Dragging rows into a folder
 
@@ -2451,7 +2562,7 @@ On desktop, a split showing a folder (Drive's folder route or a folder split) ac
 
 Folders in Drive's sidebar take the same drops, outlined while hovered, including rows from the list beside them in the same split. So do folder rows in Drive's lists and in a folder's own list; a row takes the drop ahead of the pane around it, so a drop lands in the row's folder, not the one the pane shows. Held at the sidebar's edge, a drag scrolls a long folder tree. The drag card sits beside the pointer so a narrow target stays visible. Drive's root row takes rows that sit in a folder and moves them back to the root, with **Remove from folder**'s toasts.
 
-Every move, from the picker or a drop, ends in a **Moved to folder** or **Moved N items** toast with primary **Open** and, on desktop with room for another split, secondary **Open split** to its left. Desktop shows a close icon instead of Dismiss. Either navigation action dismisses the toast and shows the folder on Drive's route; if a split already lists that folder, it focuses that split instead of opening a second copy. A split with an item open inside the folder doesn't count, because the folder's list isn't visible there. Touch devices have no splits, so they show only **Open** and retain swipe dismissal.
+A move to **My Drive** ends in a plain **Moved to My Drive** toast. Every other move, from the picker or a drop, ends in a **Moved to folder** or **Moved N items** toast with primary **Open** and, on desktop with room for another split, secondary **Open split** to its left. Desktop shows a close icon instead of Dismiss. Either navigation action dismisses the toast and shows the folder on Drive's route; if a split already lists that folder, it focuses that split instead of opening a second copy. A split with an item open inside the folder doesn't count, because the folder's list isn't visible there. Touch devices have no splits, so they show only **Open** and retain swipe dismissal.
 
 ### Native update-required dialog
 

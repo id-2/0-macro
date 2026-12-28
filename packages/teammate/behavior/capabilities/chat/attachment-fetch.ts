@@ -295,11 +295,11 @@ const document = async (
   const info = await attempt(
     trace,
     'documents.info',
-    'read which file it is from Macro',
+    'read which file it is from Rox',
     () => documentInfo(macro, id)
   );
   if (!info.ok)
-    return unreachable("the file's record could not be read from Macro", [
+    return unreachable("the file's record could not be read from Rox", [
       info.line,
     ]);
   const { fileType, name } = info.value;
@@ -307,21 +307,21 @@ const document = async (
   if (binaryFileTypes.has(fileType))
     return { kind: 'unsupported', type: `${fileType} file` };
   const file = () =>
-    attempt(trace, 'documents.file', "downloaded the stored file", () =>
+    attempt(trace, 'documents.file', 'downloaded the stored file', () =>
       documentFile(macro, id, get)
     );
   if (imageFileTypes.has(fileType)) {
     const image = await file();
     return image.ok
       ? asImage(image.value, name)
-      : unreachable('the image file could not be fetched from Macro', [
+      : unreachable('the image file could not be fetched from Rox', [
           image.line,
         ]);
   }
   const extracted = await attempt(
     trace,
     'documents.text',
-    'read the text Macro extracted from it',
+    'read the text Rox extracted from it',
     () => extractedText(macro, id)
   );
   if (extracted.ok && extracted.value !== undefined)
@@ -330,7 +330,7 @@ const document = async (
   // No extracted text, or it couldn't be read: the stored file itself, when it is text.
   const stored = await file();
   if (!stored.ok)
-    return unreachable('the file could not be read from Macro', [
+    return unreachable('the file could not be read from Rox', [
       ...tried,
       stored.line,
     ]);
@@ -380,7 +380,7 @@ const staticImage = async (
   const first = await attempt(
     trace,
     'images.download',
-    "downloaded it from Macro's file store",
+    "downloaded it from Rox's file store",
     fetchImage
   );
   if (first.ok) return asImage(first.value);
@@ -388,21 +388,21 @@ const staticImage = async (
   const record = await attempt(
     trace,
     'static_files.record',
-    "read its record from Macro's file store",
+    "read its record from Rox's file store",
     () => fileRecord(macro, id)
   );
   if (!record.ok)
-    return unreachable('the image could not be fetched from Macro', [
+    return unreachable('the image could not be fetched from Rox', [
       ...tried,
       record.line,
     ]);
   const { contentType, uploaded } = record.value;
   tried.push(
-    `read its record from Macro's file store: ${contentType.slice(0, 60)}, ${uploaded ? 'uploaded' : 'never finished uploading'}`
+    `read its record from Rox's file store: ${contentType.slice(0, 60)}, ${uploaded ? 'uploaded' : 'never finished uploading'}`
   );
   if (!uploaded)
     return unreachable(
-      "the image's upload never finished, so Macro has no file to show",
+      "the image's upload never finished, so Rox has no file to show",
       tried
     );
   const again = await attempt(
@@ -412,7 +412,7 @@ const staticImage = async (
     fetchImage
   );
   if (again.ok) return asImage(again.value);
-  return unreachable('the image could not be fetched from Macro', [
+  return unreachable('the image could not be fetched from Rox', [
     ...tried,
     again.line,
   ]);
@@ -435,12 +435,12 @@ export const fetchAttachment = async (
       const thread = await attempt(
         trace,
         'email.thread',
-        'read the email thread from Macro',
+        'read the email thread from Rox',
         () => bounded('reading the thread', () => email(id))
       );
       return thread.ok
         ? { kind: 'email', messages: thread.value }
-        : unreachable('the email thread could not be read from Macro', [
+        : unreachable('the email thread could not be read from Rox', [
             thread.line,
           ]);
     })

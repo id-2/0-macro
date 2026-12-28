@@ -1,4 +1,9 @@
 import {
+  interfaceLanguage,
+  interfaceLanguageReady,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
+import {
   cleanup,
   fireEvent,
   render,
@@ -6,7 +11,7 @@ import {
   waitFor,
 } from '@solidjs/testing-library';
 import { createSignal, For, type JSX } from 'solid-js';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { SearchFacetChip } from './search-facet-chip';
 import type { SearchFacetVM } from './search-facets';
 
@@ -20,6 +25,7 @@ vi.mock('virtua/solid', () => ({
 
 let motionStyles: HTMLStyleElement;
 beforeEach(() => {
+  setInterfaceLanguage('en');
   motionStyles = document.createElement('style');
   motionStyles.textContent =
     '* { transition-duration: 0s; animation-name: none; }';
@@ -121,19 +127,19 @@ it.each([
       },
     ]);
     render(() => (
-      <div aria-label="Search filters">
+      <div data-search-filters>
         <For each={facets()}>
           {(facet) => <SearchFacetChip facet={facet} />}
         </For>
       </div>
     ));
-    const clear = screen.getByRole('button', { name: 'Clear Tags filter' });
+    const clear = screen.getByRole('button', { name: 'Remove Tags filter' });
     clear.focus();
 
     fireEvent.click(clear, { detail });
 
     expect(
-      screen.queryByRole('button', { name: 'Clear Tags filter' })
+      screen.queryByRole('button', { name: 'Remove Tags filter' })
     ).toBeNull();
     await Promise.resolve();
     const value = screen.getByRole('button', { name: 'Change Tags filter' });
@@ -160,11 +166,11 @@ it('after clearing Type from the keyboard, which rebuilds the row, focus is on T
   const [facets, setFacets] = createSignal<SearchFacetVM[]>([]);
   setFacets([type(false, () => setFacets([type(true, vi.fn()), tags()]))]);
   render(() => (
-    <div aria-label="Search filters">
+    <div data-search-filters>
       <For each={facets()}>{(facet) => <SearchFacetChip facet={facet} />}</For>
     </div>
   ));
-  const clear = screen.getByRole('button', { name: 'Clear Type filter' });
+  const clear = screen.getByRole('button', { name: 'Remove Type filter' });
   clear.focus();
 
   fireEvent.click(clear, { detail: 0 });
@@ -193,7 +199,7 @@ it('after picking a type from the keyboard, which rebuilds the row, focus is on 
     }) satisfies SearchFacetVM;
   const [facets, setFacets] = createSignal<SearchFacetVM[]>([type('all')]);
   render(() => (
-    <div aria-label="Search filters">
+    <div data-search-filters>
       <For each={facets()}>{(facet) => <SearchFacetChip facet={facet} />}</For>
     </div>
   ));
@@ -307,4 +313,24 @@ it('leaves a picker the mouse opened to the mouse on a bare click, closing to th
   await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
   await Promise.resolve();
   expect(document.activeElement).not.toBe(trigger);
+});
+
+it("writes the sole selected row's All button in the interface language", async () => {
+  const language = interfaceLanguage();
+  onTestFinished(() => setInterfaceLanguage(language));
+  setInterfaceLanguage('de');
+  await interfaceLanguageReady(5000);
+  render(() => (
+    <SearchFacetChip
+      facet={{ ...tags(), activeIds: () => ['a'], onOnly: vi.fn() }}
+    />
+  ));
+  fireEvent.click(screen.getByRole('button', { name: 'Change Tags filter' }), {
+    detail: 1,
+  });
+
+  const all = await screen.findByRole('button', { name: 'Alle auswählen' });
+  expect(all.textContent).toBe('Alle');
+  const only = screen.getByRole('button', { name: 'Nur beta auswählen' });
+  expect(only.textContent).toBe('Nur');
 });

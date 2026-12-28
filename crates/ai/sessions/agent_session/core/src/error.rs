@@ -45,6 +45,10 @@ pub enum AgentSessionError {
     /// Explicit owner-team sharing was rejected by the shared policy.
     #[error(transparent)]
     TeamSharing(permissions_types::share_permission::team_share::TeamSharePolicyError),
+    /// The request runs under an agent scope that may not change who can see
+    /// an item.
+    #[error("{}", agent_attribution::context::SharingRefused::MESSAGE)]
+    SharingRefused,
     /// Sharing facts changed while an owner update was in flight.
     #[error("sharing changed; reload and try again")]
     SharingChanged,
@@ -192,14 +196,19 @@ impl From<rootcause::Report> for AgentSessionError {
 
 impl AgentSessionError {
     /// Whether this is an answer the caller is meant to get, not a fault: the
-    /// owner's AI allowance or routine consent does not cover the work. Callers log and trace it
+    /// owner's AI allowance or routine consent does not cover the work, or the
+    /// session asking is pinned to its model. Callers log and trace it
     /// below error, so error spans and error logs stay about faults; an
     /// unreachable billing check is still a fault.
     pub fn is_expected_refusal(&self) -> bool {
         #[cfg(feature = "admission")]
         if matches!(
             self,
-            Self::Admission(AiAdmissionError::Denied(_) | AiAdmissionError::RoutineConsent)
+            Self::Admission(
+                AiAdmissionError::Denied(_)
+                    | AiAdmissionError::RoutineConsent
+                    | AiAdmissionError::ProcessingPinned
+            )
         ) {
             return true;
         }

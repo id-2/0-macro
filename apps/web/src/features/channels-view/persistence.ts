@@ -13,6 +13,7 @@ import {
   CHANNELS_DEFAULT_SORT_BY,
   clampChannelSectionHeight,
 } from './constants';
+import { DIRECT_MESSAGE_GROUPS } from './core/teammate-dms';
 import type { ChannelsViewState } from './types';
 
 const CHANNELS_ENTRY_STATE_KEY = 'channels.view';
@@ -46,6 +47,7 @@ const channelsExpandedGroupsSchema = z.preprocess(
 const channelsEntryStateSchemaWithDefaults = z.object({
   version: z.literal(1).default(1),
   tab: z.enum(['browse', 'recents', 'threads']).default('browse'),
+  list: z.enum(['chats', 'contacts', 'support']).default('chats'),
   expandedGroups: channelsExpandedGroupsSchema.default({
     favorites: true,
     team_channels: true,
@@ -53,6 +55,9 @@ const channelsEntryStateSchemaWithDefaults = z.object({
     direct_messages: true,
   }),
   collapsedLabels: z.array(z.string()).default([]),
+  collapsedDirectMessageGroups: z
+    .array(z.enum(DIRECT_MESSAGE_GROUPS))
+    .default([]),
   threadsChannelId: z.string().optional(),
 });
 
@@ -61,6 +66,7 @@ type ChannelsEntryState = z.infer<typeof channelsEntryStateSchemaWithDefaults>;
 const DEFAULT_CHANNELS_ENTRY_STATE = {
   version: 1,
   tab: 'browse',
+  list: 'chats',
   expandedGroups: {
     favorites: true,
     team_channels: true,
@@ -68,6 +74,7 @@ const DEFAULT_CHANNELS_ENTRY_STATE = {
     direct_messages: true,
   },
   collapsedLabels: [],
+  collapsedDirectMessageGroups: [],
   threadsChannelId: undefined,
 } satisfies ChannelsEntryState;
 
@@ -112,6 +119,8 @@ const channelsPreferencesSchema = z.object({
     .array(
       z.union([
         z.enum(['favorites', 'direct_messages', 'team_channels', 'channels']),
+        // The type admits a Direct messages group key; ordering ignores it.
+        z.enum(['direct_messages:team', 'direct_messages:external']),
         z.custom<`label:${string}`>(
           (value) => typeof value === 'string' && value.startsWith('label:')
         ),
@@ -133,8 +142,10 @@ function selectEntryState(state: ChannelsViewState): ChannelsEntryState {
   return {
     version: 1,
     tab: state.tab,
+    list: state.list,
     expandedGroups: state.expandedGroups,
     collapsedLabels: state.collapsedLabels,
+    collapsedDirectMessageGroups: state.collapsedDirectMessageGroups,
     threadsChannelId: state.threadsChannelId,
   };
 }
@@ -149,8 +160,10 @@ function restoreChannelsEntryState(
   return {
     ...current,
     tab: restored.tab,
+    list: restored.list,
     expandedGroups: restored.expandedGroups,
     collapsedLabels: restored.collapsedLabels,
+    collapsedDirectMessageGroups: restored.collapsedDirectMessageGroups,
     threadsChannelId: restored.threadsChannelId,
   };
 }
@@ -177,7 +190,8 @@ function createChannelsLocalStateStorage(options: {
 }): PersistenceStorage<ChannelsViewState> {
   let previous: string | undefined;
   const serialize = (state: ChannelsViewState) =>
-    JSON.stringify(selectEntryState(state));
+    // A new visit to Chat starts on the chats; only its own entry keeps contacts.
+    JSON.stringify({ ...selectEntryState(state), list: 'chats' });
 
   return {
     restore: (current) => {

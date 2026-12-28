@@ -26,6 +26,43 @@ export function SettingsScrollStack(props: { children: JSX.Element }) {
   );
 }
 
+export function SettingsPageLayout(props: {
+  contentClass?: string;
+  children: JSX.Element;
+}) {
+  const inSheet = useContext(SettingsSheetContext);
+  const embedded = useContext(SettingsPageEmbeddedContext);
+  return (
+    <div
+      data-settings-page={embedded ? undefined : ''}
+      data-drawer-scroll-body={inSheet && !embedded ? true : undefined}
+      class={
+        embedded
+          ? '@container/settings-page select-children bg-panel'
+          : '@container/settings-page h-full min-h-0 overflow-y-auto [overflow-anchor:none] select-children bg-panel'
+      }
+    >
+      {/* On touch, the insets are inside the scroll content so the page can
+          scroll under the floating chrome. */}
+      <div
+        class={cn(
+          'mx-auto w-full max-w-[960px]',
+          embedded
+            ? inSheet
+              ? '@container px-3 pt-4 pb-6'
+              : '@container px-12 pt-5 pb-8 @max-[480px]/settings-page:px-4'
+            : inSheet
+              ? '@container px-3 pt-2 pb-[max(24px,var(--mobile-sheet-safe-padding))]'
+              : '@container px-12 pt-5 pb-24 @max-[480px]/settings-page:px-4 touch:px-5 touch:pt-[calc(var(--mobile-content-inset-top,0px)+2rem)] touch:pb-[calc(var(--mobile-content-inset-bottom,0px)+3rem)]',
+          props.contentClass
+        )}
+      >
+        {props.children}
+      </div>
+    </div>
+  );
+}
+
 /*
  * Shared building blocks for the settings panels. Every settings tab composes
  * these so the whole menu shares one rhythm: a centered content column,
@@ -64,78 +101,52 @@ export function SettingsPage(props: {
   /** Renders a back affordance above the title for drill-in subpages. */
   onBack?: () => void;
   backLabel?: string;
+  backRef?: (element: HTMLButtonElement) => void;
   children: JSX.Element;
 }) {
   const inSheet = useContext(SettingsSheetContext);
-  const embedded = useContext(SettingsPageEmbeddedContext);
   return (
-    <div
-      data-settings-page={embedded ? undefined : ''}
-      data-drawer-scroll-body={inSheet && !embedded ? true : undefined}
-      class={
-        embedded
-          ? '@container/settings-page select-children bg-panel'
-          : '@container/settings-page h-full min-h-0 overflow-y-auto [overflow-anchor:none] select-children bg-panel'
-      }
-    >
-      {/* On mobile/tablet the page is full-frame: the chrome insets live inside the
-          scroll content (plus the usual breathing room) so pages scroll under
-          the floating header and bottom rows like every other block. */}
-      <div
-        class={cn(
-          'mx-auto w-full max-w-[960px]',
-          embedded
-            ? inSheet
-              ? '@container px-3 pt-4 pb-6'
-              : '@container px-12 pt-6 pb-8 @max-[480px]/settings-page:px-4'
-            : inSheet
-              ? '@container px-3 pt-2 pb-[max(24px,var(--mobile-sheet-safe-padding))]'
-              : '@container px-12 pt-8 pb-24 @max-[480px]/settings-page:px-4 touch:px-5 touch:pt-[calc(var(--mobile-content-inset-top,0px)+2rem)] touch:pb-[calc(var(--mobile-content-inset-bottom,0px)+3rem)]',
-          props.contentClass
-        )}
-      >
-        <Show when={props.onBack}>
-          <button
-            type="button"
-            class="mb-5 -ml-1.5 inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-ink-muted outline-none hover:bg-ink/4 hover:text-ink focus-visible:bg-ink/6"
-            onClick={props.onBack}
-          >
-            <CaretLeftIcon class="size-4" />
-            {props.backLabel ?? t('common.back')}
-          </button>
-        </Show>
-        <header class="flex flex-wrap items-start justify-between gap-4 @max-[480px]/settings-page:flex-col @max-[480px]/settings-page:gap-3">
-          <div class="flex min-w-0 grow basis-64 flex-col gap-1.5 @max-[480px]/settings-page:basis-auto">
-            <Show when={!inSheet || props.showTitleInSheet || props.onBack}>
-              <div class="flex min-w-0 items-center gap-3">
-                <Show when={props.icon}>
-                  <div class="flex size-9 shrink-0 items-center justify-center [&_svg]:size-7 [&_img]:size-7">
-                    {props.icon}
-                  </div>
-                </Show>
-                <h1 class="min-w-0 text-[26px]/tight font-medium tracking-[-0.025em] text-ink">
-                  {props.title}
-                </h1>
-              </div>
-            </Show>
-            <Show when={props.description}>
-              <p class="text-sm leading-relaxed text-ink/60">
-                {props.description}
-              </p>
-            </Show>
-            <Show when={props.signpost}>{props.signpost}</Show>
-          </div>
-          <Show when={props.actions}>
-            <div class="max-w-full shrink-0 pt-1">{props.actions}</div>
-          </Show>
-        </header>
-        <SettingsSections
-          class={cn(inSheet ? 'mt-3' : 'mt-6', props.bodyClass)}
+    <SettingsPageLayout contentClass={props.contentClass}>
+      <Show when={props.onBack}>
+        <button
+          ref={(element) => props.backRef?.(element)}
+          type="button"
+          class="mb-5 -ml-1.5 inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-ink-muted outline-none hover:bg-ink/4 hover:text-ink keyboard-focus:focus-visible:bg-ink/6"
+          onClick={props.onBack}
         >
-          {props.children}
-        </SettingsSections>
-      </div>
-    </div>
+          <CaretLeftIcon class="size-4" />
+          {props.backLabel ?? t('common.back')}
+        </button>
+      </Show>
+      <header class="flex flex-wrap items-start justify-between gap-4 @max-[480px]/settings-page:flex-col @max-[480px]/settings-page:gap-3">
+        <div class="flex min-w-0 grow basis-64 flex-col gap-1.5 @max-[480px]/settings-page:basis-auto">
+          <Show when={!inSheet || props.showTitleInSheet || props.onBack}>
+            <div class="flex min-w-0 items-center gap-3">
+              <Show when={props.icon}>
+                <div class="flex size-9 shrink-0 items-center justify-center [&_svg]:size-7 [&_img]:size-7">
+                  {props.icon}
+                </div>
+              </Show>
+              <h1 class="min-w-0 text-[22px]/tight font-medium tracking-[-0.025em] text-ink">
+                {props.title}
+              </h1>
+            </div>
+          </Show>
+          <Show when={props.description}>
+            <p class="text-sm leading-relaxed text-ink/60">
+              {props.description}
+            </p>
+          </Show>
+          <Show when={props.signpost}>{props.signpost}</Show>
+        </div>
+        <Show when={props.actions}>
+          <div class="max-w-full shrink-0 pt-1">{props.actions}</div>
+        </Show>
+      </header>
+      <SettingsSections class={cn(inSheet ? 'mt-3' : 'mt-4', props.bodyClass)}>
+        {props.children}
+      </SettingsSections>
+    </SettingsPageLayout>
   );
 }
 
@@ -271,7 +282,9 @@ export function SettingsCard(props: {
 
 /**
  * A label (with optional sub-text) on the left and its control on the right.
- * `align="start"` top-aligns the two columns for taller controls.
+ * When the pane is too narrow for both, the control wraps onto its own line
+ * under the label instead of squeezing it. `align="start"` top-aligns the two
+ * columns for taller controls.
  */
 export function SettingsRow(props: {
   label: JSX.Element;
@@ -286,8 +299,8 @@ export function SettingsRow(props: {
   /** Hide the description on mobile, where the row is too cramped for it. */
   hideDescriptionOnMobile?: boolean;
   /**
-   * Below a 460px container width, stack the control on its own row beneath
-   * the label/description instead of keeping it in a right-hand column.
+   * Below a 460px container width, put the control on its own line beneath
+   * the label/description even when both would fit side by side.
    * Requires an ancestor carrying `@container`.
    */
   stackOnNarrow?: boolean;
@@ -295,7 +308,6 @@ export function SettingsRow(props: {
   muted?: boolean;
   class?: string;
 }) {
-  const inSheet = useContext(SettingsSheetContext);
   return (
     <div
       data-settings-target={
@@ -307,24 +319,20 @@ export function SettingsRow(props: {
       }
       tabIndex={-1}
       class={cn(
-        'scroll-mt-4 outline-none flex gap-4 py-3 min-h-[56px]',
-        inSheet ? 'px-4 flex-wrap' : 'px-4',
-        props.stackOnNarrow
-          ? 'flex-col gap-1.5 @[460px]:flex-row @[460px]:justify-between @[460px]:gap-4'
-          : 'justify-between',
-        // Cross-axis alignment only makes sense once the row is horizontal, so
-        // gate it behind the container width when stacking.
-        props.align === 'start'
-          ? props.stackOnNarrow
-            ? '@[460px]:items-start'
-            : 'items-start'
-          : props.stackOnNarrow
-            ? '@[460px]:items-center'
-            : 'items-center',
+        'scroll-mt-4 outline-none flex flex-wrap justify-between gap-x-4 gap-y-2 px-4 py-3 min-h-[56px]',
+        props.align === 'start' ? 'items-start' : 'items-center',
         props.class
       )}
     >
-      <div class="flex flex-col gap-0.5 min-w-0">
+      {/* The basis is the narrowest the label gets beside its control; below
+          it the control wraps. It leaves a phone room for a label beside a
+          compact field or a switch. */}
+      <div
+        class={cn(
+          'flex min-w-0 grow basis-40 flex-col gap-0.5',
+          props.stackOnNarrow && '@max-[460px]:basis-full'
+        )}
+      >
         <div
           class={cn('text-base', props.muted ? 'text-ink-muted' : 'text-ink')}
         >
@@ -344,10 +352,11 @@ export function SettingsRow(props: {
       <Show when={props.children}>
         <div
           class={cn(
-            'flex items-center gap-2',
-            inSheet && 'min-w-0 max-w-full break-words [&_input]:max-w-full',
+            'flex max-w-full min-w-0 items-center gap-2 break-words [&_input]:max-w-full',
+            // Stacked, the control spans the row so full-width controls
+            // (sliders, selects) keep their length.
             props.stackOnNarrow
-              ? '@[460px]:shrink-0 @[460px]:justify-end @[460px]:text-right'
+              ? '@max-[460px]:basis-full @[460px]:shrink-0 @[460px]:justify-end @[460px]:text-right'
               : 'shrink-0 justify-end text-right'
           )}
         >
@@ -377,7 +386,7 @@ export function ChoiceRow(props: {
 }) {
   return (
     <label
-      class="flex min-w-0 items-start gap-3 rounded-lg border border-edge-muted has-checked:border-accent has-checked:bg-accent-bg"
+      class="flex min-w-0 items-start gap-3 rounded-lg border border-edge-muted has-checked:border-accent/50 has-checked:bg-selected"
       classList={{
         'cursor-not-allowed': props.disabled,
         'p-4': props.suggested,
@@ -400,7 +409,7 @@ export function ChoiceRow(props: {
           {props.title}
           <Show when={props.suggested}>
             <span class="rounded-full bg-ink/6 px-2 py-0.5 text-xs font-medium text-ink-muted">
-              Suggested
+              {t('settingsNav.suggested')}
             </span>
           </Show>
         </span>
@@ -429,6 +438,8 @@ export function IntegrationRow(props: {
   description?: JSX.Element;
   /** Proven facts under the description (e.g. connected accounts). Wraps. */
   facts?: JSX.Element;
+  /** Lines under the facts (an outage, a nudge to reconnect). Wraps. */
+  notices?: JSX.Element;
   /** Optional indicator shown right after the title (e.g. a connection dot). */
   status?: JSX.Element;
   /** Soften title and icon when the row is paused / disabled. */
@@ -478,6 +489,7 @@ export function IntegrationRow(props: {
             {props.facts}
           </div>
         </Show>
+        {props.notices}
       </div>
       <Show when={props.children}>
         <div class="shrink-0 max-w-full flex flex-wrap items-center gap-2">

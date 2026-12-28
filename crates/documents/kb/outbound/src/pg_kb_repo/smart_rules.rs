@@ -474,6 +474,7 @@ impl PgKbRepo {
 
         let existing_enabled = existing.enabled;
         let mut rule = map_rule_row(existing)?;
+        let before = rule.clone();
         if let Some(name) = &cmd.name {
             rule.name = name.clone();
         }
@@ -499,6 +500,9 @@ impl PgKbRepo {
         if let Some(actions) = &cmd.actions {
             validate_rule_action_groups_tx(&mut tx, user_id, rule.database_id, actions).await?;
             rule.actions = actions.clone();
+        }
+        if user_id != rule.created_by && before.redirects_creator_access(&rule) {
+            return Err(KbError::Unauthorized);
         }
 
         let now = Utc::now();
@@ -587,6 +591,29 @@ impl PgKbRepo {
 
         tx.commit().await.map_err(anyhow::Error::from)?;
         Ok(())
+    }
+
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "runtime query for offline SQLx compatibility"
+    )]
+    pub(super) async fn can_edit_database_impl(
+        &self,
+        user_id: &str,
+        database_id: Uuid,
+    ) -> Result<bool, KbError> {
+        let mut tx = self.pool.begin().await.map_err(anyhow::Error::from)?;
+        let root_project_id: Option<String> = sqlx::query_scalar(
+            r#"SELECT root_project_id FROM kb_databases WHERE id = $1 AND deleted_at IS NULL"#,
+        )
+        .bind(database_id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(anyhow::Error::from)?;
+        match root_project_id {
+            Some(root) => check_project_edit_tx(&mut tx, user_id, &root).await,
+            None => Ok(false),
+        }
     }
 
     #[allow(

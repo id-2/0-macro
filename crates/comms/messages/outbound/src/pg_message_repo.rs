@@ -459,7 +459,8 @@ impl PgMessageRepository {
                 NewThreadAnchor::Markdown { .. }
                 | NewThreadAnchor::Spreadsheet { .. }
                 | NewThreadAnchor::Fig { .. }
-                | NewThreadAnchor::Video { .. },
+                | NewThreadAnchor::Video { .. }
+                | NewThreadAnchor::MarkdownBlock { .. },
             )
             | None => {}
         }
@@ -832,8 +833,8 @@ impl MessageRepository for PgMessageRepository {
         sqlx::query!(
             r#"INSERT INTO comms_messages(id, parent_entity_type, parent_entity_id, thread_id,
                     sender_id, triggered_by_user_id, triggered_via, content, client_message_id,
-                    guest_name, kind)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)"#,
+                    guest_name, kind, account_manager_grant_id)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)"#,
             id,
             command.parent.entity_type(),
             command.parent.entity_id(),
@@ -848,6 +849,7 @@ impl MessageRepository for PgMessageRepository {
                 MessageKind::Message => "message",
                 MessageKind::CallRoot => "call_root",
             },
+            command.account_manager_grant_id,
         )
         .execute(&mut *tx)
         .await
@@ -956,6 +958,59 @@ impl MessageRepository for PgMessageRepository {
         self.set_thread(parent, root, patch, false).await
     }
 
+    async fn move_thread(
+        &self,
+        from: &MessageParent,
+        to: &MessageParent,
+        root: Uuid,
+        anchor: ThreadAnchor,
+    ) -> Result<ThreadState, MessageError> {
+        let anchor = serde_json::to_value(anchor)
+            .map_err(|e| MessageError::Repository(rootcause::Report::new(e).into()))?;
+        let mut tx = self.pool.begin().await.map_err(database_error)?;
+        sqlx::query_scalar!(
+            r#"SELECT root_id FROM comms_message_threads
+               WHERE root_id = $1 AND parent_entity_type = $2 AND parent_entity_id = $3
+                   AND deleted_at IS NULL FOR UPDATE"#,
+            root,
+            from.entity_type(),
+            from.entity_id(),
+        )
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(database_error)?
+        .ok_or(MessageError::NotFound)?;
+        // One statement: the thread's key to its root is checked at the
+        // statement's end. Old comment links resolve through the migrated ids,
+        // which name the document, so they move too.
+        let state = sqlx::query_scalar!(
+            r#"WITH old_messages AS MATERIALIZED (
+                   SELECT id FROM comms_messages WHERE id = $1
+                   UNION ALL
+                   SELECT id FROM comms_messages WHERE thread_id = $1
+               ), messages AS (
+                   UPDATE comms_messages m SET parent_entity_id = $2
+                   FROM old_messages o WHERE m.id = o.id
+               ), comment_links AS (
+                   UPDATE migrated_comment_id c SET document_id = $2
+                   FROM old_messages o WHERE c.message_id = o.id
+               ), thread_links AS (
+                   UPDATE migrated_comment_thread_id SET document_id = $2 WHERE root_id = $1
+               )
+               UPDATE comms_message_threads t
+               SET parent_entity_id = $2, anchor = $3, updated_at = now()
+               WHERE root_id = $1 RETURNING to_jsonb(t) AS "state!: Json<ThreadState>""#,
+            root,
+            to.entity_id(),
+            anchor,
+        )
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(database_error)?;
+        tx.commit().await.map_err(database_error)?;
+        Ok(state.0)
+    }
+
     async fn delete_thread(
         &self,
         parent: &MessageParent,
@@ -969,7 +1024,8 @@ impl MessageRepository for PgMessageRepository {
         let id = id.into_uuid();
         let row = sqlx::query!(
             "SELECT parent_entity_type, parent_entity_id FROM comms_messages
-             WHERE id = $1 AND deleted_at IS NULL",
+             WHERE id = $1 AND deleted_at IS NULL
+               AND parent_entity_type NOT IN ('crm_company_removed', 'crm_contact_removed')",
             id
         )
         .fetch_optional(&self.pool)

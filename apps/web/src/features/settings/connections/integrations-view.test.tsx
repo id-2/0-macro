@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import {
   clearPendingConnectApp,
   requestConnectApp,
@@ -26,7 +27,11 @@ const mocks = vi.hoisted(() => ({
   importChannels: vi.fn(),
   failure: vi.fn(),
   granolaConnected: false,
-  connectV2: false,
+  catalogApps: { isPending: true, isSuccess: false, data: undefined } as {
+    isPending: boolean;
+    isSuccess: boolean;
+    data: Map<string, { availability: string }> | undefined;
+  },
 }));
 const [state, setState] = createSignal<ImportState>({ runs: [], entities: [] });
 vi.mock('@core/context/user', () => ({ useUserId: () => () => 'me' }));
@@ -55,19 +60,19 @@ vi.mock('@queries/connectors', () => ({
   appConnectorKey: (slug: string) => `app/${slug}`,
   connectConnector: mocks.connect,
   readConnectors: mocks.readConnectors,
-  useConnectV2Enabled: () => () => mocks.connectV2,
   useConnectors: () => ({
     list: () => mocks.connectors,
     ready: () => true,
     error: () => false,
     retry: vi.fn(),
   }),
-  useConnectorCatalogIconsQuery: () => ({ isPending: true, data: undefined }),
+  useConnectorCatalogAppsQuery: () => mocks.catalogApps,
   createConnectorCatalogSearch: () => ({
     search: () => '',
     searchInput: () => '',
     onSearchInput: vi.fn(),
     entries: () => [],
+    incomplete: () => false,
     query: { isFetching: false },
   }),
   useUpdateConnectorMutation: () => ({
@@ -78,6 +83,15 @@ vi.mock('@queries/connectors', () => ({
     mutate: mocks.remove,
     isPending: false,
   }),
+  usePreviousApps: () => ({ isSuccess: true, data: [] }),
+  useForgetPreviousAppsMutation: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+vi.mock('@queries/email/link', () => ({
+  useEmailLinksQuery: () => ({
+    isSuccess: true,
+    isError: false,
+    data: { links: [] },
+  }),
 }));
 vi.mock('./add-custom-mcp-dialog', () => ({ AddCustomMcpDialog: () => null }));
 // Stand-ins for rows whose real sources read account, team and email queries.
@@ -86,9 +100,10 @@ vi.mock('./integration-items', async (importOriginal) => {
   const item = (name: string, Actions: () => JSX.Element) => ({
     id: name.toLowerCase(),
     name,
-    icon: null,
+    kind: 'native' as const,
+    icon: () => null,
+    facts: [],
     description: `${name} description`,
-    categories: ['Agent tools'],
     get status() {
       return name === 'Granola' && mocks.granolaConnected
         ? ('connected' as const)
@@ -113,6 +128,7 @@ vi.mock('./integration-items', async (importOriginal) => {
   };
 });
 vi.mock('./catalog-rows', () => ({
+  CatalogProgress: () => null,
   CatalogRows: () => <p>Integration catalog</p>,
 }));
 vi.mock('./ai-provider', () => ({
@@ -203,6 +219,7 @@ function connector(
     mcp: true,
     api: false,
     importAvailable: false,
+    source: 'macro',
     ...overrides,
   };
 }
@@ -213,17 +230,19 @@ const CUSTOM_SERVER = connector(
 );
 
 beforeEach(() => {
+  setInterfaceLanguage('en');
   vi.clearAllMocks();
   clearPendingConnectApp();
   mocks.connectors = [];
   mocks.readConnectors.mockResolvedValue([]);
   mocks.granolaConnected = false;
+  mocks.catalogApps = { isPending: true, isSuccess: false, data: undefined };
   setState({ runs: [], entities: [] });
 });
 afterEach(cleanup);
 
 function startImport() {
-  requestConnectApp('slack', 'import-slack-channels');
+  requestConnectApp('slack', { intent: 'import-slack-channels' });
   render(() => (
     <IntegrationsView
       onOpenEmailSettings={() => {}}
@@ -405,6 +424,7 @@ describe('unified Integrations page', () => {
   it('lists custom servers first, then connected integrations, the rest and the catalog', () => {
     mocks.granolaConnected = true;
     mocks.connectors = [
+      connector({ type: 'app', slug: 'granola' }, 'Granola'),
       connector({ type: 'app', slug: 'posthog' }, 'PostHog'),
       CUSTOM_SERVER,
     ];
@@ -423,27 +443,22 @@ describe('unified Integrations page', () => {
     expect(screen.getByText('Integration catalog')).toBeTruthy();
   });
 
-  it('with connect-v2 on, shows featured rows only once held; the catalog lists the rest', () => {
-    mocks.connectV2 = true;
-    try {
-      mocks.connectors = [connector({ type: 'app', slug: 'linear' }, 'Linear')];
-      render(() => (
-        <IntegrationsView
-          onOpenEmailSettings={() => {}}
-          onOpenMacroMcp={() => {}}
-        />
-      ));
-      const names = screen
-        .getAllByRole('row')
-        .map((row) => row.querySelector('span.font-medium')?.textContent);
-      expect(names).toContain('linear');
-      expect(names).toContain('GitHub');
-      expect(names).not.toContain('Slack');
-      expect(names).not.toContain('notion');
-      expect(names).not.toContain('Granola');
-    } finally {
-      mocks.connectV2 = false;
-    }
+  it('shows featured rows only once held; the catalog lists the rest', () => {
+    mocks.connectors = [connector({ type: 'app', slug: 'linear' }, 'Linear')];
+    render(() => (
+      <IntegrationsView
+        onOpenEmailSettings={() => {}}
+        onOpenMacroMcp={() => {}}
+      />
+    ));
+    const names = screen
+      .getAllByRole('row')
+      .map((row) => row.querySelector('span.font-medium')?.textContent);
+    expect(names).toContain('linear');
+    expect(names).toContain('GitHub');
+    expect(names).not.toContain('Slack');
+    expect(names).not.toContain('notion');
+    expect(names).not.toContain('Granola');
   });
 
   it('lists native Linear and Notion connections as servers, with the server status', () => {
@@ -473,9 +488,7 @@ describe('unified Integrations page', () => {
       return found;
     };
     expect(row('My issues').textContent).toContain('mcp.linear.app/mcp');
-    expect(row('My issues').textContent).toContain('Custom MCP');
     expect(row('My issues').textContent).toContain('Sign in required');
-    expect(row('Notion').textContent).toContain('Custom MCP');
     // A held connection that no longer counts says so.
     expect(row('Stripe').textContent).toContain('Not connected');
   });
@@ -524,7 +537,7 @@ describe('unified Integrations page', () => {
     expect(
       screen.queryByRole('button', { name: 'Sign in to Team tools' })
     ).toBeNull();
-    const more = screen.getByRole('button', { name: 'More' });
+    const more = screen.getByRole('button', { name: 'More actions' });
     fireEvent.keyDown(more, { key: 'Enter' });
     const signIn = await screen.findByRole('menuitem', { name: 'Sign in' });
     fireEvent.keyDown(signIn, { key: 'Enter' });
@@ -555,6 +568,131 @@ describe('unified Integrations page', () => {
     ).toBeTruthy();
   });
 
+  describe('the catalog’s notices on a connection', () => {
+    const renderView = () =>
+      render(() => (
+        <IntegrationsView
+          onOpenEmailSettings={() => {}}
+          onOpenMacroMcp={() => {}}
+        />
+      ));
+    const rowOf = (name: string) =>
+      screen
+        .getAllByRole('row')
+        .find(
+          (row) => row.querySelector('span.font-medium')?.textContent === name
+        );
+
+    it('shows an outage and keeps the connection as it is', () => {
+      mocks.connectors = [
+        connector({ type: 'app', slug: 'hubspot' }, 'HubSpot', 'connected', {
+          notices: [{ kind: 'outage' }],
+        }),
+      ];
+      renderView();
+      const row = rowOf('HubSpot');
+      expect(row?.textContent).toContain(
+        'HubSpot is having problems right now. Calls may fail.'
+      );
+      expect(row?.textContent).toContain('Connected');
+      expect(
+        screen.queryByRole('button', { name: 'Reconnect HubSpot' })
+      ).toBeNull();
+    });
+
+    it('nudges a connection to reconnect through the normal connect flow', async () => {
+      const hubspot = connector(
+        { type: 'app', slug: 'hubspot' },
+        'HubSpot',
+        'connected',
+        { notices: [{ kind: 'upgradeAvailable' }] }
+      );
+      mocks.connectors = [hubspot];
+      mocks.connect.mockResolvedValueOnce('closed');
+      renderView();
+      expect(rowOf('HubSpot')?.textContent).toContain(
+        'A new HubSpot connection is available. Reconnect to keep everything working.'
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Reconnect HubSpot' })
+      );
+      await waitFor(() =>
+        expect(mocks.connect).toHaveBeenCalledWith({
+          key: hubspot.key,
+          container: undefined,
+        })
+      );
+    });
+
+    it('shows a connection that must reconnect as needing it, with Reconnect', () => {
+      mocks.connectors = [
+        connector({ type: 'app', slug: 'hubspot' }, 'HubSpot', 'connected', {
+          notices: [
+            { kind: 'mustReconnect', message: 'Connect HubSpot again.' },
+          ],
+        }),
+      ];
+      renderView();
+      const row = rowOf('HubSpot');
+      expect(row?.textContent).toContain('Reconnect required');
+      expect(row?.textContent).toContain('Connect HubSpot again.');
+      expect(
+        screen.getByRole('button', { name: 'Reconnect HubSpot' })
+      ).toBeTruthy();
+    });
+
+    // Its integration was retired with nothing serving it: connecting it
+    // again would fail, so the row says it can't be connected and offers
+    // only removal.
+    it('offers no Reconnect when the server says the app can’t be connected', () => {
+      mocks.connectors = [
+        connector({ type: 'app', slug: 'hubspot' }, 'HubSpot', 'connected', {
+          connectable: false,
+          notices: [
+            { kind: 'mustReconnect', message: 'Connect HubSpot again.' },
+          ],
+        }),
+      ];
+      renderView();
+      const row = rowOf('HubSpot');
+      expect(row?.textContent).toContain(
+        'HubSpot can’t be connected right now.'
+      );
+      expect(row?.textContent).not.toContain('Connect HubSpot again.');
+      expect(
+        screen.queryByRole('button', { name: 'Reconnect HubSpot' })
+      ).toBeNull();
+    });
+
+    it('keeps Reconnect when the server says the app connects, whatever the catalog lists', () => {
+      mocks.catalogApps = {
+        isPending: false,
+        isSuccess: true,
+        data: new Map(),
+      };
+      mocks.connectors = [
+        connector({ type: 'app', slug: 'hubspot' }, 'HubSpot', 'connected', {
+          notices: [{ kind: 'mustReconnect' }],
+        }),
+      ];
+      renderView();
+      expect(
+        screen.getByRole('button', { name: 'Reconnect HubSpot' })
+      ).toBeTruthy();
+    });
+
+    it('shows nothing new on a connection without notices', () => {
+      mocks.connectors = [
+        connector({ type: 'app', slug: 'hubspot' }, 'HubSpot', 'connected'),
+      ];
+      renderView();
+      expect(rowOf('HubSpot')?.querySelector('[data-notice]')).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Reconnect HubSpot' })
+      ).toBeNull();
+    });
+  });
+
   it('shows an app with a row of its own only once', () => {
     mocks.granolaConnected = true;
     mocks.connectors = [
@@ -576,6 +714,9 @@ describe('unified Integrations page', () => {
   });
 
   it('filters every row by search', () => {
+    // Featured rows show once held.
+    mocks.granolaConnected = true;
+    mocks.connectors = [connector({ type: 'app', slug: 'granola' }, 'Granola')];
     render(() => (
       <IntegrationsView
         onOpenEmailSettings={() => {}}
@@ -593,7 +734,26 @@ describe('unified Integrations page', () => {
     ).toBeNull();
   });
 
+  it('narrows the list by how an integration works and whether it is connected', () => {
+    mocks.connectors = [CUSTOM_SERVER];
+    render(() => (
+      <IntegrationsView
+        onOpenEmailSettings={() => {}}
+        onOpenMacroMcp={() => {}}
+      />
+    ));
+    fireEvent.click(screen.getByRole('radio', { name: 'Built in' }));
+    expect(screen.queryByText('Team tools')).toBeNull();
+    expect(screen.getByText('GitHub')).toBeTruthy();
+    expect(screen.queryByText('Integration catalog')).toBeNull();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Connected' }));
+    expect(screen.getByText('Team tools')).toBeTruthy();
+    expect(screen.queryByText('GitHub')).toBeNull();
+  });
+
   it('returns from provider details to the list', () => {
+    mocks.connectors = [connector({ type: 'app', slug: 'slack' }, 'Slack')];
     render(() => (
       <IntegrationsView
         onOpenEmailSettings={() => {}}

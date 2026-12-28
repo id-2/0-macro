@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { useAiUsageLimitState } from '@core/constant/AiUsageLimitState';
 import { useSettingsState } from '@core/constant/SettingsState';
@@ -33,8 +34,8 @@ function purchaseRejection(error: unknown) {
     error instanceof ThrownResultError &&
     error.errors.find((e) => e.code === 'CREDIT_PURCHASE_REJECTED')?.message;
   return message
-    ? `${message.charAt(0).toUpperCase()}${message.slice(1)}.`
-    : "Couldn't buy credits. Please try again.";
+    ? t('settingsUsage.buyRejected', { reason: message })
+    : t('settingsUsage.buyFailed');
 }
 
 /**
@@ -67,8 +68,13 @@ export function AiUsageLimitDialog() {
     usagePreview.withPreview(
       queryReadyGate(summary) ? summary.data : undefined
     );
+  // An agent account's snapshot names why, whatever code raised the dialog.
+  const code = () =>
+    usageSnapshot()?.blocked_reason === 'agent_account'
+      ? 'ai_agent_account_not_included'
+      : (usageLimitCode() ?? undefined);
   const freePlan = () =>
-    usageLimitCode() === 'ai_free_allowance_exhausted' ||
+    code() === 'ai_free_allowance_exhausted' ||
     usageSnapshot()?.tier === 'free';
 
   const close = () => {
@@ -85,6 +91,7 @@ export function AiUsageLimitDialog() {
   const buyer = () => {
     // The plan catalog supplies credit packs and Auto-Reload's starting values.
     if (
+      code() === 'ai_agent_account_not_included' ||
       usagePreview.active() ||
       !queryReadyGate(summary) ||
       !queryReadyGate(plans)
@@ -144,8 +151,8 @@ export function AiUsageLimitDialog() {
     if (!usageSnapshot()?.can_manage_billing) {
       setOfferError(
         reason === 'payment_method_required'
-          ? "Your team doesn't have a card on file. Ask your team owner to add one."
-          : "Your team's card needs verification. Ask your team owner to buy credits or update the card."
+          ? t('settingsUsage.teamNoCard')
+          : t('settingsUsage.teamCardVerify')
       );
       return;
     }
@@ -161,7 +168,7 @@ export function AiUsageLimitDialog() {
         cancelUrl: here,
       });
     } catch {
-      setOfferError("Couldn't open checkout. Please try again.");
+      setOfferError(t('settingsUsage.checkoutFailed'));
     }
   };
 
@@ -185,7 +192,9 @@ export function AiUsageLimitDialog() {
       }
       close();
       toast.success(
-        `Added ${formatCreditBalance(result.amountCents)} in credits. Resend your message.`
+        t('settingsUsage.addedResend', {
+          amount: formatCreditBalance(result.amountCents),
+        })
       );
     } catch (error) {
       setOfferError(purchaseRejection(error));
@@ -207,7 +216,7 @@ export function AiUsageLimitDialog() {
     const monthlySpendLimitCents = text ? parseDollarInput(text) : null;
     if (monthlySpendLimitCents === undefined)
       return {
-        error: 'Enter a monthly spend limit in dollars, or leave it blank.',
+        error: t('settingsUsage.limitInvalid'),
       };
     const chosen = { ...settings, monthlySpendLimitCents, enabled: true };
     const error = validateAutoReload(chosen);
@@ -232,9 +241,9 @@ export function AiUsageLimitDialog() {
         return;
       }
       close();
-      toast.success('Auto-reload is on. Resend your message.');
+      toast.success(t('settingsUsage.reloadOnResend'));
     } catch {
-      setOfferError("Couldn't turn on auto-reload. Please try again.");
+      setOfferError(t('settingsUsage.reloadOnFailed'));
     }
   };
 
@@ -245,7 +254,7 @@ export function AiUsageLimitDialog() {
         returnUrl: `${getWebOrigin()}/app/settings/usage`,
       });
     } catch {
-      setOfferError("Couldn't open payment methods. Please try again.");
+      setOfferError(t('settingsUsage.paymentFailed'));
     }
   };
 
@@ -280,7 +289,7 @@ export function AiUsageLimitDialog() {
     <Suspense fallback={null}>
       <AiUsageLimitDialogView
         open={usageLimitOpen() && available()}
-        code={usageLimitCode() ?? undefined}
+        code={code()}
         freePlan={freePlan()}
         resetsAt={usageSnapshot()?.period_end}
         offer={offer()}

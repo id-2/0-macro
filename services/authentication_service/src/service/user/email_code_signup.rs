@@ -1,8 +1,9 @@
 //! Email-code signup: `POST /login/passwordless` creates the account as soon as
-//! a code is requested, before anyone has shown they receive mail at the
-//! address. What the address alone earns, the team whose auto-join domain is
-//! its domain and the referral the request carried, waits for the first code
-//! used for it (`GET /oauth/passwordless/{code}`).
+//! a code is requested (unless the request is `existing_account_only`), before
+//! anyone has shown they receive mail at the address. What the address alone
+//! earns, the team whose auto-join domain is its domain and the referral the
+//! request carried, waits for the first code used for it
+//! (`GET /oauth/passwordless/{code}`).
 
 #[cfg(test)]
 mod test;
@@ -117,7 +118,7 @@ async fn first_proof<P: EmailCodeSignupPort>(
     }
     // The parse error quotes the address, so it is not logged.
     let Ok(user_id) = RoxUserIdStr::try_from_email(login.email) else {
-        tracing::error!("email-code login address is not a Macro user id");
+        tracing::error!("email-code login address is not a Rox user id");
         return EmailCodeSignupOutcome::ClaimFailed;
     };
     match port

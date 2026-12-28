@@ -1,4 +1,5 @@
 import { requestBotDetail } from '@app/features/channel/Bots/botSettingsState';
+import { t } from '@app/lib/i18n';
 import type { UserCardAction } from '@core/component/userCardActions';
 import { isBotPrincipalId, isMacroAgentId } from '@core/constant/macroAgent';
 import { isMacroNewId } from '@core/constant/macroNew';
@@ -80,7 +81,7 @@ export function createBotSettingsUserCardAction(
     return target
       ? {
           id: 'open-settings',
-          label: 'Settings',
+          label: t('settingsBots.settings'),
           icon: GearIcon,
           onSelect: (event) => open(event, target),
         }

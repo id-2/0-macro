@@ -31,6 +31,8 @@ const GATING: &[&str] = &[
     "i18n_changed",
     "database_grid_changed",
     "kb_changed",
+    "comments_changed",
+    "local_runtime_changed",
     "pptx_changed",
 ];
 

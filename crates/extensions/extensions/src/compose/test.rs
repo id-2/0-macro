@@ -44,6 +44,7 @@ use crate::inbound::http::ports::{Caller as HttpCaller, ExtensionLifecycle as Ht
 use crate::outbound::authority_pg::{ConsentCheck, PgAuthority, Redemption};
 
 mod bots;
+mod test_bundle;
 
 const ALICE: &str = "macro|alice@example.com";
 const BOB: &str = "macro|bob@example.com";

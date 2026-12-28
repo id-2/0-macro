@@ -5,6 +5,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::post,
 };
+use onboarding_core::ports::MobileWelcomeEmailClaims;
 use shared_types::response::ErrorResponse;
 use thiserror::Error;
 use tower::ServiceBuilder;
@@ -124,7 +125,7 @@ pub fn router(state: ApiContext) -> Router<ApiContext> {
         (status = 500, body = ErrorResponse),
     )
 )]
-#[tracing::instrument(skip(ctx), fields(email=%req.email), err(level = Level::INFO))]
+#[tracing::instrument(skip(ctx, req), err(level = Level::INFO))]
 pub async fn handler(
     State(ctx): State<ApiContext>,
     extract::Json(req): extract::Json<SendMobileWelcomeEmailRequest>,
@@ -148,12 +149,11 @@ pub async fn handler(
     }
 
     // Atomically claim the slot — returns false if the email was already sent
-    let inserted =
-        mobile_welcome_email_db_client::mobile_welcome_email::insert_mobile_welcome_email(
-            &ctx.db,
-            &lowercase_email,
-        )
-        .await?;
+    let inserted = ctx
+        .mobile_welcome_email_claims
+        .claim(&lowercase_email)
+        .await
+        .map_err(anyhow::Error::from)?;
 
     if !inserted {
         return Ok(Json(SendMobileWelcomeEmailResponse { sent: false }));
@@ -175,11 +175,9 @@ pub async fn handler(
     {
         tracing::error!(error=?e, "failed to send mobile desktop-link email");
         // Release the claim so a retry sends the email instead of no-oping.
-        if let Err(release_err) =
-            mobile_welcome_email_db_client::mobile_welcome_email::delete_mobile_welcome_email(
-                &ctx.db,
-                &lowercase_email,
-            )
+        if let Err(release_err) = ctx
+            .mobile_welcome_email_claims
+            .release(&lowercase_email)
             .await
         {
             tracing::error!(error=?release_err, "failed to release mobile welcome email claim");
@@ -304,7 +302,7 @@ fn desktop_email_html(url: &str) -> String {
   </head>
   <body style="margin:0;padding:0;width:100%;background-color:#f5f5f4;">
     <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">
-      Open this link on desktop to finish signing up for Macro.
+      Open this link on desktop to finish signing up for Rox.
     </div>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f5f5f4" style="font-family:Arial,Helvetica,sans-serif;color:#222222;">
       <tr>
@@ -316,7 +314,7 @@ fn desktop_email_html(url: &str) -> String {
                   <img src="https://rox.one/app/rox-mark.png" width="48" height="48" alt="Rox" style="display:block;border:0;" />
                 </a>
                 <h1 style="margin:36px 0 16px;font-size:28px;line-height:36px;font-weight:600;letter-spacing:-0.5px;color:#222222;">{DESKTOP_EMAIL_SUBJECT}</h1>
-                <p style="margin:0 0 20px;font-size:16px;line-height:26px;color:#525252;">Macro is a better experience on desktop. Open this link to finish signing up — it only takes a minute.</p>
+                <p style="margin:0 0 20px;font-size:16px;line-height:26px;color:#525252;">Rox is a better experience on desktop. Open this link to finish signing up — it only takes a minute.</p>
                 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:28px 0 8px;">
                   <tr>
                     <td bgcolor="#222222" style="border-radius:6px;text-align:center;">

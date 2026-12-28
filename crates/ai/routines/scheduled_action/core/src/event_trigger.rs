@@ -1177,7 +1177,7 @@ pub enum EventRejection {
     UnsupportedSchema,
     #[error("unsupported event name")]
     UnsupportedEvent,
-    #[error("event is not attributed to a Macro account")]
+    #[error("event is not attributed to a Rox account")]
     UnsafeAttribution,
     #[error("event identity is not a verifiable UUIDv7")]
     InvalidIdentity,

@@ -1,5 +1,6 @@
 use super::appearance::{AppearanceSet, ChangeAppearance};
 use super::block_reasons::RoutinePreferences;
+use super::confirmed_plan::{ConfirmRoutinePlan, RoutinePlan};
 use super::dry_run::{DryRunView, NewDryRun};
 use super::event_runs::{AuthorizedEventRun, ClaimToken, ConfigurationRevision};
 use super::event_trigger::{EventName, EventReference};
@@ -503,6 +504,22 @@ pub trait ScheduledActionService: Send + Sync + 'static {
         caller: impl Into<RunCaller> + Send,
     ) -> impl Future<Output = Result<InProgressExecution>> + Send;
 
+    /// What the routine would do if its owner confirmed it now
+    /// ([`crate::confirmed_plan`]). Starts and stores nothing.
+    fn get_plan(
+        &self,
+        receipt: EntityAccessReceipt<OwnerAccessLevel>,
+    ) -> impl Future<Output = Result<RoutinePlan>> + Send;
+
+    /// Run the plan its owner confirmed, once per confirmation. Only the owner
+    /// themselves can: `NeedsOwner` for an API key or a program.
+    fn execute_plan(
+        &self,
+        receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        confirmed: ConfirmRoutinePlan,
+        caller: impl Into<RunCaller> + Send,
+    ) -> impl Future<Output = Result<InProgressExecution>> + Send;
+
     /// Try a personal bot's routine out now: it does its work and sends
     /// nothing. Works while the routine waits to be tried out, and for no
     /// other reason it is stopped. A routine that waits for events runs on the
@@ -694,12 +711,13 @@ pub trait DraftHandBacks: Send + Sync + 'static {
     async fn stale(&self, before: DateTime<Utc>, limit: u16) -> Result<Vec<StaleDraft>>;
 }
 
-/// The fast model a routine draft finds its items with, admitted and billed
-/// as the person's automation usage. Object-safe (`async_trait`): the drafter holds
-/// it erased.
+/// The fast model a routine draft finds its items with and a task's plan is
+/// previewed with, admitted and billed as the person's automation usage. Its
+/// calls carry no tools. Object-safe (`async_trait`): its callers hold it
+/// erased.
 #[async_trait::async_trait]
 pub trait DraftModel: Send + Sync + 'static {
-    /// Admit `owner`'s usage for one draft, before its first call.
+    /// Admit `owner`'s usage for one draft or preview, before its first call.
     async fn admit(
         &self,
         owner: &RoxUserIdStr<'static>,
@@ -1064,6 +1082,19 @@ pub trait ScheduledActionExecutor {
         action: ScheduledAction,
     ) -> impl Future<Output = Result<InProgressExecution>> + Send;
 
+    /// Run `action` as `execute_action` does by hand, for the confirmation of
+    /// its plan named `confirmation`: once, however often it is asked. It takes
+    /// no scheduled firing. `PlanAlreadyRan` when that confirmation started a
+    /// run before. A host that starts no runs refuses.
+    fn execute_confirmed(
+        &self,
+        action: ScheduledAction,
+        confirmation: Uuid,
+    ) -> impl Future<Output = Result<InProgressExecution>> + Send {
+        let _ = (action, confirmation);
+        async { anyhow::bail!("this host doesn't run routines") }
+    }
+
     /// Run `action` as a trial. A host that starts no runs refuses.
     fn execute_dry_run(
         &self,
@@ -1220,6 +1251,24 @@ pub trait RoutineCode: Send + Sync + 'static {
         &self,
         program: &routine_program::RoutineProgram,
     ) -> impl Future<Output = Result<Vec<routine_program::CodeStepRef>, CodeUnavailable>> + Send;
+    /// [`Self::check_program`] with the version the check really ran
+    /// against, which is what a checked program is stamped with: where
+    /// checks run elsewhere, that can differ from [`Self::sdk`] read before
+    /// the check. By default, [`Self::sdk`].
+    fn check_program_versioned(
+        &self,
+        program: &routine_program::RoutineProgram,
+    ) -> impl Future<Output = Result<ProgramCheck, CodeUnavailable>> + Send {
+        async move {
+            let sdk = self.sdk().ok_or_else(|| {
+                CodeUnavailable(
+                    "Code steps can't be checked here: no code executor is configured.".to_owned(),
+                )
+            })?;
+            let failing = self.check_program(program).await?;
+            Ok(ProgramCheck { sdk, failing })
+        }
+    }
 
     /// The IANA time zone of `owner`'s primary calendar, when they have one.
     fn owner_time_zone(
@@ -1296,6 +1345,15 @@ pub struct StepProblems {
     pub title: String,
     /// The problems, as the type checker reported them.
     pub problems: Vec<String>,
+}
+
+/// What checking a program found, and the version it was checked against.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProgramCheck {
+    /// The version the check ran against: stamp a program that checks with it.
+    pub sdk: routine_program::SdkFingerprint,
+    /// The steps with problems; empty when every step checks.
+    pub failing: Vec<StepProblems>,
 }
 
 /// Code can't be checked or run right now; the reason is for the owner.
@@ -1421,6 +1479,16 @@ impl<Code: RoutineCode> RoutineCode for Option<Code> {
         match self {
             Some(code) => code.paid_steps(program).await,
             None => NoRoutineCode.paid_steps(program).await,
+        }
+    }
+
+    async fn check_program_versioned(
+        &self,
+        program: &routine_program::RoutineProgram,
+    ) -> Result<ProgramCheck, CodeUnavailable> {
+        match self {
+            Some(code) => code.check_program_versioned(program).await,
+            None => NoRoutineCode.check_program_versioned(program).await,
         }
     }
 

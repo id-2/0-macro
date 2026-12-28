@@ -1,4 +1,5 @@
 import { usePendingEntityAppearance } from '@app/features/entity-appearance/queries/pending-appearance';
+import { t } from '@app/lib/i18n';
 import { createUrqlInfiniteQuery } from '@app/lib/urql-solid';
 import { createPagedNetworkRevalidation } from '@app/lib/urql-solid/paged-network-revalidation';
 import { isResponseFreeNetworkError } from '@core/util/request-error';
@@ -132,7 +133,7 @@ export function projectSoupRows(
       {
         project: {
           id: item.id,
-          name: item.displayName ?? 'Untitled project',
+          name: item.displayName ?? t('tasksProjects.untitledProject'),
           appearance: readEntityAppearance(item.appearance),
           ...(item.folderId !== undefined ? { folderId: item.folderId } : {}),
           ...(item.parentFolderId !== undefined

@@ -78,11 +78,11 @@ pub enum ConnectionRecoveryTick {
 
 #[derive(Debug, thiserror::Error)]
 pub enum ImapConnectionError {
-    #[error("Use a personal Macro session to connect this mailbox")]
+    #[error("Use a personal Rox session to connect this mailbox")]
     PersonRequired,
     #[error("IMAP connections are not enabled")]
     Disabled,
-    #[error("Verify this email address in Macro before connecting its mailbox")]
+    #[error("Verify this email address in Rox before connecting its mailbox")]
     AddressUnverified,
     #[error("This address is already connected through a different provider")]
     ProviderConflict,
@@ -215,7 +215,9 @@ impl<R: ImapConnectionRepository, G: ImapConnectionGateway, F: ImapConnectionEnr
             return Ok(ImapConnectionOffer::None);
         }
         // A passive visit may resolve a domain, but never disclose the address
-        // to an autoconfig server. Uncertain hints keep the generic chooser.
+        // to an autoconfig server. Known OAuth or non-mailbox providers steer
+        // explicitly; any other verified address with enrollment enabled is
+        // offered IMAP setup, where explicit discovery can probe its servers.
         let Ok(discovery) = self.gateway.provider_hint(&actor.email_part()).await else {
             return Ok(ImapConnectionOffer::None);
         };
@@ -223,10 +225,7 @@ impl<R: ImapConnectionRepository, G: ImapConnectionGateway, F: ImapConnectionEnr
             Some(DiscoverySteer::Gmail) => ImapConnectionOffer::Gmail,
             Some(DiscoverySteer::Outlook) => ImapConnectionOffer::Outlook,
             Some(DiscoverySteer::NoMailbox) => ImapConnectionOffer::None,
-            None if discovery.imap.is_some() && discovery.smtp.is_some() => {
-                ImapConnectionOffer::Imap
-            }
-            None => ImapConnectionOffer::None,
+            None => ImapConnectionOffer::Imap,
         })
     }
     pub async fn discover(

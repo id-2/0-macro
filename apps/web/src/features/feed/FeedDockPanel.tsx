@@ -1,128 +1,33 @@
-import { createMemo, For, Show } from 'solid-js';
-import { getFeedCategoryLabel } from './feed-categories';
-import { getVisibleFeedItems, useFeedStore } from './use-feed-store';
+import { t } from '@app/lib/i18n';
+import CloseIcon from '@icon/system/regular/x.svg';
+import { Button } from '@ui';
+import { Show } from 'solid-js';
+import { FeedScreen } from './views/feed-screen';
 
-export type FeedDockPanelProps = {
-  onOpenFullFeed?: () => void;
-};
-
-/**
- * Compact dockable right panel exported cleanly for Home Bento v4
- * (`Новостная лента` toggle in header).
- */
-export function FeedDockPanel(props: FeedDockPanelProps) {
-  const store = useFeedStore();
-
-  const items = createMemo(() =>
-    getVisibleFeedItems(store.state()).slice(0, 6)
-  );
-
+/** The feed beside another screen, with the same tab, posts and drafts. */
+export function FeedDockPanel(props: { onClose?: () => void }) {
   return (
-    <aside
-      class="flex h-full flex-col rounded-xl border border-edge-muted/80 bg-surface"
-      data-testid="feed-dock-panel"
+    <section
+      aria-label={t('feed.title')}
+      class="flex h-full min-h-0 flex-col bg-panel text-ink"
     >
-      <div class="flex items-center justify-between gap-2 border-b border-edge-muted/70 px-3 py-2.5">
-        <div class="min-w-0">
-          <h3 class="truncate text-sm font-semibold text-ink">
-            Новостная лента
-          </h3>
-        </div>
-
-        <div class="flex items-center gap-1">
-          <button
-            type="button"
-            class={`rounded px-1.5 py-0.5 text-[11px] ${
-              store.state().source === 'curated'
-                ? 'bg-accent text-white'
-                : 'text-ink-muted hover:bg-hover'
-            }`}
-            onClick={() => store.setSource('curated')}
-          >
-            Rox
-          </button>
-          <button
-            type="button"
-            class={`rounded px-1.5 py-0.5 text-[11px] ${
-              store.state().source === 'community'
-                ? 'bg-accent text-white'
-                : 'text-ink-muted hover:bg-hover'
-            }`}
-            onClick={() => store.setSource('community')}
-          >
-            Комьюнити
-          </button>
-        </div>
-      </div>
-
-      <div class="flex-1 divide-y divide-border/60 overflow-y-auto">
-        <Show
-          when={items().length > 0}
-          fallback={
-            <div class="p-4 text-center text-xs text-ink-muted">
-              Нет свежих материалов.
-            </div>
-          }
-        >
-          <For each={items()}>
-            {(item) => {
-              const score = () => item.upvotes - item.downvotes;
-              const vote = () => store.state().votesByItem[item.id];
-              return (
-                <div class="px-3 py-2.5 transition-colors hover:bg-hover/40">
-                  <div class="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
-                    <span class="truncate font-medium text-ink/80">
-                      {item.sourceName}
-                    </span>
-                    <span class="shrink-0 rounded-full bg-hover px-1.5 py-0.5 text-[10px]">
-                      {getFeedCategoryLabel(item.categorySlug)}
-                    </span>
-                  </div>
-                  <p class="mt-1 line-clamp-2 text-xs font-medium leading-snug text-ink">
-                    {item.title}
-                  </p>
-                  <div class="mt-1.5 flex items-center gap-2 text-[11px] text-ink-muted">
-                    <button
-                      type="button"
-                      class={
-                        vote() === 1 ? 'text-orange-500' : 'hover:text-ink'
-                      }
-                      onClick={() => store.vote(item.id, 1)}
-                    >
-                      ▲
-                    </button>
-                    <span class="tabular-nums">{score()}</span>
-                    <button
-                      type="button"
-                      class={vote() === -1 ? 'text-sky-500' : 'hover:text-ink'}
-                      onClick={() => store.vote(item.id, -1)}
-                    >
-                      ▼
-                    </button>
-                    <span class="ml-auto tabular-nums">
-                      👁 {item.viewsCount}
-                    </span>
-                  </div>
-                </div>
-              );
-            }}
-          </For>
-        </Show>
-      </div>
-
-      <Show when={props.onOpenFullFeed}>
-        {(onOpen) => (
-          <div class="border-t border-edge-muted/70 p-2">
-            <button
-              type="button"
-              class="w-full rounded-md border border-edge-muted bg-panel py-1.5 text-xs font-medium hover:bg-hover"
-              onClick={onOpen()}
+      <header class="flex items-center justify-between gap-2 px-3 pt-2">
+        <h2 class="text-[13px] font-light text-ink">{t('feed.title')}</h2>
+        <Show when={props.onClose}>
+          {(close) => (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t('feed.closePanel')}
+              tooltip={t('feed.closePanel')}
+              onClick={() => close()()}
             >
-              Открыть всю ленту
-            </button>
-          </div>
-        )}
-      </Show>
-    </aside>
+              <CloseIcon class="size-4" aria-hidden="true" />
+            </Button>
+          )}
+        </Show>
+      </header>
+      <FeedScreen surface="panel" />
+    </section>
   );
 }

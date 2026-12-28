@@ -107,7 +107,10 @@ then checking that the document is in neither **Email attachments** nor
 Drive search leaves email attachments out of its results in **My Files**,
 **Shared with me** and **Recent**, and searching **Email attachments** finds
 only them; verify by searching an opened attachment's name in **My Files**
-and in **Email attachments**.
+and in **Email attachments**. A folder lists, and its search finds, every file
+filed in it, email attachments included; there **Email attachments** narrows
+the folder to them and the other two Source options list everything. Verify
+by moving an opened attachment into a folder and opening the folder.
 
 Above 720px of pane width on touch, Drive keeps its list on the left and opens
 selected files in the right preview. Before selection, that preview is empty.
@@ -150,11 +153,11 @@ Tap a folder name to open its contents; the expand control reveals child
 folders without leaving the overview. Inside a folder, a path under the header
 controls lists Folders and each ancestor; choosing one opens it. A docked sidebar keeps
 the date-sorted folder list beside the tree. By default the sidebar contains `New file or folder`, `My Files`, `Recent`,
-`Shared with me`, collapsible Favorites, a collapsible Databases section
+`Shared with me`, collapsible Pinned (your favorites), a collapsible Databases section
 listing every database the viewer owns or has been shared, by name (past ten,
 it scrolls within its own height; hidden when there are none), and a
 searchable folder hierarchy.
-Drag the Favorites, Databases, or Folders heading before or after the unnamed
+Drag the Pinned, Databases, or Folders heading before or after the unnamed
 My Files/Recent/Shared group to change their shared local order. The unnamed group
 has no grip or keyboard move control. Reload to verify persistence independently
 of other workspaces.
@@ -293,7 +296,7 @@ search remains available. Right-click any Drive view, the Drive folder overview,
 or a folder at any depth for **Open in new split**, **Open in current split**, and
 **Open fullscreen** (when multiple splits are open). Opening a location in a new
 split clears search and filters in the destination, leaving the original split
-unchanged. Folder menus also offer Favorite/Unfavorite, Mute/Unmute notifications
+unchanged. Folder menus also offer Pin/Unpin, Mute/Unmute notifications
 with the shared timed-mute presets and custom time picker, Duplicate, Copy Link, Copy ID, Share, and
 owner-only Rename, Move to folder, and Delete, matching the folder's row menu in the Drive list.
 **Duplicate** on a folder (also in its "…" menu and row menu) makes "<name> copy"
@@ -441,6 +444,12 @@ segment saves the attachment under its original name, without filing a Drive
 copy, in the browser and in the desktop, iOS and Android apps. It hands off
 like the action below but shows no progress, Cancel or Retry.
 
+Right-click a single file row or card in Drive (long-press on touch) for
+**Download** without opening the file. It covers uploaded files, Word
+documents and PDFs; a PDF saves with its saved markup and comments, or as
+stored when that export fails. Notes, canvases and spreadsheets download only
+from their open editor.
+
 - Click Download once. The control shows preparation progress when the server
   provides a length, disables repeat clicks, and offers Cancel. Browser users
   proceed directly to browser downloads. Android and iOS binaries with the
@@ -522,12 +531,18 @@ written beside the upload at `{bom}.upgraded[.{trace_id}].docx`: its
 object-created event brings it back to the unzip step, which continues as for
 any `.docx` upload when it is a Word document, so it opens in the Word editor
 and downloads as a `.docx`, and marks it `damaged` otherwise (never another
-upgrade). It stays `pending` meanwhile, and stays so if the conversion itself
-fails: nothing marks a failed conversion yet. Any other upload without Word parts (a legacy `.xls` or `.ppt`,
-a zip without a Word main part, or a PDF, RTF, HTML or text file renamed
-`.docx`) converts as before, since the conversion opens files by their
-content, and stays `pending` until its PDF lands. Every upload without parts,
-legacy Word files included, is kept at
+upgrade). It stays `pending` meanwhile; if the upgrade or PDF conversion fails
+in `convert_service` on its final queue receive (`maxReceiveCount = 2`), the
+worker best-effort marks the pending `.docx` `failed` as `damaged` (leaving
+`ready`, already-failed, and non-`.docx` documents unchanged, and skipping
+timeouts and S3, LOK-init, full-disk, OOM, and stop errors; a DB write error
+leaves the row `pending` while the message still moves to the DLQ). Any other
+upload without Word parts (a legacy `.xls` or `.ppt`, a zip without a Word main
+part, or a PDF, RTF, HTML or text file renamed `.docx`) converts as before,
+since the conversion opens files by their content, and stays `pending` until
+its PDF lands or the worker marks it `damaged` after a qualifying final
+conversion failure. Every upload without parts, legacy Word files included, is
+kept at
 `{owner}/{document_id}/original.docx` in document storage (the upload bucket
 expires objects after a day), and **Download** (`/documents/{id}/export`)
 serves that copy whenever the document has no parts. Nothing writes
@@ -623,8 +638,10 @@ existing workspace intact when the flag is off.
   search to **All files**, every owner's files) and dismissible active filter
   chips. Right-clicking a List row or a Grid card opens the item's actions
   menu (the same Soup entity menu in both layouts); right-clicking the empty
-  space around them, outside Trash and Starred, opens the **New** menu's
-  choices, creating in the open folder. Inside a folder the header leads with
+  space around them, outside Trash and Pinned, opens the **New** menu's
+  choices, creating in the open folder. A **New** menu taller than the window
+  shows a fade and an arrow while more choices are below, and pressing the other
+  **New** button switches straight to its menu. Inside a folder the header leads with
   a **Back** control (the pane's Back button, named **Up to <parent>**) that
   opens the parent folder, or My Drive from a top-level folder, and ends with
   **Share** and **Copy Share Link** for the open folder; **Share** opens the
@@ -656,6 +673,11 @@ existing workspace intact when the flag is off.
   read from its own server-filtered page with its own **Load more** (desktop
   List and Grid, and touch); a search in **All** lists one feed sorted into
   the same sections. Each row has a badge naming how it reached the viewer.
+- **Row actions**: hover tints a row, selection adds an accent fill, and the
+  keyboard cursor adds an outline, so the three can show at once. Pin and the
+  "…" menu appear on hover, on keyboard focus, and always on touch. With a row
+  focused, `S` pins or unpins, `X` selects, `J`/`K` move, and `Shift+F10` or the
+  menu key opens the actions menu; closing it returns focus to the list.
 - **Inline editing, Trash, & Undo**: There is no Quick Look or inspector
   pane; open an item to preview it. `Cmd/Ctrl+Shift+N` creates folders
   inline, `F2` renames inline (selecting only the filename stem before the
@@ -663,7 +685,9 @@ existing workspace intact when the flag is off.
   with the typed name: Enter retries, Escape cancels. One that fails after
   Drive moved to another tab or folder, or after its field went away, closes. **Move**, **Rename**, and
   **Move to Trash** record entries in an undo stack (`Cmd/Ctrl+Z` or toast
-  **Undo**). **Starred** (`/app/drive/starred`) lists favorited items. **Trash**
+  **Undo**). **Pinned** (`/app/drive/starred`) lists favorited items: the
+  same ones Home shows as pinned. Folders pinned above the list are favorites
+  too, so they follow the account, not the browser. **Trash**
   (`/app/drive/trash`) supports one-click **Restore**, **Delete forever**, and
   **Empty Trash**, plus a sidebar Trash drop target. It lists trashed documents,
   folders and chats; a trashed database or form comes back only through the

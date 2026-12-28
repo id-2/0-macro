@@ -227,6 +227,8 @@ export function RoutinesList(props: {
               desktop={desktop}
               search={search()}
               enabledOnly={enabledOnly()}
+              total={props.rows.length}
+              onShowAll={() => setEnabledOnly(false)}
               filter={desktop ? filter() : undefined}
               groups={groups()}
               empty={!filtered().length}
@@ -301,6 +303,9 @@ type ListBodyProps = {
   pendingId?: string;
   search: string;
   enabledOnly: boolean;
+  /** Routines there are, whatever is searched or filtered. */
+  total: number;
+  onShowAll(): void;
   filter?: JSX.Element;
   groups: Group[];
   empty: boolean;
@@ -414,9 +419,7 @@ function RoutineCardsPage(props: ListBodyProps) {
             <p class="px-1 py-10 text-center text-sm text-ink-muted">
               {props.error
                 ? t('routinesList.unavailable')
-                : props.enabledOnly && !props.search.trim()
-                  ? t('routinesList.noEnabledRoutines')
-                  : t('routinesList.noMatches')}
+                : t('routinesList.noMatches')}
             </p>
           }
         >
@@ -432,11 +435,24 @@ function RoutineCardsPage(props: ListBodyProps) {
           <Match when={props.loading}>
             <RoutineCardsSkeleton />
           </Match>
-          <Match when={!props.error && !searching()}>
+          <Match when={!props.error && (props.total === 0 || !searching())}>
             <RoutinesEmpty
               onCreate={props.onCreate}
               onOpenDiscover={props.discover ? props.onOpenDiscover : undefined}
             />
+          </Match>
+          <Match when={!props.error && !props.search.trim()}>
+            <div class="grid justify-items-center gap-2 px-1 py-10 text-center text-sm">
+              <h3 class="font-medium text-ink">
+                {t('routinesList.noEnabledRoutines')}
+              </h3>
+              <p class="text-ink-muted">
+                {t('routinesList.allSwitchedOff', { total: props.total })}
+              </p>
+              <Button variant="secondary" size="sm" onClick={props.onShowAll}>
+                {t('routinesList.showAll')}
+              </Button>
+            </div>
           </Match>
         </Switch>
       </section>

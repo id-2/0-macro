@@ -14,6 +14,14 @@ import { soupOptimisticResolvers } from './optimistic-resolvers';
 // New documents must choose a strategy. Exceptions describe a real server-owned
 // outcome; adding an empty optimistic response does not satisfy this gate.
 const policies = {
+  VoteFeedPost: 'custom: feed pages patch the post and undo on refusal',
+  ToggleFeedPostReaction:
+    'custom: feed pages patch the post and undo on refusal',
+  ToggleFeedPostBookmark:
+    'custom: feed pages patch the post and undo on refusal',
+  RecordFeedPostView: 'authoritative: server counts each person once',
+  CreateFeedPost: 'authoritative: server assigns the post and its place',
+  AddFeedPostComment: 'authoritative: server signs and filters comments',
   CreateSavedView:
     'authoritative: server owns sharing; revalidate the loaded cursor chain',
   UpdateSavedView:
@@ -30,6 +38,8 @@ const policies = {
   SetEmailThreadArchived: 'resolver',
   SetEmailThreadFolderStates: 'resolver',
   SetEmailThreadsArchived: 'resolver',
+  UpdateEmailThreadLabel:
+    'custom: relative label links preserve queued assignment intent and roll back on rejection',
   UpdateNotifications: 'resolver',
   RenameEntities: 'resolver',
   SetEntityAppearance: 'resolver',
@@ -61,6 +71,7 @@ const policies = {
     'custom: bounded import with durable client-minted row IDs',
   RemoveCrmMailboxRecords:
     'custom: durable reviewed removal with record tombstones',
+  DeleteCrmRecords: 'custom: durable reviewed deletion with record tombstones',
   RestoreCrmTrashRecords:
     'custom: durable restore whose returned records come back',
   UpdateCalendarEvent: 'custom: event and occurrence edits',

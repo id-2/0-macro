@@ -7,6 +7,7 @@ import type { RoutineSuggestions } from '@service-scheduled-action/generated/sch
 import { createSignal } from 'solid-js';
 import { createStore, produce, unwrap } from 'solid-js/store';
 import type {
+  InboxProvider,
   InviteOffer,
   Loadable,
   OnboardingContext,
@@ -56,6 +57,7 @@ export type FakeOnboardingWorld = {
   inviteOffer: InviteOffer | null;
   trialEligible: boolean;
   existingSubscription: boolean;
+  billingAvailable: boolean;
   planCatalog: AiPlanCatalog;
   /** License refreshes left before the Stripe webhook lands; undefined when none is pending. */
   webhookPollsRemaining: number | undefined;
@@ -129,6 +131,7 @@ export function defaultFakeWorld(): FakeOnboardingWorld {
     inviteOffer: null,
     trialEligible: true,
     existingSubscription: false,
+    billingAvailable: true,
     planCatalog: {
       plans: [
         {
@@ -209,6 +212,9 @@ export function createFakeOnboarding(
   const [events, setEvents] = createSignal<FakeEvent[]>([]);
   const [notifications, setNotifications] = createSignal<string[]>([]);
   const [calls, setCalls] = createSignal<string[]>([]);
+  const [connectInboxCalls, setConnectInboxCalls] = createSignal<
+    Array<{ provider?: InboxProvider; emailAddress?: string }>
+  >([]);
 
   const update = (change: (draft: FakeOnboardingWorld) => void) => {
     setWorld(produce(change));
@@ -275,11 +281,12 @@ export function createFakeOnboarding(
       accounts: () => loadable('emailAccounts', () => world.emailAccounts),
       refresh: async () => {},
     }),
-    connectInbox: (provider) => {
+    connectInbox: (provider, emailAddress) => {
       call(provider ? `connectInbox:${provider}` : 'connectInbox');
+      setConnectInboxCalls((list) => [...list, { provider, emailAddress }]);
       return roundTrip(() =>
         update((draft) => {
-          const address = draft.inboxesToConnect.shift();
+          const address = emailAddress ?? draft.inboxesToConnect.shift();
           if (!address) return;
           draft.emailAccounts.push({
             address,
@@ -394,6 +401,7 @@ export function createFakeOnboarding(
       eligibility: () =>
         loadable('trialEligibility', () => world.trialEligible),
       existingSubscription: () => world.existingSubscription,
+      billingAvailable: () => world.billingAvailable,
       managing: () => false,
       manage: async () => {
         call('manageSubscription');
@@ -495,5 +503,6 @@ export function createFakeOnboarding(
     events,
     notifications,
     calls,
+    connectInboxCalls,
   };
 }

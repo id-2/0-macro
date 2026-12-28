@@ -95,6 +95,40 @@ describe('createEntityOpener', () => {
     });
   });
 
+  it('says why an object cannot be opened instead of numbering it', () => {
+    const onOpen = vi.fn();
+    const base = createMockActivityContext();
+    const context = createMockActivityContext({
+      entityDisplay: (entityId, entityType) => ({
+        ...base.entityDisplay(entityId, entityType),
+        name: () => '',
+        isAvailable: () => false,
+      }),
+    });
+    const opener = setup(context, 'document', onOpen);
+
+    expect(opener()?.display.name()).toBe('Документ: удалено или нет доступа');
+    opener()?.handlers?.onClick(click(false));
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('keeps an object without a name openable and says it has none', () => {
+    const onOpen = vi.fn();
+    const base = createMockActivityContext();
+    const context = createMockActivityContext({
+      entityDisplay: (entityId, entityType) => ({
+        ...base.entityDisplay(entityId, entityType),
+        name: () => '',
+        isAvailable: () => true,
+      }),
+    });
+    const opener = setup(context, 'document', onOpen);
+
+    expect(opener()?.display.name()).toBe('Документ без названия');
+    opener()?.handlers?.onClick(click(false));
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
   it('does nothing when the display has no block mapping', () => {
     const onOpen = vi.fn();
     const context = createMockActivityContext({

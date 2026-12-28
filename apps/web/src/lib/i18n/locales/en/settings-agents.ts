@@ -127,6 +127,8 @@ export default {
   privateCreatorOnly: 'Only the agent creator can make it private.',
   teamDescription: 'Your team can use this agent in shared channels.',
   teamNeedsTeam: 'Create or join a team before sharing agents.',
+  teamNeedsSharedMachine:
+    'Share this machine with your team to make a team agent on it.',
   teamNeedsOwner:
     'Team agents need a team owner. Create or join a team in Team settings to enable this option.',
   advanced: 'Advanced',
@@ -136,7 +138,7 @@ export default {
   codingAgentDescription:
     'Posts a magic chip you can open into the live session and watch it work in a repository.',
   chatAgentDescription:
-    'Replies in the thread the way a person would, like @macro.',
+    'Replies in the thread the way a person would, like @rox.',
   permissionRequests: 'Permission requests',
   alwaysPrompt: 'Always prompt',
   alwaysPromptDescription:
@@ -160,7 +162,7 @@ export default {
   channelsDescription:
     'Choose whether this agent is global or channel-specific.',
   allChannelsDescription:
-    'The agent can be mentioned in every channel, like @macro.',
+    'The agent can be mentioned in every channel, like @rox.',
   specificChannels: 'Specific channels',
   specificChannelsDescription:
     'Only members of selected channels can use this agent.',

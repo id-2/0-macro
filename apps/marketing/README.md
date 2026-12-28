@@ -45,7 +45,10 @@ Use a pale blue selection highlight (#b8d5ff) with dark text (#101820) in both w
 The homepage uses the feature-page hero.
 Let the H1 wrap naturally. Below 700px, left-align the hero, include “SaaS”
 before “apps” in the supporting H2, and cap its width at 360px. Keep Get
-Macro (signup) beside Book a demo. `HomepageTour` follows in an 800px
+Macro (signup) beside Request demo. Demo links across the website open the
+published Macro Form. The dialog starts narrow and widens on desktop for the
+calendar.
+`HomepageTour` follows in an 800px
 maximum desktop frame at 16:9. Each module
 (Home, Mail, Chat, Tasks, Calendar, Docs, CRM, Calls) has a tab showing its
 captured app window on a `TutorialWallpaper`. The tour advances every five
@@ -75,7 +78,7 @@ palette.
 The first-paint scripts and `sitePalette.ts` must apply the same palette policy
 before and after hydration.
 
-The light homepage uses the cream palette like every other page, with a black Get Macro button and a white Book a demo button in the hero. The header Sign Up and Book a demo buttons use the same finishes. Both pairs use shadows and rims 30% softer than the standard light button. Use a sidebar matching the page background, and explicit navigation ink for search text; do not inherit the legacy dark input colors.
+The light homepage uses the cream palette like every other page, with a black Get Macro button and a white Request demo button in the hero. The header Sign Up and Request demo buttons use the same finishes. Both pairs use shadows and rims 30% softer than the standard light button. Use a sidebar matching the page background, and explicit navigation ink for search text; do not inherit the legacy dark input colors.
 
 Public actions share the raised white pill, one-pixel glass rim, and subtle
 pointer highlight from #9993. In light mode, keep the lift and rim at 75% of that original treatment, including the header button. The homepage and feature hero buttons use
@@ -157,6 +160,8 @@ the H1 across 2–3 balanced lines with no 1–3 word hanging last line; tune co
 rather than changing font size. Phone copy remains free to wrap.
 
 The Email hero uses side-by-side Google and Microsoft signup links, matching the onboarding provider buttons and retaining the shared signup journey and CTA tracking. On phones, shorten the visible labels to provider names while keeping full accessible labels. Omit the separate provider compatibility caption and duplicated provider illustration section.
+
+`/sdk` introduces the TypeScript SDK (`@rox-one/sdk` on npm): what it is, what people build with it, and three setup steps, linking to npm for the rest. It is not an API reference. It is listed under Agent setup in the sidebar. Its code windows stay dark on both palettes through the `--sdk-code-*` tokens in `sdk-page.css`.
 
 Email is the visual reference for product pages. Tasks, Channels, Documents,
 Agents, Calls, and Reviews use `ProductPage` on top of `FeaturePage`: centered
@@ -1332,6 +1337,8 @@ Feature hero videos render with `TutorialVideoEmbed`, using the shared player di
 `/replace-apps` is the first Main benefits link. It shares feature hero typography, combines app selection with the existing pricing `SavingsCalculator`. Keep its route registered for preload, prerender, and site search.
 
 Use `ProductCopy` in feature section headings and descriptions to render explicit product names as linked icon-and-name mentions. Every mention's `href` must be a prerendered route (benefit pages live under `/docs/product/`): the build's link check in `scripts/verify-seo.ts` fails the deploy on a broken internal link, and pull request CI does not run it, so run `bun run build` after adding one. Display only the icon and short product name (Mail, Tasks, etc.), omitting the Macro prefix. Keep them contextual: only the products a section links to, with no pills in hero copy or decorative examples. Agents appears on nearly every page, so mention it in one section per page, the one about agents. Keep each section heading to one line on desktop; a pill's icon adds about a character's width. A product must be listed in `ProductMention.tsx` to render as a mention. Link to the product page, preserve readable mobile wrapping, and use the actual product icon. Render mentions as underlined inline links with a 1px underline at 40% of the text color and no border, padding, or resting background; show a subtly rounded background only on hover, fading over 160ms and respecting reduced motion.
+
+Rox's own plans, prices, limits and availability live only in `src/features/marketing/core/plan-catalog.ts`. The pricing cards, comparison matrix, signup comparison, calculators and quoted prices read it; do not type a current Rox price in a page. Dated blog posts keep the price of their day. A plan whose price is `unconfirmed` shows “Price not confirmed”, and an unavailable or unconfirmed plan has no signup action. Sentences and calculators need an amount, so the build stops when a plan they quote is `unconfirmed`: remove the quotes first. Test new states with synthetic catalogs, not unpublished offers.
 
 Pricing uses `ProductPage` and `ProductHero`, an annual/monthly billing toggle (annual first) over open Free/Pro/Business/Max plan rows (Pro is self-serve and monthly; Business and Max are white-glove, with a Talk to sales link), an expandable semantic comparison table, the shared savings calculator, and `FeaturePageFaq`. Keep pricing FAQ typography identical to feature FAQs; do not reintroduce slab FAQ headings or separate pricing disclosure styles. Use `HomepageClosing` inside the feature-page wrapper.
 

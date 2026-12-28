@@ -13,6 +13,7 @@ import {
   type OpenDialogOptions,
   openDialog,
   Surface,
+  TruncatedText,
 } from '@ui';
 import { createSignal, For, Show } from 'solid-js';
 
@@ -57,7 +58,7 @@ function SmartTagDialog(props: SmartTagDialogProps & ManagedDialogProps) {
       setError(
         error instanceof Error
           ? error.message
-          : 'Could not save smart label. Please try again.'
+          : t('channelsUi.smartLabelSaveFailed')
       );
     } finally {
       setSaving(false);
@@ -84,7 +85,9 @@ function SmartTagDialog(props: SmartTagDialogProps & ManagedDialogProps) {
             <div class="flex items-center gap-2 px-2 text-ink-muted">
               <FilterIcon class="size-4" aria-hidden="true" />
               <Dialog.Title class="text-sm font-medium">
-                {props.initial ? 'Edit smart label' : 'New smart label'}
+                {props.initial
+                  ? t('channelsUi.editSmartLabel')
+                  : t('channelsUi.newSmartLabel')}
               </Dialog.Title>
             </div>
             <Button
@@ -116,14 +119,12 @@ function SmartTagDialog(props: SmartTagDialogProps & ManagedDialogProps) {
                 />
               </label>
               <Dialog.Description class="sr-only">
-                {props.scopeDescription}                 {t('channelsUi.smartLabelDescription')}
+                {props.scopeDescription} {t('channelsUi.smartLabelDescription')}
               </Dialog.Description>
             </div>
             <div class="flex flex-col gap-2">
               <label class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink-muted focus-within:text-ink">
-                <span class="shrink-0">
-                  {t('channelsUi.nameContains')}
-                </span>
+                <span class="shrink-0">{t('channelsUi.nameContains')}</span>
                 <Input
                   variant="bare"
                   class="min-w-40 flex-1 px-0 text-sm"
@@ -207,22 +208,19 @@ function SmartTagDialog(props: SmartTagDialogProps & ManagedDialogProps) {
                   when={totalCount()}
                   fallback={
                     <p class="px-2 py-2 text-xs text-ink-muted">
-                      No channels match yet.
+                      {t('channelsUi.noChannelsMatch')}
                     </p>
                   }
                 >
                   <ul class="flex max-h-48 flex-col overflow-y-auto scrollbar-hidden">
                     <For each={matches()}>
                       {(channel) => (
-                        <li
-                          class="flex min-w-0 items-center gap-2 px-2 py-2"
-                          title={channel.name}
-                        >
+                        <li class="flex min-w-0 items-center gap-2 px-2 py-2">
                           <HashIcon
                             class="size-4 shrink-0 text-ink-muted"
                             aria-hidden="true"
                           />
-                          <span class="truncate">{channel.name}</span>
+                          <TruncatedText text={channel.name} />
                         </li>
                       )}
                     </For>

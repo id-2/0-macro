@@ -20,6 +20,7 @@ use crate::models::{apple::APNSPushNotification, queue_message::EmailContent};
 use chrono::{DateTime, Utc};
 use entity_kind::Entity;
 pub use mobile::{DeviceEndpoint, HashedCollapseKey, NotifCollapseKey};
+use model_user::Language;
 pub use notification_state::{NotificationAction, NotificationState};
 use pagination_types::{CreatedAt, CursorVal, Identify, SortOn};
 pub use rate_limit_core::{RateLimitConfig, RateLimitExceeded, RateLimitKey, RateLimitResult};
@@ -32,6 +33,12 @@ use uuid::Uuid;
 
 /// Stored event type for a notification about a new team member.
 pub const TEAM_MEMBER_JOINED_EVENT_TYPE: &str = "team_member_joined";
+
+/// Stored event type for a security notice that an agent was approved to
+/// manage, claimed, or first used the recipient's account. Filed under the
+/// pair's DM, it ignores the DM's mute and channel settings: a person can't
+/// silence being told someone else acts as them.
+pub const ACCOUNT_MANAGER_NOTICE_EVENT_TYPE: &str = "account_manager_notice";
 
 /// Notification ID paired with its APNS collapse key, for push clearing.
 #[derive(Debug, Clone)]
@@ -494,6 +501,12 @@ pub trait NotificationExtIos: Notification {
         entity: &Entity<'_>,
         notification_id: uuid::Uuid,
     ) -> Option<APNSPushNotification<Self::NotifData>>;
+    /// The push title in each language it is written in besides English. A
+    /// recipient whose language the server does not know, or that has no title
+    /// here, reads the one [`Self::as_apns`] builds.
+    fn localized_titles(&self) -> Vec<(Language, String)> {
+        Vec::new()
+    }
     /// The setting that lets a user turn off this notification's mobile push.
     fn mobile_push_preference(&self) -> Option<MobilePushPreference> {
         None

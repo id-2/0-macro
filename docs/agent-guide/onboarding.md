@@ -64,7 +64,9 @@ plan, for the whole team (checkout answers 409 for anyone else on a team).
 The plan step offers Pro with a 30-day trial only after the server confirms
 first-subscription eligibility. Returning customers see `Get more with Pro.`
 and `Get Pro` at the paid monthly price, without trial copy. A loading or failed
-eligibility lookup disables Pro checkout; failure offers `Try again`. Invite
+eligibility lookup disables Pro checkout; failure offers `Try again`. An
+account with no billing customer yet (`billingAvailable: false`) sees a note,
+the paid plans are disabled, and Continue with Free still works. Invite
 promotions keep their own terms. Accounts with an existing subscription see
 `Manage subscription`, which opens Stripe billing management instead of creating
 a replacement subscription. The comparison below the offer includes Free,

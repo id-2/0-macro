@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { isMobile } from '@core/mobile/isMobile';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { cn, SendButton } from '@ui';
@@ -24,7 +25,7 @@ export function SendAction(props: SendActionProps) {
   const isDisabled = () =>
     !!local.disabled || isBlockedByPending() || isBlockedByEmptyInput();
 
-  const tooltipText = () => local.tooltip ?? 'Send message';
+  const tooltipText = () => local.tooltip ?? t('channelView.sendMessage');
 
   return (
     <SendButton

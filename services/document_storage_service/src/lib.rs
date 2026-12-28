@@ -2,6 +2,7 @@
 //! Document storage service. The service binary and the OpenAPI generator both
 //! link this library, so the service compiles once and caches as one rlib.
 
+mod account_manager_notices;
 mod agent_approvals_delivery;
 mod api;
 mod bot_browsers;
@@ -12,17 +13,22 @@ mod extensions_broker_calls;
 mod extensions_dispatcher;
 mod extensions_events_scheduler;
 mod extensions_host_calls;
+mod extensions_journal;
 mod extensions_runtime;
 mod external_chat;
 mod imported_channel_updates;
 mod kb_smart_rules;
+mod mcp_subscription_sweep;
 pub mod model;
 mod outbound;
 mod passwords_cleanup;
 mod released_attachments;
+mod rpc;
 mod server;
 mod service;
 mod soup_source_items;
+mod status_catalog_repoints;
+mod support_desk;
 
 /// The service's OpenAPI document, rendered by the `*_openapi` binary.
 pub use api::swagger::ApiDoc;

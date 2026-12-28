@@ -106,6 +106,12 @@ pub trait HarnessBindings: Send + Sync + 'static {
         bot: BotId,
     ) -> impl Future<Output = anyhow::Result<Option<HarnessId>>> + Send;
 
+    /// Whether a runtime is dialed in for `harness` on any replica.
+    fn runtime_online(
+        &self,
+        harness: HarnessId,
+    ) -> impl Future<Output = anyhow::Result<bool>> + Send;
+
     /// What decides whether a turn may run on the bot's harness, or `None` for
     /// an unbound bot.
     fn access_facts(
@@ -441,8 +447,36 @@ pub trait RuntimeConnections: Send + Sync + 'static {
     /// Whether this process currently holds `harness`'s physical runtime socket.
     fn is_connected(&self, harness: HarnessId) -> bool;
 
+    /// Whether any replica holds `harness`'s runtime socket, as
+    /// [`HarnessBindings::runtime_online`] answers it.
+    fn runtime_online(
+        &self,
+        harness: HarnessId,
+    ) -> impl Future<Output = anyhow::Result<bool>> + Send;
+
     /// The dial `harness`'s runtime is connected on in this process, if any.
     fn connection_of(&self, harness: HarnessId) -> Option<RuntimeConnectionId>;
+
+    /// Transport carrying `harness`'s live runtime connection in this process, if known.
+    fn transport_of(&self, _harness: HarnessId) -> Option<crate::telemetry::TransportKind> {
+        None
+    }
+
+    /// Transport carrying a specific live `connection` in this process (O(1)
+    /// in-memory lookup, no database access).
+    fn transport_of_connection(
+        &self,
+        _connection: RuntimeConnectionId,
+    ) -> Option<crate::telemetry::TransportKind> {
+        None
+    }
+
+    /// The harness a specific live `connection` in this process serves, or
+    /// `None` when it is not a live connection here. In-memory, like
+    /// [`Self::transport_of_connection`]. Required, so a wrapper never drops
+    /// it: the runtime access gate reads it to tell which machine a session
+    /// is attached to.
+    fn harness_of_connection(&self, connection: RuntimeConnectionId) -> Option<HarnessId>;
 
     /// The sessions a runtime dialing in for `harness` reported as live, as
     /// [`HarnessBindings::sessions_on_harness`] resolves them.
@@ -496,6 +530,7 @@ pub trait SandboxEgressProvisioner: Send + Sync + 'static {
     /// connected since the spawn is advertised on the next attach.
     fn restore(
         &self,
+        session: AgentSessionId,
         owner: &RoxUserIdStr<'static>,
         session_token: String,
         selection: &AgentMcpServers,

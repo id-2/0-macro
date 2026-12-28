@@ -1,5 +1,8 @@
+import { PageJumpButton } from '@app/components/discussion/page-jump-button';
 import { t } from '@app/lib/i18n';
 import { TraceFlow, useFlow } from '@app/observability/flow';
+import { useResolvedParam } from '@core/component/ParamsProvider';
+import { ScrollArea } from '@core/component/ScrollArea';
 import { useIsAuthenticated, useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import type { DocumentEntity } from '@entity';
@@ -24,9 +27,10 @@ import {
 import { MARKDOWN_LORO_SCHEMA } from '@rox-one/lexical-core/markdown-loro-schema';
 import type { Span } from '@rox-one/observability';
 import { createElementSize } from '@solid-primitives/resize-observer';
-import { Button, Scroll } from '@ui';
+import { Button } from '@ui';
 import type { ResultAsync } from 'neverthrow';
 import {
+  batch,
   createEffect,
   createMemo,
   createSignal,
@@ -35,6 +39,8 @@ import {
   Show,
   Suspense,
 } from 'solid-js';
+import { blockViewName } from '../block-view-link';
+import { URL_PARAMS } from '../constants';
 import {
   type MarkdownDocumentContextValue,
   MarkdownDocumentProvider,
@@ -388,17 +394,29 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
   );
   const documentId = getDocumentId();
 
+  // A link to a saved view opens the plan on it, over the whole pane.
+  const linkedView = useResolvedParam(state.params, URL_PARAMS.view);
+  createEffect(() => {
+    const name = blockViewName(linkedView(), documentId);
+    if (!name || kind() !== 'document') return;
+    batch(() => {
+      setExpanded(true);
+      setMd({ requestedView: { name }, outlineOpen: true });
+    });
+  });
+
   const loroManager = createLoroManager(MARKDOWN_LORO_SCHEMA, {
     documentId,
     parentSpan: useFlow().span,
   });
 
   useMarkdownSnapshotIngest(loroManager, props);
+  const [scroller, setScroller] = createSignal<HTMLDivElement>();
 
   return (
     <div class="w-full grow overflow-hidden relative" data-block-content>
       <ListRecoveryForViewer manager={loroManager} />
-      <Scroll
+      <ScrollArea.Root
         inert={!!outline() && !split()}
         style={
           split()
@@ -413,38 +431,53 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
                 }
               : {}
         }
-        class="relative"
-        scrollRef={(element) => {
-          state.editor.setMd({
-            scrollContainer: element,
-          });
-        }}
+        class="h-full w-full relative"
       >
-        <div class="relative portal-scope touch:pt-(--mobile-content-inset-top) touch:pb-(--mobile-content-inset-bottom)">
-          <MarginReader
-            editor={kind() === 'document' ? md.editor : undefined}
-            scrollContainer={md.scrollContainer}
-            canEdit={kind() === 'document' && canWrite()}
-            guide={guideActive()}
-          >
-            <Suspense fallback={<MarkdownSkeleton />}>
-              <TraceFlow name="doc.editor">
-                <Notebook
-                  loroManager={loroManager}
-                  documentId={documentId}
-                  hotkeyScope={props.hotkeyScope}
-                  autoFocus={props.autoFocus ?? false}
-                />
-              </TraceFlow>
-            </Suspense>
-          </MarginReader>
-          <Show when={guideActive() && props.bookFolderId}>
-            {(folderId) => (
-              <GuidePager folderId={folderId()} documentId={documentId} />
-            )}
-          </Show>
-        </div>
-      </Scroll>
+        <ScrollArea.Viewport
+          ref={(element) => {
+            setScroller(element);
+            state.editor.setMd({
+              scrollContainer: element,
+            });
+          }}
+          class="h-full flex-auto"
+        >
+          <div>
+            <div class="relative portal-scope touch:pt-(--mobile-content-inset-top) touch:pb-(--mobile-content-inset-bottom)">
+              <MarginReader
+                editor={kind() === 'document' ? md.editor : undefined}
+                scrollContainer={md.scrollContainer}
+                canEdit={kind() === 'document' && canWrite()}
+                guide={guideActive()}
+              >
+                <Suspense fallback={<MarkdownSkeleton insideScroll />}>
+                  <TraceFlow name="doc.editor">
+                    <Notebook
+                      loroManager={loroManager}
+                      documentId={documentId}
+                      hotkeyScope={props.hotkeyScope}
+                      autoFocus={props.autoFocus ?? false}
+                    />
+                  </TraceFlow>
+                </Suspense>
+              </MarginReader>
+              <Show when={guideActive() && props.bookFolderId}>
+                {(folderId) => (
+                  <GuidePager folderId={folderId()} documentId={documentId} />
+                )}
+              </Show>
+            </div>
+          </div>
+        </ScrollArea.Viewport>
+        <ScrollArea.Scrollbar />
+      </ScrollArea.Root>
+      {/* A full-pane outline covers the page, so there is nothing to jump in. */}
+      <Show when={!outline() || split()}>
+        <PageJumpButton
+          scroller={scroller}
+          column={() => state.editor.md.contentRef}
+        />
+      </Show>
       <Show when={guideActive()}>
         <Show
           when={guideDocked()}
@@ -533,8 +566,10 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
                 canEdit={canWrite()}
                 editor={surface.editor}
                 scrollContainer={surface.scrollContainer}
+                requestedView={md.requestedView}
+                ready={md.locationReady === true}
                 onClose={() => {
-                  setMd('outlineOpen', false);
+                  setMd({ outlineOpen: false, requestedView: undefined });
                   element()?.focus({ preventScroll: true });
                 }}
               />

@@ -206,7 +206,7 @@ pub struct ToolNewField {
     pub name: String,
     /// Its type.
     #[schemars(
-        description = "text, number, checkbox, date, link, select (one label from a list, like a stage or priority), multi_select (several labels), person (one Macro user) or people (several)."
+        description = "text, number, checkbox, date, link, select (one label from a list, like a stage or priority), multi_select (several labels), person (one Rox user) or people (several)."
     )]
     #[serde(rename = "type")]
     pub field_type: ToolNewFieldType,
@@ -511,8 +511,8 @@ pub(crate) fn workflow_error(error: WorkflowError) -> ToolCallError {
         }
         WorkflowError::Pipeline(PipelineError::Invalid(message)) => (*message).to_owned(),
         WorkflowError::Pipeline(PipelineError::Database(DatabaseError::VersionConflict)) => {
-            "The pipeline changed since it was read, so nothing was written. Read the entries \
-             again with FindPipelineEntries and retry with its version."
+            "The pipeline changed during the call, so nothing was written. Read the entries \
+             again with FindPipelineEntries, then retry; a change uses the version it returns."
                 .to_owned()
         }
         WorkflowError::Pipeline(PipelineError::Database(

@@ -197,8 +197,13 @@ to the presigned URL (`upload_staged_file_to_presigned_url` in
   reports dropped paths as `DragDrop` events while Chromium still delivers the
   page's drop. `record_drag_drop` keeps the recent ones, and
   `stage_desktop_upload_file` registers the one matching a dropped `File`'s
-  name, size and modification time; when several match, none is registered
-  and the file goes through the JS path. The WKWebView macOS and the Windows
+  name, size and modification time. When none (or several) match, JS copies
+  the `File` into the app cache in 8 MiB raw-binary chunks
+  (`begin_desktop_upload_copy`, `append_desktop_upload_copy`) and Rust
+  uploads the copy, so the file never goes through the HTTP plugin's
+  number-array body. A failed copy fails the upload and is removed; copies
+  are removed at launch and after six hours. Native builds without these
+  commands keep the JS path. The WKWebView macOS and the Windows
   configs keep `dragDropEnabled: false`, because wry's handler would swallow
   the page's drop.
 - **Pasted files** of 16 MB or more are cloned into a staging directory and
@@ -245,34 +250,78 @@ Quitting (Cmd+Q, the Dock's Quit, an update restart) closes windows without
 asking them, so it still quits and still installs a ready update. Other
 windows, Windows and Linux close as before.
 
-## Desktop app icons
+## App icons and launch screens
 
-Only desktop icons carry the ALPHA badge; iOS and Android icons are unbadged.
-The macOS icon uses the badged artwork in the Icon Composer source
-`icons/macos/Rox.icon`; this artwork is no longer copied from iOS. The macOS-only
-Tauri configuration bundles its compiled `Assets.car` and `Rox.icns`, and
-declares the icon names in the hand-maintained `icons/macos/Info.plist`, which
-the script below does not overwrite. Tahoe uses the icon
-composition; older macOS uses the generated fallback. The artwork has no
-baked-in rounded tile or transparent border for macOS to place inside another
-enclosure.
+Desktop and mobile launchers use the resting R from
+[`../../public/rox-mark.svg`](../../public/rox-mark.svg). Keep the geometric
+path and stroke width in that source. Native launch screens show the same
+96-point or 96-dp tile on pale blue as the first web frame. The web view
+owns in-window motion after startup. A web-only update cannot change a launcher icon.
 
-After changing the macOS artwork or composition, regenerate with Xcode 26.2:
+The native desktop status menu and macOS Dock use frames from the same mark.
+Run `bun tooling/rox_identity/desktop.ts --check` from the repository root
+to check the frame packs. Only aggregate counts and bounded progress percentages from the signed-in
+main window cross the activity bridge. They cover sessions observed by that client.
+Hiding the window keeps the status active. Reloading or signing out clears
+the counts until the next report.
+
+The menu bar and system tray can open a waiting or recently failed session.
+The main window resolves the destination locally, so a stale action can fall
+back to Agents without sending a session identifier across IPC. These
+actions belong to the tray, not the Dock shortcut menu.
+
+A capable native shell acknowledges the bridge before accepting progress.
+The Dock can fill the stem, bowl and leg of the R independently. The menu
+lists up to three percentages in the same order. A single plan takes the
+entire R. With two plans the second takes the bowl and leg. Only open,
+unfinished agent turns with explicit plan entries and outgoing transfers
+with measured bytes contribute fractions. Downloads and sessions without
+a known denominator keep their activity symbol. Waiting and errors take
+priority over all fractions. The unread badge remains separate.
+
+For ongoing work, the current signal's active count sets the pace. One or
+two jobs use normal speed, three to seven use 1.125× and eight or more use
+1.25×. A count change never restarts the bounded animation or shifts its
+current frame. This measures observed activity, not processor load.
+
+A failure uses an exclamation mark so it stays distinct from the X at
+launch even in the monochrome menu bar. Waiting, success and error move
+once on arrival. Reduced motion selects the resting pose.
+
+Linux uses one frame per state because AppIndicator writes each frame to
+disk. The AppImage bundles Ayatana. If neither supported indicator library
+loads, the desktop starts without a tray. To verify the menu, start a
+download, check its count under Transfers, then reload the main window.
+The old count should disappear and the transfer action should stay disabled
+until the new document connects.
+
+Regenerate all native artwork from this directory with Node 24, Sharp and
+ImageMagick 7. Generated images are checked in. Release builds do not need
+these tools. To use a temporary installation of Sharp, run
 
 ```sh
-bash icons/macos/regenerate.sh
+deps="$(mktemp -d)"
+npm install --prefix "$deps" --no-audit --no-fund sharp@0.35.6
+NODE_PATH="$deps/node_modules" bash icons/regenerate.sh
 ```
 
-The Linux and Windows icons composite the badge from that artwork onto the
-unbadged tile in `icons/app-icon.png`. Regenerate them after either changes:
+- Linux and Windows use the rounded RGBA images and a seven-size ICO.
+- Both macOS bundles use `icons/macos/Rox.icns` and the hand-maintained
+  `CFBundleIconFile` in `icons/macos/Info.plist`. The ICNS includes 1× and
+  2× representations with a transparent margin. Leave the legacy
+  `Assets.car` out of the bundle to prevent it shadowing the new artwork.
+  Xcode 26.2 can preview the Icon Composer source separately with
+  `bash icons/macos/regenerate.sh "$(mktemp -d)"`.
+- iOS uses opaque, full-bleed RGB files for AppIcon. LaunchMark is a
+  separate image set so the storyboard preserves the rounded tile. CallKit
+  uses the 40-point CallMark alpha mask for its return-to-app button.
+- Android adaptive launchers crop a 108-dp layer to the selected mask.
+  The 43.2-dp mark fits in the 66-dp safe circle. Android 13+ also gets
+  a monochrome mask for themed icons. Push and call notifications share
+  a larger monochrome R so it stays legible at status-bar sizes.
 
-```sh
-bash icons/regenerate.sh
-```
-
-Commit the source and generated files together. They are checked in so desktop
-release builds do not need Icon Composer. Verify Finder and Dock rendering at
-both 1× and 2× display scale on Tahoe, and on a pre-Tahoe Mac.
+Check the Dock on standard and Retina displays, the taskbar at 100% and
+200% scaling, and a cold start in both light and dark mode on each mobile OS.
 
 ## Diagnosing unexpected WebView reloads
 
@@ -824,7 +873,7 @@ differs from the shared config:
   neither installing nor updating asks for an administrator. It writes the
   `macro://` handler that sign-in callbacks return through to HKCU, and installs
   WebView2 through its bootstrapper on the rare PC without it.
-  `windows/installer-hooks.nsh` stops the bundled `macrod.exe` before the
+  `windows/installer-hooks.nsh` stops the bundled `roxd.exe` before the
   installer replaces or removes it, since Windows cannot replace a running
   executable.
 
@@ -863,13 +912,13 @@ as for every platform below. The update feed does wait for the Windows jobs to e
 timers.
 
 Signing uses Azure Artifact Signing (formerly Trusted Signing). The bundler
-signs `Macro.exe`, `macrod.exe`, the uninstaller and the installer through
+signs `Macro.exe`, `roxd.exe`, the uninstaller and the installer through
 `scripts/sign_windows_file.ps1`, which runs SignTool with Microsoft's dlib. CI
 holds no signing secret: the job's GitHub OIDC token, for the
 `desktop-windows-signing` environment, signs in as an Entra app. Setting it up
 takes an Artifact Signing account with a validated organization identity, a
 Public Trust certificate profile, and an Entra app with a federated credential
-for `repo:macro-inc/macro:environment:desktop-windows-signing` and the
+for `repo:macro-inc/macro-internal:environment:desktop-windows-signing` and the
 Artifact Signing Certificate Profile Signer role on the profile. Then set the
 repository variables `WINDOWS_SIGNING_AZURE_TENANT_ID`,
 `WINDOWS_SIGNING_AZURE_CLIENT_ID`, `WINDOWS_SIGNING_ENDPOINT`,
@@ -1149,6 +1198,21 @@ manifest. Each installer is replaced only by a release that lists its platform
 in the feed; one without it leaves the previous copy, which installs and then
 updates itself. Both download pages offer Intel only while the manifest has
 `/download/mac-intel`.
+
+Releases are made in the private repository, whose release files can't be
+downloaded without signing in, while installed apps and the download links read
+the public repository's. `Sync Public Releases` copies each release published
+since the `PUBLIC_RELEASES_SYNC_SINCE` repository variable, and `desktop-stable`,
+to the public repository: when a release is published, when a workflow that
+attaches release files ends, and every 10 minutes. It copies titles and files,
+never descriptions, onto tags at the head of the public default branch, points
+each feed's URLs at the public repository, and replaces a feed only once every
+file it names is there. It copies nothing while Actions is on in the public
+repository, where a new release would start the release and deploy workflows,
+and leaves `desktop-stable` alone while the public feed is the later version.
+Its `PUBLIC_RELEASES_TOKEN` secret needs write access to the public
+repository's contents and read access to its administration settings. It is
+removed once installed apps read updates from somewhere else.
 
 Failed releases post to the Macro Alerts channel. `Alert native build failures`
 posts when any job of `Build Desktop on Tag` fails or times out, or when a tag's

@@ -9,7 +9,7 @@ use chrono::{DateTime, Utc};
 use email_core::events::{EmailMacroEvent, MessageReceivedMetadata};
 use email_types::db::address::{EmailAddress, ParsedAddresses};
 use email_types::service::label::system_labels;
-use mailparse::{DispositionType, MailAddr, MailHeaderMap};
+use mailparse::{DispositionType, MailAddr, MailHeader, MailHeaderMap};
 use rox_event_broker_core::RoxEventBroker;
 use rox_event_broker_core::RoxEventBrokerService;
 use rox_event_broker_outbound::kafka_event_publisher::KafkaEventPublisher;
@@ -21,8 +21,13 @@ use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::inbound_mail::InboundMessageDraft;
+use crate::inbound_mail::{
+    InboundMessageDraft, header_decoding_is_cheap, mime_is_cheap_to_parse, remove_nul,
+};
 use crate::outbound::mailbox_init::ensure_rox_mailbox_state;
+
+#[cfg(test)]
+mod test;
 
 /// Broker type shared by the API server and pubsub workers.
 pub type ProjectionEventBroker = RoxEventBrokerService<KafkaEventPublisher, TrackedSpawner>;
@@ -110,7 +115,7 @@ pub async fn project_inbound_delivery(
         .collect();
 
     let upserted_contacts =
-        email_db_client::contacts::upsert_message::parse_and_upsert_message_contacts(
+        email_contacts_outbound::upsert_message::parse_and_upsert_message_contacts(
             pool,
             link_id,
             ParsedAddresses {
@@ -233,7 +238,7 @@ pub async fn project_inbound_delivery(
         }));
     };
 
-    email_db_client::contacts::upsert_message::upsert_message_recipients(
+    email_contacts_outbound::upsert_message::upsert_message_recipients(
         &mut tx,
         message_db_id,
         &upserted_contacts,
@@ -241,15 +246,15 @@ pub async fn project_inbound_delivery(
     .await?;
 
     let message_ids = vec![message_db_id];
-    email_db_client::labels::insert::insert_message_labels_batch(
-        &mut *tx,
+    email_labels_core::state::insert_message_labels_batch(
+        &mut email_labels_outbound::PgLabelState(&mut tx),
         &message_ids,
         system_labels::INBOX,
         link_id,
     )
     .await?;
-    email_db_client::labels::insert::insert_message_labels_batch(
-        &mut *tx,
+    email_labels_core::state::insert_message_labels_batch(
+        &mut email_labels_outbound::PgLabelState(&mut tx),
         &message_ids,
         system_labels::UNREAD,
         link_id,
@@ -303,9 +308,9 @@ pub async fn project_inbound_delivery(
         .await?;
     }
 
-    email_db_client::threads::update::recompute_thread_metadata(&mut tx, thread_db_id, link_id)
+    email_threads_outbound::update::recompute_thread_metadata(&mut tx, thread_db_id, link_id)
         .await?;
-    email_db_client::threads::update::sync_thread_attachment_flags(&mut tx, thread_db_id).await?;
+    email_threads_outbound::update::sync_thread_attachment_flags(&mut tx, thread_db_id).await?;
 
     tx.commit().await?;
 
@@ -494,7 +499,7 @@ async fn ensure_recipient_rox_link(
         created_at: Default::default(),
         updated_at: Default::default(),
     };
-    let link = email_db_client::links::insert::upsert_link(tx.as_mut(), link).await?;
+    let link = email_links_outbound::upsert_link(tx.as_mut(), link).await?;
     ensure_rox_mailbox_state(
         tx.as_mut(),
         link.id,
@@ -634,20 +639,21 @@ fn parse_addresses_and_attachments(
     let mut attachments = Vec::new();
 
     if let Some(raw_mime) = draft.raw_mime.as_deref()
+        && mime_is_cheap_to_parse(raw_mime)
         && let Ok(mail) = mailparse::parse_mail(raw_mime.as_bytes())
     {
         if from.is_none()
-            && let Some(val) = mail.headers.get_first_value("From")
+            && let Some(val) = mail.headers.get_first_header("From")
         {
-            from = parse_address_list(&val).into_iter().next();
+            from = parse_address_header(val).into_iter().next();
         }
         if to.is_empty()
-            && let Some(val) = mail.headers.get_first_value("To")
+            && let Some(val) = mail.headers.get_first_header("To")
         {
-            to = parse_address_list(&val);
+            to = parse_address_header(val);
         }
-        if let Some(val) = mail.headers.get_first_value("Cc") {
-            cc = parse_address_list(&val);
+        if let Some(val) = mail.headers.get_first_header("Cc") {
+            cc = parse_address_header(val);
         }
 
         let mut stack = vec![(&mail, 0_u8)];
@@ -660,9 +666,10 @@ fn parse_addresses_and_attachments(
                 .params
                 .get("filename")
                 .or_else(|| part.ctype.params.get("name"))
-                .cloned();
+                .cloned()
+                .map(remove_nul);
             let content_id = part.headers.get_first_value("Content-ID").map(|value| {
-                value
+                remove_nul(value)
                     .trim()
                     .trim_start_matches('<')
                     .trim_end_matches('>')
@@ -678,7 +685,7 @@ fn parse_addresses_and_attachments(
                 if let Ok(bytes) = part.get_body_raw() {
                     attachments.push(DecodedMimeAttachment {
                         filename,
-                        mime_type: part.ctype.mimetype.clone(),
+                        mime_type: remove_nul(part.ctype.mimetype.clone()),
                         content_id,
                         bytes,
                     });
@@ -697,7 +704,20 @@ fn parse_addresses_and_attachments(
 }
 
 fn parse_address_list(raw: &str) -> Vec<EmailAddress> {
-    let Ok(parsed) = mailparse::addrparse(raw) else {
+    let line = raw.replace(['\r', '\n'], " ");
+    if !header_decoding_is_cheap(&line) {
+        return Vec::new();
+    }
+    let header = format!("Value: {line}");
+    mailparse::parse_header(header.as_bytes())
+        .map(|(header, _)| parse_address_header(&header))
+        .unwrap_or_default()
+}
+
+/// Splits the addresses before decoding their names: an encoded name may hold
+/// a comma.
+fn parse_address_header(header: &MailHeader<'_>) -> Vec<EmailAddress> {
+    let Ok(parsed) = mailparse::addrparse_header(header) else {
         return Vec::new();
     };
     parsed
@@ -709,7 +729,7 @@ fn parse_address_list(raw: &str) -> Vec<EmailAddress> {
         .map(|single| {
             new_email_address(
                 single.addr.to_ascii_lowercase(),
-                single.display_name.clone(),
+                single.display_name.clone().map(remove_nul),
             )
         })
         .collect()

@@ -1,5 +1,10 @@
 import { useMobileSettings } from '@app/features/settings/context/mobile-settings';
-import { routeParams, type SplitLocation } from '@app/lib/split-router';
+import { settingsHubSearch } from '@app/features/settings/variant-c/hub-route';
+import {
+  routeParams,
+  type SplitLocation,
+  type SplitSearchUpdate,
+} from '@app/lib/split-router';
 import { paneRootMatch, paneRoute } from '@app/routes/app-route';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import { defaultPage } from '@components/app/sidebar-next/default-page';
@@ -110,7 +115,10 @@ export const useSettingsState = () => {
       location !== undefined &&
       paneRootMatch(location.route)?.id === 'settings';
     const showsTab = routeParams(location?.route).tab === slug;
-    if (showsSettings && showsTab) return;
+    // A hub section of its own can show on the same page; opening the tab leaves it.
+    const showsSection =
+      location?.search?.[settingsHubSearch.namespace] !== undefined;
+    if (showsSettings && showsTab && !showsSection) return;
 
     globalSplitManager()
       ?.getSplit(split.id)
@@ -200,8 +208,13 @@ export const useSettingsState = () => {
     updateSettingsRoute(tab);
   };
 
-  // Opt-in: open settings in a new split beside the current one.
-  const openSettingsInSplit = (activeTabId?: SettingsTab) => {
+  // Opt-in: open settings in a new split beside the current one. `search`
+  // sets the settings pane's search namespaces (e.g. which agent's
+  // permissions the Agents page expands).
+  const openSettingsInSplit = (
+    activeTabId?: SettingsTab,
+    options?: { search?: Record<string, SplitSearchUpdate> }
+  ) => {
     setSettingsTarget(undefined);
     if (isMobile()) {
       openSettings(activeTabId);
@@ -220,6 +233,7 @@ export const useSettingsState = () => {
       allowDuplicate: false,
       preferNewSplit: true,
       mergeHistory: false,
+      ...(options?.search && { search: options.search }),
     });
     focusSettingsPanel();
   };

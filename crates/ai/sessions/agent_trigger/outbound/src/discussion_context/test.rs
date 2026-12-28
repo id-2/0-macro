@@ -386,7 +386,7 @@ async fn an_attachment_only_message_reaches_the_agent_with_its_document() {
         11,
         Some(10),
         "wolf@example.com",
-        "@Macro summarize into a short paragraph",
+        "@Rox summarize into a short paragraph",
         2,
     );
 
@@ -1034,6 +1034,34 @@ async fn a_call_chat_names_its_call() {
 }
 
 #[tokio::test]
+async fn a_markdown_block_discussion_carries_its_location_without_resolving_a_mark() {
+    let context = context_from(
+        reader(
+            &document(),
+            Some(ThreadAnchor::MarkdownBlock {
+                block_id: "aB_1-cDe".into(),
+                block_type: Some("image".into()),
+            }),
+        ),
+        document_names(),
+        Lexical::none(),
+        &comment(&document()),
+    )
+    .await;
+    assert_eq!(
+        context.surface,
+        DiscussionSurface::DocumentComment {
+            id: "doc".to_owned(),
+            name: "Launch plan".to_owned(),
+            anchor: Some(CommentAnchor::MarkdownBlock {
+                block_id: "aB_1-cDe".into(),
+                block_type: Some("image".into()),
+            }),
+        }
+    );
+}
+
+#[tokio::test]
 async fn a_marked_discussion_names_its_mark_and_the_text_it_covers() {
     let mark_id = Uuid::from_u128(7);
     let context = context_from(
@@ -1272,7 +1300,7 @@ async fn design_discussions_reach_the_agent_unanchored() {
 #[tokio::test]
 async fn an_agent_asking_for_a_person_names_them_and_counts_its_hop() {
     let parent = document();
-    let root = posted(&parent, 1, None, "alice@example.com", "@Macro fix this", 0);
+    let root = posted(&parent, 1, None, "alice@example.com", "@Rox fix this", 0);
     let by_bot = |id: u128, bot: bot_id::BotId, name: &str, content: &str, minute: i64| Message {
         sender_id: channel_sender::ChannelSender::new_from_bot(bot),
         triggered_by: Some(actor().as_ref().to_owned()),
@@ -1282,8 +1310,8 @@ async fn an_agent_asking_for_a_person_names_them_and_counts_its_hop() {
         }),
         ..posted(&parent, id, Some(1), "unused@example.com", content, minute)
     };
-    let rox_reply = by_bot(2, bot_id::ROX_NEW_BOT_ID, "Macro", "@Cursor fix it", 1);
-    let prompt = by_bot(3, bot_id::CURSOR_BOT_ID, "Cursor", "@Macro done, check", 2);
+    let rox_reply = by_bot(2, bot_id::ROX_NEW_BOT_ID, "Rox", "@Cursor fix it", 1);
+    let prompt = by_bot(3, bot_id::CURSOR_BOT_ID, "Cursor", "@Rox done, check", 2);
 
     let mut source = MockMessageReader::new();
     let prompt_message = prompt.clone();

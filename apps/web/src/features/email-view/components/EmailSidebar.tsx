@@ -26,6 +26,7 @@ const PRIMARY_TAB_IDS = [
   'sent',
   'scheduled',
   'reminders',
+  'read-receipts',
 ] as const satisfies readonly EmailTab[];
 const LIBRARY_TAB_IDS = [
   'all',
@@ -70,7 +71,7 @@ export function EmailNavigation(props: { onNavigate?: () => void }) {
           label={t('viewMenus.mailFolders')}
           headerless
         >
-          <ViewSidebar.Nav aria-label="Email tabs">
+          <ViewSidebar.Nav aria-label={t('mailView.tabs')}>
             <Show when={isVisible('focus')}>
               <Tab id="focus" onNavigate={props.onNavigate} />
             </Show>
@@ -84,10 +85,22 @@ export function EmailNavigation(props: { onNavigate?: () => void }) {
             </div>
             <For
               each={EMAIL_TABS.slice(2).filter(
-                (tab) => tab.id !== 'focus' && isVisible(tab.id)
+                (tab) =>
+                  tab.id !== 'focus' &&
+                  tab.id !== 'read-receipts' &&
+                  isVisible(tab.id)
               )}
             >
-              {(item) => <Tab id={item.id} onNavigate={props.onNavigate} />}
+              {(item) => (
+                <>
+                  <Tab id={item.id} onNavigate={props.onNavigate} />
+                  <Show
+                    when={item.id === 'reminders' && isVisible('read-receipts')}
+                  >
+                    <Tab id="read-receipts" onNavigate={props.onNavigate} />
+                  </Show>
+                </>
+              )}
             </For>
           </ViewSidebar.Nav>
         </ViewSidebar.Section>
@@ -98,7 +111,7 @@ export function EmailNavigation(props: { onNavigate?: () => void }) {
         label={t('viewMenus.mailFolders')}
         headerless
       >
-        <ViewSidebar.Nav aria-label="Email tabs">
+        <ViewSidebar.Nav aria-label={t('mailView.tabs')}>
           <ViewSidebar.Item
             ref={tourTarget(EMAIL_TOUR.inbox)}
             active={!savedViewActive() && inboxShown()}
@@ -128,14 +141,14 @@ export function EmailNavigation(props: { onNavigate?: () => void }) {
           </h2>
         </ViewSidebar.SectionHeader>
         <ViewSidebar.Nav
-          aria-label="Email library"
+          aria-label={t('mailView.libraryLabel')}
           class="pt-(--sidebar-section-content-gap)"
         >
           <For each={LIBRARY_TAB_IDS}>
             {(id) => (
               <Tab
                 id={id}
-                label={id === 'all' ? 'All mail' : undefined}
+                label={id === 'all' ? t('mailView.allMail') : undefined}
                 onNavigate={props.onNavigate}
               />
             )}
@@ -151,18 +164,18 @@ export function EmailSidebar() {
   const { state } = useEmailView();
 
   return (
-    <ViewSidebar.Root reorderId="email" aria-label="Email navigation">
+    <ViewSidebar.Root reorderId="email" aria-label={t('mailView.navigation')}>
       <ViewSidebar.Header>
         <div class="flex min-w-0 items-center gap-1">
           <ViewSidebar.CloseButton class="shrink-0" />
-          <ViewSidebar.Title>Email</ViewSidebar.Title>
+          <ViewSidebar.Title>{t('viewMenus.mail')}</ViewSidebar.Title>
         </div>
       </ViewSidebar.Header>
 
       <Show when={!isTouchDevice()}>
         <ViewSidebar.Primary>
           <SidebarCreateButton
-            label="New email"
+            label={t('mailView.newEmail')}
             onCreate={() => composeEmail(openWithSplit, state.inboxIds)}
           />
         </ViewSidebar.Primary>
@@ -174,7 +187,7 @@ export function EmailSidebar() {
 
         <Show when={isTouchDevice()}>
           <SidebarCreateButton
-            label="New email"
+            label={t('mailView.newEmail')}
             onCreate={() => composeEmail(openWithSplit, state.inboxIds)}
           />
         </Show>

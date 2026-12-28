@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { DatePickerUI } from '@core/component/DatePicker/DatePickerUI';
 import { useDateSearch } from '@core/util/dateSearch/useDateSearch';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -34,6 +35,7 @@ type DateSelectorOption =
 
 type DateSelectorProps = {
   open?: boolean;
+  onOpen?: VoidFunction;
   onClose?: VoidFunction;
   selectedDate?: Date | null;
   /** Return false (or reject) to leave the confirmed selection unchanged. */
@@ -46,6 +48,8 @@ type DateSelectorProps = {
   withTime?: boolean;
   /** Render content inline instead of in a portal (avoids keyboard positioning issues on mobile) */
   disablePortal?: boolean;
+  /** Mount the menu inside the nearest `.portal-scope`, as dialogs and drawers need. */
+  portalScope?: 'local';
   disabled?: boolean;
   triggerClass?: string;
   triggerLabel?: string;
@@ -60,11 +64,14 @@ type DateSelectorProps = {
     | ((props: { selectedDate: Date | null }) => JSX.Element);
 };
 
-const DateSelectorPortalWrapper: FlowComponent<{ disabled?: boolean }> = (
-  props
-) => {
+const DateSelectorPortalWrapper: FlowComponent<{
+  disabled?: boolean;
+  mount?: Node;
+}> = (props) => {
   if (props.disabled) return <>{props.children}</>;
-  return <Combobox.Portal>{props.children}</Combobox.Portal>;
+  return (
+    <Combobox.Portal mount={props.mount}>{props.children}</Combobox.Portal>
+  );
 };
 
 export const DateSelector = (props: DateSelectorProps) => {
@@ -183,8 +190,16 @@ export const DateSelector = (props: DateSelectorProps) => {
     setMode('search');
   };
 
+  let trigger: HTMLButtonElement | undefined;
+  // A press outside leaves the keyboard where the user put it.
+  let restoreTriggerFocus = true;
+
   const onOpenChange = (open: boolean) => {
     setInternalOpen(open);
+    if (open) {
+      restoreTriggerFocus = true;
+      props.onOpen?.();
+    }
     if (!open) {
       resetState();
       props.onClose?.();
@@ -232,7 +247,7 @@ export const DateSelector = (props: DateSelectorProps) => {
   };
 
   const getOptionTextValue = (option: DateSelectorOption) => {
-    if (option.type === 'select-custom') return 'Custom date';
+    if (option.type === 'select-custom') return t('mailCompose.customDate');
 
     return option.type === 'option' ? option.displayText : '';
   };
@@ -281,6 +296,12 @@ export const DateSelector = (props: DateSelectorProps) => {
     );
   };
 
+  let mountProbe: HTMLDivElement | undefined;
+  const portalMount = () =>
+    props.portalScope === 'local'
+      ? (mountProbe?.closest<HTMLElement>('.portal-scope') ?? undefined)
+      : undefined;
+
   return (
     <Combobox<DateSelectorOption>
       open={isOpen()}
@@ -296,7 +317,7 @@ export const DateSelector = (props: DateSelectorProps) => {
       onInputChange={onInputChange}
       allowsEmptyCollection
       placement="bottom-start"
-      placeholder={props.placeholder ?? 'Select date'}
+      placeholder={props.placeholder ?? t('mailCompose.selectDate')}
       closeOnSelection={false}
       // Filtering is done by `useDateSearch`
       defaultFilter={() => true}
@@ -305,13 +326,14 @@ export const DateSelector = (props: DateSelectorProps) => {
       <Show when={typeof props.trigger !== 'undefined'}>
         <Combobox.Control>
           <Combobox.Trigger
+            ref={trigger}
             class={props.triggerClass ?? 'flex group/date-selector-trigger'}
             aria-label={props.triggerLabel}
             tabIndex={0}
             onKeyDown={(e: KeyboardEvent) => {
               if (e.key === 'Enter') {
                 e.preventDefault();
-                setInternalOpen(true);
+                onOpenChange(true);
               }
             }}
           >
@@ -322,12 +344,28 @@ export const DateSelector = (props: DateSelectorProps) => {
         </Combobox.Control>
       </Show>
 
-      <DateSelectorPortalWrapper disabled={props.disablePortal}>
+      <div class="hidden" ref={mountProbe} />
+      <DateSelectorPortalWrapper
+        disabled={props.disablePortal}
+        mount={portalMount()}
+      >
         <Combobox.Content
           class="menu-surface size-auto z-action-menu menu-open-animation w-full max-w-70"
           as={Surface}
           depth={3}
           on:keydown={handleKeyDown}
+          onInteractOutside={() => {
+            restoreTriggerFocus = false;
+          }}
+          onCloseAutoFocus={(event: Event) => {
+            // Already prevented when Tab or a press put focus on another control.
+            if (event.defaultPrevented) return;
+            // The search unmounts with the menu; restore its trigger instead.
+            event.preventDefault();
+            if (restoreTriggerFocus && trigger?.isConnected) {
+              trigger.focus({ preventScroll: true });
+            }
+          }}
         >
           <WithCustomDateMode
             selectedDate={selectedDate()}
@@ -378,7 +416,7 @@ export const DateSelector = (props: DateSelectorProps) => {
                     when={searchQuery().trim()}
                     fallback={
                       <div class="text-center py-2 text-ink-muted text-sm">
-                        Enter a date or duration
+                        {t('mailCompose.enterDate')}
                       </div>
                     }
                   >
@@ -393,7 +431,7 @@ export const DateSelector = (props: DateSelectorProps) => {
             <Show when={props.withTime}>
               <div class="px-2 py-1.5 border-t border-edge-muted">
                 <label class="flex items-center justify-between text-sm">
-                  Time
+                  {t('mailCompose.time')}
                   <input
                     type="time"
                     value={
@@ -408,7 +446,7 @@ export const DateSelector = (props: DateSelectorProps) => {
             </Show>
             <div class="px-2 py-1.5 border-t border-edge-muted">
               <div class="text-xs text-ink-muted">
-                <span>Use queries like </span>
+                <span>{t('mailCompose.useQueriesLike')} </span>
                 <code class="bg-active px-1">3d</code>,{' '}
                 <code class="bg-active px-1">1w</code>,{' '}
                 <code class="bg-active px-1">feb 17</code>, or{' '}
@@ -440,7 +478,7 @@ const CurrentValueDisplay = (props: CurrentValueDisplayProps) => {
     try {
       return format(props.selectedOption.date, "MMMM d, yyyy 'at' h:mm a");
     } catch {
-      return 'Invalid date';
+      return t('mailCompose.invalidDate');
     }
   });
 
@@ -464,7 +502,7 @@ const CurrentValueDisplay = (props: CurrentValueDisplayProps) => {
             class="min-h-10 shrink-0 rounded-lg px-3 text-xs text-ink-muted underline hover:bg-hover hover:text-ink"
             classList={{ 'w-full text-left': !props.showValue }}
           >
-            {props.clearLabel ?? 'Clear'}
+            {props.clearLabel ?? t('mailCompose.clear')}
           </button>
         </Show>
       </div>
@@ -504,14 +542,14 @@ const DateSelectorItem: Component<
 
     if (item.type === 'option') return item.displayText;
 
-    return 'Custom date...';
+    return t('mailCompose.customDateMore');
   };
 
   const description = () => {
     const item = props.item.rawValue;
 
     if (item.type === 'option') return item.secondaryText;
-    return 'Pick from calendar';
+    return t('mailCompose.pickFromCalendar');
   };
 
   const item = () => (

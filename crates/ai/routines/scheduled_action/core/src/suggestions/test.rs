@@ -303,10 +303,7 @@ fn harness_with(flag: bool, events: bool, conditions: bool) -> Harness {
     flags.set(
         user(),
         Ok(FlagSnapshot::new([
-            (
-                ROUTINE_SUGGESTIONS_FLAG.to_owned(),
-                FlagValue::Boolean(flag),
-            ),
+            (ROUTINE_SUGGESTIONS_FLAG.into(), FlagValue::Boolean(flag)),
             (EVENT_ROUTINES_FLAG.into(), FlagValue::Boolean(events)),
         ])),
     );

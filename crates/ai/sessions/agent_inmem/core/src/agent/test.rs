@@ -181,6 +181,7 @@ async fn record<Engine: TurnEngine, Out>(
         gemini_replays: None,
         feature: ai_usage_core::AiFeature::AgentSession,
         delivery: crate::engine::ReplyDelivery::Streamed,
+        parent_session_id: None,
         session_id,
         owner: model_owner::Owner::User(
             RoxUserIdStr::try_from_email("owner@rox.one").expect("a valid user id"),
@@ -197,6 +198,7 @@ async fn record<Engine: TurnEngine, Out>(
         mcp_servers: std::sync::Mutex::new(Vec::new()),
         client_renders_forms: AtomicBool::new(false),
         enable_dev_commands: true,
+        code_mode_kinds: None,
     });
 
     let (client_channel, agent_channel) = AcpChannel::duplex();
@@ -671,7 +673,11 @@ async fn new_session_advertises_the_engine_supported_models() {
         vec![
             ("anthropic/claude-sonnet-5-5", "anthropic/claude-sonnet-5-5"),
             ("other-model", "other-model"),
-            (ai_chat_core::models::FREE_MODEL, "Gemini 4 Hydrogen")
+            // Chat catalog models keep their frontend names.
+            (
+                ai_chat_core::models::FREE_MODEL,
+                ai_chat_core::models::FREE_MODEL
+            )
         ]
     );
 
@@ -1996,7 +2002,7 @@ async fn a_conversation_longer_than_one_summary_call_reads_is_summarized_in_part
         // Gemini's window: a summary starts at 629,145 tokens, and covers
         // the three messages before the fourth, past the 400,000 one summary
         // call reads.
-        use_model(&state, ai_chat_core::models::FREE_MODEL);
+        use_model(&state, "google/gemini-4-hydrogen");
         for _ in 0..4 {
             prompt(&connection, &session, &big(610_000)).await;
         }
@@ -2228,6 +2234,7 @@ async fn serve_with_mcp(
         gemini_replays: None,
         feature: ai_usage_core::AiFeature::AgentSession,
         delivery: crate::engine::ReplyDelivery::Streamed,
+        parent_session_id: None,
         session_id,
         owner: model_owner::Owner::User(
             RoxUserIdStr::try_from_email("owner@rox.one").expect("a valid user id"),
@@ -2242,6 +2249,7 @@ async fn serve_with_mcp(
         active_cancel: std::sync::Mutex::new(Vec::new()),
         turn_lock: tokio::sync::Mutex::new(()),
         enable_dev_commands: false,
+        code_mode_kinds: None,
         mcp,
         mcp_tools: std::sync::Mutex::new(None),
         mcp_connect: std::sync::Mutex::new(None),
@@ -2291,6 +2299,7 @@ async fn session_new_dials_the_advertised_servers_except_macros_own() {
         gemini_replays: None,
         feature: ai_usage_core::AiFeature::AgentSession,
         delivery: crate::engine::ReplyDelivery::Streamed,
+        parent_session_id: None,
         session_id,
         owner: model_owner::Owner::User(
             RoxUserIdStr::try_from_email("owner@rox.one").expect("a valid user id"),
@@ -2305,6 +2314,7 @@ async fn session_new_dials_the_advertised_servers_except_macros_own() {
         active_cancel: std::sync::Mutex::new(Vec::new()),
         turn_lock: tokio::sync::Mutex::new(()),
         enable_dev_commands: false,
+        code_mode_kinds: None,
         mcp: Arc::new(Arc::clone(&spy)),
         mcp_tools: std::sync::Mutex::new(None),
         mcp_connect: std::sync::Mutex::new(None),
@@ -2387,6 +2397,7 @@ async fn first_prompt_waits_for_background_mcp_connect() {
         gemini_replays: None,
         feature: ai_usage_core::AiFeature::AgentSession,
         delivery: crate::engine::ReplyDelivery::Streamed,
+        parent_session_id: None,
         session_id,
         owner: model_owner::Owner::User(
             RoxUserIdStr::try_from_email("owner@rox.one").expect("a valid user id"),
@@ -2401,6 +2412,7 @@ async fn first_prompt_waits_for_background_mcp_connect() {
         active_cancel: std::sync::Mutex::new(Vec::new()),
         turn_lock: tokio::sync::Mutex::new(()),
         enable_dev_commands: false,
+        code_mode_kinds: None,
         mcp: Arc::new(Arc::clone(&connector)),
         mcp_tools: std::sync::Mutex::new(None),
         mcp_connect: std::sync::Mutex::new(None),
@@ -2498,6 +2510,7 @@ where
         gemini_replays: None,
         feature: ai_usage_core::AiFeature::AgentSession,
         delivery: crate::engine::ReplyDelivery::Streamed,
+        parent_session_id: None,
         session_id,
         owner: model_owner::Owner::User(
             RoxUserIdStr::try_from_email("owner@rox.one").expect("a valid user id"),
@@ -2517,6 +2530,7 @@ where
         mcp_connect: std::sync::Mutex::new(None),
         mcp_servers: std::sync::Mutex::new(Vec::new()),
         enable_dev_commands,
+        code_mode_kinds: None,
     });
 
     let (client_channel, agent_channel) = AcpChannel::duplex();
@@ -3092,7 +3106,7 @@ async fn a_user_tool_review_is_a_tool_scoped_form_elicitation_naming_the_tool() 
     assert_eq!(
         user_tool.get("name").and_then(|name| name.as_str()),
         Some("CreateCalendarEvent"),
-        "a Macro client learns which tool's composer to show"
+        "a Rox client learns which tool's composer to show"
     );
     assert_eq!(
         user_tool.get("draft"),
@@ -3581,7 +3595,7 @@ async fn gemini_4_turns_require_the_paid_catalog_and_fail_open_on_history() {
                     prompt(&connection, &session, "explicitly changed").await;
                     let changed = &engine.0.requests()[3];
                     assert_eq!(changed.model, ai_chat_core::models::FREE_MODEL);
-                    // The free model is Gemini too, so it gets replay history.
+                    // Only a Gemini model gets replay history.
                     assert_eq!(
                         changed.gemini,
                         agent_loop::is_gemini_model(ai_chat_core::models::FREE_MODEL)
@@ -3601,7 +3615,7 @@ async fn gemini_4_turns_require_the_paid_catalog_and_fail_open_on_history() {
 }
 
 #[tokio::test]
-async fn free_session_defaults_to_gemini_and_rejects_paid_model_changes() {
+async fn free_session_defaults_to_the_free_model_and_rejects_paid_model_changes() {
     use crate::model_access::ModelAccess;
     use ai_chat_core::models::FREE_MODEL;
     let engine = Arc::new(ScriptedEngine::new(vec![StreamPart::Content("ok".into())]));
@@ -3767,7 +3781,7 @@ async fn changing_speed_applies_to_next_turn_and_rejects_unsupported_models() {
             &[
                 "anthropic/claude-sonnet-5-5",
                 "anthropic/claude-opus-5-5",
-                "openai/gpt-6-astra",
+                "openai/gpt-6.2-sol",
             ]
         }
         fn run_turn(
@@ -3814,7 +3828,7 @@ async fn changing_speed_applies_to_next_turn_and_rejects_unsupported_models() {
             .send_request(SetSessionConfigOptionRequest::new(
                 session.clone(),
                 MODEL_CONFIG_ID,
-                "openai/gpt-6-astra",
+                "openai/gpt-6.2-sol",
             ))
             .block_task()
             .await
@@ -3939,6 +3953,7 @@ async fn turns_redial_a_session_whose_connect_lacks_code_mode_tools() {
         gemini_replays: None,
         feature: ai_usage_core::AiFeature::AgentSession,
         delivery: crate::engine::ReplyDelivery::Streamed,
+        parent_session_id: None,
         session_id,
         owner: model_owner::Owner::User(
             RoxUserIdStr::try_from_email("owner@rox.one").expect("a valid user id"),
@@ -3953,6 +3968,7 @@ async fn turns_redial_a_session_whose_connect_lacks_code_mode_tools() {
         active_cancel: std::sync::Mutex::new(Vec::new()),
         turn_lock: tokio::sync::Mutex::new(()),
         enable_dev_commands: false,
+        code_mode_kinds: None,
         mcp: Arc::new(Arc::clone(&spy)),
         mcp_tools: std::sync::Mutex::new(None),
         mcp_connect: std::sync::Mutex::new(None),
@@ -3992,4 +4008,316 @@ async fn turns_redial_a_session_whose_connect_lacks_code_mode_tools() {
     let asked = spy.asked.lock().expect("asked lock");
     assert_eq!(asked.len(), 3);
     assert!(asked.iter().all(|servers| servers == &["linear", "notion"]));
+}
+
+#[tokio::test]
+async fn model_rounds_stay_out_of_updates_and_reach_the_next_turn() {
+    let engine = Arc::new(ScriptedEngine::new(vec![
+        StreamPart::ModelRound(agent_loop::ModelRound {
+            model: "openai/gpt-6.2-sol".to_owned(),
+            reasoning: Vec::new(),
+        }),
+        StreamPart::Content("done".into()),
+    ]));
+
+    let (notifications, _config_options, next_rounds) = with_admission(
+        Arc::clone(&engine),
+        Arc::new(DisabledAiAdmissionService),
+        async |connection, session, state| {
+            let response = connection
+                .send_request(text_prompt(&session, "first"))
+                .block_task()
+                .await
+                .expect("the prompt should complete");
+            assert_eq!(response.stop_reason, StopReason::EndTurn);
+            state.turn_input(&UserPrompt::text("second")).rounds
+        },
+    )
+    .await;
+
+    let kinds: Vec<&'static str> = notifications
+        .iter()
+        .map(|notification| match &notification.update {
+            SessionUpdate::AgentMessageChunk(_) => "message",
+            SessionUpdate::AvailableCommandsUpdate(_) => "commands",
+            _ => "other",
+        })
+        .collect();
+    assert_eq!(kinds, vec!["commands", "message"]);
+    assert_eq!(next_rounds.len(), 1);
+    assert_eq!(next_rounds[0].0, 1);
+    assert_eq!(next_rounds[0].1.model(), "openai/gpt-6.2-sol");
+}
+
+#[tokio::test]
+async fn switching_models_drops_earlier_rounds_even_when_returning_to_the_first_model() {
+    let engine = Arc::new(ScriptedEngine::new(vec![
+        StreamPart::ModelRound(agent_loop::ModelRound {
+            model: "anthropic/claude-sonnet-5-5".to_owned(),
+            reasoning: Vec::new(),
+        }),
+        StreamPart::Content("done".into()),
+    ]));
+
+    let (_notifications, _config_options, (before_switch, after_return)) = with_admission(
+        Arc::clone(&engine),
+        Arc::new(DisabledAiAdmissionService),
+        async |connection, session, state| {
+            let response = connection
+                .send_request(text_prompt(&session, "first"))
+                .block_task()
+                .await
+                .expect("turn 1 should complete");
+            assert_eq!(response.stop_reason, StopReason::EndTurn);
+            let before_switch = state.turn_input(&UserPrompt::text("next")).rounds.len();
+
+            // Switching A -> B -> A must drop A's pre-switch rounds.
+            state.set_model("other-model".to_owned());
+            state.set_model("anthropic/claude-sonnet-5-5".to_owned());
+            let after_return = state.turn_input(&UserPrompt::text("next")).rounds.len();
+            (before_switch, after_return)
+        },
+    )
+    .await;
+
+    assert_eq!(before_switch, 1);
+    assert_eq!(after_return, 0);
+}
+
+#[tokio::test]
+async fn compaction_drops_tail_rounds_and_advances_history_generation() {
+    let mut engine = CondensingEngine::new();
+    engine.turns = ScriptedEngine::new(vec![
+        StreamPart::ModelRound(agent_loop::ModelRound {
+            model: "other-model".to_owned(),
+            reasoning: Vec::new(),
+        }),
+        StreamPart::Content("ok".into()),
+    ]);
+    let engine = Arc::new(engine);
+
+    let recorded = with_summaries(Arc::clone(&engine), async |connection, session, state| {
+        use_model(&state, "other-model");
+        let gen_before = state
+            .turn_input(&UserPrompt::text("start"))
+            .history_generation;
+        for _ in 0..7 {
+            prompt(&connection, &session, &big(36_000)).await;
+        }
+        summary_settled(&state).await;
+
+        let after_compaction = state.turn_input(&UserPrompt::text("next"));
+        let retained_has_rounds = !after_compaction.rounds.is_empty();
+        let gen_after_compaction = after_compaction.history_generation;
+
+        state.bind_acp_session(SessionId::new("fresh-acp-session"), false);
+        let gen_after_clear = state
+            .turn_input(&UserPrompt::text("next"))
+            .history_generation;
+
+        (
+            gen_before,
+            retained_has_rounds,
+            gen_after_compaction,
+            gen_after_clear,
+        )
+    })
+    .await;
+
+    let (gen_before, retained_has_rounds, gen_after_compaction, gen_after_clear) = recorded.out;
+    assert!(!retained_has_rounds);
+    assert_eq!(gen_after_compaction, gen_before + 1);
+    assert_eq!(gen_after_clear, gen_after_compaction + 1);
+}
+
+#[tokio::test]
+async fn auto_routing_across_models_drops_pre_switch_rounds() {
+    struct AutoSequenceEngine {
+        scripts: std::sync::Mutex<std::collections::VecDeque<Vec<StreamPart>>>,
+    }
+
+    impl TurnEngine for AutoSequenceEngine {
+        fn supported_models(&self) -> &[&str] {
+            crate::testing::TEST_MODELS
+        }
+
+        fn run_turn(
+            &self,
+            _request: TurnRequest,
+        ) -> tokio::sync::mpsc::Receiver<Result<StreamPart, agent_loop::AgentError>> {
+            let script = self
+                .scripts
+                .lock()
+                .expect("scripts lock")
+                .pop_front()
+                .unwrap_or_default();
+            let (parts, receiver) = tokio::sync::mpsc::channel(script.len().max(1));
+            tokio::spawn(async move {
+                for part in script {
+                    if parts.send(Ok(part)).await.is_err() {
+                        break;
+                    }
+                }
+            });
+            receiver
+        }
+    }
+
+    let round = |model: &str| {
+        StreamPart::ModelRound(agent_loop::ModelRound {
+            model: model.to_owned(),
+            reasoning: Vec::new(),
+        })
+    };
+    // Auto keeps state.model == "auto" while resolving A -> B -> A -> Gemini.
+    let engine = Arc::new(AutoSequenceEngine {
+        scripts: std::sync::Mutex::new(std::collections::VecDeque::from([
+            vec![
+                round("openai/gpt-6.2-sol"),
+                StreamPart::Content("one".into()),
+            ],
+            vec![
+                round("anthropic/claude-opus-4-6"),
+                StreamPart::Content("two".into()),
+            ],
+            vec![
+                round("openai/gpt-6.2-sol"),
+                StreamPart::Content("three".into()),
+            ],
+            // Gemini emits no ModelRound.
+            vec![StreamPart::Content("four".into())],
+        ])),
+    });
+
+    let (_notifications, _config_options, snapshots) = with_admission(
+        Arc::clone(&engine),
+        Arc::new(DisabledAiAdmissionService),
+        async |connection, session, state| {
+            use_model(&state, crate::models::AUTO_MODEL);
+            let snapshot = |state: &AgentState| -> Vec<(usize, String)> {
+                state
+                    .turn_input(&UserPrompt::text("probe"))
+                    .rounds
+                    .into_iter()
+                    .map(|(at, rounds)| (at, rounds.model().to_owned()))
+                    .collect()
+            };
+
+            prompt(&connection, &session, "t1").await;
+            let after_t1 = snapshot(&state);
+            prompt(&connection, &session, "t2").await;
+            let after_t2 = snapshot(&state);
+            prompt(&connection, &session, "t3").await;
+            let after_t3 = snapshot(&state);
+            prompt(&connection, &session, "t4").await;
+            let after_t4 = snapshot(&state);
+            (after_t1, after_t2, after_t3, after_t4)
+        },
+    )
+    .await;
+
+    let (after_t1, after_t2, after_t3, after_t4) = snapshots;
+    assert_eq!(after_t1, vec![(1, "openai/gpt-6.2-sol".to_owned())]);
+    // Switching to B dropped A's turn-1 rounds.
+    assert_eq!(after_t2, vec![(3, "anthropic/claude-opus-4-6".to_owned())]);
+    // Returning to A dropped B's rounds and kept only A's new turn-3 rounds.
+    assert_eq!(after_t3, vec![(5, "openai/gpt-6.2-sol".to_owned())]);
+    // A Gemini turn (no rounds) cleared A's rounds so a later return to A never replays them.
+    assert!(after_t4.is_empty());
+}
+
+#[tokio::test]
+async fn a_turn_finishing_after_history_generation_advances_skips_storing_stale_rounds() {
+    struct GatedEngine {
+        started: Arc<tokio::sync::Notify>,
+        release: Arc<tokio::sync::Notify>,
+    }
+
+    impl TurnEngine for GatedEngine {
+        fn supported_models(&self) -> &[&str] {
+            crate::testing::TEST_MODELS
+        }
+
+        fn run_turn(
+            &self,
+            _request: TurnRequest,
+        ) -> tokio::sync::mpsc::Receiver<Result<StreamPart, agent_loop::AgentError>> {
+            let started = Arc::clone(&self.started);
+            let release = Arc::clone(&self.release);
+            let (parts, receiver) = tokio::sync::mpsc::channel(4);
+            tokio::spawn(async move {
+                started.notify_one();
+                release.notified().await;
+                let _ = parts
+                    .send(Ok(StreamPart::ModelRound(agent_loop::ModelRound {
+                        model: "anthropic/claude-sonnet-5-5".to_owned(),
+                        reasoning: Vec::new(),
+                    })))
+                    .await;
+                let _ = parts
+                    .send(Ok(StreamPart::Content("mid-compaction reply".into())))
+                    .await;
+            });
+            receiver
+        }
+    }
+
+    let started = Arc::new(tokio::sync::Notify::new());
+    let release = Arc::new(tokio::sync::Notify::new());
+    let engine = Arc::new(GatedEngine {
+        started: Arc::clone(&started),
+        release: Arc::clone(&release),
+    });
+
+    let (_notifications, _config_options, (visible_reply_committed, next_rounds)) = with_admission(
+        Arc::clone(&engine),
+        Arc::new(DisabledAiAdmissionService),
+        async |connection, session, state| {
+            let started = Arc::clone(&started);
+            let release = Arc::clone(&release);
+            let state_for_compaction = Arc::clone(&state);
+            let advance = tokio::spawn(async move {
+                started.notified().await;
+                // Simulate background compaction committing mid-turn.
+                if let Some(mut entry) = state_for_compaction
+                    .store
+                    .get_mut(&state_for_compaction.session_id)
+                {
+                    entry.history_generation = entry.history_generation.wrapping_add(1);
+                }
+                release.notify_one();
+            });
+
+            let response = connection
+                .send_request(text_prompt(&session, "during compaction"))
+                .block_task()
+                .await
+                .expect("the prompt should complete");
+            assert_eq!(response.stop_reason, StopReason::EndTurn);
+            advance.await.expect("compaction task should finish");
+
+            let visible_reply_committed = state
+                .store
+                .get(&state.session_id)
+                .expect("session exists")
+                .history
+                .iter()
+                .any(|entry| {
+                    matches!(
+                        entry,
+                        HistoryEntry::Assistant(parts)
+                            if parts.iter().any(|part| matches!(
+                                part,
+                                AssistantMessagePart::Text { text } if text == "mid-compaction reply"
+                            ))
+                    )
+                });
+            let next_rounds = state.turn_input(&UserPrompt::text("after")).rounds;
+            (visible_reply_committed, next_rounds)
+        },
+    )
+    .await;
+
+    assert!(visible_reply_committed);
+    assert!(next_rounds.is_empty());
 }

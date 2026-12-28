@@ -1,4 +1,6 @@
 use crate::pg_soup_repo::expanded::dynamic::{ExpandedDynamicCursorArgs, GroupedDynamicCursorArgs};
+use agent_object_access_core::models::AccessLevel;
+use entity_access_outbound::{documents_withheld_from_agent, threads_withheld_from_agent};
 use item_filters::ast::EntityFilterAst;
 use pagination_types::{Identify, SortOn};
 use properties_types::service::property_definition_with_options::PropertyDefinitionWithOptions;
@@ -14,7 +16,9 @@ use soup_core::{
     ports::SoupRepo,
 };
 use soup_types::{SoupProperty, item::SoupItem};
+use std::collections::HashMap;
 use system_properties_core::model::SystemPropertyKey;
+use uuid::Uuid;
 
 mod agent_session;
 mod attention;
@@ -385,12 +389,14 @@ impl SoupRepo for PgSoupRepo {
         &self,
         company_ids: &'a [uuid::Uuid],
         contact_ids: &'a [uuid::Uuid],
+        entity_types: &'a [properties_types::EntityType],
         custom_task_properties: bool,
     ) -> Result<Vec<CrmPropertyEdge>, Self::Err> {
         crm_association::property_edges(
             &self.pool.0,
             company_ids,
             contact_ids,
+            entity_types,
             custom_task_properties,
         )
         .await
@@ -424,6 +430,24 @@ impl SoupRepo for PgSoupRepo {
         limit: u16,
     ) -> Result<Vec<entity_kind::Entity<'static>>, Self::Err> {
         attention_unread::attention_unread_entities(&self.pool.0, user_id, types, limit).await
+    }
+
+    async fn withheld_from_agent<'a>(
+        &self,
+        user_id: RoxUserIdStr<'a>,
+        documents: &'a [Uuid],
+        email_threads: &'a [Uuid],
+    ) -> Result<HashMap<Uuid, AccessLevel>, Self::Err> {
+        let document_ids: Vec<String> = documents.iter().map(Uuid::to_string).collect();
+        let documents =
+            documents_withheld_from_agent(&self.pool.0, &user_id, &document_ids).await?;
+        let mut withheld =
+            threads_withheld_from_agent(&self.pool.0, &user_id, email_threads).await?;
+        for (id, level) in documents {
+            let id = Uuid::parse_str(&id).map_err(|error| sqlx::Error::Decode(error.into()))?;
+            withheld.insert(id, level);
+        }
+        Ok(withheld)
     }
 }
 
@@ -527,7 +551,7 @@ pub(crate) async fn populate_properties(
         .map_err(|e| sqlx::Error::Decode(e.into()))?;
     properties_map.extend(
         properties_outbound::entity_properties_get_query::get_bulk_entity_properties_values(
-            db, &row_refs,
+            db, &row_refs, None,
         )
         .await
         .map_err(|e| sqlx::Error::Decode(e.into()))?,

@@ -1,6 +1,7 @@
 import { openProject } from '@app/features/projects/open-project';
 import type { ProjectComposerDraft } from '@app/features/projects/primitives/create-project';
 import { CrmRecordProjectsList } from '@app/features/projects/projects';
+import { t } from '@app/lib/i18n';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import EmptyStateTasksGraphic from '@design/empty-state-tasks.svg';
 import { buildCrmRecordDefaultProperties } from '@entity/extractors-property';
@@ -37,15 +38,26 @@ function crmProjectComposerDraft(scope: CrmRecordScope): ProjectComposerDraft {
  * mentions it (for a company, also any of its contacts). Projects open in
  * their own route, since Customers nests only documents, emails and calls.
  */
-export function CrmRecordProjects(props: { scope: CrmRecordScope }) {
+export function CrmRecordProjects(props: {
+  scope: CrmRecordScope;
+  onFailure?: () => void;
+}) {
   return (
     <Show when={props.scope} keyed>
-      {(scope) => <RecordProjectsBody scope={scope} />}
+      {(scope) => (
+        <RecordProjectsBody
+          scope={scope}
+          onFailure={() => props.onFailure?.()}
+        />
+      )}
     </Show>
   );
 }
 
-function RecordProjectsBody(props: { scope: CrmRecordScope }) {
+function RecordProjectsBody(props: {
+  scope: CrmRecordScope;
+  onFailure: () => void;
+}) {
   const layout = useSplitLayout();
   const [search, setSearch] = createSignal('');
   let listElement: HTMLDivElement | undefined;
@@ -60,15 +72,19 @@ function RecordProjectsBody(props: { scope: CrmRecordScope }) {
 
   return (
     <RecordSection
-      title="Projects"
+      title={t('crmExtra.projects')}
       search={search()}
       onSearchChange={setSearch}
       onSearchEscape={() => listElement?.focus()}
-      createAction={{ label: 'New project', onClick: composeProject }}
+      createAction={{
+        label: t('crmExtra.newProject'),
+        onClick: composeProject,
+      }}
       toolbarCreate
     >
       <CrmRecordProjectsList
         crmRecord={{ type: props.scope.type, id: props.scope.id }}
+        onFailure={props.onFailure}
         search={{ value: search, onChange: setSearch }}
         onOpen={(id, metadata) =>
           openProject(layout, id, { newSplit: metadata?.newSplit })
@@ -76,26 +92,37 @@ function RecordProjectsBody(props: { scope: CrmRecordScope }) {
         ref={(element) => {
           listElement = element;
         }}
-        loadingContent={<CrmListSkeleton label="Loading projects" />}
+        loadingContent={
+          <CrmListSkeleton label={t('crmExtra.loadingProjects')} />
+        }
         errorContent={(retry) => (
-          <CrmListError title="Projects couldn’t be loaded." onRetry={retry} />
+          <CrmListError
+            title={t('crmExtra.projectsFailed')}
+            onRetry={() => {
+              props.onFailure();
+              return retry();
+            }}
+          />
         )}
         emptyContent={
           search().trim() ? (
             <CrmListSearchEmpty
-              title="No projects match this search"
+              title={t('crmExtra.noProjectsMatch')}
               onClearSearch={() => setSearch('')}
             />
           ) : (
             <CrmListEmpty
-              title="No projects yet"
+              title={t('crmExtra.noProjects')}
               graphic={EmptyStateTasksGraphic}
               description={
                 props.scope.type === 'company'
-                  ? 'Create a project, or link one to this company through its Companies property.'
-                  : 'Create a project, or link one to this contact through its Contacts property.'
+                  ? t('crmExtra.noProjectsCompany')
+                  : t('crmExtra.noProjectsContact')
               }
-              action={{ label: 'New project', onClick: composeProject }}
+              action={{
+                label: t('crmExtra.newProject'),
+                onClick: composeProject,
+              }}
             />
           )
         }

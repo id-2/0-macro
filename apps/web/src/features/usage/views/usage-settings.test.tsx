@@ -1,3 +1,4 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import {
   cleanup,
   fireEvent,
@@ -5,11 +6,22 @@ import {
   screen,
   waitFor,
 } from '@solidjs/testing-library';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { createBillingLab } from '../../billing-lab/create-billing-lab';
 import { fixtureSnapshot } from '../../billing-lab/queries/fixture-snapshot';
 import { toUsageSummary } from '../queries/usage-summary';
 import { UsageSettingsView } from './usage-settings';
+
+beforeAll(() => setInterfaceLanguage('en'));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const toastMocks = vi.hoisted(() => ({ success: vi.fn() }));
 vi.mock('@core/component/Toast/Toast', async (importOriginal) => {
@@ -444,4 +456,16 @@ it('shows masked status and error alert when public stats sync fails', () => {
     'Sign in on stats.rox.one'
   );
   expect(screen.queryByRole('button', { name: 'Admin Studio' })).toBeNull();
+});
+
+it('tells an agent account it has no Rox AI, with no meter or offers', () => {
+  const lab = createBillingLab('team-agent-account');
+  render(() => <UsageSettingsView context={lab.usage} />);
+  expect(screen.getByTestId('usage-agent-account')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Add more' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'View plans' })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Configure Automatic reload' })
+  ).toBeNull();
+  expect(screen.queryByRole('progressbar')).toBeNull();
 });

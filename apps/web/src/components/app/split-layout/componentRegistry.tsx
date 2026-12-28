@@ -45,6 +45,10 @@ const ContactsRouteView = lazyNamed(
   () => import('@app/features/contacts/route-views'),
   'ContactsRouteView'
 );
+const FeedRouteView = lazyNamed(
+  () => import('@app/features/feed/route-views'),
+  'FeedRouteView'
+);
 const KbRouteView = lazyNamed(
   () => import('@app/features/kb/route-views'),
   'KbRouteView'
@@ -342,6 +346,7 @@ registerComponent(
   () => composableLayout()
 );
 registerComponent('activity', () => <ActivityRouteView />);
+registerComponent('feed', () => <FeedRouteView />);
 registerComponent(
   'passwords',
   () => <PasswordsRouteView />,
@@ -490,6 +495,9 @@ registerComponent('calendar-event-compose', (params) => {
   const composer = () => (
     <EventComposerSplit
       event={params?.event as CalendarEvent | undefined}
+      calendarBoundary={
+        params?.calendarBoundary as StandaloneComposerProps['calendarBoundary']
+      }
       initialValues={
         params?.initialValues as EventEditorInitialValues | undefined
       }

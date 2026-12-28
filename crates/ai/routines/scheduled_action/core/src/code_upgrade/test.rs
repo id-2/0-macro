@@ -27,6 +27,9 @@ struct Code {
     dry_run_error_holds_nul: bool,
     dry_runs: Mutex<Vec<(Value, bool, Option<RoutineUsage>)>>,
     rewrites: Mutex<Vec<Rewrite>>,
+    /// The version checks report running against, when not [`CURRENT`]:
+    /// a checker elsewhere, on another SDK than `sdk()` said.
+    checked_against: Option<&'static str>,
 }
 
 impl RoutineCode for Code {
@@ -79,6 +82,21 @@ impl RoutineCode for Code {
                 ],
             })
             .collect())
+    }
+
+    async fn check_program_versioned(
+        &self,
+        program: &RoutineProgram,
+    ) -> std::result::Result<crate::ports::ProgramCheck, CodeUnavailable> {
+        Ok(crate::ports::ProgramCheck {
+            sdk: self
+                .checked_against
+                .unwrap_or(CURRENT)
+                .to_owned()
+                .try_into()
+                .unwrap(),
+            failing: self.check_program(program).await?,
+        })
     }
 
     async fn owner_time_zone(&self, _: &RoxUserIdStr<'static>) -> Option<String> {
@@ -296,6 +314,27 @@ async fn code_that_still_checks_only_records_the_new_sdk() {
     assert!(code.rewrites.lock().unwrap().is_empty());
 }
 
+/// Checks may run elsewhere, against another SDK than `sdk()` read before
+/// them (a separate service mid-deploy): the code is stamped with the
+/// version it was really checked against, so it is checked again once that
+/// version is gone.
+#[tokio::test]
+async fn code_that_checks_is_stamped_with_the_version_the_check_ran_against() {
+    let code = Code {
+        checked_against: Some("0.2.5+service"),
+        ..Code::default()
+    };
+    let upgrades = Upgrades::default();
+    let program = upgrade(&code, &upgrades, &routine("tasks.add", Some("0.2.0+old")))
+        .await
+        .unwrap();
+    assert_eq!(program.sdk.unwrap().as_str(), "0.2.5+service");
+    assert_eq!(
+        *upgrades.recorded.lock().unwrap(),
+        [Recorded::Checked("0.2.5+service".into())]
+    );
+}
+
 #[tokio::test]
 async fn failing_code_is_rewritten_checked_dry_run_and_saved_once() {
     let (code, upgrades) = (Code::default(), Upgrades::default());
@@ -397,7 +436,7 @@ async fn a_rewrite_holding_a_nul_pauses_the_routine_without_keeping_it() {
     let NeedsUpdate(reason) = error.downcast_ref::<NeedsUpdate>().unwrap().clone();
     assert_eq!(
         reason,
-        "The routine's code was updated for Macro's current SDK, but the update can't be saved: \
+        "The routine's code was updated for Rox's current SDK, but the update can't be saved: \
          the code of step 1 contains a NUL character (U+0000)"
     );
     // Neither saved nor kept for review: the store can't hold it.
@@ -490,7 +529,7 @@ async fn code_that_writes_as_its_owner_is_paused_for_them_not_rewritten() {
     let NeedsUpdate(reason) = error.downcast_ref::<NeedsUpdate>().unwrap().clone();
     assert_eq!(
         reason,
-        "\"File invoices\" doesn't work with Macro's current SDK, and it writes as you, so Macro doesn't rewrite it:\nTS2339 [ERROR]: Property 'create' does not exist on type 'TaskNamespace'."
+        "\"File invoices\" doesn't work with Rox's current SDK, and it writes as you, so Rox doesn't rewrite it:\nTS2339 [ERROR]: Property 'create' does not exist on type 'TaskNamespace'."
     );
     assert!(code.rewrites.lock().unwrap().is_empty());
     assert!(code.dry_runs.lock().unwrap().is_empty());
@@ -518,7 +557,7 @@ async fn a_paused_owner_routine_says_why_on_its_next_run() {
     let NeedsUpdate(reason) = error.downcast_ref::<NeedsUpdate>().unwrap().clone();
     assert_eq!(
         reason,
-        "\"File invoices\" doesn't work with Macro's current SDK, and it writes as you, so Macro doesn't rewrite it:\nTS2339 [ERROR]: Property 'create' does not exist on type 'TaskNamespace'."
+        "\"File invoices\" doesn't work with Rox's current SDK, and it writes as you, so Rox doesn't rewrite it:\nTS2339 [ERROR]: Property 'create' does not exist on type 'TaskNamespace'."
     );
     assert!(code.rewrites.lock().unwrap().is_empty());
     assert_eq!(

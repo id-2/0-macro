@@ -20,6 +20,9 @@ export const EMAIL_TAB_LABELS = {
   get scheduled() {
     return t('viewMenus.scheduled');
   },
+  get 'read-receipts'() {
+    return t('viewMenus.readReceipts');
+  },
   get reminders() {
     return t('viewMenus.reminders');
   },
@@ -44,7 +47,9 @@ export const EMAIL_TAB_LABELS = {
   get trash() {
     return t('viewMenus.trash');
   },
-  focus: 'Focus',
+  get focus() {
+    return t('mailView.focus');
+  },
 } as const satisfies Record<EmailTab, string>;
 
 export type EmailTabItem = {
@@ -67,6 +72,10 @@ export const EMAIL_INBOX_TAB_IDS = [
   'important',
   'noise',
 ] as const satisfies readonly EmailTab[];
+
+/** Tabs whose list can be narrowed to unread mail. */
+export const canFilterUnread = (tab: EmailTab): boolean =>
+  !['focus', 'sent', 'scheduled', 'reminders', 'drafts'].includes(tab);
 
 export const isEmailInboxTab = (tab: EmailTab) =>
   (EMAIL_INBOX_TAB_IDS as readonly EmailTab[]).includes(tab);
@@ -94,8 +103,18 @@ export const EMAIL_FOCUS_SORT_OPTIONS: {
   id: EmailFocusSort;
   label: string;
 }[] = [
-  { id: 'recent', label: 'Most recent' },
-  { id: 'importance', label: 'Importance' },
+  {
+    id: 'recent',
+    get label() {
+      return t('mailView.mostRecent');
+    },
+  },
+  {
+    id: 'importance',
+    get label() {
+      return t('mailView.importance');
+    },
+  },
 ];
 
 /** Provider folders have separate membership and currently use network pages. */

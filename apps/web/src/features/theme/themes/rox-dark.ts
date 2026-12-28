@@ -3,7 +3,7 @@ import type { ThemeV3 } from '../types/themeTypes';
 /** Neutral outer background and inset content surfaces with a muted blue accent. */
 export const macroDarkTheme = {
   id: 'Macro Dark',
-  name: 'Macro Dark',
+  name: 'Rox Dark',
   version: 3,
   mode: 'dark',
   colorTokens: {
@@ -17,8 +17,8 @@ export const macroDarkTheme = {
       'color-mix(in oklch, var(--color-surface-0) 91%, var(--color-content-0))',
     'content-0': 'oklch(1 0 21deg)',
     'content-1': 'oklch(0.83 0 21deg)',
-    'content-2': 'oklch(0.75 0 21deg)',
-    'content-3': 'oklch(0.63 0 21deg)',
+    'content-2': 'oklch(0.71 0 21deg)',
+    'content-3': 'oklch(0.59 0 21deg)',
     'content-4': 'oklch(0.55 0 21deg)',
     edge: 'var(--color-surface-4)',
     'edge-muted': 'var(--color-surface-2)',

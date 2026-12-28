@@ -253,7 +253,7 @@ export const firstMessage = ({
   const where =
     channel === undefined
       ? ''
-      : ` in Macro channel ${channel} (to post there after the call: \`bin/agent postMessage '${JSON.stringify({ channelId: channel, text: '<text>' })}'\`)`;
+      : ` in Rox channel ${channel} (to post there after the call: \`bin/agent postMessage '${JSON.stringify({ channelId: channel, text: '<text>' })}'\`)`;
   const why =
     placed === undefined
       ? ''
@@ -701,9 +701,9 @@ const callTools = ({
     piTool({
       name: 'place_call',
       description:
-        'Ring someone in Macro, once you are off this call. Who asked comes from the room, not from you.',
+        'Ring someone in Rox, once you are off this call. Who asked comes from the room, not from you.',
       shape: {
-        target: z.string().describe('Their Macro id or email.'),
+        target: z.string().describe('Their Rox id or email.'),
         reason: z
           .string()
           .describe(
@@ -784,7 +784,7 @@ const callTools = ({
     piTool({
       name: 'change_voice',
       description:
-        "Change the voice you speak with on calls, when someone asks. Say you'll be right back first: you leave and come straight back speaking with it.",
+        "Change the voice you speak with on calls, when someone asks. On a call you joined with a person, say you'll be right back first: you leave and come straight back speaking with it; on a placed call, it takes effect on your next call.",
       shape: {
         voice: z.string().min(1).describe('A model from list_voices.'),
       },

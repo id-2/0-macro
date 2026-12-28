@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { connectConnector } from '@queries/connectors';
 import { type Accessor, createSignal } from 'solid-js';
@@ -33,8 +34,13 @@ export function createConnectAction(options: {
         container: options.container?.(),
       });
       if (outcome === 'connected') options.onConnected?.();
-    } catch {
-      toast.failure(connectFailureMessage(key, `Failed to connect ${name}`));
+    } catch (error) {
+      toast.failure(
+        connectFailureMessage(
+          { error, key, name },
+          t('settingsIntegrations.connectFailed', { name })
+        )
+      );
     } finally {
       setBusy(false);
     }

@@ -3,7 +3,10 @@ use super::*;
 #[test]
 fn local_binaries_are_unique_and_complete() {
     let bins = local_binaries();
-    assert_eq!(bins.len(), 20, "{bins:?}");
+    assert_eq!(bins.len(), 23, "{bins:?}");
+    assert!(bins.contains(&"code_execution_service"));
+    assert!(bins.contains(&"code_sandbox_init"));
+    assert!(bins.contains(&"code_sandbox_spawner"));
     assert!(bins.contains(&"event_stream_service"));
     assert!(!bins.contains(&"gmail_emulator"));
     assert!(!bins.contains(&"outlook_emulator"));

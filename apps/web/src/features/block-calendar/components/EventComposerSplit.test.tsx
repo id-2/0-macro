@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import 'fake-indexeddb/auto';
 import type { EventEditorInitialValues } from '@app/features/calendar/components/composer/event-form-model';
 import type { CalendarEvent } from '@app/features/calendar/types';
@@ -17,8 +18,18 @@ import {
   waitFor,
 } from '@solidjs/testing-library';
 import type { JSX } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { EventComposerSplit } from './EventComposerSplit';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const mocks = vi.hoisted(() => ({
   canForward: false,
@@ -145,7 +156,10 @@ vi.mock(
             <button type="button" onClick={composer.submit}>
               Save
             </button>
-            <button type="button" onClick={() => composer.when.open('when')}>
+            <button
+              type="button"
+              onClick={() => composer.when.open('start-date')}
+            >
               Open the date picker
             </button>
             <button type="button" onClick={() => composer.when.close()}>

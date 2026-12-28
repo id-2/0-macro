@@ -11,6 +11,7 @@ import { createSignal } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OwnerAdminClient, OwnerCommand } from './client';
 import { Directory } from './Directory';
+import { OwnerOverview } from './Overview';
 import {
   CommandRunner,
   OwnerAdminProvider,
@@ -163,7 +164,7 @@ describe('server-authorized owner Sudo', () => {
           : 'Применить с ключом',
       });
       expect((apply as HTMLButtonElement).disabled).toBe(true);
-      fireEvent.click(screen.getByLabelText(/Подтверждаю применение/));
+      fireEvent.click(screen.getByLabelText(/Подтверждаю именно/));
       fireEvent.click(apply);
       if (routine) {
         await waitFor(() => expect(executeCommand).toHaveBeenCalledOnce());
@@ -191,7 +192,7 @@ describe('owner supply overview', () => {
       });
     render(() => (
       <OwnerAdminProvider client={mockClient({ readDomain })}>
-        <OwnerAdminRoot />
+        <OwnerOverview />
       </OwnerAdminProvider>
     ));
     await waitFor(() =>
@@ -265,7 +266,7 @@ describe('owner grouped navigation', () => {
         .filter((call) => call[2] === 'capacity')
         .map((call) => call[3])
     ).toEqual([{ view: 'forecast', provider: 'openai', models: ['gpt-test'] }]);
-    const usage = screen.getByRole('tab', { name: 'Расход и мощность' });
+    const usage = screen.getByRole('tab', { name: 'Модели и расход' });
     expect(usage.getAttribute('aria-selected')).toBe('true');
     expect(
       screen
@@ -274,10 +275,20 @@ describe('owner grouped navigation', () => {
     ).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Расход' }));
     expect(await screen.findByRole('heading', { name: 'Расход' })).toBeTruthy();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(null, { status: 403 }))
+    );
     fireEvent.keyDown(usage, { key: 'End' });
     const audit = screen.getByRole('tab', { name: 'Журнал' });
     expect(document.activeElement).toBe(audit);
     expect(audit.getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(audit, { key: 'ArrowUp' });
+    const monitoring = screen.getByRole('tab', { name: 'Мониторинг' });
+    expect(document.activeElement).toBe(monitoring);
+    expect(monitoring.getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Сервер и Grafana' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('403');
   });
 });
 
@@ -310,7 +321,7 @@ describe('people navigation', () => {
   function renderPeople(client: OwnerAdminClient) {
     return render(() => (
       <OwnerAdminProvider client={client} initialSection="people">
-        <Directory search="" initialTab="people" />
+        <Directory search="" section="people" />
       </OwnerAdminProvider>
     ));
   }
@@ -554,14 +565,17 @@ describe('people navigation', () => {
         .getAllByRole('cell')
         .map((cell) => cell.textContent?.trim())
     ).toEqual([
-      '2026-12-21T10:00:00Z',
+      '21 дек. 2026 г., 10:00 UTC',
       'claude-large',
       'free-small',
       'pool-free',
       'Личный лимит исчерпан',
       'Завершён',
     ]);
-    expect(within(rows[19]).getByText('2026-12-21T09:00:18Z')).toBeTruthy();
+    // Seconds are not shown; the source value stays on the element.
+    expect(rows[19].querySelector('time')?.dateTime).toBe(
+      '2026-12-21T09:00:18Z'
+    );
     expect(traces.textContent).not.toContain('req-secret');
     expect(traces.textContent).not.toContain('1234');
     const quotasDown = screen.getByRole('region', {
@@ -601,7 +615,7 @@ describe('people navigation', () => {
     const [search, setSearch] = createSignal('');
     render(() => (
       <OwnerAdminProvider client={client} initialSection="people">
-        <Directory search={search()} initialTab="people" />
+        <Directory search={search()} section="people" />
       </OwnerAdminProvider>
     ));
     await waitFor(() => {
@@ -642,7 +656,7 @@ describe('people navigation', () => {
     render(() => (
       <OwnerAdminProvider client={client} initialSection="people">
         <CloseProbe />
-        <Directory search="" initialTab="people" />
+        <Directory search="" section="people" />
       </OwnerAdminProvider>
     ));
     await waitFor(() => {
@@ -684,15 +698,15 @@ describe('source gaps', () => {
       </OwnerAdminProvider>
     ));
     await waitFor(() => {
-      expect(screen.getByText('gateway')).toBeTruthy();
+      expect(screen.getByText('Шлюз моделей')).toBeTruthy();
     });
-    fireEvent.click(screen.getByText('gateway'));
-    await waitFor(() => {
-      expect(screen.getByText(/Пробелы источника/)).toBeTruthy();
-    });
-    // Unknown markers are present; a bare zero must not stand in for them.
-    const unknowns = document.querySelectorAll('.owner-unknown');
-    expect(unknowns.length).toBeGreaterThan(0);
+    const row = within(
+      screen.getByRole('listbox', { name: 'Сервисы' })
+    ).getByRole('option');
+    expect(row.textContent).toContain('не измеряется');
+    expect(row.textContent).toContain('Нет данных');
+    // Neither a zero nor a failure stands in for the missing source.
+    expect(row.textContent).not.toMatch(/0|Сбой/);
   });
 });
 
@@ -717,10 +731,10 @@ describe('bots’ spend', () => {
       </OwnerAdminProvider>
     ));
 
-    const bots = (await screen.findByText('7.2500')).closest('dd');
+    const bots = (await screen.findByText('7,25 $')).closest('dd');
     expect(bots?.textContent).toContain('без цены: 3');
-    const total = await screen.findByText('Стоимость, USD');
-    expect(total.nextElementSibling?.textContent).toBe('2.0000');
+    const total = await screen.findByText('Стоимость', { selector: 'dt' });
+    expect(total.nextElementSibling?.textContent).toBe('2,00 $');
 
     // The console opens on seven days.
     const [window] = asked;

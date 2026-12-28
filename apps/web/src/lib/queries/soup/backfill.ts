@@ -65,7 +65,7 @@ import {
 } from './backfill-contract';
 import { channelLaneCheckpoint } from './sync/channel-checkpoint';
 import type { PagedSyncReason, SyncFallback } from './sync/policy';
-import { runStreamedSyncUntilDone } from './sync/stream';
+import { runStreamedSyncUntilDone, withSyncActivity } from './sync/stream';
 import {
   recordSyncDebug,
   recordSyncDebugRun,
@@ -833,7 +833,7 @@ const runUnlockedSoupBackfill = Effect.fn('runSoupBackfill')(function* (
     // payloads are persisted without being materialized back into this page.
     const page = yield* Effect.tryPromise((signal) =>
       fetchPage(input, { signal })
-    );
+    ).pipe(withSyncActivity);
     const afterFetchGeneration = yield* Effect.tryPromise(() =>
       host.currentStorageGeneration()
     );

@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import {
   cleanup,
   fireEvent,
@@ -7,7 +8,15 @@ import {
   within,
 } from '@solidjs/testing-library';
 import { createSignal, type JSX } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type { StepAuthor } from '../context/routine-slots';
 import {
   agentStep,
@@ -17,6 +26,9 @@ import {
 import type { RoutineTriggerDraft } from '../core/routine-triggers';
 import { RoutineSteps, RoutineStepsSummary } from './routine-step-editor';
 import type { RoutineStepSlots } from './routine-steps';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 vi.mock('@core/mobile/isMobile', () => ({ isMobile: () => false }));
 vi.mock('@core/mobile/isTouchDevice', () => ({ isTouchDevice: () => false }));
@@ -383,5 +395,28 @@ describe('routine steps editor', () => {
     expect(
       screen.queryByRole('button', { name: 'Write it once instead' })
     ).toBeNull();
+  });
+
+  it('adds a step on Enter, and keeps Shift+Enter as a new line', async () => {
+    const add = vi.fn<StepAuthor['add']>().mockResolvedValue({
+      step: agentStep({ kind: 'model', model: 'm' }, 'Post a summary'),
+      reason: 'it needs judgment',
+    });
+    renderSteps({
+      triggers: [email],
+      steps: [codeStep('Label invoices')],
+      author: { code: () => true, add, revise: vi.fn() },
+    });
+    const box = screen.getByRole('textbox', { name: 'Add a step' });
+    expect(box.tagName).toBe('TEXTAREA');
+    fireEvent.input(box, { target: { value: 'post a summary\nto the team' } });
+    expect(fireEvent.keyDown(box, { key: 'Enter', shiftKey: true })).toBe(true);
+    fireEvent.keyDown(box, { key: 'Enter', isComposing: true });
+    expect(add).not.toHaveBeenCalled();
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(add).toHaveBeenCalledWith('post a summary\nto the team', undefined);
+    expect((await screen.findByRole('status')).textContent).toContain(
+      'Added as Ask AI'
+    );
   });
 });

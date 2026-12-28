@@ -17,20 +17,23 @@ note: |-
 files:
   - 'apps/web/src/features/mail-import/core/**'
   - apps/web/src/features/block-pr/core/**
+  - apps/web/src/features/agent-evidence/core/**
   - apps/web/src/features/agent-creator/core/**
   - 'apps/web/src/features/{time-tracking,task-templates}/core/**'
   - apps/web/src/features/entity-appearance/core/**
   - apps/web/src/features/passwords/core/**
   - apps/web/src/features/agent-requests/core/**
+  - apps/web/src/features/agent-permissions/core/**
   - apps/web/src/features/notifications-inbox/core/**
   - apps/web/src/features/channel-notification-stacks/core/**
   - 'apps/web/src/features/{command,document-composer}/core/**'
   - apps/web/src/features/task-composer/core/**
   - apps/web/src/features/universal-input/core/**
   - apps/web/src/features/saved-views/core/**
+  - apps/web/src/features/workspace-layouts/core/**
   - apps/web/src/features/access-requests/core/**
   - apps/web/src/features/agent-activity/core/**
-  - 'apps/web/src/features/{agent-dms,agent-conversations}/core/**'
+  - 'apps/web/src/features/{agent-dms,agent-conversations,local-runtime}/core/**'
   - 'apps/web/src/features/{billing-lab,agent-interactions}/core/**'
   - apps/web/src/features/calendar-team/core/**
   - apps/web/src/features/tasks-view/core/task-board*

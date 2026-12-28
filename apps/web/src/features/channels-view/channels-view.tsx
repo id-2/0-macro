@@ -1,8 +1,4 @@
-import {
-  ViewShell,
-  type ViewShellRootProps,
-  ViewSidebar,
-} from '@app/components/view-shell';
+import { ViewShell, type ViewShellRootProps } from '@app/components/view-shell';
 import { useInlinePreviewLayout } from '@app/components/view-shell/use-inline-preview-layout';
 import { isAgentDraftId } from '@app/features/agent-creator/primitives/agent-drafts';
 import { SearchState } from '@app/features/command/mobile/mobileSearchState';
@@ -14,12 +10,14 @@ import {
 import { MaybeSoupEntityActionDrawerManager } from '@app/features/soup';
 import { withEntityNotifications } from '@app/features/soup/entity-notifications';
 import { ViewTour } from '@app/features/tours/ViewTour';
-import { TutorialPill } from '@app/features/video-tutorials';
-import { SplitRouter } from '@app/lib/split-router';
 import { t } from '@app/lib/i18n';
+import { SplitRouter } from '@app/lib/split-router';
 import { usePending } from '@app/observability/flow';
 import { ChannelDetailLayout } from '@channel/Channel/ChannelDetailLayout';
-import { ChannelLoading } from '@channel/Channel/ChannelLoading';
+import {
+  ChannelDetailLoading,
+  ChannelLoading,
+} from '@channel/Channel/ChannelLoading';
 import { useChannelByIdQuery } from '@channel/Channel/channel-entity';
 import { ChannelAccessDenied } from '@channel/ChannelAccessDenied';
 import { ChannelUnavailable } from '@channel/components/ChannelUnavailable';
@@ -59,7 +57,14 @@ import { MAX_PINNED_CHANNELS } from './components/ChannelPins';
 import { ChannelsMobileView } from './components/ChannelsMobileView';
 import { ChannelsTouchSidebar } from './components/ChannelsTouchSidebar';
 import { ChannelsViewMain } from './components/ChannelsViewMain';
-import { ChannelThreadsView } from './components/ChannelThreadsView';
+import {
+  ChannelThreadsSkeleton,
+  ChannelThreadsView,
+} from './components/ChannelThreadsView';
+import { ChatListSwitch } from './components/ChatContacts';
+import { ChatEmptyDetail } from './components/ChatEmptyDetail';
+import { ChatListPane, SupportOr } from './components/ChatSupport';
+import { ChannelsMacroMatesSection } from './components/macro-mates-section';
 import { PendingDirectMessageDetail } from './components/PendingDirectMessageDetail';
 import {
   RailBotStrip,
@@ -86,7 +91,6 @@ import { channelsTour } from './tour';
 const ChannelSourcesContext =
   createContext<ReturnType<typeof useChannelsSources>>();
 
-import { Skeleton } from '@ui';
 import type { ChannelsViewStateOptions } from './types';
 
 export type ChannelsViewProps = {
@@ -188,23 +192,34 @@ function MobileChannelsList(props: {
         fallback={
           <ChannelsMobileView
             source={mobileSearchSource}
-            top={<TouchBotStrip />}
+            top={<TouchListTop />}
             pinned={pinned().slice(0, MAX_PINNED_CHANNELS)}
             searchQuery={mobileSearchText()}
             onClearSearch={() => SearchState.setQuery('')}
             openPreview={mobileLayout() ? undefined : openPreview}
-          />
+          >
+            <ChannelsMacroMatesSection class="px-(--mobile-chrome-gutter) pb-3" />
+          </ChannelsMobileView>
         }
       >
         <MobileSectionsView
           sources={props.sources}
           localChannels={listChannels}
-          top={<TouchBotStrip />}
+          top={<TouchListTop />}
           pinned={pinned()}
           openPreview={mobileLayout() ? undefined : openPreview}
         />
       </Show>
     </Show>
+  );
+}
+
+function TouchListTop() {
+  return (
+    <>
+      <ChatListSwitch />
+      <TouchBotStrip />
+    </>
   );
 }
 
@@ -246,7 +261,12 @@ function DesktopChannelsRail(props: {
       onSearchQueryChange={setSearchQuery}
       searchOpen={props.searchOpen}
       onSearchOpenChange={props.onSearchOpenChange}
-      top={<RailBotStrip />}
+      top={
+        <>
+          <ChatListSwitch />
+          <RailBotStrip />
+        </>
+      }
     />
   );
 }
@@ -333,11 +353,11 @@ function ChannelsViewRoot(props: {
     (group) => state.sortBy[group],
     localChannels
   );
-  // The lists leave agent teammates' DMs to the Agents view.
+  // The DM lists leave agent teammates' DMs to the Macro mates section.
   const listedInChat = useListedInChat();
   const listSources = chatListSources(sources, listedInChat);
   onMount(() => {
-    panel.handle.setDisplayName('Channels');
+    panel.handle.setDisplayName(t('nav.chat'));
     panel.handle.updateMeta?.({ splitPanelLayout: 'composable' });
   });
 
@@ -371,27 +391,31 @@ function ChannelsViewRoot(props: {
                   </div>
                 }
               >
-                <Show
-                  when={isTouchDevice()}
-                  fallback={
-                    <DesktopChannelsRail
-                      sources={listSources}
-                      listedInChat={listedInChat}
-                      localChannels={localChannels}
-                      searchOpen={railSearchOpen()}
-                      onSearchOpenChange={setRailSearchOpen}
-                    />
+                <ChatListPane
+                  chats={
+                    <Show
+                      when={isTouchDevice()}
+                      fallback={
+                        <DesktopChannelsRail
+                          sources={listSources}
+                          listedInChat={listedInChat}
+                          localChannels={localChannels}
+                          searchOpen={railSearchOpen()}
+                          onSearchOpenChange={setRailSearchOpen}
+                        />
+                      }
+                    >
+                      <ChannelsTouchSidebar>
+                        <MaybeSoupEntityActionDrawerManager>
+                          <MobileChannelsList
+                            sources={listSources}
+                            localChannels={localChannels}
+                          />
+                        </MaybeSoupEntityActionDrawerManager>
+                      </ChannelsTouchSidebar>
+                    </Show>
                   }
-                >
-                  <ChannelsTouchSidebar>
-                    <MaybeSoupEntityActionDrawerManager>
-                      <MobileChannelsList
-                        sources={listSources}
-                        localChannels={localChannels}
-                      />
-                    </MaybeSoupEntityActionDrawerManager>
-                  </ChannelsTouchSidebar>
-                </Show>
+                />
               </Suspense>
             </ViewShell.Aside>
           </Show>
@@ -416,59 +440,30 @@ function ChannelsViewRoot(props: {
                       </div>
                     }
                   >
-                    <MobileChannelsList
-                      sources={listSources}
-                      localChannels={localChannels}
+                    <ChatListPane
+                      chats={
+                        <MobileChannelsList
+                          sources={listSources}
+                          localChannels={localChannels}
+                        />
+                      }
                     />
                   </Suspense>
                 </MaybeSoupEntityActionDrawerManager>
               }
             >
-              <ViewTour tour={channelsTour} />
+              <ViewTour tour={channelsTour()} />
               <Show
                 when={!threadsTab()}
                 fallback={
-                  <Suspense
-                    fallback={
-                      <Skeleton.List
-                        label={t('channelsUi.loadingThreads')}
-                        variant="thread"
-                        count={6}
-                        class="p-3"
-                      />
-                    }
-                  >
+                  <Suspense fallback={<ChannelThreadsSkeleton />}>
                     <DesktopChannelThreads sources={sources} />
                   </Suspense>
                 }
               >
                 <ChannelSourcesContext.Provider value={sources}>
-                  <Suspense fallback={<ChannelLoading />}>
-                    <SplitRouter.Outlet
-                      fallback={() => (
-                        <>
-                          <ViewShell.TopBar>
-                            <ViewSidebar.Title caret={false}>
-                              Chat
-                            </ViewSidebar.Title>
-                          </ViewShell.TopBar>
-                          <div class="flex min-h-0 flex-1 items-center justify-center px-6 text-center">
-                            <div class="flex max-w-sm flex-col gap-2">
-                              <h2 class="text-base font-semibold text-ink">
-                                {t('channelsUi.selectConversation')}
-                              </h2>
-                              <p class="text-sm leading-5 text-ink-muted">
-                                {t('channelsUi.chooseConversation')}
-                              </p>
-                              <TutorialPill
-                                tutorial="chat"
-                                class="mt-3 self-center"
-                              />
-                            </div>
-                          </div>
-                        </>
-                      )}
-                    />
+                  <Suspense fallback={<ChannelDetailLoading />}>
+                    <SplitRouter.Outlet fallback={() => <ChatEmptyDetail />} />
                   </Suspense>
                 </ChannelSourcesContext.Provider>
               </Show>
@@ -558,7 +553,7 @@ function ChannelDetailRouteContent() {
   };
 
   return (
-    <Suspense fallback={<ChannelLoading />}>
+    <Suspense fallback={<ChannelDetailLoading />}>
       <Show
         when={visibleChannel()}
         fallback={
@@ -567,7 +562,7 @@ function ChannelDetailRouteContent() {
             header={
               <ViewShell.TopBar class="touch:flex touch:h-10 touch:px-0 touch:py-0">
                 <span class="truncate text-sm font-semibold">
-                  {loaded()?.name ?? 'Conversation'}
+                  {loaded()?.name ?? t('channelsUi.conversation')}
                 </span>
               </ViewShell.TopBar>
             }
@@ -624,7 +619,7 @@ export function ChannelDetailRouteView() {
   };
 
   return (
-    <Suspense fallback={<ChannelLoading />}>
+    <Suspense fallback={<ChannelDetailLoading />}>
       <Show
         when={draftId()}
         keyed
@@ -632,7 +627,11 @@ export function ChannelDetailRouteView() {
           <Show
             when={pendingId()}
             keyed
-            fallback={<ChannelDetailRouteContent />}
+            fallback={
+              <SupportOr>
+                <ChannelDetailRouteContent />
+              </SupportOr>
+            }
           >
             {(id) => <PendingDirectMessageDetail pendingId={id} />}
           </Show>

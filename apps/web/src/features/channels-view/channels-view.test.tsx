@@ -1,3 +1,4 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { ThrownResultError } from '@core/util/result';
 import type { ChannelEntity } from '@entity/types/entity';
 import type { Notification } from '@entity/types/notification';
@@ -20,8 +21,6 @@ import {
 } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 
 import type { ChannelsDataSource } from './queries';
 import type { ChannelsTab } from './types';
@@ -210,8 +209,21 @@ vi.mock('./components/ChannelDetailView', () => ({
 vi.mock('./components/PendingDirectMessageDetail', () => ({
   PendingDirectMessageDetail: () => null,
 }));
+vi.mock('./components/ChatContacts', () => ({
+  ChatListSwitch: () => null,
+}));
+vi.mock('./components/ChatSupport', () => ({
+  ChatListPane: (props: { chats: JSX.Element }) => props.chats,
+  SupportOr: (props: { children: JSX.Element }) => props.children,
+}));
+vi.mock('./components/ChatEmptyDetail', () => ({
+  ChatEmptyDetail: () => <div>Select a conversation</div>,
+}));
 vi.mock('./components/ChannelThreadsView', () => ({
   ChannelThreadsView: () => <div data-testid="channel-threads" />,
+}));
+vi.mock('./components/macro-mates-section', () => ({
+  ChannelsMacroMatesSection: () => null,
 }));
 vi.mock('./components/ChannelsMobileView', () => ({
   ChannelsMobileView: (props: {
@@ -290,6 +302,8 @@ vi.mock('./channels-view-context', () => ({
     sectionsLoading: () => mocks.sectionsLoading(),
     threadsChannelId: () => undefined,
     setTab: vi.fn(),
+    list: () => 'chats',
+    setList: vi.fn(),
     setSelectedChannel: mocks.selectChannel,
     mobileLayout: () => mocks.mobileLayout(),
     selectedChannel: () =>

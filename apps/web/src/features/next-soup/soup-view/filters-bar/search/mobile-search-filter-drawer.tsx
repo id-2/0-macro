@@ -1,4 +1,5 @@
 import { MobileFilterDrawer } from '@app/components/view-shell/MobileFilterDrawer';
+import { t } from '@app/lib/i18n';
 import { MobileDrawer } from '@components/app/mobile/MobileDrawer';
 import ChevronDownIcon from '@icon/system/regular/caret-down.svg';
 import SearchIcon from '@icon/system/regular/magnifying-glass.svg';
@@ -93,7 +94,7 @@ function MultiFacetContent(props: {
                   onChange={() => toggle(option.id)}
                   icon={option.icon?.()}
                 >
-                  {option.label}
+                  {option.content?.() ?? option.label}
                 </MobileFilterDrawer.Option>
                 <Show
                   when={props.facet.onOnly && props.facet.options().length > 1}
@@ -103,12 +104,14 @@ function MultiFacetContent(props: {
                     class="shrink-0 rounded-xl px-3 text-xs text-ink-muted hover:text-ink hover:bg-ink/6 transition-colors"
                     aria-label={
                       isSole()
-                        ? `Show all ${props.facet.label.toLowerCase()}`
-                        : `Show only ${option.label}`
+                        ? t('searchFilters.showAll', {
+                            name: props.facet.label,
+                          })
+                        : t('viewMenus.showOnlyInbox', { label: option.label })
                     }
                     onClick={() => props.facet.onOnly?.(option.id)}
                   >
-                    {isSole() ? 'All' : 'Only'}
+                    {isSole() ? t('viewMenus.all') : t('viewMenus.only')}
                   </button>
                 </Show>
               </div>
@@ -116,7 +119,9 @@ function MultiFacetContent(props: {
           }}
         </For>
         <Show when={options().length === 0}>
-          <div class="px-4 py-2 text-sm text-ink-muted">No results</div>
+          <div class="px-4 py-2 text-sm text-ink-muted">
+            {t('viewMenus.noResults')}
+          </div>
         </Show>
       </div>
       {props.facet.footer?.()}
@@ -129,12 +134,12 @@ function MultiFacetContent(props: {
         <div
           class="flex gap-1 rounded-[20px] bg-ink/5 p-1 mb-1"
           role="radiogroup"
-          aria-label="Match"
+          aria-label={t('searchFilters.match')}
         >
           <For
             each={[
-              { id: 'any', label: 'Match any' } as const,
-              { id: 'all', label: 'Match all' } as const,
+              { id: 'any', label: t('searchFilters.anyOf') } as const,
+              { id: 'all', label: t('searchFilters.allOf') } as const,
             ]}
           >
             {(option) => {
@@ -293,8 +298,8 @@ export const MobileSearchFilterDrawer = (props: { class?: string }) => {
     <MobileFilterDrawer
       class={props.class}
       open={open()}
-      triggerLabel="Open search filters"
-      label="Search filters"
+      triggerLabel={t('searchFilters.open')}
+      label={t('searchFilters.title')}
       activeCount={activeCount()}
       onClear={resetAll}
       onOpenChange={(open) => {

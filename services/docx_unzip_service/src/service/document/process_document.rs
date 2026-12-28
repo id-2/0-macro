@@ -5,6 +5,8 @@ use aws_sdk_s3::operation::{
 };
 use documents_core::content::{DocumentContent, DocumentContentFailure};
 use documents_core::ports::DocumentRepo as _;
+use documents_core::storage_usage::{StorageUsageRepo as _, StoredVersion};
+use documents_outbound::pg_storage_usage::PgStorageUsageRepo;
 use lambda_runtime::tracing::{self, Level};
 use s3_key::build_docx_to_pdf_converted_document_key;
 use s3_key::build_original_docx_key;
@@ -74,6 +76,18 @@ pub async fn process(ctx: context::Context, bucket: &str, key: &str) -> Result<(
     };
 
     tracing::trace!("document retrieved");
+
+    // The upload itself counts, not the parts and conversions made from it.
+    if document_key_parts.object == StagedObject::Upload {
+        PgStorageUsageRepo::new(ctx.db.clone())
+            .record_stored_version(
+                &document_key_parts.document_id,
+                StoredVersion::Bom(document_key_parts.document_bom_id),
+                i64::try_from(document_data.len()).context("upload size")?,
+            )
+            .await
+            .context("unable to count the upload's size")?;
+    }
 
     let upload = service::document::read_upload(&document_data);
     process_span.record("upload", upload.kind());

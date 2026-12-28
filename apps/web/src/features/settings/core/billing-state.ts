@@ -3,9 +3,11 @@ import {
   type PaidPlanTier,
   PLAN_BY_TIER,
   PLANS,
+  type PlanCatalog,
   type PlanTier,
   soldAt,
 } from '@app/features/paywall/plans';
+import { t } from '@app/lib/i18n';
 import type { BillingInterval } from '@service-auth/generated/schemas/billingInterval';
 
 export type BillingInput = {
@@ -20,11 +22,16 @@ export type BillingInput = {
   /** Undefined until the server confirms eligibility; never advertise a trial then. */
   trialEligible?: boolean;
   existingSubscription?: boolean;
+  /** False when the account has no billing customer, so checkout would refuse
+   * it; undefined from a server that does not say. */
+  billingAvailable?: boolean;
   /** The subscription is still in its Pro trial; its first seat above Pro
    * ends it. */
   trialing?: boolean;
   /** How the paid subscription bills, when known; plan changes keep it. */
   interval?: BillingInterval;
+  /** The server's prices and allowances, once loaded. */
+  catalog?: PlanCatalog;
 };
 
 /** The billing summary's tier wins; without it, paid access implies Pro. */
@@ -94,7 +101,7 @@ export function describeSeatPlans(plans: readonly PaidPlanTier[]): string {
     const seats = plans.filter((seat) => seat === plan.tier).length;
     if (!seats) return [];
     const name = PLAN_BY_TIER[plan.tier].name;
-    return [`${seats} ${name} ${seats === 1 ? 'seat' : 'seats'}`];
+    return [t('settingsPlans.seats', { count: seats, plan: name })];
   }).join(', ');
 }
 
@@ -102,10 +109,13 @@ export function describeSeatPlans(plans: readonly PaidPlanTier[]): string {
 export function planChangeMessage(from: PlanTier, to: PaidPlanTier): string {
   const name = PLAN_BY_TIER[to].name;
   if (from === to) {
-    return `Keeping your ${name} plan. Your scheduled downgrade is canceled.`;
+    return t('settingsPlans.kept', { plan: name });
   }
   if (isUpgrade(from, to)) {
-    return `Upgraded to ${name}. Your larger AI allowance applies right away.`;
+    return t('settingsPlans.upgraded', { plan: name });
   }
-  return `${name} will start at your next renewal. You keep ${PLAN_BY_TIER[from].name} until then.`;
+  return t('settingsPlans.downgraded', {
+    plan: name,
+    current: PLAN_BY_TIER[from].name,
+  });
 }

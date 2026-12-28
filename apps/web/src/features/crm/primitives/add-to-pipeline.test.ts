@@ -1,5 +1,6 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { createRoot, createSignal } from 'solid-js';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type {
   AddToPipelineSource,
   PipelineRowAdded,
@@ -12,6 +13,8 @@ import {
   fixturePipeline,
 } from '../tests/add-to-pipeline-fixture';
 import { createAddToPipeline } from './add-to-pipeline';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const sales = fixturePipeline('sales', 'Sales', 'company') as TrackedPipeline;
 const columns = fixtureColumns('company');

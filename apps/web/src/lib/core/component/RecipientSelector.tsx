@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { CustomScrollbar } from '@core/component/CustomScrollbar';
 import { EntityIcon } from '@core/component/EntityIcon';
 import { HoverCard } from '@core/component/HoverCard';
@@ -120,7 +121,7 @@ function RecipientChip(props: {
       </Show>
       <button
         type="button"
-        aria-label={`Remove ${props.label}`}
+        aria-label={t('channelsUi.recipientRemove', { name: props.label })}
         class="size-5 shrink-0 rounded-full p-1 not-touch:hover:bg-hover not-touch:hover:text-failure keyboard:focus-visible:bg-hover keyboard:focus-visible:text-failure keyboard:focus-visible:ring-2 keyboard:focus-visible:ring-edge-focus"
         // Keep focus in the field so the next recipient can be typed straight away.
         onPointerDown={(event) => event.preventDefault()}
@@ -254,7 +255,10 @@ function RecipientComboboxItem(props: RecipientComboboxItemProps): JSX.Element {
                       </Show>
                     }
                   >
-                    <strong class="font-semibold">Invite</strong> {email}
+                    <strong class="font-semibold">
+                      {t('channelsUi.recipientInvite')}
+                    </strong>{' '}
+                    {email}
                   </Show>
                 </p>
               </Combobox.ItemLabel>
@@ -292,7 +296,7 @@ function RecipientComboboxItem(props: RecipientComboboxItemProps): JSX.Element {
         </Match>
       </Switch>
 
-      <Combobox.ItemIndicator>
+      <Combobox.ItemIndicator forceMount={props.added}>
         <CheckIcon class="size-4" />
       </Combobox.ItemIndicator>
     </Combobox.Item>
@@ -345,6 +349,12 @@ export type RecipientSelectorProps<K extends CombinedRecipientKind> = {
    * their check, and not pickable, instead of removing them when picked.
    */
   markAlreadyAdded?: boolean;
+  /**
+   * With markAlreadyAdded, the recipients of the message's other fields, such
+   * as To for Cc: a person already in one of them is listed as added here
+   * too, and a typed address of theirs is not added again.
+   */
+  addedElsewhere?: readonly CombinedRecipientItem[];
 } & (
   | {
       /** Explicit scoped options, such as team participants or agents. */
@@ -444,9 +454,34 @@ export function RecipientSelector<K extends CombinedRecipientKind>(
       )
   );
 
+  // People are matched by address, as a typed address and a listed person
+  // can be the same recipient.
+  const addedElsewhere = createMemo(() => {
+    const emails = new Set<string>();
+    const values = new Set<string>();
+    if (props.markAlreadyAdded) {
+      for (const option of props.addedElsewhere ?? []) {
+        const { email, value } = getRecipientOptionFields(option);
+        if (email) emails.add(email.toLowerCase());
+        else values.add(value);
+      }
+    }
+    return { emails, values };
+  });
+  const isAddedElsewhere = (option: CombinedRecipientItem) => {
+    const { emails, values } = addedElsewhere();
+    const { email, value } = fieldsOf(option);
+    return email ? emails.has(email.toLowerCase()) : values.has(value);
+  };
+  const isAdded = (option: CombinedRecipientItem) =>
+    addedValues().has(fieldsOf(option).value) || isAddedElsewhere(option);
+  const listsAdded = () =>
+    addedValues().size > 0 ||
+    addedElsewhere().emails.size > 0 ||
+    addedElsewhere().values.size > 0;
+
   function getOptionDisabled(option: CombinedRecipientItem): boolean {
-    const added = addedValues();
-    if (added.size > 0 && added.has(fieldsOf(option).value)) return true;
+    if (props.markAlreadyAdded && isAdded(option)) return true;
     if (option.kind === 'custom') {
       return option.data.invalid;
     }
@@ -454,7 +489,9 @@ export function RecipientSelector<K extends CombinedRecipientKind>(
   }
 
   const placeholderText = () => {
-    return props.selectedOptions.length === 0 ? 'Select recipients' : undefined;
+    return props.selectedOptions.length === 0
+      ? t('channelsUi.recipientSelect')
+      : undefined;
   };
 
   const userId = useUserId();
@@ -479,7 +516,7 @@ export function RecipientSelector<K extends CombinedRecipientKind>(
       if (inputEl) inputEl.value = '';
 
       setIsOpen(false);
-      return toast.failure('You cannot add yourself');
+      return toast.failure(t('channelsUi.recipientSelf'));
     }
 
     // We can only select one channel at a time
@@ -511,7 +548,6 @@ export function RecipientSelector<K extends CombinedRecipientKind>(
     search: inputValue,
     enabled: () => isOpen() && !props.disabled,
     selfId,
-    senderDomain: selfDomain,
     includeSelf: () => props.includeSelf ?? false,
     excludedIds: props.excludedIds,
   });
@@ -719,7 +755,9 @@ export function RecipientSelector<K extends CombinedRecipientKind>(
           getRecipientOptionEmail(option)?.toLowerCase() === email.toLowerCase()
       );
     const pending = emails.filter(
-      (email) => !selectedEmails().has(email.toLowerCase())
+      (email) =>
+        !selectedEmails().has(email.toLowerCase()) &&
+        !addedElsewhere().emails.has(email.toLowerCase())
     );
     // Every address is already a recipient: setting the same selection again
     // still makes Kobalte clear the text instead of leaving it in the field.
@@ -763,7 +801,7 @@ export function RecipientSelector<K extends CombinedRecipientKind>(
   // handler runs, the highlight is left to typing, the arrow keys and each
   // page of results, which all skip disabled rows.
   const openBeforeKobalte = () => {
-    if (!isOpen() && addedValues().size > 0) setComboboxOpen(true);
+    if (!isOpen() && listsAdded()) setComboboxOpen(true);
   };
 
   const onInputChange = (next: string) => {
@@ -1193,7 +1231,7 @@ export function RecipientSelector<K extends CombinedRecipientKind>(
                 // a single choice. Rows already added are disabled, so it
                 // starts on none of them: typing and each page of results
                 // highlight the first row that can be picked.
-                autoFocus={addedValues().size > 0 ? false : 'first'}
+                autoFocus={listsAdded() ? false : 'first'}
               >
                 {(items) => {
                   // Read the options only inside the list, never in this
@@ -1237,7 +1275,7 @@ export function RecipientSelector<K extends CombinedRecipientKind>(
                           <RecipientComboboxItem
                             {...item}
                             inviteExternalEmails={props.inviteExternalEmails}
-                            added={addedValues().has(item.key)}
+                            added={isAdded(item.rawValue)}
                           />
                         );
                       }}

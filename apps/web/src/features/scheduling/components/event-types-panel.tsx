@@ -1,5 +1,5 @@
 import { SearchBar } from '@app/components/view-shell';
-import { DEFAULT_LANGUAGE, t } from '@app/lib/i18n';
+import { interfaceLanguage, t } from '@app/lib/i18n';
 import { MobileDrawer } from '@components/app/mobile/MobileDrawer';
 import {
   ContextMenuContent,
@@ -23,7 +23,7 @@ import Users from '@icon/system/regular/users.svg';
 import { ContextMenu } from '@kobalte/core/context-menu';
 import Globe from '@phosphor/globe-simple.svg';
 import { propertyPillClasses } from '@property/extractors/property-pill-classes';
-import { Badge, Button, cn, Dropdown, ToggleSwitch } from '@ui';
+import { Badge, Button, cn, Dropdown, ToggleSwitch, Tooltip } from '@ui';
 import { batch, createSignal, For, type JSX, Show } from 'solid-js';
 import { match } from 'ts-pattern';
 import type { EventType, SchedulingScope } from '../core/types';
@@ -173,7 +173,10 @@ export function EventTypesPanel(props: {
           </Group>
           <Group>
             <Item
-              class={cn(menu.context && MENU_ITEM_CLASS, 'text-failure')}
+              class={cn(
+                menu.context && MENU_ITEM_CLASS,
+                'text-failure data-highlighted:text-failure'
+              )}
               disabled={props.saving}
               onSelect={() => setRemoving(menu.event.id)}
             >
@@ -250,18 +253,30 @@ export function EventTypesPanel(props: {
                   class="min-h-10 min-w-0 rounded-xl px-2 py-1 hover:bg-list-hover focus-within:bg-list-hover"
                 >
                   <div class="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 not-touch:@min-[36rem]/booking-links:grid-cols-[auto_minmax(0,1fr)_auto]">
-                    <ToggleSwitch
-                      checked={event.enabled}
-                      disabled={!props.canEdit || props.saving}
+                    <Tooltip
+                      as="span"
+                      class="flex shrink-0"
                       label={
-                        <span class="sr-only">
-                          Accept bookings for {event.title}
-                        </span>
+                        event.enabled
+                          ? t('schedulingExtra.toggleOnHint')
+                          : t('schedulingExtra.toggleOffHint')
                       }
-                      class="shrink-0"
-                      size="sm"
-                      onChange={(v) => props.onToggle(event, v)}
-                    />
+                    >
+                      <ToggleSwitch
+                        checked={event.enabled}
+                        disabled={!props.canEdit || props.saving}
+                        label={
+                          <span class="sr-only">
+                            {t('schedulingExtra.acceptBookings', {
+                              title: event.title,
+                            })}
+                          </span>
+                        }
+                        class="shrink-0"
+                        size="sm"
+                        onChange={(v) => props.onToggle(event, v)}
+                      />
+                    </Tooltip>
                     <button
                       ref={rowButton}
                       type="button"
@@ -318,7 +333,9 @@ export function EventTypesPanel(props: {
                         <Dropdown.Trigger
                           as="button"
                           type="button"
-                          aria-label={`Link actions for ${event.title}`}
+                          aria-label={t('schedulingExtra.linkActions', {
+                            title: event.title,
+                          })}
                           class={propertyPillClasses({
                             variant: 'outline',
                             size: 'md',
@@ -336,7 +353,7 @@ export function EventTypesPanel(props: {
                               onSelect={() => props.onCopy(event)}
                             >
                               <Copy class="size-4" />
-                              Copy link
+                              {t('schedulingExtra.copyLink')}
                             </Dropdown.Item>
                             <Dropdown.Item
                               onSelect={() => {
@@ -348,7 +365,7 @@ export function EventTypesPanel(props: {
                               }}
                             >
                               <External class="size-4" />
-                              Open in new tab
+                              {t('schedulingExtra.openInNewTab')}
                             </Dropdown.Item>
                           </Dropdown.Group>
                         </Dropdown.Content>
@@ -365,7 +382,7 @@ export function EventTypesPanel(props: {
                         <Timer aria-hidden="true" class="size-3" />
                         {formatDuration(
                           event.durationMinutes,
-                          DEFAULT_LANGUAGE
+                          interfaceLanguage()
                         )}
                       </Badge>
                       <Badge

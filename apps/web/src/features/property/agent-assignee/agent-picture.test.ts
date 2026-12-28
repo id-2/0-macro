@@ -47,11 +47,11 @@ describe('agentPicture', () => {
     });
   });
 
-  it("keeps Macro's own mark, photo or not", () => {
+  it("keeps Rox's own mark, photo or not", () => {
     expect(
       agentPicture({
         id: ROX_AGENT_PRINCIPAL_ID,
-        name: 'Macro',
+        name: 'Rox',
         photoUrl: 'https://example.com/macro.png',
       }).kind
     ).toBe('mark');

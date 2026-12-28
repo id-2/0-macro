@@ -6,13 +6,13 @@ Frontend feature module for Rox Knowledge Base (`/kb`): Universal Inbox capture,
 
 ## Start here
 
-- `views/KbView.tsx`: Desktop 3-pane split (`KbNavigationTree`, `KbRecordList`, `KbInspectorPane`) and phone (`320-430px`) `MobileDrawer` wrapper.
+- `views/KbView.tsx`: one, two, or three panes by the view's own width (`@container/kb`), the inspector only for an open record, and the `MobileDrawer` for the tree.
 - `context/KbContext.tsx`: Shared scope, selection, capture, and dialog state.
 - `queries/use-kb.ts`: TanStack Query hooks wrapping `storageServiceClient.kb` (`@service-storage/kb.ts`).
 
 ## Boundaries
 
-- Domain/helpers: `core/kb-uri.ts` and `core/file-capture.ts` (reused by `features/command/kb-items.ts`).
+- Domain/helpers: `core/kb-uri.ts`, `core/source-capture.ts` (what the capture form will do), and `core/file-capture.ts` (reused by `features/command/kb-items.ts`).
 - Routing & chrome: `routes/routes.ts`, `routes/lazy-route-views.ts`, `components/app/sidebar-next/nav-items.ts`, and `components/app/split-layout/componentRegistry.tsx`.
 
 ## Checks

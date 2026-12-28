@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import {
   noteQueuedSends,
   resetDepartedSends,
@@ -23,8 +24,18 @@ import {
   waitFor,
 } from '@solidjs/testing-library';
 import { batch, type ComponentProps, createSignal } from 'solid-js';
-import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import { QueuedSendStatus } from './queued-send-status';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const mocks = vi.hoisted(() => ({
   intents: [] as EmailSendIntent[],

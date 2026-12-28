@@ -26,14 +26,9 @@ mod sdl_test;
 
 pub use access_inheritance::{AccessInheritanceGraphqlContext, GraphqlAccessInheritanceState};
 pub use channel_tabs::{
-    ChannelTabsApi, ChannelTabsMutationRoot, CreateChannelTabInput, GraphqlChannelTab,
-    InMemoryChannelTabsService, PgChannelTabsService, ReorderChannelTabsInput,
-    list_channel_tabs,
-};
-pub use rox_feed::{
-    AddFeedCommentInput, CreateFeedPostInput, GraphqlFeedComment, GraphqlFeedItem,
-    InMemoryRoxFeedService, PgRoxFeedService, RoxFeedApi, RoxFeedMutationRoot, VoteFeedItemInput,
-    list_feed_comments, list_feed_items,
+    ChannelTabsAccess, ChannelTabsApi, ChannelTabsMutationRoot, CreateChannelTabInput,
+    EntityChannelTabsAccess, GraphqlChannelTab, InMemoryChannelTabsService, PgChannelTabsService,
+    ReorderChannelTabsInput, list_channel_tabs,
 };
 pub use edges::{
     AgentSessionBotDataLoader, AgentSessionBotLoader, GraphqlSessionBot, SoupAgentSessionEdges,
@@ -93,16 +88,22 @@ pub use graphql_permission::{
     entity_permission_loader,
 };
 pub use graphql_properties::{
-    EntityPropertiesLoader, EntityPropertyReader, EntityPropertyWriter, NoOpEntityPropertyReader,
-    PropertiesEntityPropertyReader, PropertiesEntityPropertyWriter, PropertiesMutationRoot,
-    PropertiesTaskDependencyReader, entity_properties_loader, task_dependency_loader,
-    task_state_property_loader,
+    DatabaseRowPropertyHydrator, EntityPropertiesLoader, EntityPropertyReader,
+    EntityPropertyWriter, NoOpEntityPropertyReader, PropertiesEntityPropertyReader,
+    PropertiesEntityPropertyWriter, PropertiesMutationRoot, PropertiesTaskDependencyReader,
+    entity_properties_loader, task_dependency_loader, task_state_property_loader,
 };
 pub use graphql_work_feed::{WorkFeedGraphqlContext, WorkFeedGraphqlService};
 pub use mail_cache_profile::{MAIL_CACHE_PROFILE_HEADER, MailCacheProfile};
 pub use realtime::{
     AgentSessionActivitySubscriptions, AgentSessionLogSubscriptions,
     agent_session_activity_subscriptions, agent_session_log_subscriptions,
+};
+pub use rox_feed::{
+    AddFeedCommentInput, CreateFeedPostInput, FeedItemsFilter, GraphqlFeedCategory,
+    GraphqlFeedComment, GraphqlFeedItem, GraphqlFeedReaction, InMemoryRoxFeedService,
+    PgRoxFeedService, RoxFeedApi, RoxFeedMutationRoot, VoteFeedItemInput, list_feed_categories,
+    list_feed_comments, list_feed_items,
 };
 pub use schema::{
     EmailThreadInput, SchemaOnlySoupSchema, SchemaOnlyState, SharedSoupSchema, SoupQueryRoot,

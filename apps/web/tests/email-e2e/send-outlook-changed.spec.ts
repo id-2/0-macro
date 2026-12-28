@@ -100,7 +100,7 @@ for (const layout of ['desktop', 'phone'] as const) {
       await expect(page.getByText(TEXT)).toBeVisible();
       const choice = page.getByRole('status').filter({ hasText: CONFLICT });
       await expect(
-        choice.getByRole('button', { name: 'Keep Macro version', exact: true })
+        choice.getByRole('button', { name: 'Keep Rox version', exact: true })
       ).toBeVisible({ timeout: 30_000 });
       await expect(
         choice.getByRole('button', { name: 'Use mailbox version', exact: true })

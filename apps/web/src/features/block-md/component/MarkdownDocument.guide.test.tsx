@@ -23,10 +23,21 @@ vi.mock('./BlockNotes', () => ({
   ),
 }));
 vi.mock('./BlockOutline', () => ({
-  BlockOutline: () => null,
+  BlockOutline: (props: {
+    split?: boolean;
+    requestedView?: { name: string };
+  }) => (
+    <div data-testid="plan" data-split={String(!!props.split)}>
+      {props.requestedView?.name}
+    </div>
+  ),
   WorkspaceConnection: {
     Provider: (props: ParentProps) => props.children,
   },
+}));
+vi.mock('@solidjs/router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@solidjs/router')>()),
+  useSearchParams: () => [{}, () => {}],
 }));
 vi.mock('./RecoveredListEdits', () => ({ ListEditRecovery: () => null }));
 vi.mock('../guide/GuideNavigation', () => ({
@@ -68,16 +79,23 @@ vi.mock('@solid-primitives/resize-observer', () => ({
     height: 800,
   }),
 }));
+vi.mock('@core/component/ScrollArea', () => ({
+  ScrollArea: {
+    Root: (props: ParentProps<{ style?: JSX.CSSProperties }>) => (
+      <div data-testid="scroll" style={props.style}>
+        {props.children}
+      </div>
+    ),
+    Viewport: (
+      props: ParentProps<{ ref?: (element: HTMLDivElement) => void }>
+    ) => <div ref={props.ref}>{props.children}</div>,
+    Scrollbar: () => null,
+  },
+}));
+vi.mock('@app/components/discussion/page-jump-button', () => ({
+  PageJumpButton: () => null,
+}));
 vi.mock('@ui', () => ({
-  Scroll: (props: {
-    children: JSX.Element;
-    style?: JSX.CSSProperties;
-    scrollRef?: (element: HTMLDivElement) => void;
-  }) => (
-    <div data-testid="scroll" style={props.style} ref={props.scrollRef}>
-      {props.children}
-    </div>
-  ),
   Button: (props: { onClick?: () => void; 'aria-label'?: string }) => (
     <button
       type="button"
@@ -87,13 +105,18 @@ vi.mock('@ui', () => ({
   ),
 }));
 
+import { createEditor } from 'lexical';
+import { blockViewParams } from '../block-view-link';
 import { MarkdownDocumentProvider } from '../context/markdown-document-context';
 import { createMarkdownDocumentState } from '../context/markdown-document-state';
 import { setMarkdownGuideMode } from '../guide-mode';
 import type { MarkdownDocumentKind } from '../types';
 import { MarkdownDocumentContent } from './MarkdownDocument';
 
-function renderDocument(kind: MarkdownDocumentKind = 'document') {
+function renderDocument(
+  kind: MarkdownDocumentKind = 'document',
+  state = createMarkdownDocumentState()
+) {
   const element = document.createElement('div');
   return render(() => (
     <MarkdownDocumentProvider
@@ -108,7 +131,7 @@ function renderDocument(kind: MarkdownDocumentKind = 'document') {
         },
         persistedName: () => 'Chapter',
         fallbackName: () => 'Chapter',
-        state: createMarkdownDocumentState(),
+        state,
         element: () => element,
       }}
     >
@@ -172,4 +195,17 @@ it('keeps tasks in their own layout', () => {
       name: t('markdownEditor.guideOpenNavigation'),
     })
   ).toBeNull();
+});
+
+it('opens the plan over the whole pane on the saved view a link names', () => {
+  const state = createMarkdownDocumentState();
+  const view = renderDocument('document', state);
+  state.editor.setMd({ editor: createEditor() });
+
+  state.params.navigate(blockViewParams('another', 'Tasks'));
+  expect(view.queryByTestId('plan')).toBeNull();
+
+  state.params.navigate(blockViewParams('chapter', 'Tasks'));
+  expect(view.getByTestId('plan').textContent).toBe('Tasks');
+  expect(view.getByTestId('plan').dataset.split).toBe('false');
 });

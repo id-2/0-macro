@@ -49,10 +49,27 @@ export function ViewSwitcher(props: ViewSwitcherProps) {
   const isCurrent = (item: SidebarNextMenuItem) =>
     sidebarContent(item.id, item.params).id === panel.handle.content().id;
 
+  /** The rail's own glyph, so a title reads as the section it came from. */
+  const currentIcon = () =>
+    [...visibleNavItems(gates()), ...hiddenItems()].find(isCurrent)?.icon;
+
   // Capture shift before onSelect fires (which omits the event).
   let shiftHeld = false;
   const captureSplitIntent = (event: PointerEvent | KeyboardEvent) => {
     shiftHeld = event.shiftKey;
+  };
+
+  // A chosen destination can replace this view, and this menu's trigger with
+  // it, before the menu closes. Kobalte would return focus to the detached
+  // trigger, focus would fall on the page, and the split would stay active
+  // with its shortcuts off until the next click in it. Focus the split instead.
+  let trigger: HTMLElement | undefined;
+  const keepKeyboardInSplit = (event: Event) => {
+    if (event.defaultPrevented || trigger?.isConnected) return;
+    const split = panel.panelRef();
+    if (!split?.isConnected) return;
+    event.preventDefault();
+    split.focus({ preventScroll: true });
   };
 
   const open = (item: SidebarNextMenuItem) => {
@@ -97,19 +114,34 @@ export function ViewSwitcher(props: ViewSwitcherProps) {
   return (
     <Dropdown placement="bottom-start">
       <Dropdown.Trigger
+        ref={(element: HTMLElement) => {
+          trigger = element;
+        }}
         variant="ghost"
         size="sm"
         class="w-max min-w-0 max-w-full"
         data-view-switcher=""
       >
         <span class="flex min-w-0 items-center gap-2 text-sm font-semibold tracking-[-0.03em] text-ink">
+          <Show when={currentIcon()}>
+            {(icon) => (
+              <Dynamic
+                component={icon()}
+                aria-hidden="true"
+                class="size-4 shrink-0 text-ink-extra-muted"
+              />
+            )}
+          </Show>
           <Label />
         </span>
         <Show when={props.caret}>
           <CaretDownIcon class="size-3 shrink-0 transition-transform in-data-expanded:rotate-180" />
         </Show>
       </Dropdown.Trigger>
-      <Dropdown.Content class="min-w-[14rem]">
+      <Dropdown.Content
+        class="min-w-[14rem]"
+        onCloseAutoFocus={keepKeyboardInSplit}
+      >
         <Dropdown.Group>
           <For each={visibleNavItems(gates())}>{item}</For>
         </Dropdown.Group>

@@ -642,6 +642,14 @@ export const list = {
       source: ['src/features/email-view/components/EmailList.tsx'],
     },
     {
+      id: 'AL-921',
+      surface: 'SL-27',
+      fn: ['F-071'],
+      action: 'mark done the row under the pointer beside the reading pane',
+      trigger: 'hotkey e over another row while the thread has the keyboard',
+      source: ['src/features/email-view/components/EmailList.tsx'],
+    },
+    {
       id: 'AL-038',
       surface: 'SL-21',
       fn: ['F-033'],
@@ -1200,7 +1208,7 @@ export const list = {
       surface: 'SL-51',
       fn: ['F-183'],
       action: 'open tutorial video',
-      trigger: 'click "Learn how to use Macro Mail" row',
+      trigger: 'click "Learn how to use Rox Mail" row',
       source: [
         'src/features/video-tutorials/components/TutorialEntries.tsx',
         'src/features/video-tutorials/components/TutorialVideoDialog.tsx',
@@ -1491,7 +1499,7 @@ export const list = {
       surface: 'SL-51',
       fn: ['F-183'],
       state:
-        'tutorial row "Learn how to use Macro Mail" above the empty state / top of list',
+        'tutorial row "Learn how to use Rox Mail" above the empty state / top of list',
       trigger: 'Signal tab, no search text, row not dismissed',
       source: [
         'src/features/email-view/components/EmailList.tsx',
@@ -2183,7 +2191,7 @@ export const list = {
       surface: 'SL-51',
       fn: ['F-183'],
       state:
-        'result: the tutorial video dialog "Learn how to use Macro Mail" is open with its play button',
+        'result: the tutorial video dialog "Learn how to use Rox Mail" is open with its play button',
       trigger: 'after the tutorial row is clicked',
       source: [
         'src/features/video-tutorials/components/TutorialVideoDialog.tsx',

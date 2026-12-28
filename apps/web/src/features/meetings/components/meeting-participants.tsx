@@ -1,4 +1,5 @@
-import { Avatar, Tooltip } from '@ui';
+import { t } from '@app/lib/i18n';
+import { Avatar, TruncatedText } from '@ui';
 import { Skeleton } from '@ui/components/Skeleton';
 import { For, Match, Switch } from 'solid-js';
 
@@ -25,13 +26,13 @@ export function MeetingParticipants(props: {
       .join(', ');
   return (
     <section
-      aria-label="People in this call"
+      aria-label={t('meetings.peopleInCall')}
       class="flex h-16 min-w-0 items-center gap-3"
       aria-live="polite"
     >
       <Switch>
         <Match when={props.state.kind === 'loading'}>
-          <Skeleton.Root label="Checking who’s here" class="flex gap-1">
+          <Skeleton.Root label={t('meetings.checkingWho')} class="flex gap-1">
             <Skeleton.Circle size={8} />
             <Skeleton.Circle size={8} />
             <Skeleton.Circle size={8} />
@@ -39,11 +40,11 @@ export function MeetingParticipants(props: {
         </Match>
         <Match when={props.state.kind === 'unavailable'}>
           <p class="text-sm text-ink-muted">
-            Couldn’t load participants. You can still join.
+            {t('meetings.participantsFailed')}
           </p>
         </Match>
         <Match when={participants().length === 0}>
-          <p class="text-sm text-ink-muted">No one else is here yet</p>
+          <p class="text-sm text-ink-muted">{t('meetings.noOneYet')}</p>
         </Match>
         <Match when={participants().length > 0}>
           <div class="flex shrink-0 -space-x-2" aria-hidden="true">
@@ -72,9 +73,10 @@ export function MeetingParticipants(props: {
               {participants().length}{' '}
               {participants().length === 1 ? 'person' : 'people'} in this call
             </p>
-            <Tooltip label={names()}>
-              <p class="truncate text-sm text-ink-muted">{names()}</p>
-            </Tooltip>
+            <TruncatedText
+              class="block text-sm text-ink-muted"
+              text={names()}
+            />
           </div>
         </Match>
       </Switch>

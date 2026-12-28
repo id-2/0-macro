@@ -42,6 +42,10 @@ type ToolParserMap = {
     response: types.SpreadsheetResponse;
   };
   ChangeBooking: { call: types.ChangeBooking; response: types.Booking };
+  ChangePermissions: {
+    call: types.ChangePermissions;
+    response: types.PermissionsChanged;
+  };
   Comment: { call: types.Comment; response: types.CommentResponse };
   CommentOnText: {
     call: types.CommentOnText;
@@ -117,6 +121,7 @@ type ToolParserMap = {
   CreateSkill: { call: types.CreateSkill; response: types.CreateSkillResponse };
   CreateTag: { call: types.CreateTag; response: types.CreateTagResponse };
   Decide: { call: types.Decide; response: types.DecisionResponse };
+  Delegate: { call: types.Delegate; response: types.SubagentRun };
   DeleteBot: { call: types.DeleteBot; response: types.DeleteBotResponse };
   DeleteCalendarEvent: {
     call: types.DeleteCalendarEvent;
@@ -167,6 +172,10 @@ type ToolParserMap = {
   DispatchCodingAgent: {
     call: types.DispatchCodingAgent;
     response: types.DispatchedCodingAgent;
+  };
+  DraftExtension: {
+    call: types.DraftExtension;
+    response: types.DraftExtensionOutcome;
   };
   DuplicateItem: {
     call: types.DuplicateItem;
@@ -394,6 +403,7 @@ type ToolParserMap = {
     call: types.MergeRecords;
     response: types.MergeRecordsResponse;
   };
+  MessageRun: { call: types.MessageRun; response: types.SubagentRun };
   MoveToProject: {
     call: types.MoveToProject;
     response: types.MoveToProjectResponse;
@@ -506,6 +516,7 @@ type ToolParserMap = {
   };
   ReadProject: { call: types.ReadProject; response: types.ReadProjectResponse };
   ReadRoutine: { call: types.ReadRoutine; response: types.RoutineDetails };
+  ReadRun: { call: types.ReadRun; response: types.SubagentRunTranscript };
   ReadSkill: { call: types.ReadSkill; response: types.ReadSkillResponse };
   ReadSpreadsheet: {
     call: types.ReadSpreadsheet;
@@ -563,6 +574,7 @@ type ToolParserMap = {
     call: types.SearchExtensions;
     response: types.SearchResult;
   };
+  SearchRuns: { call: types.SearchRuns; response: types.SearchRunsResponse };
   SearchSkills: {
     call: types.SearchSkills;
     response: types.SearchSkillsResponse;
@@ -622,6 +634,11 @@ type ToolParserMap = {
     call: types.SkillsUnloadTool;
     response: types.SkillsSessionToolResponse;
   };
+  ShowPermissions: {
+    call: types.ShowPermissions;
+    response: types.PermissionsShown;
+  };
+  StopRun: { call: types.StopRun; response: types.SubagentRun };
   Subagent: { call: types.Subagent; response: types.SubagentResponse };
   TextEditorCodeExecution: {
     call: types.TextEditorCodeExecution;
@@ -704,6 +721,10 @@ const toolParserMap = {
     response: schemas.SpreadsheetResponse,
   },
   ChangeBooking: { call: schemas.ChangeBooking, response: schemas.Booking },
+  ChangePermissions: {
+    call: schemas.ChangePermissions,
+    response: schemas.PermissionsChanged,
+  },
   Comment: { call: schemas.Comment, response: schemas.CommentResponse },
   CommentOnText: {
     call: schemas.CommentOnText,
@@ -782,6 +803,7 @@ const toolParserMap = {
   },
   CreateTag: { call: schemas.CreateTag, response: schemas.CreateTagResponse },
   Decide: { call: schemas.Decide, response: schemas.DecisionResponse },
+  Delegate: { call: schemas.Delegate, response: schemas.SubagentRun },
   DeleteBot: { call: schemas.DeleteBot, response: schemas.DeleteBotResponse },
   DeleteCalendarEvent: {
     call: schemas.DeleteCalendarEvent,
@@ -835,6 +857,10 @@ const toolParserMap = {
   DispatchCodingAgent: {
     call: schemas.DispatchCodingAgent,
     response: schemas.DispatchedCodingAgent,
+  },
+  DraftExtension: {
+    call: schemas.DraftExtension,
+    response: schemas.DraftExtensionOutcome,
   },
   DuplicateItem: {
     call: schemas.DuplicateItem,
@@ -1086,6 +1112,7 @@ const toolParserMap = {
     call: schemas.MergeRecords,
     response: schemas.MergeRecordsResponse,
   },
+  MessageRun: { call: schemas.MessageRun, response: schemas.SubagentRun },
   MoveToProject: {
     call: schemas.MoveToProject,
     response: schemas.MoveToProjectResponse,
@@ -1219,6 +1246,7 @@ const toolParserMap = {
     response: schemas.ReadProjectResponse,
   },
   ReadRoutine: { call: schemas.ReadRoutine, response: schemas.RoutineDetails },
+  ReadRun: { call: schemas.ReadRun, response: schemas.SubagentRunTranscript },
   ReadSkill: { call: schemas.ReadSkill, response: schemas.ReadSkillResponse },
   ReadSpreadsheet: {
     call: schemas.ReadSpreadsheet,
@@ -1278,6 +1306,10 @@ const toolParserMap = {
   SearchExtensions: {
     call: schemas.SearchExtensions,
     response: schemas.SearchResult,
+  },
+  SearchRuns: {
+    call: schemas.SearchRuns,
+    response: schemas.SearchRunsResponse,
   },
   SearchSkills: {
     call: schemas.SearchSkills,
@@ -1347,6 +1379,11 @@ const toolParserMap = {
     call: schemas.SkillsUnloadTool,
     response: schemas.SkillsSessionToolResponse,
   },
+  ShowPermissions: {
+    call: schemas.ShowPermissions,
+    response: schemas.PermissionsShown,
+  },
+  StopRun: { call: schemas.StopRun, response: schemas.SubagentRun },
   Subagent: { call: schemas.Subagent, response: schemas.SubagentResponse },
   TextEditorCodeExecution: {
     call: schemas.TextEditorCodeExecution,
@@ -1443,6 +1480,10 @@ type ToolDataMap = {
     response: types.SpreadsheetResponse;
   };
   ChangeBooking: { call: types.ChangeBooking; response: types.Booking };
+  ChangePermissions: {
+    call: types.ChangePermissions;
+    response: types.PermissionsChanged;
+  };
   Comment: { call: types.Comment; response: types.CommentResponse };
   CommentOnText: {
     call: types.CommentOnText;
@@ -1518,6 +1559,7 @@ type ToolDataMap = {
   CreateSkill: { call: types.CreateSkill; response: types.CreateSkillResponse };
   CreateTag: { call: types.CreateTag; response: types.CreateTagResponse };
   Decide: { call: types.Decide; response: types.DecisionResponse };
+  Delegate: { call: types.Delegate; response: types.SubagentRun };
   DeleteBot: { call: types.DeleteBot; response: types.DeleteBotResponse };
   DeleteCalendarEvent: {
     call: types.DeleteCalendarEvent;
@@ -1568,6 +1610,10 @@ type ToolDataMap = {
   DispatchCodingAgent: {
     call: types.DispatchCodingAgent;
     response: types.DispatchedCodingAgent;
+  };
+  DraftExtension: {
+    call: types.DraftExtension;
+    response: types.DraftExtensionOutcome;
   };
   DuplicateItem: {
     call: types.DuplicateItem;
@@ -1795,6 +1841,7 @@ type ToolDataMap = {
     call: types.MergeRecords;
     response: types.MergeRecordsResponse;
   };
+  MessageRun: { call: types.MessageRun; response: types.SubagentRun };
   MoveToProject: {
     call: types.MoveToProject;
     response: types.MoveToProjectResponse;
@@ -1907,6 +1954,7 @@ type ToolDataMap = {
   };
   ReadProject: { call: types.ReadProject; response: types.ReadProjectResponse };
   ReadRoutine: { call: types.ReadRoutine; response: types.RoutineDetails };
+  ReadRun: { call: types.ReadRun; response: types.SubagentRunTranscript };
   ReadSkill: { call: types.ReadSkill; response: types.ReadSkillResponse };
   ReadSpreadsheet: {
     call: types.ReadSpreadsheet;
@@ -1964,6 +2012,7 @@ type ToolDataMap = {
     call: types.SearchExtensions;
     response: types.SearchResult;
   };
+  SearchRuns: { call: types.SearchRuns; response: types.SearchRunsResponse };
   SearchSkills: {
     call: types.SearchSkills;
     response: types.SearchSkillsResponse;
@@ -2023,6 +2072,11 @@ type ToolDataMap = {
     call: types.SkillsUnloadTool;
     response: types.SkillsSessionToolResponse;
   };
+  ShowPermissions: {
+    call: types.ShowPermissions;
+    response: types.PermissionsShown;
+  };
+  StopRun: { call: types.StopRun; response: types.SubagentRun };
   Subagent: { call: types.Subagent; response: types.SubagentResponse };
   TextEditorCodeExecution: {
     call: types.TextEditorCodeExecution;
@@ -2080,6 +2134,28 @@ export type NamedTool<
   data: ToolDataMap[TName][TDirection];
 };
 
+// Gated native tools inject acting_as ('owner' | 'requester') into the model's
+// request schema at runtime (GatedToolSet::request_schemas), while their Rust
+// input structs (except ExecuteCode) omit it and compile to .strict() Zod
+// objects. Strip only that exact injected key/value pair on a fallback parse so
+// tools that declare acting_as keep it and unknown keys still fail .strict().
+function stripInjectedActor(json: unknown): unknown {
+  if (
+    typeof json !== 'object' ||
+    json === null ||
+    Array.isArray(json) ||
+    !('acting_as' in json)
+  ) {
+    return undefined;
+  }
+  const actor = (json as Record<string, unknown>).acting_as;
+  if (actor !== 'owner' && actor !== 'requester') {
+    return undefined;
+  }
+  const { acting_as: _actor, ...rest } = json as Record<string, unknown>;
+  return rest;
+}
+
 function deserializeTool<T extends NamedTool>(
   tool: NamedRawTool,
   direction: 'call' | 'response'
@@ -2090,9 +2166,14 @@ function deserializeTool<T extends NamedTool>(
     ]);
   }
   const parser = toolParserMap[tool.name as ToolName];
-  const maybeToolCall = parser[direction].safeParse(
-    bookingLinkHistory(tool.name, direction, tool.json)
-  );
+  const normalized = bookingLinkHistory(tool.name, direction, tool.json);
+  let maybeToolCall = parser[direction].safeParse(normalized);
+  if (direction === 'call' && !maybeToolCall.success) {
+    const withoutActor = stripInjectedActor(normalized);
+    if (withoutActor !== undefined) {
+      maybeToolCall = parser.call.safeParse(withoutActor);
+    }
+  }
   if (maybeToolCall.success) {
     return ok({
       id: tool.id,

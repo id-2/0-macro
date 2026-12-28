@@ -21,7 +21,7 @@ export function ProfilePicker(props: {
         options={props.profiles.map((profile) => ({
           value: profile.id,
           label: profile.name,
-          count: profile.enabledCount,
+          count: profile.installedCount,
         }))}
         value={props.selectedId}
         onChange={props.onSelect}

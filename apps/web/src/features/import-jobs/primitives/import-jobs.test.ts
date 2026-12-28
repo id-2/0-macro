@@ -23,6 +23,12 @@ import type {
   MailImportItemReceipt,
   MailImportJob,
   MailImportPlan,
+  MailImportRollback,
+} from '../../mail-import/core/mail-import';
+import {
+  canRollBackMailImport,
+  mailImportCatchUpOrigin,
+  mailImportProgress,
 } from '../../mail-import/core/mail-import';
 import { createMailImportFlow } from '../../mail-import/primitives/import-flow';
 import { mailImportKeys } from '../../mail-import/queries/keys';
@@ -347,6 +353,7 @@ describe('historical mail uploads', () => {
       ...file,
       state: 'pending',
       deleted: false,
+      alreadyPresent: false,
     })),
   });
   const receiptOf = (
@@ -360,6 +367,16 @@ describe('historical mail uploads', () => {
   });
   function transport(initial?: MailImportJob) {
     let current = initial;
+    // The first message was changed after the import, the others were not.
+    const rollbackOf = (jobId: string): MailImportRollback => ({
+      jobId,
+      removable: (current?.items.length ?? 1) - 1,
+      alreadyDeleted: 0,
+      alreadyPresent: 0,
+      kept: (current?.items ?? [])
+        .slice(0, 1)
+        .map(({ key, filename }) => ({ key, filename })),
+    });
     const source: MailImportSource = {
       create: vi.fn(async (plan) => {
         current = fromPlan(plan);
@@ -398,6 +415,21 @@ describe('historical mail uploads', () => {
       item: vi.fn(async (_id, key) =>
         current ? ok(receiptOf(current, key)) : err('request-failed')
       ),
+      previewRollback: vi.fn(async (id) => ok(rollbackOf(id))),
+      rollBack: vi.fn(async (id) => {
+        if (!current) return err('request-failed');
+        const report = rollbackOf(id);
+        current = {
+          ...current,
+          rolledBackAt: '2026-12-24T12:00:00Z',
+          items: current.items.map((item, index) => ({
+            ...item,
+            rollback: index === 0 ? ('kept' as const) : ('removed' as const),
+            deleted: index !== 0,
+          })),
+        };
+        return ok(report);
+      }),
     };
     return {
       source,
@@ -454,6 +486,124 @@ describe('historical mail uploads', () => {
     }
   });
 
+  const finished = (count: number): MailImportJob => ({
+    ...fromPlan({
+      id: 'finished',
+      targetLinkId: 'archive',
+      fallbackReceivedAt: '2026-12-14T12:00:00Z',
+      files: Array.from({ length: count }, (_, index) => ({
+        key: `message-${index}`,
+        filename: `${index}.eml`,
+        sha256: 'a'.repeat(64),
+        size: 10,
+      })),
+    }),
+    state: 'completed',
+  });
+  const imported = (job: MailImportJob): MailImportJob => ({
+    ...job,
+    items: job.items.map((item) => ({ ...item, state: 'imported' })),
+  });
+
+  it('counts a rollback first and removes nothing until it is confirmed', async () => {
+    const api = transport(imported(finished(3)));
+    const { flow, dispose } = mount(api.source);
+    const counted = () =>
+      vi.waitFor(() =>
+        expect(flow.display()).toMatchObject({
+          busy: undefined,
+          rollback: { removable: 2, kept: [{ filename: '0.eml' }] },
+        })
+      );
+    try {
+      flow.dispatch({ t: 'open', id: 'finished' });
+      await ready(flow);
+      // Nothing was counted, so there is nothing to confirm.
+      flow.dispatch({ t: 'confirm-rollback' });
+      flow.dispatch({ t: 'preview-rollback' });
+      await counted();
+      flow.dispatch({ t: 'dismiss-rollback' });
+      expect(flow.display()).toMatchObject({ rollback: undefined });
+      expect(api.source.rollBack).not.toHaveBeenCalled();
+
+      flow.dispatch({ t: 'preview-rollback' });
+      await counted();
+      flow.dispatch({ t: 'confirm-rollback' });
+      // A second click while it runs starts no second request.
+      flow.dispatch({ t: 'confirm-rollback' });
+      await ready(flow);
+      expect(api.source.rollBack).toHaveBeenCalledExactlyOnceWith(
+        'finished',
+        expect.any(AbortSignal)
+      );
+      const job = api.current();
+      expect(flow.display()).toMatchObject({ kind: 'job', job });
+      expect(mailImportProgress(job)).toMatchObject({ removed: 2, kept: 1 });
+      expect(canRollBackMailImport(job)).toBe(false);
+      flow.dispatch({ t: 'preview-rollback' });
+      expect(flow.state().t).toBe('job');
+    } finally {
+      dispose();
+    }
+  });
+
+  it.each([
+    { committed: true, failure: undefined },
+    { committed: false, failure: 'request-failed' },
+  ])(
+    'reads the job after a lost rollback reply, committed=$committed',
+    async ({ committed, failure }) => {
+      const api = transport(imported(finished(2)));
+      const rollBack = api.source.rollBack;
+      api.source.rollBack = async (id, signal) => {
+        if (committed) await rollBack(id, signal);
+        return err('request-failed');
+      };
+      const { flow, dispose } = mount(api.source);
+      try {
+        flow.dispatch({ t: 'open', id: 'finished' });
+        await ready(flow);
+        flow.dispatch({ t: 'preview-rollback' });
+        await vi.waitFor(() =>
+          expect(flow.display()).toHaveProperty('rollback.removable', 1)
+        );
+        flow.dispatch({ t: 'confirm-rollback' });
+        await ready(flow);
+        const display = flow.display();
+        expect(display).toMatchObject({ kind: 'job', failure });
+        expect(display.kind === 'job' && !!display.job.rolledBackAt).toBe(
+          committed
+        );
+      } finally {
+        dispose();
+      }
+    }
+  );
+
+  it('offers a rollback and a catch-up only where they can do something', () => {
+    const done = imported(finished(1));
+    expect(canRollBackMailImport(done)).toBe(true);
+    expect(canRollBackMailImport({ ...done, state: 'cancelled' })).toBe(true);
+    expect(canRollBackMailImport({ ...done, state: 'running' })).toBe(false);
+    for (const change of [
+      { alreadyPresent: true },
+      { deleted: true },
+      { rollback: 'kept' as const },
+    ])
+      expect(
+        canRollBackMailImport({
+          ...done,
+          items: done.items.map((item) => ({ ...item, ...change })),
+        })
+      ).toBe(false);
+    // Files chosen in the browser have no mailbox to go back to.
+    expect(mailImportCatchUpOrigin(done)).toBeUndefined();
+    expect(mailImportCatchUpOrigin({ ...done, origin: 'gmail' })).toBe('gmail');
+    expect(
+      mailImportCatchUpOrigin({ ...done, origin: 'gmail', state: 'paused' })
+    ).toBeUndefined();
+  });
+
   it('carries each bounded phase through async work and lost-response reconciliation', async () => {
     const api = transport();
     const phases: MailImportPhase[] = [];
@@ -498,6 +648,8 @@ describe('historical mail uploads', () => {
         expect(active).toBe('refresh');
         return api.source.get(...args);
       },
+      previewRollback: api.source.previewRollback,
+      rollBack: api.source.rollBack,
     };
     const { flow, dispose } = createRoot((dispose) => ({
       flow: createMailImportFlow(source, () => true, trace),
@@ -853,6 +1005,7 @@ describe('historical mail uploads', () => {
     updated_at: '2026-12-14T12:00:00Z',
     item: {
       deleted: false,
+      already_present: false,
       state: 'imported',
       thread_id: 'thread',
       entry: {
@@ -894,6 +1047,8 @@ describe('historical mail uploads', () => {
         controlMailImport: async () => err([]),
         uploadMailImportItem: uploaded,
         getMailImportItem: read,
+        previewMailImportRollback: async () => err([]),
+        rollbackMailImport: async () => err([]),
       },
     });
     const pending: MailImportJob = {
@@ -910,6 +1065,7 @@ describe('historical mail uploads', () => {
           size: 10,
           state: 'pending',
           deleted: false,
+          alreadyPresent: false,
         },
         {
           key: 'other',
@@ -918,6 +1074,7 @@ describe('historical mail uploads', () => {
           size: 20,
           state: 'pending',
           deleted: false,
+          alreadyPresent: false,
         },
       ],
     };
@@ -996,6 +1153,7 @@ describe('historical mail uploads', () => {
           size: 10,
           state: 'pending',
           deleted: false,
+          alreadyPresent: false,
         },
       ],
     };
@@ -1117,6 +1275,7 @@ describe('historical mail uploads', () => {
         pending: 0,
         imported: 0,
         failed: 0,
+        already_present: 0,
         total: 0,
         total_bytes: 0,
         imported_bytes: 0,
@@ -1171,6 +1330,8 @@ describe('historical mail uploads', () => {
         },
         getMailImportItem: async () =>
           err([{ code: 'HTTP_ERROR', message: 'Offline' }]),
+        previewMailImportRollback: async () => err([]),
+        rollbackMailImport: async () => err([]),
       },
     });
     queryClient.setQueryData<MailImportHistoryData>(queryKey, {
@@ -1307,6 +1468,7 @@ describe('historical mail uploads', () => {
         pending: 1,
         imported: 0,
         failed: 0,
+        already_present: 0,
         total: 1,
         total_bytes: 10,
         imported_bytes: 0,
@@ -1314,6 +1476,7 @@ describe('historical mail uploads', () => {
       entries: [
         {
           deleted: false,
+          already_present: false,
           state: 'pending',
           entry: {
             key: 'message',

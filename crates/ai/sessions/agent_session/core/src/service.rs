@@ -66,10 +66,9 @@ use super::lifecycle::session_identity;
 use super::model::{
     AgentSession, AgentSessionId, AgentSessionLog, AgentSessionPreview, AgentSessionRenamed,
     AuthorKind, ClaimOutcome, CreateAgentSessionParams, FoldedSessionLog, LogAppended,
-    MAX_AGENT_SESSION_NAME_CHARS, MAX_PREVIEW_SESSION_IDS, Message, MessageId, ReplicaId,
-    SandboxSize, SessionClaim, SessionLog, SessionManagement, SessionPreviewCandidate,
-    SessionRelease, StoredAgentSessionLog, StoredQueuedAction, ThreadSession,
-    cursor_run_checkpoint, session_owner_user,
+    MAX_PREVIEW_SESSION_IDS, Message, MessageId, ReplicaId, SandboxSize, SessionClaim, SessionLog,
+    SessionManagement, SessionPreviewCandidate, SessionRelease, StoredAgentSessionLog,
+    StoredQueuedAction, ThreadSession, cursor_run_checkpoint, session_owner_user, validate_agent_session_name,
 };
 use super::model::{SessionBot, SessionSource, SessionVisibility, TurnPrompter};
 use super::ports::{
@@ -204,6 +203,20 @@ pub trait AgentSessionService: Send + Sync + 'static {
         &self,
         params: CreateAgentSessionParams,
     ) -> impl Future<Output = Result<AgentSession>> + Send;
+
+    /// Record the ACP session id of a session being adopted from a live runtime.
+    fn set_acp_session_id(
+        &self,
+        id: AgentSessionId,
+        acp_session_id: SessionId,
+    ) -> impl Future<Output = Result<()>> + Send;
+
+    /// Set a validated initial user-facing name on a newly created session.
+    fn set_initial_name(
+        &self,
+        id: AgentSessionId,
+        name: &str,
+    ) -> impl Future<Output = Result<()>> + Send;
 
     /// Rotate the credential provided to an authenticated runtime attachment.
     fn set_egress_token_hash(
@@ -810,6 +823,7 @@ impl<R, Folds, Rt, Namer> AgentSessionServiceImpl<R, Folds, Rt, Namer> {
             Arc::clone(&self.tool_catalog),
         )
         .with_initial_model(initial_model)
+        .with_prefer_load(attachment.prefer_load)
         .with_opened(opened)
         .with_handshaking_until(handshaking_until);
         self.tasks.spawn(
@@ -1068,6 +1082,19 @@ where
             params.thread_id.is_some() || params.originating_message_id.is_some(),
         )?;
         AgentSessionRepo::create(&self.repo, params).await
+    }
+
+    async fn set_acp_session_id(
+        &self,
+        id: AgentSessionId,
+        acp_session_id: SessionId,
+    ) -> Result<()> {
+        self.repo.set_acp_session_id(id, acp_session_id).await
+    }
+
+    async fn set_initial_name(&self, id: AgentSessionId, name: &str) -> Result<()> {
+        let name = validate_agent_session_name(name)?;
+        self.repo.set_name(id, name).await
     }
 
     async fn rename_session(
@@ -1749,6 +1776,14 @@ fn spawn_initial_agent_session_rename<R, Rt, Namer>(
                     .get(id)
                     .await
                     .map_err(|error| rootcause::report!(error))?;
+                // Read as late as it can be: nothing recalls a prompt once sent.
+                if repo
+                    .processing_pinned(id)
+                    .await
+                    .map_err(|error| rootcause::report!(error))?
+                {
+                    return Ok("skipped_pinned");
+                }
                 let Some(name) = name_generator
                     .generate_name(&session, &initial_prompt)
                     .await?
@@ -1888,6 +1923,13 @@ fn spawn_agent_session_retitle<R, Folds, Rt, Namer>(
                     .get(id)
                     .await
                     .map_err(|error| rootcause::report!(error))?;
+                if repo
+                    .processing_pinned(id)
+                    .await
+                    .map_err(|error| rootcause::report!(error))?
+                {
+                    return Ok("skipped_pinned");
+                }
                 let Some(name) = name_generator
                     .retitle(&session, &current, &conversation)
                     .await?
@@ -1975,24 +2017,6 @@ fn frame_telemetry(content: &Message) -> (&'static str, Option<&str>) {
     }
 }
 
-fn validate_agent_session_name(raw: &str) -> Result<&str> {
-    let name = raw.trim();
-    if name.is_empty() {
-        return Err(AgentSessionError::InvalidName("name must not be blank"));
-    }
-    if name == crate::model::DEFAULT_AGENT_SESSION_NAME {
-        return Err(AgentSessionError::InvalidName(
-            "name must be more specific than the default",
-        ));
-    }
-    if name.chars().count() > MAX_AGENT_SESSION_NAME_CHARS {
-        return Err(AgentSessionError::InvalidName(
-            "name must be at most 100 characters",
-        ));
-    }
-    Ok(name)
-}
-
 fn owner_access_session_id(
     access: &EntityAccessReceipt<OwnerAccessLevel>,
     operation: &str,
@@ -2078,6 +2102,8 @@ pub struct LiveSessionLogWriter<R, Rt> {
     /// The model last projected onto the session row, so a thousand streamed
     /// frames under one model cost one `UPDATE`, not a thousand.
     projected_model: Option<String>,
+    /// Whether the session row last stored by this writer is pinned.
+    projected_pinned: Option<bool>,
     /// Last turn state stored atomically with its frame. Stream publication
     /// uses this durable value, never a state from buffered frames.
     projected_turn: Option<TurnState>,
@@ -2142,6 +2168,7 @@ impl<R, Rt> LiveSessionLogWriter<R, Rt> {
             pending: Vec::new(),
             flush_due: None,
             projected_model: None,
+            projected_pinned: None,
             projected_turn: None,
             folded_through: None,
             first_output: FirstOutput::default(),
@@ -2162,6 +2189,7 @@ impl<R, Rt> LiveSessionLogWriter<R, Rt> {
             pending: Vec::new(),
             flush_due: None,
             projected_model: None,
+            projected_pinned: None,
             projected_turn: None,
             folded_through: None,
             first_output: FirstOutput::default(),
@@ -2230,6 +2258,13 @@ where
         let first_output = self.first_output.observe(&pushed.events);
 
         let mut turn_state = self.turn_to_project();
+
+        // A pin is on the row before viewers can see it confirmed, and the
+        // frame fails with it: otherwise work outside the runtime could still
+        // hand a conversation its user believes pinned to another model.
+        if let Some(true) = self.pin_to_project() {
+            self.project_pin(session, true).await?;
+        }
 
         let log_id = match &self.claim {
             Some(_) if boundary.is_none() && turn_state.is_none() && batches(&log.content) => {
@@ -2330,6 +2365,16 @@ where
             && let Err(error) = self.realtime.publish_turn_updated(session).await
         {
             tracing::error!(error = ?error, %session, "failed to publish agent session turn update");
+        }
+
+        // Lifted only once the frame lifting it is stored, and a notification may
+        // still be waiting for its batch. A failed write to the row leaves the
+        // session pinned, and the next frame tries again.
+        if let Some(false) = self.pin_to_project() {
+            self.flush_writes().await?;
+            if let Err(error) = self.project_pin(session, false).await {
+                tracing::error!(error = ?error, %session, "failed to unpin the agent session row");
+            }
         }
 
         // Projected when it changes - idempotent, rebuildable from the log,
@@ -2557,6 +2602,14 @@ where
         self.repo.set_model(id, model).await
     }
 
+    async fn set_processing_pinned(&self, id: AgentSessionId, pinned: bool) -> Result<()> {
+        self.repo.set_processing_pinned(id, pinned).await
+    }
+
+    async fn processing_pinned(&self, id: AgentSessionId) -> Result<bool> {
+        self.repo.processing_pinned(id).await
+    }
+
     async fn set_origin(
         &self,
         id: AgentSessionId,
@@ -2760,6 +2813,21 @@ where
             .as_ref()
             .map(|fold| fold.inner().metadata().turn)
             .filter(|turn| self.projected_turn != Some(*turn))
+    }
+
+    /// Whether the fold's conversation is pinned, when that differs from what
+    /// this writer last stored. `None` too for a runtime that can't pin.
+    fn pin_to_project(&self) -> Option<bool> {
+        self.fold
+            .as_ref()
+            .and_then(|fold| crate::processing::pinned(&fold.inner().metadata().config_options))
+            .filter(|pinned| self.projected_pinned != Some(*pinned))
+    }
+
+    async fn project_pin(&mut self, session: AgentSessionId, pinned: bool) -> Result<()> {
+        self.repo.set_processing_pinned(session, pinned).await?;
+        self.projected_pinned = Some(pinned);
+        Ok(())
     }
 }
 

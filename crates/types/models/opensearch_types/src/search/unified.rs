@@ -8,7 +8,7 @@ use super::{
     calendar_events::OrganizerCalendars,
     call_records::CallRecordSearchMode,
     documents::{DocumentSearchMode, DocumentTermMatching, PropertyFilterArg},
-    emails::{EmailLabelCondition, EmailSenderCondition, EmailTextCondition},
+    emails::{EmailLabelCondition, EmailSenderCondition, EmailTextCondition, NarrowedSender},
 };
 use crate::OpenSearchEntityType;
 
@@ -130,6 +130,9 @@ pub struct UnifiedEmailSearchArgs {
     /// The inboxes whose labels the caller may read: their own and the ones
     /// they manage. Labels match, and come back on a hit, only in these.
     pub label_link_ids: Vec<String>,
+    /// The domains of the inboxes the caller reads. Every message there has
+    /// one in an address, so a bare word of one does not match by it.
+    pub own_domains: Vec<String>,
     /// Restricts hits to messages with any of these labels when non-empty.
     pub include_labels: Vec<String>,
     /// Drops hits on messages with any of these labels.
@@ -147,6 +150,8 @@ pub struct UnifiedEmailSearchArgs {
     pub label_conditions: Vec<EmailLabelCondition>,
     /// The senders every hit must, or must not, be from.
     pub sender_condition: Option<EmailSenderCondition>,
+    /// The one `from:` sender whose mail is narrowed to its newest threads.
+    pub narrowed_sender: Option<NarrowedSender>,
     /// Threads no hit may belong to.
     pub exclude_thread_ids: Vec<String>,
     /// Only messages sent at or after this time, in epoch milliseconds.

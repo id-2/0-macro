@@ -66,8 +66,8 @@ const viewer: IUser = {
 };
 const macroAgent: IUser = {
   id: 'bot|00000000-0000-0000-0000-00000000a2a2',
-  name: 'Macro',
-  email: 'Macro',
+  name: 'Rox',
+  email: 'Rox',
 };
 const reviewCodex: IUser = {
   id: 'bot|00000000-0000-0000-0000-000000000101',
@@ -137,7 +137,7 @@ it('ranks shared people identically in body and discussion mention searches', ()
   });
 });
 
-it('lists Macro, then you, then people, then the other agents while browsing', () => {
+it('lists Rox, then you, then people, then the other agents while browsing', () => {
   createRoot((dispose) => {
     const scoped = useUsersMention({
       searchTerm: () => '',
@@ -405,7 +405,7 @@ it('puts an agent ahead of only the people it matches better than', () => {
   });
 });
 
-it('keeps Macro first while its name starts with the query', () => {
+it('keeps the agent first while its name or old handle starts with the query', () => {
   createRoot((dispose) => {
     const mackenzie: IUser = {
       id: 'macro|mackenzie@example.com',
@@ -415,7 +415,7 @@ it('keeps Macro first while its name starts with the query', () => {
     const mac: IUser = {
       id: 'macro|mac@rox.one',
       name: 'Mac Ito',
-      email: 'mac@rox.one',
+      email: 'mac.crowe@rox.one',
     };
     const [searchTerm, setSearchTerm] = createSignal('');
     const people = [sean, mackenzie, viewer, mac];
@@ -436,14 +436,20 @@ it('keeps Macro first while its name starts with the query', () => {
     const ids = (mention: typeof scoped) =>
       mention.users().map((item) => item.id);
 
-    // Mac Ito's first name is the query itself, a closer match than Macro's.
+    // Mac Ito's first name is the query itself, a closer match than the agent's handle.
     for (const term of ['m', 'ma', 'mac', 'macr', 'macro']) {
       setSearchTerm(term);
       expect(ids(scoped)).toEqual([macroAgent.id, ...ids(peopleOnly)]);
       expect(ids(directory)[0]).toBe(macroAgent.id);
     }
 
-    // Letters inside its name are an ordinary match, after the people who
+    for (const term of ['r', 'ro', 'rox']) {
+      setSearchTerm(term);
+      expect(ids(scoped)[0]).toBe(macroAgent.id);
+      expect(ids(directory)[0]).toBe(macroAgent.id);
+    }
+
+    // Letters inside its handle are an ordinary match, after the people who
     // match as well.
     setSearchTerm('cro');
     expect(ids(scoped)).toEqual([...ids(peopleOnly), macroAgent.id]);
@@ -784,4 +790,55 @@ it("says only a conversation's people can be mentioned when none has the typed n
     expect(mention.noMemberMatches()).toBe(false);
     dispose();
   });
+});
+
+const withViewer = (users: readonly IUser[]) =>
+  users.some((user) => user.id === viewer.id) ? [...users] : [viewer, ...users];
+
+it('lists a person transformUsers adds before the directory window while browsing', () => {
+  const [directoryWindow, setDirectoryWindow] = createSignal<UserItem[]>([
+    { ...userItem(seamus, new Date()), personOrder: 0 },
+    { ...userItem(sean), personOrder: 1 },
+  ]);
+  mocks.users = directoryWindow;
+  const [searchTerm, setSearchTerm] = createSignal('');
+  createRoot((dispose) => {
+    const mention = useUsersMention({ searchTerm, transformUsers: withViewer });
+    expect(mention.users().map((item) => item.id)).toEqual([
+      viewer.id,
+      seamus.id,
+      sean.id,
+    ]);
+
+    batch(() => {
+      setDirectoryWindow([{ ...userItem(seamus, new Date()), personOrder: 0 }]);
+      setSearchTerm('seamus');
+    });
+    expect(mention.users().map((item) => item.id)).toEqual([seamus.id]);
+
+    batch(() => {
+      setDirectoryWindow([{ ...userItem(viewer), personOrder: 0 }]);
+      setSearchTerm('morgan');
+    });
+    expect(mention.users().map((item) => item.id)).toEqual([viewer.id]);
+    dispose();
+  });
+});
+
+it('still reads a failed directory again and offers Retry when transformUsers adds a person', async () => {
+  mocks.users = () => [];
+  mocks.error = () => new Error('cache worker timeout: read');
+  const { mention, dispose } = createRoot((dispose) => ({
+    mention: useUsersMention({
+      searchTerm: () => '',
+      transformUsers: withViewer,
+    }),
+    dispose,
+  }));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(mocks.retry).toHaveBeenCalledTimes(1);
+  expect(mention.waitingForPeople()).toBe(false);
+  expect(mention.peopleFailed()).toBe(true);
+  expect(mention.users().map((item) => item.id)).toEqual([viewer.id]);
+  dispose();
 });

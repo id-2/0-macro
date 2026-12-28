@@ -338,7 +338,7 @@ pub enum ActionPolicyError {
     #[error("this routine was not created by another routine")]
     NotSubRoutine,
     #[error(
-        "Macro rewrote this routine's code and you haven't reviewed it yet: \
+        "Rox rewrote this routine's code and you haven't reviewed it yet: \
          edit its code before it can write as you"
     )]
     UnreviewedRewrite,
@@ -347,6 +347,11 @@ pub enum ActionPolicyError {
          change one to"
     )]
     OwnerIdentityNeedsPerson,
+    #[error(
+        "an account manager can't make a routine write as the account holder, or change or \
+         switch on one that does: ask the account holder"
+    )]
+    OwnerIdentityNeedsAccountHolder,
     #[error(
         "only a routine's run can spawn its sub-routines; create a routine with \
          `macro.routines.create` here"
@@ -395,6 +400,18 @@ pub enum ActionPolicyError {
     /// Its owner hasn't seen what it does yet, so there is nothing to agree to.
     #[error("try this routine out before switching it on")]
     NotTriedOut,
+    #[error(
+        "only a routine of one code step followed by one Ask AI step can be confirmed as a plan"
+    )]
+    PlanUnsupported,
+    #[error("this routine is on and starts by itself: switch it off to confirm one run of it")]
+    PlanOfActiveRoutine,
+    #[error("this routine changed since its plan was shown: look at the new plan and confirm that")]
+    PlanChanged,
+    /// Its run ended, or was cut short: which steps it took is unknown then,
+    /// so it isn't repeated.
+    #[error("this confirmation already started a run: see the routine's history")]
+    PlanAlreadyRan,
 }
 
 fn reason_list(reasons: &[BlockReason]) -> String {
@@ -555,6 +572,11 @@ pub enum Requester {
     /// A program acting for them: an agent's or a routine's run
     /// (`rox_authorization_inbound::is_program_run`), or an internal caller.
     Program,
+    /// An account manager holding a credential for the person's account. It
+    /// may not create, change or switch on a routine that writes as them:
+    /// the routine would go on acting as them after the manager's access is
+    /// revoked. Everything a program may not do, it may not either.
+    AccountManager,
 }
 
 /// Which of a person's routines a list holds.
@@ -882,9 +904,15 @@ pub struct InProgressExecution {
     #[schema(value_type = String, format = Uuid)]
     pub action_id: Uuid,
     pub chat_id: Option<String>,
-    /// Absent only in responses from legacy workers.
+    /// Absent in responses from legacy workers, and when the run starts with
+    /// a code step: its agent's session is created later.
     #[serde(default)]
     pub resource: Option<ExecutionResource>,
+    /// The id of its record in the routine's history once it ends. Absent only
+    /// in responses from legacy workers.
+    #[schema(value_type = Option<String>, format = Uuid)]
+    #[serde(default)]
+    pub run_id: Option<Uuid>,
 }
 
 /// A routine as its list shows it.

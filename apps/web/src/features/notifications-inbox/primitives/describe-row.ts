@@ -5,6 +5,8 @@ import {
   channelPlace,
 } from '@notifications/channel-place';
 import {
+  agentRunOutcome,
+  agentRunVerb,
   channelMessagePreview,
   getNotificationAction,
   getNotificationContent,
@@ -12,11 +14,12 @@ import {
   pingedBy,
   pingPlace,
   reactionText,
+  withoutPlacePreposition,
   withoutReplyQuotes,
 } from '@notifications/notification-metadata';
 import {
   getNotificationSenderFallbackName,
-  UNKNOWN_SENDER_NAME,
+  unknownSenderName,
 } from '@notifications/notification-sender';
 import { joinedMemberName } from '@notifications/team-member-joined';
 import type { UnifiedNotification } from '@notifications/types';
@@ -30,7 +33,7 @@ import type { InboxCardKind, InboxStackItem } from '../core/inbox-row';
 /**
  * What a row says: a muted "actor verb place" line and its subject. The line
  * shares `getNotificationAction`'s vocabulary with the other notification
- * surfaces, which isn't translated yet, so it stays in English with them.
+ * surfaces.
  */
 export type InboxRowDisplay = {
   action: string;
@@ -122,10 +125,12 @@ function channelAction(
   const place = channelPlace(content);
   if (place) return join(actor, getNotificationAction(notification), place);
   const dmVerb = match(notification.notification_metadata.tag)
-    .with('channel_mention', () => 'mentioned you')
-    .with('channel_message_reply', () => 'replied')
-    .with('channel_message_reaction', () => 'reacted to your message')
-    .otherwise(() => 'sent you a message');
+    .with('channel_mention', () => t('notificationText.mentionedYou'))
+    .with('channel_message_reply', () => t('notificationText.replied'))
+    .with('channel_message_reaction', () =>
+      t('notificationText.reactedToYourMessage')
+    )
+    .otherwise(() => t('notificationText.sentYouMessage'));
   return join(actor, dmVerb);
 }
 
@@ -178,8 +183,12 @@ function describeNotification(
     )
     .with({ tag: 'channel_invite' }, (metadata) => ({
       action: metadata.content.isDirectMessage
-        ? join(actor, 'started a conversation')
-        : join(actor, 'invited you to', metadata.content.channelName),
+        ? join(actor, t('notificationText.startedConversation'))
+        : join(
+            actor,
+            t('notificationText.invitedYouTo'),
+            metadata.content.channelName
+          ),
       subject:
         withoutReplyQuotes(metadata.content.messageContent ?? '').trim() ||
         metadata.content.channelName ||
@@ -188,49 +197,67 @@ function describeNotification(
     .with({ tag: 'new_email' }, (metadata) => ({
       action: join(
         actor,
-        row.count > 1 ? 'responded to thread' : 'sent you an email'
+        row.count > 1
+          ? t('notificationText.respondedToThread')
+          : t('notificationText.sentYouEmail')
       ),
       subject: metadata.content.subject || entityName,
     }))
     .with({ tag: 'task_assigned' }, (metadata) => ({
-      action: join(actor, 'assigned you a task'),
+      action: join(actor, t('notificationText.assignedYouTask')),
       subject: metadata.content.taskName ?? entityName,
     }))
     .with({ tag: 'entity_access_requested' }, (metadata) => ({
       action: join(
         actor,
         latest.entity_type === 'harness'
-          ? 'requested to use'
-          : `requested ${metadata.content.accessLevel} access`
+          ? t('notificationText.requestedToUse')
+          : match(metadata.content.accessLevel)
+              .with('view', () => t('notificationText.requestedViewAccess'))
+              .with('comment', () =>
+                t('notificationText.requestedCommentAccess')
+              )
+              .with('edit', () => t('notificationText.requestedEditAccess'))
+              .exhaustive(() => t('notificationText.requestedAccess'))
       ),
       subject: metadata.content.entityName || entityName,
     }))
     .with({ tag: 'entity_access_granted' }, (metadata) => ({
-      action: join(actor, `granted you ${metadata.content.accessLevel} access`),
+      action: join(
+        actor,
+        match(metadata.content.accessLevel)
+          .with('view', () => t('notificationText.grantedViewAccess'))
+          .with('comment', () => t('notificationText.grantedCommentAccess'))
+          .with('edit', () => t('notificationText.grantedEditAccess'))
+          .exhaustive(() => t('notificationText.grantedAccess'))
+      ),
       subject: metadata.content.entityName || entityName,
     }))
     .with({ tag: 'reminder' }, () => ({
-      action: 'Reminder',
+      action: t('notificationText.reminder'),
       subject: content || entityName,
     }))
     .with({ tag: 'calendar_event_reminder' }, () => ({
-      action: join('Upcoming event', content ? `· ${content}` : undefined),
+      action: join(
+        t('notificationText.upcomingEvent'),
+        content ? `· ${content}` : undefined
+      ),
       subject: target ?? entityName,
     }))
     .with({ tag: 'calendar_event_join_request' }, () => ({
-      action: join(actor, 'asked to join'),
+      action: join(actor, t('notificationText.askedToJoin')),
       subject: target ?? entityName,
     }))
     .with({ tag: 'password_access_requested' }, (metadata) => ({
-      action: join(actor, 'requested access to'),
+      action: join(actor, t('notificationText.requestedAccessTo')),
       subject: metadata.content.itemName,
     }))
     .with({ tag: 'crm_email_sharing_changed' }, () => ({
-      action: 'Your CRM email sharing changed',
+      action: t('notificationText.emailSharingChanged'),
       subject: content ?? '',
     }))
     .with({ tag: 'ai_response' }, () => ({
-      action: 'Rox responded',
+      action: t('notificationText.roxResponded'),
       subject: content ?? entityName,
     }))
     .with({ tag: 'ping' }, () => ({
@@ -280,10 +307,16 @@ const senderOf = (
 const nameList = (all: readonly string[]) => {
   const unique = [...new Set(all)];
   const [first = '', second, third] = unique;
-  if (unique.length <= 1) return first;
-  if (unique.length === 2) return `${first} and ${second}`;
-  if (unique.length === 3) return `${first}, ${second} and ${third}`;
-  return `${first}, ${second} and ${unique.length - 2} others`;
+  if (second === undefined) return first;
+  if (third === undefined)
+    return t('notificationText.listTwo', { first, second });
+  if (unique.length === 3)
+    return t('notificationText.listThree', { first, second, third });
+  return t('notificationText.listMore', {
+    first,
+    second,
+    count: unique.length - 2,
+  });
 };
 
 /** What one notification did, for a stack that already names its place. */
@@ -299,7 +332,7 @@ const stackVerb = (notification: UnifiedNotification) =>
           'agent_session_mentioned'
         ),
       },
-      () => 'mentioned you'
+      () => t('notificationText.mentionedYou')
     )
     .with(
       {
@@ -308,29 +341,38 @@ const stackVerb = (notification: UnifiedNotification) =>
           'replied_to_document_comment_thread'
         ),
       },
-      () => 'replied'
+      () => t('notificationText.replied')
     )
-    .with({ tag: 'channel_message_reaction' }, () => 'reacted')
-    .with(
-      { tag: P.union('commented_on_document', 'github_pr_comment') },
-      () => 'commented'
+    .with({ tag: 'channel_message_reaction' }, () =>
+      t('notificationText.reacted')
+    )
+    .with({ tag: P.union('commented_on_document', 'github_pr_comment') }, () =>
+      t('notificationText.commented')
     )
     .with(
       { tag: P.union('initiative_discussion', 'crm_discussion') },
       ({ content }) =>
         match(content.reason as string)
-          .with('mention', () => 'mentioned you')
-          .with('reply', () => 'replied')
-          .otherwise(() => 'commented')
+          .with('mention', () => t('notificationText.mentionedYou'))
+          .with('reply', () => t('notificationText.replied'))
+          .otherwise(() => t('notificationText.commented'))
     )
-    .with({ tag: 'agent_session_settled' }, () => 'finished')
-    .with({ tag: 'agent_session_waiting_for_input' }, () => 'needs your answer')
-    .with({ tag: 'ai_response' }, () => 'responded')
-    .with({ tag: 'github_pr_status_changed' }, () => 'updated')
-    .with({ tag: 'github_review_requested' }, () => 'wants your review')
-    .with({ tag: 'github_pr_review' }, () => 'reviewed')
+    .with({ tag: 'agent_session_settled' }, () =>
+      agentRunVerb(agentRunOutcome(notification))
+    )
+    .with({ tag: 'agent_session_waiting_for_input' }, () =>
+      t('notificationText.needsAnswer')
+    )
+    .with({ tag: 'ai_response' }, () => t('notificationText.responded'))
+    .with({ tag: 'github_pr_status_changed' }, () =>
+      t('notificationText.updated')
+    )
+    .with({ tag: 'github_review_requested' }, () =>
+      t('notificationText.wantsReview')
+    )
+    .with({ tag: 'github_pr_review' }, () => t('notificationText.reviewed'))
     .otherwise(() =>
-      getNotificationAction(notification).replace(/ (in|on|to)$/, '')
+      withoutPlacePreposition(getNotificationAction(notification))
     );
 
 /** The top-level message a thread row is about, when one of its notifications carries it. */
@@ -400,7 +442,7 @@ function reactionCard(
     : latest.emoji;
   return {
     // The newest reaction speaks for itself, never through an older reactor.
-    who: (oneMessage ? who : latestSender) || UNKNOWN_SENDER_NAME,
+    who: (oneMessage ? who : latestSender) || unknownSenderName(),
     what: reactionText({ emoji, messageContent: latest.messageContent }),
     body: channelPlace(latest),
   };
@@ -457,7 +499,8 @@ export function describeInboxCard(
       : spoken;
   const place = channelPlace(metadata.content as ChannelPlaceContent);
   const target = getNotificationTargetName(latest);
-  const inPlace = (text: string) => (place ? `${text} in ${place}` : text);
+  const inPlace = (text: string) =>
+    place ? t('notificationText.inPlace', { text, place }) : text;
   // A message says itself, and its badge says when it is a mention.
   const channelDeed = () =>
     metadata.tag === 'channel_message_send' ||
@@ -508,7 +551,7 @@ export function describeInboxCard(
       return metadata.content.isDirectMessage
         ? { who: single.action, body }
         : {
-            who: join(who, 'invited you'),
+            who: join(who, t('notificationText.invitedYou')),
             what: metadata.content.channelName,
             body,
           };
@@ -518,7 +561,14 @@ export function describeInboxCard(
       'discussion_messages',
       'discussion_thread',
       () => ({
-        who: isStack ? `${who} commented` : join(who, stackVerb(latest)),
+        who: isStack
+          ? t('notificationText.stackCommented', {
+              names: who,
+              // Only one or several: "and 19 more" stays plural in Russian,
+              // where 21 alone counts as one.
+              count: Math.min(new Set(senders).size, 2),
+            })
+          : join(who, stackVerb(latest)),
         what: target ?? entityName,
         body,
       })
@@ -541,7 +591,11 @@ export function describeInboxCard(
     )
     .with('calendar_event', () =>
       metadata.tag === 'calendar_event_reminder'
-        ? { who: 'Upcoming event', what: single.subject, body: spoken }
+        ? {
+            who: t('notificationText.upcomingEvent'),
+            what: single.subject,
+            body: spoken,
+          }
         : { who: single.action, what: single.subject }
     )
     .with(
@@ -552,7 +606,7 @@ export function describeInboxCard(
       'access_removed',
       () => ({ who: single.action, what: single.subject })
     )
-    .with('email_sharing_changed', 'other', () => ({
+    .with('email_sharing_changed', 'account_manager_notice', 'other', () => ({
       who: single.action,
       body: single.subject,
     }))
@@ -592,6 +646,7 @@ export function inboxCardKind(row: NotificationInboxRow): InboxCardKind {
     .with('email', () => (metadata?.tag === 'reminder' ? 'reminder' : 'email'))
     .with('email_sharing_changed', () => 'email')
     .with('team_member_joined', () => 'team_member_joined')
+    .with('account_manager_notice', () => 'account_manager')
     .with('agent', () => 'agent')
     .with('task', () => 'task')
     .with('pull_request', () => 'pull_request')
@@ -631,7 +686,7 @@ export function describeStackItem(
     by: match(metadata.tag)
       .with('ping', () => pingedBy(sender))
       // Its text already says "Reacted 👍 to: …".
-      .with('channel_message_reaction', () => sender ?? UNKNOWN_SENDER_NAME)
+      .with('channel_message_reaction', () => sender ?? unknownSenderName())
       // From no one: it says what changed, as its row does.
       .with(
         'crm_email_sharing_changed',

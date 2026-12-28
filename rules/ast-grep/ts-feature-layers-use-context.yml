@@ -22,6 +22,7 @@ files:
   - apps/web/src/features/block-pr/views/**
   - apps/web/src/features/block-pr/context/**
   - apps/web/src/features/agent-creator/primitives/**
+  - 'apps/web/src/features/agent-evidence/{components,views}/**'
   - apps/web/src/features/agent-creator/components/**
   - apps/web/src/features/agent-creator/views/**
   - apps/web/src/features/time-tracking/queries/**
@@ -46,6 +47,9 @@ files:
   - apps/web/src/features/agent-requests/components/**
   - apps/web/src/features/agent-requests/views/**
   - apps/web/src/features/agent-requests/context/**
+  - apps/web/src/features/agent-permissions/queries/**
+  - apps/web/src/features/agent-permissions/components/**
+  - apps/web/src/features/agent-permissions/views/**
   - apps/web/src/features/notifications-inbox/queries/**
   - apps/web/src/features/notifications-inbox/primitives/**
   - apps/web/src/features/channel-notification-stacks/primitives/**
@@ -68,10 +72,15 @@ files:
   - apps/web/src/features/universal-input/views/**
   - apps/web/src/features/universal-input/context/**
   - apps/web/src/features/saved-views/context/**
+  - apps/web/src/features/workspace-layouts/context/**
   - apps/web/src/features/saved-views/queries/**
+  - apps/web/src/features/workspace-layouts/queries/**
   - apps/web/src/features/saved-views/primitives/**
+  - apps/web/src/features/workspace-layouts/primitives/**
   - apps/web/src/features/saved-views/components/**
+  - apps/web/src/features/workspace-layouts/components/**
   - apps/web/src/features/saved-views/views/**
+  - apps/web/src/features/workspace-layouts/views/**
   - apps/web/src/features/access-requests/primitives/**
   - apps/web/src/features/access-requests/views/**
   - 'apps/web/src/features/agent-activity/{queries,primitives}/**'
@@ -79,6 +88,7 @@ files:
   - 'apps/web/src/features/agent-activity/{components,views}/**'
   - 'apps/web/src/features/agent-dms/{components,primitives,queries,views}/**'
   - 'apps/web/src/features/agent-conversations/{components,views}/**'
+  - 'apps/web/src/features/local-runtime/{components,primitives,queries,views}/**'
   - 'apps/web/src/features/agent-interactions/{primitives,queries}/**'
   - 'apps/web/src/features/agent-interactions/{components,views}/**'
   - 'apps/web/src/features/billing-lab/{queries,context,primitives}/**'

@@ -339,7 +339,7 @@ async fn attachments_travel_both_ways_with_a_sealed_locator(pool: PgPool) {
     };
     assert_eq!(session.download_media(&import).await.unwrap(), photo);
 
-    let reply = b"a photo sent from Macro".repeat(30);
+    let reply = b"a photo sent from Rox".repeat(30);
     let uploaded = session
         .upload_media(&OutboundMedia {
             kind: MediaKind::Image,
@@ -585,4 +585,19 @@ fn a_recipient_not_on_whatsapp_or_a_rate_limited_lookup_is_rejected_not_unknown(
         super::rejected(&ClientError::Other("anything else".to_owned())),
         None
     );
+}
+
+#[test]
+fn device_identity_reports_macro_whatsapp_as_os_name() {
+    super::configure_device_identity();
+    let props = whatsmeow::store::device_props();
+    assert_eq!(props.os.as_deref(), Some("macro-whatsapp"));
+    let version = props.version.expect("device_props includes version");
+    assert_eq!(
+        (version.primary, version.secondary, version.tertiary),
+        (Some(1), Some(0), Some(0))
+    );
+    let payload = whatsmeow::store::base_client_payload();
+    let user_agent = payload.user_agent.expect("payload includes user_agent");
+    assert_eq!(user_agent.os_version.as_deref(), Some("1.0.0"));
 }

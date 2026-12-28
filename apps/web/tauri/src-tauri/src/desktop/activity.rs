@@ -1,0 +1,249 @@
+//! Event-driven desktop status for both wry and Chromium. Only the latest
+//! aggregate is relevant. JS never runs a background frame loop.
+mod art;
+#[cfg(target_os = "macos")]
+mod macos;
+mod menu;
+mod model;
+#[cfg(test)]
+mod test;
+
+use crate::AppRuntime;
+use menu::StatusMenu;
+use model::{Playback, Report};
+use std::{sync::Arc, time::Duration};
+use tauri::{AppHandle, Emitter, EventTarget, Listener, Manager};
+use tokio::sync::{oneshot, watch};
+use tokio::time::Instant;
+
+const MAIN: &str = "main";
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+struct Inputs {
+    report: Report,
+    paused: bool,
+    pending: Option<&'static str>,
+    shutdown: bool,
+}
+struct Controller {
+    inputs: watch::Sender<Inputs>,
+}
+
+// libappindicator-sys 0.9 panics if dlopen fails, before Tauri can return
+// an error. Try the same sonames in order and keep the handle until the
+// tray has acquired its own reference. The desktop works without a tray.
+#[cfg(target_os = "linux")]
+fn load_indicator() -> Option<libloading::Library> {
+    [
+        "libayatana-appindicator3.so.1",
+        "libappindicator3.so.1",
+        "libayatana-appindicator3.so",
+        "libappindicator3.so",
+    ]
+    .into_iter()
+    .find_map(|name| {
+        // SAFETY: Only load the same system GTK libraries as tray-icon,
+        // on the GTK thread during setup. No symbol pointers escape.
+        unsafe { libloading::Library::new(name) }.ok()
+    })
+}
+
+pub(crate) fn install(app: &AppHandle<AppRuntime>) {
+    #[cfg(target_os = "linux")]
+    let Some(_indicator) = load_indicator() else {
+        tracing::warn!("AppIndicator unavailable, starting without a system tray");
+        return;
+    };
+    let mut initial = Inputs::default();
+    // Before first paint respect the native setting on macOS. On Windows
+    // wait for the webview to report the user's OS preference.
+    #[cfg(target_os = "macos")]
+    {
+        initial.report.reduced_motion = macos::reduce_motion();
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        initial.report.reduced_motion = true;
+    }
+    let (inputs, updates) = watch::channel(initial);
+    let tray = StatusMenu::install(app)
+        .inspect_err(|error| tracing::warn!(?error, "system tray unavailable"))
+        .ok()
+        .map(Arc::new);
+    if tray.is_none() && !cfg!(target_os = "macos") {
+        return;
+    }
+    app.manage(Controller {
+        inputs: inputs.clone(),
+    });
+    let handle = app.clone();
+    app.listen("rox-desktop-activity", move |event| {
+        let Some(report) = Report::parse(event.payload()) else {
+            return;
+        };
+        let mut resync = None;
+        inputs.send_if_modified(|state| {
+            if state.report.generation != report.generation {
+                resync = Some(state.report.generation);
+                return false;
+            }
+            let first = report.connected && !state.report.connected;
+            if !state.report.accept(report) {
+                return false;
+            }
+            if first {
+                resync = Some(report.generation);
+            }
+            if !report.connected {
+                state.pending = None;
+            }
+            true
+        });
+        // Reply after releasing the watch lock. The main window always
+        // installs its menu listener before publishing its first snapshot.
+        if let Some(generation) = resync {
+            let _ = handle.emit_to(
+                EventTarget::webview_window(MAIN),
+                "rox-desktop-open",
+                serde_json::json!({ "generation": generation, "supportsProgress": true }),
+            );
+        }
+    });
+    tauri::async_runtime::spawn(render(app.clone(), tray, updates));
+}
+
+// Reloads and renderer crashes can discard the JS cleanup without destroying
+// the window. A pending menu action belongs to the replacement document.
+pub(crate) fn on_document_lost(app: &AppHandle<AppRuntime>, label: &str) {
+    if label == MAIN
+        && let Some(controller) = app.try_state::<Controller>()
+    {
+        controller
+            .inputs
+            .send_modify(|v| v.report = v.report.next_document());
+    }
+}
+
+pub(crate) fn on_window(app: &AppHandle<AppRuntime>, label: &str, event: &tauri::WindowEvent) {
+    if label != MAIN {
+        return;
+    }
+    let Some(controller) = app.try_state::<Controller>() else {
+        return;
+    };
+    match event {
+        tauri::WindowEvent::Destroyed => controller.inputs.send_modify(|v| {
+            v.report = v.report.next_document();
+            v.pending = None;
+        }),
+        tauri::WindowEvent::Focused(true) => {
+            let _ = app.emit_to(EventTarget::webview_window(MAIN), "rox-desktop-ready", ());
+        }
+        _ => {}
+    }
+}
+pub(crate) fn shutdown(app: &AppHandle<AppRuntime>) {
+    if let Some(controller) = app.try_state::<Controller>() {
+        controller.inputs.send_modify(|v| v.shutdown = true);
+        #[cfg(target_os = "macos")]
+        macos::paint("idle", 0, None);
+    }
+}
+
+async fn render(
+    app: AppHandle<AppRuntime>,
+    tray: Option<Arc<StatusMenu>>,
+    mut updates: watch::Receiver<Inputs>,
+) {
+    let started = Instant::now();
+    let mut clock = Playback::launch();
+    let mut previous = None;
+    let mut last_frame = None;
+    #[cfg(target_os = "macos")]
+    let mut last_progress = Vec::<u8>::new();
+    loop {
+        let input = *updates.borrow_and_update();
+        if input.shutdown {
+            break;
+        }
+        if input.report.connected
+            && let Some(route) = input.pending
+            && let Some(controller) = app.try_state::<Controller>()
+        {
+            controller.inputs.send_modify(|v| v.pending = None);
+            menu::open_section(&app, route);
+        }
+        // AppIndicator writes icon updates to disk, so use one pose per state.
+        let now = started.elapsed().as_millis() as u64;
+        let tick = clock.tick(input.report, input.paused || cfg!(target_os = "linux"), now);
+        let signal = tick.signal;
+        let frame = (signal, art::frame_index(signal.track(), tick.frame_ms));
+        let labels = (input.report, input.paused, signal);
+        let redraw = last_frame != Some(frame);
+        let relabel = previous != Some(labels);
+        #[cfg(target_os = "macos")]
+        let progress = input.report.visible_progress();
+        #[cfg(target_os = "macos")]
+        let redraw_dock = if progress.is_empty() {
+            redraw || !last_progress.is_empty()
+        } else {
+            progress != last_progress
+        };
+        #[cfg(not(target_os = "macos"))]
+        let redraw_dock = false;
+        if redraw || redraw_dock || relabel {
+            #[cfg(target_os = "macos")]
+            let overlay = if redraw_dock {
+                art::progress::render(progress)
+            } else {
+                None
+            };
+            // One draw may be outstanding. A stalled UI resumes from wall time
+            // without playing a backlog of obsolete frames.
+            let (done, painted) = oneshot::channel();
+            let menu = tray.clone();
+            let dispatched = app.run_on_main_thread(move || {
+                #[cfg(target_os = "macos")]
+                if redraw_dock {
+                    macos::paint(signal.track(), tick.frame_ms, overlay.as_deref());
+                }
+                if redraw {
+                    if let Some(menu) = &menu
+                        && let Err(error) = menu.frame(signal, tick.frame_ms)
+                    {
+                        tracing::debug!(?error, "tray frame unavailable");
+                    }
+                }
+                if relabel
+                    && let Some(menu) = &menu
+                    && let Err(error) = menu.update(input, signal)
+                {
+                    tracing::warn!(?error, "could not update tray status");
+                }
+                let _ = done.send(());
+            });
+            if dispatched.is_err() || painted.await.is_err() {
+                break;
+            }
+            #[cfg(target_os = "macos")]
+            if redraw_dock {
+                last_progress.clear();
+                last_progress.extend_from_slice(progress);
+            }
+            previous = Some(labels);
+            last_frame = Some(frame);
+        }
+        let Some(delay) = tick.wake_ms else {
+            if updates.changed().await.is_err() {
+                break;
+            }
+            continue;
+        };
+        // Include the cost of the AppKit draw in the frame budget.
+        let deadline = started + Duration::from_millis(now + delay);
+        tokio::select! {
+            changed = updates.changed() => if changed.is_err() { break; },
+            _ = tokio::time::sleep_until(deadline) => {}
+        }
+    }
+}

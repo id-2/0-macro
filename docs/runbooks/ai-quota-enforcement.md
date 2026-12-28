@@ -122,13 +122,14 @@ automatic reload changes, credit purchases, and the sweep. Enable them
 together. Settlement without `ENABLE_AI_USAGE_ENFORCEMENT` finds nothing to
 settle, because only counted rows are chargeable.
 
-A requesting host presents the authentication service's own internal key,
-`AUTHENTICATION_SERVICE_SECRET_KEY`. In deployed Doppler configs this value is
-the Secrets Manager name; services resolve it at startup. Locally it is the
-key itself. The harness, scheduling, and cognition configs require the key
-regardless of `ENABLE_AI_USAGE_BILLING`; a missing key fails configuration
-loading even when billing is disabled. The billing flag controls settlement
-requests, not whether the authentication client is available. Hosts without
+A requesting host calls the authentication service's internal gRPC API
+(`authentication_service_rpc`) with its internal-CA certificate
+(`INTERNAL_RPC_CERTIFICATE`, `INTERNAL_RPC_PRIVATE_KEY`,
+`INTERNAL_RPC_CA_BUNDLE`); only the agent harness may settle. The harness
+requires the certificate unconditionally at startup regardless of
+`ENABLE_AI_USAGE_BILLING`; a missing one fails startup even when billing is
+disabled. The billing flag controls settlement requests, not whether the
+authentication client is available. Hosts without
 the recorder (document storage, the standalone trigger service, memory) are
 covered by the sweep alone; memory's usage is exempt and never chargeable.
 
@@ -244,7 +245,7 @@ and is the only surface that turns usage billing on.
 ## Public failure contracts
 
 The [shared admission port](../../crates/billing/ai_billing/core/src/admission.rs) returns
-`Denied(DenyReason)`, `RoutineConsent` or sanitized `Unavailable`. Authorization runs first; quota
+`Denied(DenyReason)`, `RoutineConsent`, `ProcessingPinned` or sanitized `Unavailable`. Authorization runs first; quota
 errors are not permission grants and must not disclose another user's quota.
 
 | Result | HTTP status | Stable `code` | Retry semantics |
@@ -254,6 +255,7 @@ errors are not permission grants and must not disclose another user's quota.
 | Spending cap reached | 402 | `ai_overage_limit_reached` | Policy/allowance must change |
 | Overage payment failed | 402 | `ai_overage_payment_failed` | Billing problem must be resolved |
 | A routine's code without its owner's consent | 402 | `routine_consent_required` | The step is recorded as paid and the routine pauses; the owner confirms its spending on its page; no retry |
+| A tool of a session pinned to its model needs other AI | 403 | `processing_pinned` | Not a billing refusal; the user unpins the session's processing first; no retry |
 | Could not validate billing | 503 | `ai_billing_unavailable` | Retry later with bounded backoff; never execute on uncertainty |
 
 The [common HTTP body](../../crates/billing/ai_billing/inbound/src/admission.rs) is
@@ -375,17 +377,18 @@ people and agents appear as hashed ids.
 | `billing.payer.id` | Who is billed, whoever set the call off |
 | `sponsorship.action_id`, `.terms_version`, `.membership_generation` | The consent the call spent under |
 | `sponsorship.invocation_id`, `.hold_id`, `.hold_micro_usd` | The reservation made before sending |
-| `billing.settlement` | `usage_recorded`: its usage went to the recorder, whose row settles any hold (a failed write is logged, and the hold then expires into spend). `released`: it never reached the provider. `hold_kept`: its outcome is unknown, or giving the hold back failed (a warning is logged), so the hold becomes spend when it expires. `no_usage`: the answer reported no usage, or broke first, and nothing was held |
+| `billing.settlement` | `usage_recorded`: its usage went to the recorder, whose row settles any hold (a failed write is logged, and the hold then expires into spend). `released`: it never reached the provider, or the provider answered 429, so the hold was given back. `hold_kept`: its outcome is unknown, or giving the hold back failed (a warning is logged), so the hold becomes spend when it expires. `no_usage`: the answer reported no usage, or broke first, and nothing was held |
 
 The usage row is written under a child `ai_usage.record` span that carries the
 same `sponsorship.hold_id`. A call refused before its hold has no
 `billing.settlement`, and neither has a `credits` call that got no answer.
 
-A caller that hangs up before the request is sent gets its hold back. Once the
-request may have gone out the hold stays, because the provider may bill it. An
-answer that reports no usage, such as a provider's 429, also keeps its hold, so
-repeated refusals can use up a small ceiling for as long as they are held and
-count as spend afterwards. A client's retry is a new call with its own hold.
+A caller that hangs up before the request is sent gets its hold back, and so
+does one the provider answers with 429. Once the request may have gone out, any
+other answer that reports no usage keeps its hold, because the provider may bill
+it: repeated server errors can use up a small ceiling for as long as they are
+held, and count as spend afterwards. A client's retry is a new call with its own
+hold.
 
 ## Limits and operational risks
 
@@ -447,11 +450,10 @@ procedure. Operators must approve and record each release gate.
    participating config, and check its effective value there (each service's
    Doppler validation binary, such as `authentication_service_doppler_config`),
    before deploying the release that reads it.
-   Before starting the agent harness, MCP, or scheduled action service,
-   register `AUTHENTICATION_SERVICE_SECRET_KEY` (the authentication service's
-   Secrets Manager name in deployed configs)
-   in that service's Doppler config; those hosts refuse to start with the key
-   absent, regardless of billing flags.
+   Before starting the agent harness, register its internal-CA certificate
+   (`INTERNAL_RPC_CERTIFICATE`, `INTERNAL_RPC_PRIVATE_KEY`,
+   `INTERNAL_RPC_CA_BUNDLE`) in its Doppler config; it refuses to start
+   without them, regardless of billing flags.
    Verify the effective startup value for every replica/worker. Registration and
    hosted access require operator approval; code defaults are not proof of it.
 4. **Validate locally, then in an approved staging environment.** Use the checklist

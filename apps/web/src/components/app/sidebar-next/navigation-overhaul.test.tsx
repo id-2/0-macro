@@ -47,29 +47,43 @@ describe('navigation overhaul density config', () => {
     expect(getTopDensity()).toEqual(TOP_DENS.C);
   });
 
+  it('fits a whole icon and label inside each left rail button', () => {
+    const verticalPadding = 4; // `p-0.5`
+    const border = 2;
+    const lineHeight = 1.25; // `leading-tight`
+    for (const spec of Object.values(LEFT_DENS)) {
+      const label = spec.showLabel
+        ? spec.labelGap + spec.labelSize * lineHeight
+        : 0;
+      expect(spec.icon + label).toBeLessThanOrEqual(
+        spec.itemSize - verticalPadding - border
+      );
+    }
+  });
+
   it('defines exact LEFT_DENS A-E specs', () => {
     expect(LEFT_DENS.A).toMatchObject({
-      width: 72,
+      width: 88,
       icon: 20,
-      labelSize: 10,
+      labelSize: 11,
       showLabel: true,
     });
     expect(LEFT_DENS.B).toMatchObject({
-      width: 64,
+      width: 84,
       icon: 18,
-      labelSize: 9,
+      labelSize: 10.5,
       showLabel: true,
     });
     expect(LEFT_DENS.C).toMatchObject({
-      width: 56,
-      icon: 18,
-      labelSize: 8,
+      width: 80,
+      icon: 17,
+      labelSize: 10,
       showLabel: true,
     });
     expect(LEFT_DENS.D).toMatchObject({
-      width: 52,
+      width: 76,
       icon: 16,
-      labelSize: 7.5,
+      labelSize: 9.5,
       showLabel: true,
     });
     expect(LEFT_DENS.E).toMatchObject({

@@ -132,6 +132,7 @@ impl MailboxSyncRepository for Arc<LastImportRow> {
         &self,
         _: &CatalogLease,
         _: &[MailFolder],
+        _: Option<&[ProviderId]>,
     ) -> Result<Option<ImportCompleted>, MailboxError> {
         unreachable!("a message read commits no catalog")
     }
@@ -152,7 +153,7 @@ impl MailboxSyncRepository for Arc<LastImportRow> {
         &self,
         _: &StreamLease,
         _: &MailboxChangePage,
-        _: PollIntervals,
+        _: PollSchedule,
     ) -> Result<CommittedPage, MailboxError> {
         unreachable!("a message read commits no page")
     }
@@ -179,6 +180,19 @@ impl MailboxSyncRepository for Arc<LastImportRow> {
     }
     async fn folders(&self, _: MailboxKey) -> Result<Vec<MailFolder>, MailboxError> {
         Ok(Vec::new())
+    }
+    async fn recoverable_folders(&self, _: MailboxKey) -> Result<Vec<ProviderId>, MailboxError> {
+        unreachable!("Graph answers 404 for the row")
+    }
+    async fn wake_catalog(&self, _: MailboxKey) -> Result<(), MailboxError> {
+        unreachable!("Graph answers 404 for the row")
+    }
+    async fn import_round_started(
+        &self,
+        _: MailboxKey,
+        _: &ProviderId,
+    ) -> Result<Option<chrono::DateTime<chrono::Utc>>, MailboxError> {
+        unreachable!("Graph answers 404 for the row")
     }
     async fn complete_message(
         &self,
@@ -280,6 +294,115 @@ mod historical_import {
                 is_starred: false,
                 folders: vec!["Archive/2024".into()],
             }],
+            source: None,
+        }
+    }
+    #[test]
+    fn a_source_names_each_folder_once_by_digest() {
+        let mut input = manifest();
+        let cursor = ImportFolderCursor {
+            folder: "f".repeat(64),
+            uid_validity: 7,
+            last_uid: 0,
+        };
+        let source = ImportSource {
+            key: "e".repeat(64),
+            kind: ImportSourceKind::Imap,
+            reset: false,
+            cursors: vec![cursor.clone()],
+        };
+        input.source = Some(source.clone());
+        assert!(validate_manifest(&input).is_ok());
+        for broken in [
+            ImportSource {
+                key: "person@example.invalid".into(),
+                ..source.clone()
+            },
+            ImportSource {
+                cursors: vec![cursor.clone(), cursor.clone()],
+                ..source.clone()
+            },
+            ImportSource {
+                cursors: vec![ImportFolderCursor {
+                    folder: "INBOX".into(),
+                    ..cursor.clone()
+                }],
+                ..source.clone()
+            },
+            ImportSource {
+                cursors: vec![ImportFolderCursor {
+                    uid_validity: 0,
+                    ..cursor
+                }],
+                ..source
+            },
+        ] {
+            input.source = Some(broken);
+            assert!(matches!(
+                validate_manifest(&input),
+                Err(ImportError::Invalid(_))
+            ));
+        }
+        // A manifest without a source keeps its earlier JSON.
+        input.source = None;
+        assert!(
+            serde_json::to_value(&input)
+                .unwrap()
+                .get("source")
+                .is_none()
+        );
+    }
+    #[test]
+    fn a_rollback_takes_back_only_untouched_messages() {
+        use crate::mail_import::rollback::{ImportedMessageFacts, is_unchanged, require_finished};
+        let mut entry = manifest().entries.remove(0);
+        entry.folders = vec!["Inbox".into(), "Archive".into(), "Work/2024".into()];
+        let untouched = ImportedMessageFacts {
+            labels: vec!["Work/2024".into(), "INBOX".into()],
+            ..Default::default()
+        };
+        assert!(is_unchanged(&entry, &untouched));
+        let with_labels = |labels: &[&str]| ImportedMessageFacts {
+            labels: labels.iter().map(|label| (*label).into()).collect(),
+            ..Default::default()
+        };
+        assert!(
+            is_unchanged(&entry, &with_labels(&["INBOX", "Work/2024", "UNREAD"])),
+            "marking a message unread files it nowhere"
+        );
+        for moved in [
+            with_labels(&["Work/2024"]),
+            with_labels(&["INBOX", "Work/2024", "TRASH"]),
+            with_labels(&["INBOX", "Work/2024", "Later"]),
+        ] {
+            assert!(!is_unchanged(&entry, &moved), "{:?}", moved.labels);
+        }
+        assert!(!is_unchanged(
+            &entry,
+            &ImportedMessageFacts {
+                is_starred: true,
+                ..untouched.clone()
+            }
+        ));
+        assert!(!is_unchanged(
+            &entry,
+            &ImportedMessageFacts {
+                in_use: true,
+                ..untouched
+            }
+        ));
+        for state in [ImportState::Completed, ImportState::Cancelled] {
+            assert!(require_finished(state).is_ok());
+        }
+        for state in [
+            ImportState::Planned,
+            ImportState::Running,
+            ImportState::Paused,
+        ] {
+            assert!(matches!(
+                require_finished(state),
+                Err(ImportError::Conflict(_))
+            ));
         }
     }
     #[test]
@@ -434,7 +557,34 @@ mod historical_import {
         allow_full_read: bool,
     }
 
+    struct UnusedImportRemovals;
+    impl ImportRemovals for UnusedImportRemovals {
+        fn removed(
+            &self,
+            _: &rox_user_id::user_id::RoxUserIdStr<'static>,
+            _: Uuid,
+            _: &[crate::mail_import::rollback::RemovedMessage],
+        ) {
+            panic!("an upload must not remove messages");
+        }
+    }
+
     impl ImportRepository for ParsingRepository {
+        async fn rollback_report(
+            &self,
+            _: &rox_user_id::user_id::RoxUserIdStr<'static>,
+            _: Uuid,
+        ) -> Result<ImportRollbackReport, ImportError> {
+            Err(ImportError::Infrastructure)
+        }
+        async fn rollback_batch(
+            &self,
+            _: &rox_user_id::user_id::RoxUserIdStr<'static>,
+            _: Uuid,
+            _: i32,
+        ) -> Result<crate::mail_import::rollback::RollbackBatch, ImportError> {
+            Err(ImportError::Infrastructure)
+        }
         async fn create(
             &self,
             _: &rox_user_id::user_id::RoxUserIdStr<'static>,
@@ -593,10 +743,14 @@ mod historical_import {
                 message_id: Some(message_id),
                 thread_id: Some(Uuid::now_v7()),
                 deleted: true,
+                already_present: false,
+                rollback: None,
                 error: None,
             }],
             counts: ImportCounts::default(),
             fallback_received_at: input.fallback_received_at,
+            source: None,
+            rolled_back_at: None,
             created_at: input.fallback_received_at,
             updated_at: input.fallback_received_at,
         };
@@ -612,6 +766,7 @@ mod historical_import {
                 release: Arc::new((Mutex::new(false), Condvar::new())),
             },
             UnusedImportStorage,
+            UnusedImportRemovals,
         );
         let actor =
             rox_user_id::user_id::RoxUserIdStr::parse_from_str("macro|archive@example.invalid")
@@ -662,6 +817,8 @@ mod historical_import {
                 message_id: None,
                 thread_id: None,
                 deleted: false,
+                already_present: false,
+                rollback: None,
                 error: None,
             }],
             counts: ImportCounts {
@@ -671,6 +828,8 @@ mod historical_import {
                 ..Default::default()
             },
             fallback_received_at: input.fallback_received_at,
+            source: None,
+            rolled_back_at: None,
             created_at: input.fallback_received_at,
             updated_at: input.fallback_received_at,
         };
@@ -686,6 +845,7 @@ mod historical_import {
                 release: release.0.clone(),
             },
             UnusedImportStorage,
+            UnusedImportRemovals,
         ));
         let actor =
             rox_user_id::user_id::RoxUserIdStr::parse_from_str("macro|archive@example.invalid")

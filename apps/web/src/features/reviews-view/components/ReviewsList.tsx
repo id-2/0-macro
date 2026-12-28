@@ -71,10 +71,21 @@ export type ReviewsListProps = {
   githubIdentityLoading: boolean;
   githubAccountStatus?: GithubLinkStatus | 'error';
   search: string;
+  /**
+   * Keep fetching pages until the viewport fills: client-side filters can
+   * leave fetched pages with few visible rows.
+   */
+  fillViewport: boolean;
   hasFilters: boolean;
   onClearSearch: () => void;
   onClearFilters: () => void;
-  onOpen: (foreignEntityId: string, newSplit: boolean) => void;
+  onConnectGithub: (reconnect: boolean) => void;
+  onRetryGithub: () => void;
+  onOpen: (
+    foreignEntityId: string,
+    newSplit: boolean,
+    options?: { url?: string; forceInApp?: boolean }
+  ) => void;
   links: ReviewsListLinks;
 };
 
@@ -225,7 +236,7 @@ export function ReviewsList(props: ReviewsListProps) {
     element: listElement,
     activation: {
       createMetadata: (intent) => ({ newSplit: intent === 'alternate' }),
-      alternateDescription: 'Open in new split',
+      alternateDescription: t('entityActions.openInNewSplit'),
     },
   });
   const actionState = toEntityActionListState({
@@ -291,10 +302,12 @@ export function ReviewsList(props: ReviewsListProps) {
     rootMargin: '320px',
   });
 
-  // The visible rows can be sparser than the fetched pages after a local search.
-  // Measure the scroll area after rendering each page and keep fetching until
-  // the viewport fills, a result is reachable, or pagination ends.
+  // Client-side filters can leave the visible rows sparser than the fetched
+  // pages. Measure the scroll area after rendering each page and keep fetching
+  // until the viewport fills, a result is reachable, or pagination ends.
+  // Server-filtered pages are already dense, so scrolling pages them.
   createEffect(() => {
+    if (!props.fillViewport) return;
     reviews().length;
     listSize.height;
     source.isLoadingMore();
@@ -363,6 +376,8 @@ export function ReviewsList(props: ReviewsListProps) {
                             githubAccountStatus={props.githubAccountStatus}
                             onClearSearch={props.onClearSearch}
                             onClearFilters={props.onClearFilters}
+                            onConnectGithub={props.onConnectGithub}
+                            onRetryGithub={props.onRetryGithub}
                           />
                         }
                       >
@@ -502,10 +517,8 @@ export function ReviewsList(props: ReviewsListProps) {
                     }
                   >
                     {source.pageError()
-                      ? source.hasMore()
-                        ? 'Retry loading more'
-                        : 'Retry loading'
-                      : 'Load more'}
+                      ? t('reviewsView.tryAgain')
+                      : t('reviewsView.loadMorePullRequests')}
                   </Button>
                 </div>
               </Show>

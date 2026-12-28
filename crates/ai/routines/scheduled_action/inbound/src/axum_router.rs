@@ -22,6 +22,7 @@ use scheduled_action_core::block_reasons::{OwnerDecision, RoutinePreferences, Ro
 use scheduled_action_core::catalog::CatalogEntry;
 use scheduled_action_core::code_check::CodeCheckError;
 use scheduled_action_core::code_upgrade::CodeUpgrade;
+use scheduled_action_core::confirmed_plan::{ConfirmRoutinePlan, RoutinePlan};
 use scheduled_action_core::drafts::InvalidDraft;
 use scheduled_action_core::drafts::jobs::DraftJobError;
 use scheduled_action_core::dry_run::DryRunView;
@@ -40,6 +41,7 @@ use scheduled_action_core::sponsorship::{
     SponsorshipView,
 };
 use scheduled_action_core::target_validation::TargetValidationError;
+use scheduled_action_core::task_plan::TaskPlanError;
 use scheduled_action_core::templates::TemplateInputError;
 use scheduled_action_core::usage::UsageRequestError;
 use serde::{Deserialize, Serialize};
@@ -333,6 +335,14 @@ where
         .route(
             "/scheduled-actions/{id}/execute",
             post(execute_action::<S, Svc, Auth>),
+        )
+        .route(
+            "/scheduled-actions/{id}/plan",
+            get(get_routine_plan::<S, Svc, Auth>),
+        )
+        .route(
+            "/scheduled-actions/{id}/plan/execute",
+            post(execute_routine_plan::<S, Svc, Auth>),
         )
         .route(
             "/scheduled-actions/{id}/dry-run",
@@ -761,16 +771,19 @@ pub(crate) fn caller(
     }
 }
 
-/// A person in the app ([`is_in_person`]), another credential of theirs that
-/// names no program, or a program acting for them: an agent's or a routine's run
+/// A person in the app ([`is_in_person`]), an account manager holding a
+/// credential for their account, another credential of theirs that names no
+/// program, or a program acting for them: an agent's or a routine's run
 /// (signed claims or the code-execution mark), a bot, or an internal service.
-/// The service tells the first two apart only for what runs a personal bot.
+/// The service tells a person and their other credential apart only for what
+/// runs a personal bot.
 pub(crate) fn requester(
     user: Option<&UserOrInternalAuthorization>,
     headers: &axum::http::HeaderMap,
 ) -> Requester {
     match user {
         Some(user) if is_in_person(&user.user, headers) => Requester::Person,
+        Some(user) if user.user.account_manager().is_some() => Requester::AccountManager,
         Some(user)
             if matches!(user.caller, UserOrInternalCaller::User)
                 && !is_program_run(user.user.attribution(), headers) =>
@@ -1042,6 +1055,86 @@ where
         )
         .await?;
     Ok(Json(execution))
+}
+
+#[utoipa::path(
+    get,
+    path = "/scheduled-actions/{id}/plan",
+    tag = "scheduled actions",
+    operation_id = "get_routine_plan",
+    params(("id" = String, Path, description = "ID of a routine of one code step and one Ask AI step that is off")),
+    responses(
+        (status = 200, body = RoutinePlan),
+        (status = 400, body = String, description = "Not one code step followed by one Ask AI step"),
+        (status = 401, body = String),
+        (status = 404, body = String),
+        (status = 409, body = String, description = "The routine is on, so it also starts by itself"),
+        (status = 500, body = String),
+    )
+)]
+/// What the routine would do if its owner confirmed it now, with the version
+/// and confirmation id to confirm. Starts and stores nothing.
+pub async fn get_routine_plan<S, Svc, Auth>(
+    State(state): State<ScheduledActionRouterState<S, Svc, Auth>>,
+    ScheduledActionAccessExtractor {
+        entity_access_receipt,
+        ..
+    }: ScheduledActionAccessExtractor<OwnerAccessLevel, Svc, Auth>,
+) -> Result<Json<RoutinePlan>, ScheduledActionApiError>
+where
+    S: ScheduledActionService + Send + Sync + 'static,
+    Svc: EntityAccessService,
+    Auth: RoxAuthorizationService,
+{
+    Ok(Json(state.service.get_plan(entity_access_receipt).await?))
+}
+
+#[utoipa::path(
+    post,
+    path = "/scheduled-actions/{id}/plan/execute",
+    tag = "scheduled actions",
+    operation_id = "execute_routine_plan",
+    params(("id" = String, Path, description = "ID of the routine whose plan was shown")),
+    request_body = ConfirmRoutinePlan,
+    responses(
+        (status = 200, body = InProgressExecution),
+        (status = 400, body = String, description = "Not one code step followed by one Ask AI step"),
+        (status = 401, body = String),
+        (status = 403, body = String, description = "An API key or a program asked: only the owner themselves can confirm"),
+        (status = 404, body = String),
+        (status = 409, body = String, description = "The routine changed or is on, it is running, or this confirmation already started a run"),
+        (status = 402, body = AiAdmissionErrorBody, description = "AI allowance exhausted"),
+        (status = 422, body = RoutineAppsErrorBody, description = "The routine's apps aren't all connected, or its agent can't use apps"),
+        (status = 503, body = AiAdmissionErrorBody, description = "AI usage validation unavailable; retry later"),
+        (status = 500, body = String),
+    )
+)]
+/// Run the plan the owner confirmed now, once per confirmation. The run is in
+/// the routine's history like any other started by hand.
+pub async fn execute_routine_plan<S, Svc, Auth>(
+    State(state): State<ScheduledActionRouterState<S, Svc, Auth>>,
+    ScheduledActionAccessExtractor {
+        entity_access_receipt,
+        ..
+    }: ScheduledActionAccessExtractor<OwnerAccessLevel, Svc, Auth>,
+    user: Result<
+        RoxAuthorizationExtractor<Auth, UserOrInternal>,
+        rox_authorization_inbound::RoxAuthorizationRejection,
+    >,
+    headers: axum::http::HeaderMap,
+    Json(confirmed): Json<ConfirmRoutinePlan>,
+) -> Result<Json<InProgressExecution>, ScheduledActionApiError>
+where
+    S: ScheduledActionService + Send + Sync + 'static,
+    Svc: EntityAccessService,
+    Auth: RoxAuthorizationService,
+{
+    let caller = caller(user.as_ref().ok().map(|user| &user.authorization), &headers);
+    let started = state
+        .service
+        .execute_plan(entity_access_receipt, confirmed, caller)
+        .await?;
+    Ok(Json(started))
 }
 
 #[utoipa::path(
@@ -1565,10 +1658,14 @@ impl IntoResponse for ScheduledActionApiError {
                 | ActionPolicyError::TooManySubRoutines
                 | ActionPolicyError::UnreviewedRewrite
                 | ActionPolicyError::Blocked(_)
-                | ActionPolicyError::NotTriedOut => StatusCode::CONFLICT,
+                | ActionPolicyError::NotTriedOut
+                | ActionPolicyError::PlanOfActiveRoutine
+                | ActionPolicyError::PlanChanged
+                | ActionPolicyError::PlanAlreadyRan => StatusCode::CONFLICT,
                 ActionPolicyError::NotSuggesting
                 | ActionPolicyError::NeedsOwner(_)
                 | ActionPolicyError::OwnerIdentityNeedsPerson
+                | ActionPolicyError::OwnerIdentityNeedsAccountHolder
                 | ActionPolicyError::SponsorshipSessionRequired => StatusCode::FORBIDDEN,
                 ActionPolicyError::NoFutureFirings
                 | ActionPolicyError::EventManagementDisabled
@@ -1591,6 +1688,7 @@ impl IntoResponse for ScheduledActionApiError {
                 | ActionPolicyError::BotModelIsRoxs
                 | ActionPolicyError::BelongsToOtherBot
                 | ActionPolicyError::NotBotRoutine
+                | ActionPolicyError::PlanUnsupported
                 | ActionPolicyError::InvalidSponsorshipTerms(_) => StatusCode::BAD_REQUEST,
             };
             return (status, policy.for_caller()).into_response();
@@ -1600,6 +1698,15 @@ impl IntoResponse for ScheduledActionApiError {
         }
         if let Some(draft) = error.downcast_ref::<InvalidDraft>() {
             return (StatusCode::BAD_REQUEST, draft.to_string()).into_response();
+        }
+        if let Some(plan) = error.downcast_ref::<TaskPlanError>() {
+            let status = match plan {
+                TaskPlanError::InvalidTask(_) => StatusCode::BAD_REQUEST,
+                TaskPlanError::ModelUnavailable | TaskPlanError::InvalidAnswer(_) => {
+                    StatusCode::BAD_GATEWAY
+                }
+            };
+            return (status, plan.to_string()).into_response();
         }
         if let Some(job) = error.downcast_ref::<DraftJobError>() {
             let status = match job {

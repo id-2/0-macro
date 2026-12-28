@@ -38,7 +38,7 @@ export function Onboarding(props: { next?: string }) {
     if (params.step === undefined) return;
     setParams({ step: undefined }, { replace: true });
   });
-  // Phone browsers end on "Macro is better on desktop" before entering the
+  // Phone browsers end on the desktop handoff before entering the
   // app; computers and the native apps go straight in. Decided as onboarding
   // finishes, so a rotation mid-flow counts. A phone held sideways is wider
   // than `isMobile()`'s 640px and goes straight in, like a tablet.
@@ -111,5 +111,8 @@ export function OnboardingSignup(props: {
   );
 }
 
-export { clearSignupDraft } from './primitives/flow-storage';
+export {
+  clearSignupDraft,
+  recordEmailCodeSignup,
+} from './primitives/flow-storage';
 export { OnboardingPendingView as OnboardingPending } from './views/onboarding-pending-view';

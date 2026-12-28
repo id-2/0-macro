@@ -24,16 +24,21 @@ import TrayArrowDownIcon from '@icon/system/regular/tray-arrow-down.svg';
 import { Button, Dropdown } from '@ui';
 import { err } from 'neverthrow';
 import {
+  batch,
+  type ComponentProps,
   createEffect,
   createSignal,
   type JSX,
   Match,
   on,
   onCleanup,
+  onMount,
   Show,
   Switch,
+  splitProps,
 } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
+import { AccessLabel } from '../components/access-label';
 import { FailureNotice } from '../components/failure-notice';
 import { FolderActionsMenu } from '../components/folder-actions-menu';
 import { FavoriteToggle, ItemDetailBody } from '../components/item-detail';
@@ -48,10 +53,7 @@ import {
 import { NewItemMenu } from '../components/new-item-menu';
 import { ShareMenu } from '../components/share-menu';
 import { VaultBlockedState } from '../components/vault-blocked-state';
-import {
-  type VaultEmptyReason,
-  VaultEmptyState,
-} from '../components/vault-empty-state';
+import { VaultEmptyState } from '../components/vault-empty-state';
 import {
   type FolderCommands,
   type FolderEditing,
@@ -59,6 +61,8 @@ import {
   VaultSidebarContent,
 } from '../components/vault-sidebar';
 import { usePasswords } from '../context/passwords-context';
+import { draftAccessScope, itemAccessScope } from '../core/access-scope';
+import { vaultEmptyReason } from '../core/empty-reason';
 import { PASSWORD_KINDS } from '../core/kinds';
 import {
   folderPath,
@@ -74,7 +78,6 @@ import { ItemAgentRequests } from './item-agent-requests';
 import { VaultSearch } from './vault-search';
 
 type MobileTab = 'all' | 'favorites' | 'recent' | 'shared' | 'folders';
-
 function collectionTitle(vault: VaultController) {
   const filter = vault.filter();
   if (filter.startsWith('folder:'))
@@ -84,18 +87,18 @@ function collectionTitle(vault: VaultController) {
     );
   return t(`passwords.${filter as 'all' | 'favorites' | 'recent' | 'shared'}`);
 }
-
 function destinationFolder(filter: PasswordFilter) {
   return filter.startsWith('folder:') ? filter.slice(7) : null;
 }
 
-function emptyReason(vault: VaultController): VaultEmptyReason {
-  if (vault.search().trim()) return 'search';
-  if (vault.filter().startsWith('folder:')) return 'folder';
-  if (vault.filter() === 'all' && vault.kinds().length === 0) return 'vault';
-  return 'filter';
+function emptyReason(vault: VaultController) {
+  return vaultEmptyReason({
+    search: vault.search(),
+    filter: vault.filter(),
+    kindCount: vault.kinds().length,
+    itemCount: vault.loadedItems().length,
+  });
 }
-
 function DetailBack(props: { onBack: () => void }) {
   const shell = useViewShell();
   // An item in place of the list leaves on the rail's second press too.
@@ -116,7 +119,6 @@ function DetailBack(props: { onBack: () => void }) {
     </Show>
   );
 }
-
 function ItemPane(props: {
   vault: VaultController;
   item: PasswordItem;
@@ -124,7 +126,7 @@ function ItemPane(props: {
   agentRequests?: AgentRequestSource;
   onBack: () => void;
 }) {
-  const { source, recipients, recipientsLoading, recipientsError } =
+  const { source, personal, recipients, recipientsLoading, recipientsError } =
     usePasswords();
   const [deletePending, setDeletePending] = createSignal(false);
   createEffect(
@@ -155,7 +157,13 @@ function ItemPane(props: {
           <h2 class="truncate text-sm font-semibold text-ink">
             {props.item.name}
           </h2>
-          <p class="truncate text-xs text-ink-muted">{path()}</p>
+          <p class="flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-ink-muted">
+            <span class="min-w-0 truncate">{path()}</span>
+            <AccessLabel
+              scope={itemAccessScope(props.item)}
+              shareCount={props.item.shareCount}
+            />
+          </p>
         </div>
         <Show
           when={editEntry()}
@@ -180,6 +188,7 @@ function ItemPane(props: {
                   recipients={recipients()}
                   recipientsLoading={recipientsLoading()}
                   recipientsError={recipientsError()}
+                  personal={personal}
                   onShare={props.vault.share}
                   loadGrants={() =>
                     props.item
@@ -319,7 +328,6 @@ function ItemPane(props: {
     </div>
   );
 }
-
 function DraftActions(props: { vault: VaultController; draftKey: string }) {
   const entry = () => props.vault.draft(props.draftKey);
   return (
@@ -347,8 +355,8 @@ function DraftActions(props: { vault: VaultController; draftKey: string }) {
     </div>
   );
 }
-
 function DraftEditor(props: { vault: VaultController; draftKey: string }) {
+  const { personal } = usePasswords();
   const entry = () => props.vault.draft(props.draftKey);
   const hasTotp = () => {
     const itemId = entry()?.itemId;
@@ -370,6 +378,7 @@ function DraftEditor(props: { vault: VaultController; draftKey: string }) {
             validation={current().validation}
             folders={props.vault.loadedFolders()}
             isNew={!current().itemId}
+            personal={personal}
             onChange={(draft) => props.vault.updateDraft(props.draftKey, draft)}
             onTotpKey={(value) =>
               props.vault.setDraftTotpKey(props.draftKey, value)
@@ -380,17 +389,33 @@ function DraftEditor(props: { vault: VaultController; draftKey: string }) {
     </Show>
   );
 }
-
 function NewDraftPane(props: {
   vault: VaultController;
   draftKey: string;
+  /** True once, right after the viewer asked for this item. */
+  takeFocus: () => boolean;
   onBack: () => void;
 }) {
+  const { personal } = usePasswords();
   const entry = () => props.vault.draft(props.draftKey);
+  let pane: HTMLDivElement | undefined;
+  // The menu that made the item hands focus back to its own button as it
+  // closes, so the name field takes it after that.
+  onMount(() => {
+    if (!props.takeFocus()) return;
+    const timer = setTimeout(() => {
+      pane
+        ?.querySelector<HTMLInputElement>(
+          `#${CSS.escape(`passwords-${props.draftKey}-name`)}`
+        )
+        ?.focus();
+    }, 50);
+    onCleanup(() => clearTimeout(timer));
+  });
   return (
     <Show when={entry()}>
       {(current) => (
-        <div class="flex h-full min-h-0 flex-col">
+        <div ref={pane} class="flex h-full min-h-0 flex-col">
           <header class="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b border-edge-muted px-3 py-2">
             <DetailBack onBack={props.onBack} />
             <span class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-edge-muted text-ink-muted">
@@ -403,8 +428,13 @@ function NewDraftPane(props: {
               <h2 class="truncate text-sm font-semibold text-ink">
                 {current().draft.name.trim() || t('passwords.untitled')}
               </h2>
-              <p class="truncate text-xs text-ink-muted">
-                {t(`passwords.${current().draft.kind}`)}
+              <p class="flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-ink-muted">
+                <span>{t(`passwords.${current().draft.kind}`)}</span>
+                <Show when={!current().itemId}>
+                  <AccessLabel
+                    scope={draftAccessScope(current().draft, !!personal)}
+                  />
+                </Show>
               </p>
             </div>
             <DraftActions vault={props.vault} draftKey={props.draftKey} />
@@ -417,14 +447,31 @@ function NewDraftPane(props: {
     </Show>
   );
 }
-
 function loadLogo(source: ReturnType<typeof usePasswords>['source']) {
   return async (domain: string) => {
     const result = await source.logo(domain);
     return result.isOk() ? result.value : undefined;
   };
 }
-
+/**
+ * Choosing a sidebar collection while the detail replaces the list returns to
+ * that collection's list; wide inline mode keeps the open item beside it.
+ */
+function VaultAside(
+  props: ComponentProps<typeof VaultSidebar> & { onLeaveDetail: () => void }
+) {
+  const shell = useViewShell();
+  const [local, rest] = splitProps(props, ['onFilter', 'onLeaveDetail']);
+  return (
+    <VaultSidebar
+      {...rest}
+      onFilter={(filter) => {
+        local.onFilter(filter);
+        if (shell.detail.placement() === 'replace') local.onLeaveDetail();
+      }}
+    />
+  );
+}
 /**
  * The touch list header (pills). Like the shell's own Content, it goes away
  * while a detail replaces the list on phones; a tablet split keeps it.
@@ -435,7 +482,6 @@ function ListChrome(props: { children: JSX.Element }) {
     <Show when={shell.detail.placement() !== 'replace'}>{props.children}</Show>
   );
 }
-
 /**
  * The floating New on touch layouts. Phones hide it while a detail replaces
  * the list; tablets keep the detail beside the list, so it stays.
@@ -473,7 +519,6 @@ function MobileNew(props: {
     </FloatRegion>
   );
 }
-
 function LeavePrompt(props: {
   count: number;
   onDiscard: () => void;
@@ -500,13 +545,11 @@ function LeavePrompt(props: {
     </div>
   );
 }
-
 /** An item to open, from a notification; `focusRequestId` makes each request distinct. */
 export type PasswordsFocus = {
   itemId: string;
   focusRequestId: number;
 };
-
 /**
  * The item a notification's split params point at, when it belongs to the
  * viewer's current team; any other team opens the vault without a selection.
@@ -525,7 +568,6 @@ export function focusFromParams(
     return;
   return { itemId: params.itemId, focusRequestId };
 }
-
 /**
  * Each focus request selects its item once, after the list loads; a failed
  * load keeps it waiting for a retry. An item the viewer cannot see is never
@@ -545,7 +587,6 @@ export function createFocusSelection(
     if (item) vault.select(item);
   });
 }
-
 export function VaultView(props: {
   onGuard?: (guard: () => Promise<boolean>) => void;
   /** Absent when the agent vault is off: no agent controls render. */
@@ -556,7 +597,7 @@ export function VaultView(props: {
 }) {
   const vault = createVault({ entry: useSplitPanel()?.handle });
   createFocusSelection(vault, () => props.focus);
-  const { source, scope } = usePasswords();
+  const { source, scope, personal } = usePasswords();
   let root: HTMLDivElement | undefined;
   const logo = loadLogo(source);
   const [editingFolder, setEditingFolder] = createSignal<FolderEditing>();
@@ -607,15 +648,31 @@ export function VaultView(props: {
     });
   });
   usePending('passwords.vault', vault.listLoading);
-
   const destination = () => {
     const id = destinationFolder(vault.filter());
     return id
       ? folderPath(vault.loadedFolders(), id).join(' / ')
       : t('passwords.passwordsRoot');
   };
+  /** The item just asked for: its name field takes focus once. */
+  let createdDraft: string | undefined;
   const create = (kind: PasswordKind) =>
-    vault.createItem(kind, destinationFolder(vault.filter()));
+    // Batched, so the pane mounts once its key is known.
+    batch(() => {
+      createdDraft = vault.createItem(kind, destinationFolder(vault.filter()));
+    });
+  const takeCreatedFocus = (key: string) => {
+    if (createdDraft !== key) return false;
+    createdDraft = undefined;
+    return true;
+  };
+  /** Hiding values changes nothing on screen when none are open, so say it. */
+  const lock = () => {
+    vault.lock();
+    toast.success(t('passwords.lockedTitle'), {
+      subtext: t('passwords.lockedBody'),
+    });
+  };
   /** A failed create says so, with Retry, instead of the new row vanishing. */
   async function createFolder(name: string, parentId: string | null) {
     const created = await vault.createFolder(name, parentId);
@@ -708,7 +765,6 @@ export function VaultView(props: {
     commands,
     drag,
   });
-
   return (
     <div ref={root} class="flex h-full min-h-0 flex-col" data-passwords-vault>
       <Show when={drag}>
@@ -735,7 +791,7 @@ export function VaultView(props: {
         )}
       </Show>
       {/* A vault that cannot be shown gives way to its reason: no list, folder
-          or New control from an earlier load stays behind it. */}
+or New control from an earlier load stays behind it. */}
       <Show
         when={!vault.blocked?.()}
         fallback={
@@ -766,7 +822,7 @@ export function VaultView(props: {
           detailOpen={!!selection()}
         >
           <ViewShell.Aside>
-            <VaultSidebar
+            <VaultAside
               {...sidebarProps()}
               editing={
                 isTouchDevice() && mobileFolders() ? undefined : editing()
@@ -774,7 +830,8 @@ export function VaultView(props: {
               destination={destination()}
               onCreate={create}
               onImport={openImport}
-              onLock={vault.lock}
+              onLock={lock}
+              onLeaveDetail={() => vault.select(undefined)}
             />
           </ViewShell.Aside>
           <ViewShell.Main>
@@ -869,13 +926,21 @@ export function VaultView(props: {
             </Show>
             <ViewShell.Content>
               <div class="h-full overflow-auto touch:pb-[calc(var(--mobile-content-inset-bottom,0px)+6rem)]">
-                <SectionQuickBar sectionId="passwords" class="shrink-0" />
+                <SectionQuickBar
+                  sectionId="passwords"
+                  class="shrink-0"
+                  actions={{
+                    'new-secret': () => create('login'),
+                    'filter-shared': () => selectFilter('shared'),
+                  }}
+                />
                 <Switch>
                   <Match when={isTouchDevice() && mobileFolders()}>
                     <div class="flex flex-col gap-(--sidebar-section-gap) px-(--sidebar-gutter) py-2">
                       <VaultSidebarContent
                         {...sidebarProps()}
                         editing={editing()}
+                        onLock={lock}
                       />
                     </div>
                   </Match>
@@ -923,6 +988,15 @@ export function VaultView(props: {
                         </div>
                       )}
                     </Show>
+                    {/* The quick cards and collections change the list
+                        without moving focus: say what it shows now. */}
+                    <p role="status" class="sr-only">
+                      {collectionTitle(vault)}
+                      {': '}
+                      {t('passwords.importItems', {
+                        count: vault.visibleItems().length,
+                      })}
+                    </p>
                     <ItemList
                       items={vault.visibleItems()}
                       drafts={vault.drafts()}
@@ -942,6 +1016,10 @@ export function VaultView(props: {
                     >
                       <VaultEmptyState
                         reason={emptyReason(vault)}
+                        personal={personal}
+                        onClearSearch={() => vault.setSearch('')}
+                        onClearKinds={vault.clearKinds}
+                        onShowAll={() => selectFilter('all')}
                         onCreate={create}
                         onImport={openImport}
                       />
@@ -951,15 +1029,16 @@ export function VaultView(props: {
               </div>
             </ViewShell.Content>
           </ViewShell.Main>
-          <ViewShell.Detail class="border-l border-edge-muted">
+          <ViewShell.Detail class="data-[view-shell-detail-placement=inline]:border-l data-[view-shell-detail-placement=inline]:border-edge-muted">
             {/* Keyed: a pane gets its own value, never a getter over the Match
-                accessor, which throws a stale read once the selection moves on. */}
+accessor, which throws a stale read once the selection moves on. */}
             <Switch>
               <Match when={selectedDraftKey()} keyed>
                 {(key) => (
                   <NewDraftPane
                     vault={vault}
                     draftKey={key}
+                    takeFocus={() => takeCreatedFocus(key)}
                     onBack={() => vault.select(undefined)}
                   />
                 )}

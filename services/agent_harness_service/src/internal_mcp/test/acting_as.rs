@@ -20,6 +20,17 @@ struct RecordingCodeMode {
 }
 
 #[async_trait]
+impl agent_code_mode_core::CodeModeKinds for RecordingCodeMode {
+    async fn code_mode_kind(
+        &self,
+        _: agent_session_core::model::AgentSessionId,
+        _: &rox_user_id::user_id::RoxUserIdStr<'static>,
+    ) -> agent_code_mode_core::CodeModeKind {
+        agent_code_mode_core::CodeModeKind::TypeScript
+    }
+}
+
+#[async_trait]
 impl SessionCodeMode for RecordingCodeMode {
     async fn execute(
         &self,
@@ -74,6 +85,7 @@ async fn execute_code_takes_only_a_role_as_acting_as() {
             program_approvals: None,
             gate: Arc::new(agent_inmem_core::tool_gate::UngatedNativeTools),
             app_url: "https://rox.one".into(),
+            permissions: None,
         },
     );
 

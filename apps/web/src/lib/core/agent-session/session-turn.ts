@@ -9,11 +9,13 @@
  */
 
 import type { TurnState } from '@service-agent-fold/generated/types';
+import { type Accessor, createSignal, onCleanup } from 'solid-js';
 
 /** How long a stray log frame keeps a list row interested in following. */
 export const SESSION_ACTIVITY_WINDOW_MS = 120_000;
 
-type Listener = (sessionId: string) => void;
+// Only fold changes carry a turn. Raw log activity is not a lifecycle event.
+type Listener = (sessionId: string, turn?: TurnState) => void;
 
 const listeners = new Set<Listener>();
 const turns = new Map<string, TurnState>();
@@ -40,7 +42,7 @@ export function workingSessionIds(): string[] {
 export function publishSessionTurn(sessionId: string, turn: TurnState): void {
   if (turns.get(sessionId) === turn) return;
   turns.set(sessionId, turn);
-  notify(sessionId);
+  notify(sessionId, turn);
 }
 
 /**
@@ -66,8 +68,29 @@ export function subscribeSessionTurns(listener: Listener): () => void {
   };
 }
 
-function notify(sessionId: string): void {
-  for (const listener of listeners) listener(sessionId);
+function notify(sessionId: string, turn?: TurnState): void {
+  for (const listener of listeners) listener(sessionId, turn);
+}
+
+/**
+ * Whether `sessionId`'s last published turn is still in motion, followed
+ * reactively. Lets a surface that summarizes another session (a delegated
+ * run's row) agree with the session itself once that session is open.
+ */
+export function useSessionWorking(
+  sessionId: Accessor<string | undefined>
+): Accessor<boolean> {
+  const [version, setVersion] = createSignal(0);
+  onCleanup(
+    subscribeSessionTurns((changed) => {
+      if (changed === sessionId()) setVersion((count) => count + 1);
+    })
+  );
+  return () => {
+    version();
+    const id = sessionId();
+    return id !== undefined && isWorkingTurn(sessionTurn(id));
+  };
 }
 
 /** Drop published state between tests. */

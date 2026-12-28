@@ -141,10 +141,7 @@ where
     ),
     tag = "memory"
 )]
-#[tracing::instrument(
-    skip(service, user),
-    fields(actor = %user.acting_entity())
-)]
+#[tracing::instrument(skip(service, user))]
 pub async fn get_memory_handler<T: MemoryService, Auth: RoxAuthorizationService>(
     State(service): State<Arc<T>>,
     user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
@@ -201,7 +198,7 @@ pub struct UserActivityParams {
     ),
     tag = "memory"
 )]
-#[tracing::instrument(skip_all, fields(actor = %user.acting_entity()))]
+#[tracing::instrument(skip_all)]
 pub async fn get_explicit_memory_handler<T: MemoryService, Auth: RoxAuthorizationService>(
     State(service): State<Arc<T>>,
     user: RoxAuthorizationExtractor<Auth, ActingUser>,
@@ -233,7 +230,7 @@ pub async fn get_explicit_memory_handler<T: MemoryService, Auth: RoxAuthorizatio
     ),
     tag = "memory"
 )]
-#[tracing::instrument(skip_all, fields(actor = %user.acting_entity(), revision = request.revision))]
+#[tracing::instrument(skip_all, fields(revision = request.revision))]
 pub async fn update_explicit_memory_handler<T: MemoryService, Auth: RoxAuthorizationService>(
     State(service): State<Arc<T>>,
     user: RoxAuthorizationExtractor<Auth, ActingUser>,
@@ -377,7 +374,7 @@ fn import_error(status: StatusCode, error: &str) -> Response {
     ),
     tag = "memory"
 )]
-#[tracing::instrument(skip_all, fields(actor = %user.acting_entity(), start = %params.start, end = %params.end))]
+#[tracing::instrument(skip_all, fields(start = %params.start, end = %params.end))]
 pub async fn get_user_activity_handler<T: MemoryService, Auth: RoxAuthorizationService>(
     State(service): State<Arc<T>>,
     user: RoxAuthorizationExtractor<Auth, ActingUser>,
@@ -392,7 +389,7 @@ pub async fn get_user_activity_handler<T: MemoryService, Auth: RoxAuthorizationS
                 return (
                     StatusCode::BAD_REQUEST,
                     Json(MemoryErrorBody {
-                        error: "invalid Macro user id".to_string(),
+                        error: "invalid Rox user id".to_string(),
                     }),
                 )
                     .into_response();

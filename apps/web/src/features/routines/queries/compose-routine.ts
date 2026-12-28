@@ -1,5 +1,7 @@
 import { handleAiUsageLimitError } from '@app/features/paywall/ai-usage-limit-handling';
+import { t } from '@app/lib/i18n';
 import { isAiUsageLimitError } from '@app/lib/service-clients/ai-usage-limit';
+import { appsByIntegration } from '@core/connectors/integration-id';
 import type { ResultError } from '@core/util/result';
 import { sleep } from '@core/util/sleep';
 import { Telemetry } from '@rox-one/observability';
@@ -34,13 +36,10 @@ export type ComposerContext = {
 /** An extension tool the drafter may give an Ask AI step, by its agent tool name. */
 export type DraftExtensionTool = { name: string; description: string };
 
-export const COMPOSE_FAILED = 'Couldn’t draft that routine. Please try again.';
-const TOO_LARGE =
-  'This routine is too large for AI to draft. Shorten it and try again.';
-const TIMED_OUT =
-  'Drafting took too long. Try again, or describe the routine more simply.';
-const CONNECTION_LOST =
-  'Lost the connection while drafting. Check your connection and try again.';
+export const composeFailed = () => t('routinesUi.composeFailed');
+const tooLarge = () => t('routinesUi.composeTooLarge');
+const timedOut = () => t('routinesUi.composeTimedOut');
+const connectionLost = () => t('routinesUi.composeConnectionLost');
 /** How long to wait before sending a draft again after its request went unanswered. */
 export const RETRY_DELAY_MS = 1_000;
 
@@ -86,10 +85,10 @@ export function requestFailure(
   const usageLimit = errors.find(isAiUsageLimitError);
   if (usageLimit) return usageLimit.message;
   if (errors.some((error) => error.code === 'PAYLOAD_TOO_LARGE')) {
-    return TOO_LARGE;
+    return tooLarge();
   }
-  if (errors.some((error) => error.code === 'TIMEOUT')) return TIMED_OUT;
-  if (unanswered(errors)) return CONNECTION_LOST;
+  if (errors.some((error) => error.code === 'TIMEOUT')) return timedOut();
+  if (unanswered(errors)) return connectionLost();
   return failure;
 }
 
@@ -145,7 +144,7 @@ export function draftFromRoutine(
   defaultModel: string
 ): ScheduleDraft | string {
   const steps = stepsFromWire(routine.steps);
-  if (!steps) return 'The draft used steps Rox can’t run. Try rephrasing.';
+  if (!steps) return t('routinesUi.theDraftUsedStepsRoxCanT');
   const drafted = steps.map((step, index) => {
     // A sub-routine's problems are on its own steps, not the routine's.
     const problems = routine.problems.find(
@@ -168,7 +167,7 @@ export function draftFromRoutine(
     apps: draftedApps(routine),
     name: routine.name,
     triggers: (routine.trigger && parseRoutineTriggers(routine.trigger)) ?? [],
-    enabled: true,
+    enabled: false,
     ...(routine.subRoutines?.length
       ? { subRoutines: routine.subRoutines }
       : {}),
@@ -185,14 +184,16 @@ export function draftFromRoutine(
     : { ...base, steps: drafted };
 }
 
-/** The apps a drafted routine requires and those it needs, each slug once. */
+/** The apps a drafted routine requires and those it needs, each integration once. */
 function draftedApps(routine: DraftedRoutine): RoutineApp[] {
-  const apps: RoutineApp[] = [];
-  for (const app of [...(routine.apps ?? []), ...(routine.missingApps ?? [])]) {
-    if (apps.some((seen) => seen.app_slug === app.app_slug)) continue;
-    apps.push({ app_slug: app.app_slug, server_name: app.server_name });
-  }
-  return apps;
+  return appsByIntegration(
+    [...(routine.apps ?? []), ...(routine.missingApps ?? [])].map(
+      (app): RoutineApp => ({
+        app_slug: app.app_slug,
+        server_name: app.server_name,
+      })
+    )
+  );
 }
 
 /**
@@ -207,11 +208,11 @@ export async function composeRoutine(
   const drafted = await requestDraft(
     { type: 'routine', description },
     context,
-    COMPOSE_FAILED,
+    composeFailed(),
     left
   );
   if (typeof drafted === 'string') return drafted;
   return drafted.outcome === 'routine'
     ? draftFromRoutine(drafted, context.defaultModel)
-    : COMPOSE_FAILED;
+    : composeFailed();
 }

@@ -7,6 +7,10 @@ import type { Doc } from '../doc';
 import type { DocumentOp } from '../editor';
 import type { DocumentOpQueueParams } from '../queue';
 import { type CodeRunner, runEditorCode } from '../runtime';
+import type { SeenDocument } from '../seen-document';
+
+/** Runs a write while no other edit session writes to the document. */
+export type InTurn = <T>(write: () => Promise<T>, span?: Span) => Promise<T>;
 
 export type RunCodeToolOptions = {
   session: LexicalSession;
@@ -15,6 +19,10 @@ export type RunCodeToolOptions = {
   runner: CodeRunner;
   params?: DocumentOpQueueParams;
   typingAnimations?: boolean;
+  /** Absent when nothing reaches the shared document. */
+  inTurn?: InTurn;
+  /** What this writer has read; ops that would discard a newer change fail. */
+  seen?: SeenDocument;
   sleep?: (ms: number) => Promise<void>;
   onOps?: (ops: DocumentOp[]) => void;
   /** Called when a runCode call begins executing. */
@@ -91,20 +99,26 @@ export function createRunCodeTool(opts: RunCodeToolOptions) {
       span.setAttr('code.bytes', code.length);
       span.setAttr('snippets.count', Object.keys(snippets ?? {}).length);
       try {
-        const result = await runEditorCode({
-          session: opts.session,
-          doc: opts.doc,
-          code,
-          awarenessSource: opts.awarenessSource,
-          snippets: flattened,
-          params: opts.params,
-          typingAnimations: opts.typingAnimations,
-          sleep: opts.sleep,
-          runner: opts.runner,
-          onOps: opts.onOps,
-          signal: abortSignal,
-          span,
-        });
+        const inTurn: InTurn = opts.inTurn ?? ((write) => write());
+        const result = await inTurn(
+          () =>
+            runEditorCode({
+              session: opts.session,
+              doc: opts.doc,
+              code,
+              awarenessSource: opts.awarenessSource,
+              snippets: flattened,
+              params: opts.params,
+              typingAnimations: opts.typingAnimations,
+              sleep: opts.sleep,
+              runner: opts.runner,
+              onOps: opts.onOps,
+              seen: opts.seen,
+              signal: abortSignal,
+              span,
+            }),
+          span
+        );
         opts.onRunCodeResult?.(result);
         span.setAttr('result', result.startsWith('error:') ? 'error' : 'ok');
         return result;

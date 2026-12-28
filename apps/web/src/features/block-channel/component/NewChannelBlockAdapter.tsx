@@ -13,6 +13,7 @@ import {
   useBlockEntityCommands,
 } from '@app/features/next-soup/actions';
 import { AgentDmRuntimeStatus } from '@app/features/runtime-sharing/views/AgentDmRuntimeStatus';
+import { MemberSupportPeople } from '@app/features/support-desk/views/support-people';
 import { useTeammateSidebar } from '@app/features/teammate-sidebar/context/teammate-sidebar';
 import { useHeaderScreenHarnessId } from '@app/features/teammate-sidebar/primitives/header-screen';
 import {
@@ -139,6 +140,7 @@ import {
 } from 'solid-js';
 import { ActiveCallHeader } from '../../channel/Call/views/ActiveCallHeader';
 import { useChannelBlockName } from './channel-block-name';
+import { SupportConversationBlock } from './SupportConversationBlock';
 import { ChannelTopLeft } from './Top';
 
 const CHANNEL_STATE_ENTRY_KEY = 'channel.state';
@@ -198,7 +200,7 @@ function NewTop(props: { channelId: string }) {
     if (!ch) return undefined;
     return buildEntityData({
       id: props.channelId,
-      name: ch.name ?? 'New Channel',
+      name: ch.name ?? t('channelsUi.newChannelName'),
       blockName: 'channel',
       channelType: ch.channelType,
       teamId: ch.teamId ?? undefined,
@@ -256,7 +258,7 @@ function NewTop(props: { channelId: string }) {
         channelId={props.channelId}
         channelType={channelType()!}
         participants={participants() ?? []}
-        channelName={channelName() ?? 'New Channel'}
+        channelName={channelName() ?? t('channelsUi.newChannelName')}
         tabs={tabs()}
         activeTab={activeTab()}
         onTabChange={setActiveTab}
@@ -265,7 +267,7 @@ function NewTop(props: { channelId: string }) {
         <BlockSplitFileMenu
           id={props.channelId}
           itemType="channel"
-          name={channelName() ?? 'New Channel'}
+          name={channelName() ?? t('channelsUi.newChannelName')}
           ops={[]}
           // Generic chrome can't reconstruct a ChannelEntity (it lacks the
           // channelType), so supply it for the menu's entity-gated items.
@@ -335,7 +337,7 @@ function NewTop(props: { channelId: string }) {
           <HeaderIsland class="px-1">
             <ChannelInviteButton
               channelId={props.channelId}
-              channelName={channelName() ?? 'New Channel'}
+              channelName={channelName() ?? t('channelsUi.newChannelName')}
               channelType={channelType()}
             />
           </HeaderIsland>
@@ -360,7 +362,7 @@ function NewTop(props: { channelId: string }) {
         <SplitHeaderRight>
           <HeaderIsland class="px-1">
             <div class="flex items-center gap-1.5">
-              <HeaderActionGroup label="Call actions">
+              <HeaderActionGroup label={t('channelsUi.callActions')}>
                 <ChannelCallButton grouped channelId={props.channelId} />
               </HeaderActionGroup>
             </div>
@@ -431,7 +433,13 @@ function AgentDraftBlock(props: { draftId: string }) {
   // A temporary id this tab didn't open (a reload, a restored layout) has no
   // creator behind it.
   if (!agentDraft(props.draftId)) {
-    onMount(() => panel.handle.close());
+    onMount(() => {
+      if (panel.handle.canGoBack()) {
+        panel.handle.goBack();
+      } else {
+        panel.handle.close();
+      }
+    });
     return null;
   }
 
@@ -463,7 +471,11 @@ export function NewChannelBlockAdapter(props: BlockChannelProps) {
   if (isPendingDirectMessageId(blockId)) {
     return <PendingDirectMessageBlock pendingId={blockId} />;
   }
-  return <ChannelBlockAdapter {...props} />;
+  return (
+    <SupportConversationBlock channelId={blockId}>
+      <ChannelBlockAdapter {...props} />
+    </SupportConversationBlock>
+  );
 }
 
 function ChannelBlockAdapter(props: BlockChannelProps) {
@@ -491,7 +503,7 @@ function ChannelBlockAdapter(props: BlockChannelProps) {
       if (!channel) return undefined;
       return buildEntityData({
         id: channelId,
-        name: channel.name ?? 'New Channel',
+        name: channel.name ?? t('channelsUi.newChannelName'),
         blockName: 'channel',
         ownerId: channel.ownerId,
         channelType: channel.channelType,
@@ -788,6 +800,11 @@ function ChannelBlockAdapter(props: BlockChannelProps) {
                   props={{ conversation: 'channel', conversationId: channelId }}
                 />
               </div>
+              <Show when={activeTab() === 'messages'}>
+                <div class="touch:pt-(--mobile-content-inset-top) empty:hidden">
+                  <MemberSupportPeople channelId={channelId} />
+                </div>
+              </Show>
               <div
                 class="flex min-h-0 flex-1 flex-col"
                 data-channel-tab-content

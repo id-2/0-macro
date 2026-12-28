@@ -112,6 +112,14 @@ pub enum ThreadAnchor {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         region: Option<VideoRegion>,
     },
+    /// A whole block in a Markdown document.
+    MarkdownBlock {
+        /// Durable editor node identifier.
+        block_id: String,
+        /// The block type captured by the editor, trimmed and bounded.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        block_type: Option<String>,
+    },
 }
 
 /// Location supplied when creating a document discussion.
@@ -185,6 +193,14 @@ pub enum NewThreadAnchor {
         #[serde(default)]
         region: Option<VideoRegion>,
     },
+    /// A whole block in a Markdown document.
+    MarkdownBlock {
+        /// Durable editor node identifier.
+        block_id: String,
+        /// The block type captured by the editor, trimmed and bounded.
+        #[serde(default)]
+        block_type: Option<String>,
+    },
 }
 
 /// Longest marked-text snapshot kept with a discussion. A comment marks a
@@ -250,6 +266,13 @@ impl NewThreadAnchor {
                 time_ms: *time_ms,
                 region: *region,
             },
+            Self::MarkdownBlock {
+                block_id,
+                block_type,
+            } => ThreadAnchor::MarkdownBlock {
+                block_id: block_id.clone(),
+                block_type: block_type.as_deref().and_then(marked_text_snapshot),
+            },
         }
     }
 }
@@ -287,6 +310,23 @@ pub struct ThreadPatch {
     #[serde(default)]
     pub detach_anchor: bool,
     /// Client nonce for the shared thread update event.
+    pub nonce: Option<String>,
+}
+
+/// Where a document discussion goes when the text or block it is on moves.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(utoipa::ToSchema))]
+pub struct ThreadMove {
+    /// Document that now holds the marked text or block. The discussion's own
+    /// document puts a detached discussion back on its text.
+    pub document_id: String,
+    /// Mark that covers the text there, for a discussion on text.
+    pub mark_id: Option<Uuid>,
+    /// The block there, for a discussion on a whole block.
+    pub block_id: Option<String>,
+    /// The marked text; trimmed and bounded like a new discussion's.
+    pub marked_text: Option<String>,
+    /// Client nonce for the shared thread update events.
     pub nonce: Option<String>,
 }
 
@@ -523,6 +563,8 @@ pub enum MessageAttribution {
     AccountManager {
         /// The agent account holding the credential.
         manager_user_id: String,
+        /// The grant that issued the credential, stored with the message.
+        grant_id: Uuid,
     },
     /// Autonomous webhook delivery has no invoking user.
     Unprompted,

@@ -1,5 +1,3 @@
-import { ViewSkeleton } from '@app/components/view-shell/ViewSkeleton';
-import { t } from '@app/lib/i18n';
 import {
   AppView,
   withAuth,
@@ -7,16 +5,8 @@ import {
 import { useLocation } from '@solidjs/router';
 import { createMemo } from 'solid-js';
 import { parseSkillsFilterTab } from './core/skills-catalog';
+import { SkillsViewSkeleton } from './skills-view-skeleton';
 import { type SkillsInitialParams, SkillsView } from './views/SkillsView';
-
-function SkillsViewSkeleton() {
-  return (
-    <ViewSkeleton.Sidebar
-      title={t('skills.title')}
-      createLabel={t('skills.actionNewSkill')}
-    />
-  );
-}
 
 export const SkillsRouteView = withAuth<SkillsInitialParams>((props) => {
   const location = useLocation();

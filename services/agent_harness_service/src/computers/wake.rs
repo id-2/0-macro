@@ -150,8 +150,26 @@ impl<Inner: RuntimeConnections, Waker: DispatchWaker> RuntimeConnections
         self.inner.is_connected(harness)
     }
 
+    fn runtime_online(
+        &self,
+        harness: HarnessId,
+    ) -> impl Future<Output = anyhow::Result<bool>> + Send {
+        self.inner.runtime_online(harness)
+    }
+
     fn connection_of(&self, harness: HarnessId) -> Option<RuntimeConnectionId> {
         self.inner.connection_of(harness)
+    }
+
+    fn transport_of_connection(
+        &self,
+        connection: RuntimeConnectionId,
+    ) -> Option<agent_harness_core::telemetry::TransportKind> {
+        self.inner.transport_of_connection(connection)
+    }
+
+    fn harness_of_connection(&self, connection: RuntimeConnectionId) -> Option<HarnessId> {
+        self.inner.harness_of_connection(connection)
     }
 
     fn sessions_on_harness(

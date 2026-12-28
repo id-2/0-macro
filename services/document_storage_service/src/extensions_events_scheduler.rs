@@ -46,9 +46,9 @@ use sqlx::{PgPool, Row};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
+use crate::extensions_journal::load_trace_journal;
 use crate::extensions_runtime::{
-    STORAGE_VALUE_MAX_BYTES, has_session_access, load_projected_journal_raw,
-    load_session_snapshot_json,
+    STORAGE_VALUE_MAX_BYTES, has_session_access, load_session_snapshot_json,
 };
 
 /// All 13 manifest event names defined by `extension_manifest::EVENTS`.
@@ -1413,10 +1413,9 @@ impl AgentTracesHost for ConfiguredTracesHost {
     ) -> Result<Vec<TracesJournalEntry>, TracesError> {
         let sid = Uuid::parse_str(session_id)
             .map_err(|_| TracesError::new("not_found", "invalid session id"))?;
-        let (_, traces) = load_projected_journal_raw(&self.pool, sid)
+        load_trace_journal(&self.pool, sid)
             .await
-            .map_err(|_| TracesError::new("host_unavailable", "db"))?;
-        Ok(traces)
+            .map_err(|_| TracesError::new("host_unavailable", "db"))
     }
 
     async fn post_otlp(&self, endpoint: &str, payload: Value) -> Result<(), TracesError> {
@@ -2271,7 +2270,7 @@ mod tests {
         let activity = SessionActivity {
             session_id: "sess-1".to_owned(),
             project_id: "proj-1".to_owned(),
-            project_name: "Macro".to_owned(),
+            project_name: "Rox".to_owned(),
             title: "Wave 0".to_owned(),
             executor_id: "rox-inmem".to_owned(),
             executor_health: ExecutorHealth::Connected,

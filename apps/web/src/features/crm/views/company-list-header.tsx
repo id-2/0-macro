@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { useListLayout } from '@entity/composed/list-entity/shared';
 import { cn } from '@ui/utils/classname';
 import { Show } from 'solid-js';
@@ -41,7 +42,11 @@ function CompanyListHeader(props: { class?: string }) {
     >
       <div style={{ 'grid-area': 'indicator' }} />
       <div style={{ 'grid-area': 'content' }} class="flex items-center min-w-0">
-        <CrmSortHeader sortId="name" label="Customer" align="start" />
+        <CrmSortHeader
+          sortId="name"
+          label={t('crmExtra.customer')}
+          align="start"
+        />
       </div>
       <div
         style={{ 'grid-area': 'timestamp' }}
@@ -49,7 +54,7 @@ function CompanyListHeader(props: { class?: string }) {
       >
         <CrmSortHeader
           sortId="updated_at"
-          label="Last Interaction"
+          label={t('crmExtra.lastInteraction')}
           align="end"
         />
       </div>

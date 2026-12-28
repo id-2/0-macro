@@ -14,6 +14,8 @@ async-trait = { workspace = true }
 bot_id = { workspace = true }
 chrono = { workspace = true }
 futures = { workspace = true }
+feature_flags_outbound = { workspace = true, default-features = false }
+rox_config = { workspace = true }
 rox_env = { workspace = true }
 rox_env_var = { workspace = true }
 rox_user_id = { workspace = true }

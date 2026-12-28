@@ -1626,7 +1626,7 @@ class FrontendReleaseTests(unittest.TestCase):
         self.tree = self.git("rev-parse", "HEAD^{tree}")
         self.old_bytes = {
             "index.html": b'<html><meta name="rox-bundle-build" content="1">previous</html>',
-            "bundle-manifest.json": b'{"bundleBuild":1}',
+            "bundle-manifest.json": b'{"gitSha":"a1b2c3d","bundleBuild":1}',
             "semver.txt": b"2.4.0+old\n",
             "assets/app-old.js": b"previous entry",
             "rox-mark.png": b"previous icon",
@@ -1932,6 +1932,31 @@ class FrontendReleaseTests(unittest.TestCase):
             frontend_release.rollback(self.target, self.source, self.sha)
         self.assertEqual(frontend_release.inventory(self.live), current)
 
+    def test_source_map_may_change_only_beside_an_unchanged_script(self) -> None:
+        def built(name: str, data: bytes) -> None:
+            (self.dist / name).write_bytes(data)
+            build_path = self.source.parent / "frontend-build.json"
+            build = json.loads(build_path.read_text())
+            build["artifactDigest"] = frontend_release.artifact_digest(frontend_release.inventory(self.dist))
+            frontend_release.write_receipt(build_path, build)
+
+        name = "app-Abcd1234.js.map"
+        built(name, b"map without generated sources")
+        (self.live / name).write_bytes(b"map with generated sources")
+        with self.assertRaisesRegex(frontend_release.ReleaseError, "hashed asset"):
+            frontend_release.publish(self.target, self.source, self.sha, self.expected_index)
+        (self.live / "app-Abcd1234.js").write_bytes(b"script")
+        built("app-Abcd1234.js", b"other script")
+        with self.assertRaisesRegex(frontend_release.ReleaseError, "hashed asset"):
+            frontend_release.publish(self.target, self.source, self.sha, self.expected_index)
+        built("app-Abcd1234.js", b"script")
+        before = frontend_release.inventory(self.live)
+        frontend_release.publish(self.target, self.source, self.sha, self.expected_index)
+        self.assertEqual((self.live / name).read_bytes(), b"map without generated sources")
+        frontend_release.rollback(self.target, self.source, self.sha)
+        restored = frontend_release.inventory(self.live)
+        self.assertEqual({key: restored[key] for key in before}, before)
+
     def test_publisher_state_lives_outside_build_dir_and_authenticates_old_index(self) -> None:
         bad_inside_releases = frontend_release.ReleaseTarget(
             live=self.live, releases=self.source.parent.parent, lock=self.target.lock,
@@ -2171,8 +2196,12 @@ class FrontendReleaseCliTests(unittest.TestCase):
         self.assertEqual(frontend_release.inventory(self.live), self.original)
 
     def test_inspect_rejects_symlink_manifest_and_unidentified_version(self):
-        with self.assertRaisesRegex(frontend_release.ReleaseError, "exact release identity"):
-            release.inspect(self.target, self.source, self.sha)
+        for unnamed in (b'{"bundleBuild":1}', b'{"gitSha":"","bundleBuild":1}', b'{"gitSha":7,"bundleBuild":1}'):
+            (self.live / "bundle-manifest.json").write_bytes(unnamed)
+            for label in (None, "", "7"):
+                with self.subTest(unnamed=unnamed, label=label):
+                    with self.assertRaisesRegex(frontend_release.ReleaseError, "exact release identity"):
+                        release.inspect(self.target, self.source, self.sha, label)
         (self.live / "bundle-manifest.json").write_bytes(b'{"gitSha":"a1b2c3d","bundleBuild":1}')
         legacy = release.inspect(self.target, self.source, self.sha)
         self.assertEqual(legacy["currentGitSha"], "a1b2c3d")
@@ -2190,6 +2219,74 @@ class FrontendReleaseCliTests(unittest.TestCase):
         manifest.symlink_to(self.dist / "bundle-manifest.json")
         with self.assertRaisesRegex(frontend_release.ReleaseError, "Symlink"):
             release.inspect(self.target, self.source, self.sha)
+
+    def label_live_build(self) -> dict:
+        """Serve a hand-built predecessor whose manifest names no commit, in the legacy layout."""
+        for name, data in {
+            "index.html": b'<meta name="rox-bundle-build" content="1"><script type="module" src="/app/assets/app-old.js"></script>',
+            "bundle-manifest.json": b'{"gitSha":"hand-built-polish","bundleBuild":1}',
+            "approx-mark.png": self.old_bytes["rox-mark.png"],
+            "wasm/cache_wasm.js": b"previous cache",
+            "wasm/cache_wasm_bg.wasm": b"\0asm\1\0\0\0",
+        }.items():
+            (self.live / name).parent.mkdir(exist_ok=True)
+            (self.live / name).write_bytes(data)
+        self.expected_index = frontend_release.digest(self.live / "index.html")
+        return frontend_release.inventory(self.live)
+
+    def test_labelled_predecessor_is_named_by_content_and_restored_exactly(self):
+        original = self.label_live_build()
+        with self.assertRaisesRegex(frontend_release.ReleaseError, "--live-label"):
+            release.inspect(self.target, self.source, self.sha)
+        with self.assertRaisesRegex(frontend_release.ReleaseError, "named label"):
+            release.inspect(self.target, self.source, self.sha, "another-build")
+        command = ["--config", str(self.config_path())]
+        release_args = ["--source", str(self.source), "--sha", self.sha]
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(release.main([*command, "inspect", *release_args, "--live-label", "hand-built-polish"]), 0)
+        preflight = json.loads(out.getvalue())
+        self.assertEqual(preflight["currentIdentity"], "content")
+        self.assertIs(preflight["exactPredecessorSha"], False)
+        payload = preflight["currentPayloadSha256"]
+        self.assertEqual(payload, frontend_release.artifact_digest(original))
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(release.main([*command, "publish", *release_args, "--expected-index",
+                                           preflight["currentIndexSha256"], "--expected-payload", payload]), 0)
+        receipt = json.loads((self.state / "frontend-publish.json").read_text())
+        self.assertEqual(receipt["predecessor"], {"kind": "content", "gitSha": "hand-built-polish", "payloadDigest": payload})
+        self.assertEqual(frontend_release.inventory(self.state / "previous-frontend"), original)
+        self.assertEqual(frontend_release.publish(self.target, self.source, self.sha, self.expected_index, payload), receipt)
+        for wrong in (None, "0" * 64):
+            with self.assertRaises(frontend_release.ReleaseError):
+                frontend_release.publish(self.target, self.source, self.sha, self.expected_index, wrong)
+        frontend_release.rollback(self.target, self.source, self.sha)
+        current = frontend_release.inventory(self.live)
+        self.assertEqual({name: current[name] for name in original}, original)
+        with patch.object(release, "fetch_digest", side_effect=self.fetch_artifact):
+            proof = release.verify(self.target, self.source, self.sha, "https://app.example.com")
+        self.assertEqual(proof["servedSha"], "hand-built-polish")
+
+    def test_labelled_predecessor_blocks_publication_unless_every_live_byte_was_reviewed(self):
+        self.label_live_build()
+        payload = release.inspect(self.target, self.source, self.sha, "hand-built-polish")["currentPayloadSha256"]
+        # The index is unchanged, so only the whole-payload identity can notice this edit.
+        (self.live / "assets/app-old.js").write_bytes(b"edited after review")
+        changed = frontend_release.inventory(self.live)
+        for expected, reason in ((None, "names no commit"), ("not-a-digest", "is invalid"), (payload, "reviewed predecessor")):
+            with self.subTest(reason=reason):
+                with self.assertRaisesRegex(frontend_release.ReleaseError, reason):
+                    frontend_release.publish(self.target, self.source, self.sha, self.expected_index, expected)
+        self.assertEqual(frontend_release.inventory(self.live), changed)
+        self.assertFalse(self.state.exists())
+
+    def test_receipt_from_before_predecessor_records_still_retries(self):
+        frontend_release.publish(self.target, self.source, self.sha, self.expected_index)
+        path = self.state / "frontend-publish.json"
+        receipt = json.loads(path.read_text())
+        del receipt["predecessor"]
+        frontend_release.write_receipt(path, receipt)
+        self.assertEqual(frontend_release.publish(self.target, self.source, self.sha, self.expected_index), receipt)
 
     def test_rollback_entry_urls_cannot_be_rewritten_to_another_origin(self):
         files = frontend_release.inventory(self.dist)
@@ -2393,6 +2490,16 @@ class FrontendBuildTests(unittest.TestCase):
         self.root = Path(temporary.name).resolve()
         self.logs = self.root / "logs"
         self.logs.mkdir()
+
+    def test_site_sends_text_edits_to_its_own_origin(self):
+        directory = "/nix/store/" + "a" * 32 + "-tools/bin"
+        with patch.object(Path, "is_dir", return_value=True), patch.object(
+                frontend_build.shutil, "which", side_effect=lambda name, path: f"{directory}/{name}"):
+            env, _ = frontend_build._build_environment(
+                {"variables": {"PATH": {"value": directory}}}, {}, self.root, "a" * 40, "https://app.example.com")
+        # Unset, the web client falls back to a worker outside this deployment.
+        self.assertEqual(env["VITE_AI_EDITING_WORKER_URL"], "/ai-editing")
+        self.assertEqual(env["VITE_LOCAL_BACKEND_ORIGIN"], "https://app.example.com")
 
     def test_real_child_exit_and_environment_isolation(self):
         phases = []

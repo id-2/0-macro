@@ -210,6 +210,9 @@ pub struct CreateMessage {
     pub triggered_by: Option<String>,
     /// Label of the client the user triggered it through, if any.
     pub triggered_via: Option<String>,
+    /// The account manager grant whose credential posted it, stored beside
+    /// `triggered_by` (the manager) so the person can tell which grant did.
+    pub account_manager_grant_id: Option<Uuid>,
     /// Parsed message input.
     pub input: PostMessage,
 }
@@ -514,6 +517,15 @@ pub trait MessageRepository: Send + Sync + 'static {
         root_id: Uuid,
         patch: ThreadPatch,
     ) -> impl Future<Output = Result<ThreadState, MessageError>> + Send;
+    /// Move a live document discussion, with every message in it, to `to` and
+    /// anchor it there. `NotFound` when it is not live on `from`.
+    fn move_thread(
+        &self,
+        from: &MessageParent,
+        to: &MessageParent,
+        root_id: Uuid,
+        anchor: ThreadAnchor,
+    ) -> impl Future<Output = Result<ThreadState, MessageError>> + Send;
     /// Delete a discussion and clean up comment-only anchors, preserving standalone highlights.
     fn delete_thread(
         &self,
@@ -527,8 +539,9 @@ pub trait MessageRepository: Send + Sync + 'static {
         id: i64,
         is_thread: bool,
     ) -> impl Future<Output = Result<Option<Uuid>, MessageError>> + Send;
-    /// The parent a live message belongs to; `None` once it is deleted. Grants
-    /// nothing: it only tells an id-addressed adapter which parent receipt to mint.
+    /// The parent a live message belongs to; `None` once it is deleted or while
+    /// it waits in the CRM Trash with a deleted record. Grants nothing: it only
+    /// tells an id-addressed adapter which parent receipt to mint.
     fn parent_of(
         &self,
         _id: MessageId,

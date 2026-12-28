@@ -89,6 +89,37 @@ async fn owner_creation_commits_the_native_event_and_the_provisioning_record(poo
 }
 
 #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+async fn archive_revokes_provisioning_a_worker_already_claimed(pool: PgPool) {
+    let mut tx = pool.begin().await.unwrap();
+    let (owner, _) = person(&mut tx).await;
+    let team = create(&mut tx, owner, "claimedteam").await;
+    sqlx::query(
+        "INSERT INTO provisioning_operations
+            (id, owner_kind, owner_id, resource_kind, slot, operation_id, state, lease_until)
+         VALUES ($1,'team',$2,'drive_folder','claimed',$1,'processing',now())",
+    )
+    .bind(Uuid::now_v7())
+    .bind(team)
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+
+    let archive = json!({"action":"archive_team","team_id":team});
+    execute(&mut tx, owner, Uuid::now_v7(), &archive)
+        .await
+        .unwrap();
+
+    let state: String = sqlx::query_scalar(
+        "SELECT state FROM provisioning_operations WHERE owner_id=$1 AND slot='claimed'",
+    )
+    .bind(team)
+    .fetch_one(&mut *tx)
+    .await
+    .unwrap();
+    assert_eq!(state, "revoked");
+}
+
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
 async fn archive_blocks_hosted_computers_and_capacity_reservations(pool: PgPool) {
     let mut tx = pool.begin().await.unwrap();
     let (owner, profile) = person(&mut tx).await;
@@ -205,6 +236,10 @@ async fn ownership_is_explicit_and_archive_frees_members_without_reviving_old_ac
     let details = read(&mut db, json!({"team_id":team})).await.unwrap();
     assert_eq!(details["owner_account_id"], json!(member));
     assert_eq!(details["name"], "New studio");
+    // Every listed member comes with a name, so the page need not show an id.
+    for id in [owner, member] {
+        assert!(details["people"].get(id.to_string()).is_some());
+    }
     assert!(!details.to_string().contains("@example.com"));
     assert_eq!(
         sqlx::query_scalar!(
@@ -246,6 +281,25 @@ async fn ownership_is_explicit_and_archive_frees_members_without_reviving_old_ac
             .await
             .unwrap()["teams"][0]["team_id"],
         json!(second)
+    );
+    for (search, found) in [
+        ("NEW stud", vec![team]),
+        (second.to_string().as_str(), vec![second]),
+        ("no such team", vec![]),
+    ] {
+        let page = read(&mut db, json!({"search":search})).await.unwrap();
+        let ids: Vec<_> = page["teams"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|team| team["team_id"].clone())
+            .collect();
+        assert_eq!(json!(ids), json!(found), "search {search}");
+    }
+    assert!(
+        read(&mut db, json!({"team_id":team,"search":"new"}))
+            .await
+            .is_err()
     );
     assert!(read(&mut db, json!({"limit":0})).await.is_err());
     assert!(

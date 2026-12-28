@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import {
   EntityIcon,
   type EntityIconSelector,
@@ -19,6 +20,7 @@ import {
   useItemPreview,
 } from '@queries/preview';
 import type { UserUnsubscribe } from '@service-notification/generated/schemas/userUnsubscribe';
+import { TruncatedText } from '@ui';
 import { createMemo, Show } from 'solid-js';
 
 /**
@@ -102,12 +104,15 @@ function MutedItemLayout(props: {
 }) {
   const dmRecipientId = useMutedChannelDmRecipientId(() => props.item);
   const resumeLabel = () => {
-    if (props.item.mentions_only) return 'Notify for all';
-    return props.item.snoozed_until ? 'Resume' : 'Unmute';
+    if (props.item.mentions_only)
+      return t('settingsNotifications.notifyForAll');
+    return props.item.snoozed_until
+      ? t('settingsNotifications.resume')
+      : t('settingsNotifications.unmute');
   };
 
   return (
-    <div class="flex items-center gap-3 px-6 py-3.5 min-h-[60px] mobile:grid mobile:grid-cols-[1.25rem_minmax(0,1fr)] mobile:gap-y-1 mobile:px-4">
+    <div class="flex items-center gap-3 px-4 py-3 min-h-[56px] mobile:grid mobile:grid-cols-[1.25rem_minmax(0,1fr)] mobile:gap-y-1 mobile:px-4">
       <div class="size-5 shrink-0 flex items-center justify-center">
         <Show
           when={dmRecipientId()}
@@ -126,13 +131,13 @@ function MutedItemLayout(props: {
         </Show>
       </div>
       <div class="min-w-0 flex-1 text-sm text-ink">
-        <div class="truncate" title={props.name}>
-          {props.name}
-        </div>
+        <TruncatedText class="block" text={props.name} />
         <Show when={props.item.snoozed_until}>
           {(until) => (
             <div class="text-xs text-ink-muted">
-              Until {formatSnoozeDeadline(until())}
+              {t('settingsNotifications.until', {
+                time: formatSnoozeDeadline(until()),
+              })}
             </div>
           )}
         </Show>
@@ -145,7 +150,9 @@ function MutedItemLayout(props: {
             disabled={props.pending}
             onClick={props.onSnooze}
           >
-            {props.item.snoozed_until ? 'Change time' : 'Snooze instead'}
+            {props.item.snoozed_until
+              ? t('settingsNotifications.changeTime')
+              : t('settingsNotifications.snoozeInstead')}
           </button>
         </Show>
         <button

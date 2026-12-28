@@ -55,6 +55,11 @@ local development guide. Every rule below is required for a production rollout.
   - `document_storage_service` and `agent_harness_service`: `GROQ_API_KEY`,
     `GROQ_API_BASE`.
   - `agent_harness_service`: `ROX_API_KEY`, `ROX_API_BASE`.
+- Set `USER_HOSTS_PUBLIC_ONLY=true` on `document_storage_service` and
+  `agent_harness_service`. The host runs `ENVIRONMENT=local`, where users' MCP
+  servers and webhooks may otherwise reach the stack's internal addresses. With
+  it, webhook endpoints must use HTTPS; the stack's own MCP and preview
+  services stay reachable.
 - Never put the Rox API key, Resend key, tunnel token, or JWT secrets into the
   repository, the frontend bundle, screenshots, or logs. The frontend receives
   only non-secret deployment settings.
@@ -277,6 +282,8 @@ filesystem sandbox; the build user must not have access to production secrets.
 The build runs a frozen filtered Bun install, all ten Wasm recipes sequentially,
 then the canonical `just bundle development` with the configured local backend
 origin and `VITE_LOCAL_STACK`, `VITE_LOCAL_SERVERS`, and `VITE_LOCAL_ONLY` flags.
+`VITE_AI_EDITING_WORKER_URL=/ai-editing` keeps AI document edits on the same
+origin; without it the web client calls a worker outside the deployment.
 This self-hosted mode deliberately differs from the upstream SaaS build.
 The package recipe produces the hashed cache JavaScript, Wasm, and compressed
 sidecar together; do not copy a separate legacy Wasm directory over it. The
@@ -312,6 +319,26 @@ python3 -m rox_automation.release --config "$ROX_RELEASE_CONFIG" publish \
 python3 -m rox_automation.release --config "$ROX_RELEASE_CONFIG" verify \
   --source "$ROX_RELEASE_SOURCE" --sha "$ROX_RELEASE_SHA"
 ```
+
+A live build whose manifest `gitSha` is a label instead of a commit has no Git
+identity, so `inspect` refuses it by default. Its bytes are then the only
+identity it has, and may be the only copy of that version. Confirm in the
+serving directory which build it is, find and save its source if it exists,
+then name the exact label:
+
+```sh
+python3 -m rox_automation.release --config "$ROX_RELEASE_CONFIG" inspect \
+  --source "$ROX_RELEASE_SOURCE" --sha "$ROX_RELEASE_SHA" \
+  --live-label "$ROX_LIVE_LABEL"
+```
+
+The result reports `"currentIdentity": "content"` and `currentPayloadSha256`, a
+digest of every live path, size and hash. Pass that digest to `publish` as
+`--expected-payload` together with `--expected-index`. Publication refuses such
+a predecessor without the digest, or if any live file changed since the review.
+It snapshots the reviewed files before the first write and records the label and
+digest as `predecessor` in the receipt, so `rollback` restores exactly those
+files. A manifest without a `gitSha` stays blocked.
 
 Publication holds one filesystem lock, checks the exact artifact, current
 index, and live `index.html`/`bundle-manifest.json` `rox-bundle-build`
@@ -446,8 +473,9 @@ out of Git and out of release artifacts in every case.
 
 ### Activation boundary
 
-These commands are not wired to the daemon's `in_review` state or GitHub push
-events. Before enabling unattended execution, accept the installed intake
+The daemon's [review sequence](linear-slack-automation.md#review-merge-release-next-task)
+can start these commands once per merge SHA through `ROX_RELEASE_CMD`. It is off
+by default. Before enabling unattended execution, accept the installed intake
 version, single dispatcher, claim fencing, review/CI gates, authorized host
 access, host resource limits, and a complete release/verification/recovery run.
 Missing evidence leaves the release blocked; adding a schedule does not satisfy

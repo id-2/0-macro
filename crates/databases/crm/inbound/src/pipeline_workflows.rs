@@ -172,7 +172,7 @@ fn csv_input(csv: Option<String>, document_id: Option<Uuid>) -> Result<CsvInput,
         (Some(text), None) => Ok(CsvInput::Text(text)),
         (None, Some(id)) => Ok(CsvInput::File(id)),
         _ => Err(TransferError::Invalid(
-            "Give exactly one of csv (the CSV text) or documentId (a CSV file in Macro).".into(),
+            "Give exactly one of csv (the CSV text) or documentId (a CSV file in Rox).".into(),
         )),
     }
 }
@@ -237,6 +237,12 @@ pub async fn record_entries<
     State(state): State<PipelineWorkflowRouterState<Workflows, Transfer, Authorization>>,
     Json(request): Json<RecordEntriesRequest>,
 ) -> Result<Json<Vec<PipelineEntries>>, WorkflowHttpError> {
+    if request.record_ids.len() > MAX_SCANNED_ROWS {
+        return Err(WorkflowError::Invalid(format!(
+            "Look up at most {MAX_SCANNED_ROWS} records at a time."
+        ))
+        .into());
+    }
     let found = state
         .workflows
         .record_entries(&viewer(&auth), &request.record_ids)

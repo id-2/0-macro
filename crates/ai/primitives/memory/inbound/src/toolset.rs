@@ -179,7 +179,7 @@ impl<R: ComposedMemoryRepo + BotMemoryRepo> AsyncTool<MemoryToolContext<R>> for 
         let user = match &self.user_id {
             Some(id) => rox_user_id::user_id::RoxUserIdStr::try_from(id.clone()).map_err(|e| {
                 ToolCallError {
-                    description: "Invalid Macro user id".into(),
+                    description: "Invalid Rox user id".into(),
                     internal_error: e.into(),
                 }
             })?,

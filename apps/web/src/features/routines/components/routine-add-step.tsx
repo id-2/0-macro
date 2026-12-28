@@ -1,7 +1,8 @@
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import PlusIcon from '@icon/system/regular/plus.svg';
 import SparkleIcon from '@icon/system/regular/sparkle.svg';
-import { Button } from '@ui';
+import { Button, TextField } from '@ui';
 import { createSignal, type JSX, Show } from 'solid-js';
 import type { StepAuthor } from '../context/routine-slots';
 import {
@@ -9,7 +10,7 @@ import {
   type StepDraft,
   type StepKind,
 } from '../core/routine-steps';
-import { isComposing } from './composing';
+import { isSendKey } from './composing';
 import { SearchMenu } from './routine-search-menu';
 import { useSteps } from './routine-steps';
 
@@ -115,35 +116,46 @@ function AddStepBox(props: {
   return (
     <div class="grid w-full min-w-0 gap-2 py-1">
       <form
-        class="flex min-h-11 min-w-0 items-center gap-2 rounded-xl border border-edge-frame bg-control py-1 pl-3 pr-1 focus-within:ring-1 focus-within:ring-edge"
+        class="flex min-h-11 min-w-0 items-end gap-2 rounded-xl border border-edge-frame bg-control py-1 pl-3 pr-1 focus-within:ring-1 focus-within:ring-edge"
         onSubmit={(event) => {
           event.preventDefault();
           fireAndForget(submit(), 'routines');
         }}
       >
-        <SparkleIcon class="size-4 shrink-0 text-accent" />
-        <input
-          type="text"
-          class="min-w-0 flex-1 bg-transparent text-sm text-ink caret-accent outline-none placeholder:text-ink-placeholder"
-          aria-label="Add a step"
-          placeholder="Then… say what should happen next"
+        <span class="flex h-9 shrink-0 items-center">
+          <SparkleIcon class="size-4 text-accent" />
+        </span>
+        <TextField
+          class="min-w-0 flex-1"
           value={description()}
+          onChange={setDescription}
           disabled={pending()}
-          onInput={(event) => setDescription(event.currentTarget.value)}
-          onKeyDown={(event) => {
-            // Enter that confirms an IME candidate isn't a request yet.
-            if (event.key === 'Enter' && isComposing(event))
-              event.preventDefault();
-          }}
-        />
-        <Button
-          type="submit"
-          size="sm"
-          variant="primary"
-          disabled={pending() || !description().trim()}
         >
-          {pending() ? 'Writing…' : 'Add'}
-        </Button>
+          {/* Grows with its text to six lines, then scrolls. */}
+          <TextField.TextArea
+            autoResize
+            rows={1}
+            variant="embedded"
+            class="min-h-9 max-h-36 overflow-y-auto py-2 caret-accent"
+            aria-label={t('routinesUi.addAStep')}
+            placeholder={t('routinesUi.thenSayWhatShouldHappenNext')}
+            onKeyDown={(event) => {
+              if (!isSendKey(event)) return;
+              event.preventDefault();
+              fireAndForget(submit(), 'routines');
+            }}
+          />
+        </TextField>
+        <span class="flex h-9 shrink-0 items-center">
+          <Button
+            type="submit"
+            size="sm"
+            variant="primary"
+            disabled={pending() || !description().trim()}
+          >
+            {pending() ? t('routinesUi.writing') : t('routinesUi.add')}
+          </Button>
+        </span>
       </form>
       <Show when={error()}>
         {(message) => (
@@ -160,8 +172,8 @@ function AddStepBox(props: {
           >
             <span class="min-w-0">
               {step().kind === 'code'
-                ? 'Added as a step that runs the same way every time'
-                : 'Added as Ask AI, which decides each run'}
+                ? t('routinesUi.addedAsAStepThatRunsThe')
+                : t('routinesUi.addedAsAskAiWhichDecidesEach')}
               {step().reason ? `: ${step().reason}` : '.'}
             </span>
             <Show
@@ -172,12 +184,12 @@ function AddStepBox(props: {
                 onClick={() => fireAndForget(switchKind(step()), 'routines')}
               >
                 {step().kind === 'code'
-                  ? 'Ask AI each run instead'
-                  : 'Write it once instead'}
+                  ? t('routinesUi.askAiEachRunInstead')
+                  : t('routinesUi.writeItOnceInstead')}
               </LinkButton>
             </Show>
             <LinkButton disabled={pending()} onClick={() => undo(step())}>
-              Undo
+              {t('routinesUi.undo')}
             </LinkButton>
           </p>
         )}
@@ -215,39 +227,43 @@ function AddStepMenu(props: { onAdd(step: StepDraft): void }) {
   const hasAgent = () => steps.steps().some((step) => step.kind === 'agent');
   return (
     <SearchMenu
-      label="Add step"
+      label={t('routinesUi.addStep')}
       triggerVariant="ghost"
       triggerSize="sm"
       trigger={
         <>
           <PlusIcon class="size-3.5" />
-          Add step
+          {t('routinesUi.addStep')}
         </>
       }
-      placeholder="Search steps"
+      placeholder={t('routinesUi.searchSteps')}
       sections={
         hasAgent()
           ? []
           : [
               {
-                label: 'Hand off',
+                label: t('routinesUi.handOff'),
                 items: [
                   {
                     key: 'agent',
-                    label: 'Ask AI',
+                    label: t('routinesUi.askAi'),
                     keywords: 'agent model instructions',
-                    description:
-                      'Hand the rest to a model or agent with instructions. One per routine.',
+                    description: t('routinesUi.handTheRestToAModelOr'),
                     icon: SparkleIcon,
                     ai: true,
-                    hint: '1 per routine',
+                    hint: t('routinesUi.onePerRoutine'),
                     onSelect: () => add(agentStep(steps.defaultTarget())),
                   },
                 ],
               },
             ]
       }
-      footer={`${hasAgent() ? 'This routine already has its Ask AI step. ' : ''}Code steps are written by AI: describe what you want with Draft it, or ask AI to change the routine.`}
+      footer={[
+        hasAgent() ? t('routinesUi.hasAskAi') : '',
+        t('routinesUi.codeStepsHelp'),
+      ]
+        .filter(Boolean)
+        .join(' ')}
       width="w-72"
     />
   );

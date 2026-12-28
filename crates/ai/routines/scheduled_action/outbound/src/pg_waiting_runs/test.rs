@@ -430,3 +430,29 @@ async fn a_run_that_lost_its_routine_neither_waits_nor_is_taken_up(pool: PgPool)
     };
     assert!(f.runs.wait(again).await.is_err());
 }
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_closed_accounts_waiting_run_does_not_go_on(pool: PgPool) {
+    let f = fixture(pool).await;
+    let run = f.start(Duration::minutes(1)).await;
+    f.asked(run, "approved").await;
+    f.wait(run, Utc::now() + Duration::hours(24)).await;
+    let account = generate_uuid_v7();
+    sqlx::query("INSERT INTO accounts (id, status) VALUES ($1, 'closed')")
+        .bind(account)
+        .execute(&f.pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO account_user_links (account_id, user_profile_id, is_primary)
+         VALUES ($1, $2, true)",
+    )
+    .bind(account)
+    .bind(USER_A)
+    .execute(&f.pool)
+    .await
+    .unwrap();
+
+    assert!(f.runs.take(run, Utc::now()).await.unwrap().is_none());
+    assert!(f.due().await.is_empty(), "it would come up in every pass");
+}

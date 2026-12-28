@@ -5,7 +5,9 @@
 `useBeforeLeave` runs when a navigation leaves the registering route, closes its
 pane, or changes an explicitly watched search namespace. Returning `false` keeps
 the current destination. Opt into `descendants: true` when opening or replacing a
-child route also leaves an unsaved draft. Solid cleanup only unregisters the
+child route also leaves an unsaved draft, and into `params: true` when a change to
+the route's params (a path segment such as a settings tab) keeps the view mounted
+but replaces what it shows. Solid cleanup only unregisters the
 guard. Routes that share a `mountKey` count as one route: moving between them
 keeps the view mounted and does not leave it.
 
@@ -39,7 +41,9 @@ search key: `p` is a pane and `r<n>`/`c<n>` a split of the next `n` shapes, so a
 pane beside two stacked panes is `/a/~/b/~/c?layout=r2pc2pp`. Without the key,
 or when it doesn't fit the URL's panes, the panes sit in one row. Sizes stay
 out of the URL; `resizeLayout` changes them, `layoutSnapshot` captures them,
-and `restoreLayout` brings them back.
+and `restoreLayout` brings them back. `portableLayout` turns a snapshot into a
+URL plus sizes that another session can open with `layoutFromHref(href, sizes)`;
+it leaves out the query keys no pane owns.
 
 ## Parked layouts
 

@@ -51,7 +51,7 @@ fn an_openai_model_off_the_list_is_refused_with_the_list() {
     assert_eq!(refused.kind, RejectionKind::ModelNotAllowed);
     assert_eq!(
         refused.message,
-        "model `gpt-4o` is not available on Macro credits; use one of: gpt-6-astra, gpt-6.2-sol, gpt-6-luna"
+        "model `gpt-4o` is not available on Rox credits; use one of: gpt-6.3-astra, gpt-6-astra, gpt-6.2-sol, gpt-6.1-terra, gpt-6-luna"
     );
 
     let unserved = check(
@@ -63,7 +63,7 @@ fn an_openai_model_off_the_list_is_refused_with_the_list() {
     assert_eq!(unserved.kind, RejectionKind::ModelNotAllowed);
     assert_eq!(
         unserved.message,
-        "model `gpt-6-astra` is not available on Macro credits; use one of: gpt-6-luna"
+        "model `gpt-6-astra` is not available on Rox credits; use one of: gpt-6-luna"
     );
 }
 
@@ -275,7 +275,7 @@ fn gemini_paths_and_models_off_the_list_are_refused() {
     assert_eq!(carbon.kind, RejectionKind::ModelNotAllowed);
     assert_eq!(
         carbon.message,
-        "model `gemini-4-carbon` is not available on Macro credits; use one of: gemini-4-hydrogen, gemini-4-neon"
+        "model `gemini-4-carbon` is not available on Rox credits; use one of: gemini-4-hydrogen, gemini-4-neon"
     );
 }
 

@@ -3,7 +3,7 @@ import { formatLocale, t } from '@app/lib/i18n';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import DownloadIcon from '@icon/system/regular/download-simple.svg';
 import InfoIcon from '@icon/system/regular/info.svg';
-import { Button, ButtonGroup, cn, Tooltip } from '@ui';
+import { Button, ButtonGroup, cn, Tooltip, TruncatedText } from '@ui';
 import { Skeleton } from '@ui/components/Skeleton';
 import { createMemo, createSignal, For, type JSX, Show } from 'solid-js';
 import {
@@ -115,6 +115,7 @@ function Metric(props: {
   lowerIsBetter?: boolean;
 }) {
   const improved = () =>
+    props.previous !== 0 &&
     props.value !== props.previous &&
     (props.lowerIsBetter
       ? props.value < props.previous
@@ -135,8 +136,10 @@ function Metric(props: {
       </div>
       <p class="text-2xl font-medium tracking-tight tabular-nums">
         {Number.isInteger(props.value)
-          ? props.value.toLocaleString()
-          : props.value.toLocaleString(undefined, { maximumFractionDigits: 1 })}
+          ? props.value.toLocaleString(formatLocale())
+          : props.value.toLocaleString(formatLocale(), {
+              maximumFractionDigits: 1,
+            })}
         <Show when={props.unit}>
           <span class="ml-1 text-base font-normal text-ink-muted">
             {props.unit}
@@ -144,16 +147,31 @@ function Metric(props: {
         </Show>
       </p>
       <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-        <span
-          class="rounded px-1.5 py-0.5 font-medium tabular-nums"
-          classList={{
-            'bg-success-bg text-success-ink': improved(),
-            'bg-surface-2 text-ink-muted': !improved(),
-          }}
+        <Show
+          when={insightComparison(props.value, props.previous)}
+          fallback={
+            <span
+              aria-description={t('schedulingExtra.comparisonUnavailableWhy')}
+            >
+              {t('schedulingExtra.comparisonUnavailable')}
+            </span>
+          }
         >
-          {insightComparison(props.value, props.previous)}
-        </span>
-        <span>{t('scheduling.fromLastPeriod')}</span>
+          {(comparison) => (
+            <>
+              <span
+                class="rounded px-1.5 py-0.5 font-medium tabular-nums"
+                classList={{
+                  'bg-success-bg text-success-ink': improved(),
+                  'bg-surface-2 text-ink-muted': !improved(),
+                }}
+              >
+                {comparison()}
+              </span>
+              <span>{t('scheduling.fromLastPeriod')}</span>
+            </>
+          )}
+        </Show>
       </div>
     </div>
   );
@@ -360,9 +378,7 @@ function RankedList(props: {
           {(row) => (
             <div class="flex flex-col gap-2">
               <div class="flex items-center justify-between gap-3 text-sm">
-                <span class="truncate" title={row.name}>
-                  {row.name}
-                </span>
+                <TruncatedText text={row.name} />
                 <span class="text-ink-muted tabular-nums">{row.count}</span>
               </div>
               <div class="h-1.5 overflow-hidden rounded-full bg-surface-2">
@@ -559,7 +575,7 @@ export function InsightsPanel(props: {
                 disabled={!canDownload()}
               >
                 <DownloadIcon class="size-4" />
-                Download
+                {t('schedulingExtra.download')}
               </Button>
               {filters()}
             </div>

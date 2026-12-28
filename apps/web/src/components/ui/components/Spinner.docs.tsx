@@ -6,8 +6,8 @@ function SizesDemo() {
   return (
     <div class="flex items-center gap-6 text-ink-muted">
       <Spinner size="sm" />
-      <Spinner size="md" />
-      <Spinner size="lg" />
+      <Spinner size="md" motion="sync" />
+      <Spinner size="lg" motion="thinking" />
       <Spinner track="border" class="text-warning" />
       <Spinner
         animated={false}
@@ -35,7 +35,7 @@ export default defineDoc({
   name: 'Spinner',
   category: 'Feedback',
   description:
-    'A current-color loading ring with a quiet track, rounded arc, and reduced-motion support.',
+    'A monochrome Rox mark for pending operations and a ring for explicit status tracks. Both respect reduced motion.',
   import: "import { Spinner } from '@ui';",
   demos: [
     { id: 'sizes', title: 'Sizes', render: SizesDemo },
@@ -43,6 +43,7 @@ export default defineDoc({
   ],
   guidelines: {
     do: [
+      'Use motion="sync" for reconciliation or motion="thinking" while an agent generates a result.',
       'Give standalone spinners a label that describes the pending operation.',
       'Use decorative beside loading text or inside an already-labelled control.',
       'Use a progress bar when the amount of work is known.',

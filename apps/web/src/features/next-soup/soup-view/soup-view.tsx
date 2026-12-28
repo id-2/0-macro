@@ -14,6 +14,7 @@ import {
 } from '@app/features/next-soup/actions';
 import { rootsOfRepeatedNames } from '@app/features/next-soup/core/repeated-name-roots';
 import type { SearchOperatorBinding } from '@app/features/next-soup/core/search-operators';
+import type { SavedSortEntry } from '@app/features/next-soup/create-sort-state';
 import type {
   GroupHeaderProps,
   SoupRow,
@@ -104,8 +105,8 @@ import type { SoupRowFamily } from '@entity/composed/list-entity/row-geometry';
 import ChevronRightIcon from '@icon/system/regular/caret-right.svg';
 import CheckIcon from '@icon/system/regular/check.svg';
 import InfoIcon from '@icon/system/regular/info.svg';
-import { Telemetry } from '@rox-one/observability';
 import { markRowNotificationsSeenOnOpen } from '@notifications/mark-row-seen';
+import { Telemetry } from '@rox-one/observability';
 import { createElementSize } from '@solid-primitives/resize-observer';
 import { debounce } from '@solid-primitives/scheduled';
 import { Button, cn, Layer, Spinner } from '@ui';
@@ -247,7 +248,7 @@ interface SoupViewProps {
    * server's (e.g. Recent's touched-by-me order) so rows render as paged —
    * an explicit user sort still wins once chosen.
    */
-  initialClientSort?: string[];
+  initialClientSort?: SavedSortEntry[];
   /**
    * Client-side entities to merge into the soup results. Useful for entity
    * types (e.g. routine) that don't come back from the soup API.
@@ -266,6 +267,7 @@ interface SoupViewProps {
   renderContent?: (list: () => JSX.Element) => JSX.Element;
   /** Optional composed destination for ordinary row and keyboard activation. */
   onOpenEntity?: SoupViewListProps['onOpenEntity'];
+  emptyState?: SoupViewListProps['emptyState'];
   /** Pinned above the list's rows, such as a block's tutorial row. */
   listStart?: JSX.Element;
 }
@@ -300,7 +302,7 @@ export const SoupView = (props: SoupViewProps) => {
     | string[]
     | undefined;
 
-  const [sortPref, setSortPref] = usePreference<string[]>(
+  const [sortPref, setSortPref] = usePreference<SavedSortEntry[]>(
     `macro:pref:soup:${contentId}:sort`,
     { default: [] }
   );
@@ -339,9 +341,15 @@ export const SoupView = (props: SoupViewProps) => {
       // notified order they serve (see `clientSort`). Ignore any sort
       // persisted back when the control was reachable: honoring it would pin
       // the list to an order the user can no longer change.
-      let initialSortIds = contentId === 'home' ? ['updated_at'] : sortPref();
-      if (initialSortIds.length === 0) {
-        initialSortIds = props.initialClientSort ?? ['updated_at'];
+      const storedSort = sortPref();
+      const defaultSort: SavedSortEntry[] = props.initialClientSort ?? [
+        'updated_at',
+      ];
+      let initialSort: SavedSortEntry[] = defaultSort;
+      if (contentId === 'home') {
+        initialSort = ['updated_at'];
+      } else if (Array.isArray(storedSort) && storedSort.length > 0) {
+        initialSort = storedSort;
       }
 
       const persistedViewActiveTab = isListViewID(contentId)
@@ -356,9 +364,10 @@ export const SoupView = (props: SoupViewProps) => {
       soup.grouping.setActiveGroupId(initialGroupBy);
       soup.grouping.collapseAll(persistedCollapsedGroups ?? []);
 
-      soup.sort.setAll(
-        initialSortIds as Parameters<typeof soup.sort.setAll>[0]
-      );
+      soup.sort.setAll(initialSort as Parameters<typeof soup.sort.setAll>[0]);
+      if (initialSort.length > 0 && soup.sort.active().length === 0) {
+        soup.sort.setAll(defaultSort as Parameters<typeof soup.sort.setAll>[0]);
+      }
 
       soupView.setActiveTab(initialActiveTab);
     });
@@ -372,8 +381,8 @@ export const SoupView = (props: SoupViewProps) => {
   // initial run on mount, so we only write when the user actually changes it.
   createEffect(
     on(
-      () => soup.sort.active().map((s) => s.id),
-      (ids) => setSortPref(ids),
+      () => soup.sort.serialize(),
+      (entries) => setSortPref(entries),
       { defer: true }
     )
   );
@@ -417,7 +426,7 @@ export const SoupView = (props: SoupViewProps) => {
     hotkeyToken: TOKENS.soup.openSearch,
     scopeId: panel.splitHotkeyScope,
     registrationType: 'add',
-    description: 'Search',
+    description: () => t('searchResults.viewTitle'),
     keyDownHandler: () => {
       // The Search view's own field owns the shortcut.
       if (isTouchDevice() || isComponentListView('search')) return false;
@@ -477,8 +486,8 @@ export const SoupView = (props: SoupViewProps) => {
                         <Show when={docsUrl()}>
                           {(url) => (
                             <Button
-                              aria-label="View documentation"
-                              tooltip="View documentation"
+                              aria-label={t('searchResults.documentation')}
+                              tooltip={t('searchResults.documentation')}
                               size="icon-sm"
                               variant="ghost"
                               class="@max-[380px]/split-header:hidden"
@@ -535,7 +544,7 @@ export const SoupView = (props: SoupViewProps) => {
                         <SoupSearchbar
                           suggestionsHost={suggestionsHost}
                           variant="secondary"
-                          placeholder="Search, @mention contacts"
+                          placeholder={t('searchResults.placeholder')}
                           initialValue={props.initialSearchText}
                         />
                       </div>
@@ -565,7 +574,7 @@ export const SoupView = (props: SoupViewProps) => {
                   <SoupViewCreateButton />
                 </Show>
                 <ListHeaderSearch
-                  label={`Search ${props.viewName}`}
+                  label={t('searchResults.searchIn', { name: props.viewName })}
                   value={soupView.searchText()}
                   onValueChange={soupView.setSearchText}
                   focusResults={() => panel.panelRef()?.focus()}
@@ -588,8 +597,13 @@ export const SoupView = (props: SoupViewProps) => {
         <div ref={setSuggestionsHost} class="shrink-0" />
       </Show>
       <div class="relative grow min-h-1 flex max-sm:flex-col flex-row size-full">
-        <Suspense fallback={<SoupListSkeleton label="Loading items" />}>
+        <Suspense
+          fallback={
+            <SoupListSkeleton label={t('searchResults.loadingItems')} />
+          }
+        >
           <SoupViewList
+            emptyState={props.emptyState}
             listStart={props.listStart}
             onOpenEntity={props.onOpenEntity}
             bottomInset={
@@ -675,6 +689,9 @@ export const SoupViewList = (props: SoupViewListProps) => (
   </SoupRowMetadataProvider>
 );
 
+/** Where the first row focus finds the keyboard on Search's chats fold row. */
+const CHATS_FOLD_FOCUS = 'search-chats-fold';
+
 /** The first row that is an item, past group headers and load-more rows. */
 const firstEntityRowId = (rows: readonly SoupRow[]) =>
   rows.find((row) => !row.getIsGrouped() && !row.getIsLoadMore())?.id;
@@ -739,6 +756,15 @@ const SoupViewListContent = (props: SoupViewListProps) => {
       virtualizerHandle()?.scrollToIndex(target.index, { align: 'nearest' });
     panel.panelRef()?.focus({ preventScroll: true });
   };
+  // The row under the best matches that lists or folds the other chats sits
+  // under the last featured row.
+  let chatsFoldButton: HTMLButtonElement | undefined;
+  const chatsFold = () => {
+    const button = chatsFoldButton;
+    const underId = featuredIds().at(-1);
+    if (!button?.isConnected || underId === undefined) return;
+    return { button, underId };
+  };
 
   const narrowLayout = createMemo<NarrowLayoutVariant>(() => {
     const view = currentView();
@@ -762,7 +788,12 @@ const SoupViewListContent = (props: SoupViewListProps) => {
     }
   };
   const firstRowFocus = createFirstRowFocus({
-    focusedId: () => soup.focus.id(),
+    // The chats fold row has no row focus; the keyboard moved there.
+    focusedId: () =>
+      soup.focus.id() ??
+      (document.activeElement === chatsFoldButton
+        ? CHATS_FOLD_FOCUS
+        : undefined),
     focusFirst: placeFirstEntity,
     // In the pane but not in a field (the Search field is in the pane too).
     keyboardInList: () => {
@@ -885,6 +916,7 @@ const SoupViewListContent = (props: SoupViewListProps) => {
       active: () => currentView() === 'search',
       shownChatIds,
       foldChats,
+      chatsFold,
     },
   });
 
@@ -1408,7 +1440,9 @@ const SoupViewListContent = (props: SoupViewListProps) => {
                         under-scroll the status bar. */}
                   <div class="flex-1 min-h-0 flex flex-col touch:pt-(--mobile-content-inset-top) touch:pb-(--mobile-content-inset-bottom)">
                     {props.loadingContent ?? (
-                      <SoupListSkeleton label="Loading items" />
+                      <SoupListSkeleton
+                        label={t('searchResults.loadingItems')}
+                      />
                     )}
                   </div>
                 </Match>
@@ -1454,7 +1488,10 @@ const SoupViewListContent = (props: SoupViewListProps) => {
                     >
                       {(emptyState) =>
                         emptyState()({
-                          filtered: hasActiveRefinements(),
+                          // A getter: the panel stays mounted while filters change.
+                          get filtered() {
+                            return hasActiveRefinements();
+                          },
                           clearFilters: resetToTabDefaults,
                         })
                       }
@@ -1649,6 +1686,13 @@ const SoupViewListContent = (props: SoupViewListProps) => {
                                         onMouseMove={() => {
                                           if (isKeypressActive()) return;
                                           soup.focus.setIndex(row.index);
+                                          // The row takes the keyboard from
+                                          // the chats fold row, Enter too.
+                                          if (
+                                            document.activeElement ===
+                                            chatsFoldButton
+                                          )
+                                            bringKeyboardIn();
                                         }}
                                         showUnrollNotifications={
                                           row.original.type !== 'email' &&
@@ -1723,6 +1767,9 @@ const SoupViewListContent = (props: SoupViewListProps) => {
                                   }
                                 >
                                   <SearchMoreChats
+                                    ref={(button) => {
+                                      chatsFoldButton = button;
+                                    }}
                                     count={moreChatCount()}
                                     expanded={shownChatIds().length > 0}
                                     rowFamily={rowEntry().family}

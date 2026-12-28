@@ -57,6 +57,7 @@ pub(super) fn error_type(error: &anyhow::Error) -> &'static str {
         if let Some(error) = cause.downcast_ref::<DatabaseWriteFailure>() {
             return match error {
                 DatabaseWriteFailure::FolderUnavailable => "folder_access",
+                DatabaseWriteFailure::FolderTooDeep => "folder_depth",
                 DatabaseWriteFailure::MissingStarterTable => "missing_starter_table",
                 DatabaseWriteFailure::MissingTitleColumn => "missing_title_column",
                 _ => "DatabaseWriteFailure",
@@ -140,6 +141,11 @@ pub(super) fn classify(error: &anyhow::Error) -> Failure {
                 DatabaseWriteFailure::FolderUnavailable => Failure::RunWide(
                     "the import folder is inaccessible; access will be checked again on retry",
                 ),
+                // Only when the import's folders were moved deeper than it
+                // made them, which moving them back up undoes.
+                DatabaseWriteFailure::FolderTooDeep => Failure::RunWide(
+                    "Rox folders can’t nest this deep; move the import’s Notion folders nearer the top of your folders and retry this import",
+                ),
                 DatabaseWriteFailure::Authentication => Failure::RunWide(
                     "database service authentication is unavailable; retry this import",
                 ),
@@ -188,7 +194,7 @@ fn notion(error: &NotionError) -> Failure {
             "Notion authentication is unavailable. Reconnect Notion and retry this import",
         ),
         NotionError::ConnectionUnavailable => Failure::RunWide(
-            "Macro couldn't use the Notion connection. Reconnect Notion and retry this import",
+            "Rox couldn't use the Notion connection. Reconnect Notion and retry this import",
         ),
         NotionError::RateLimited { .. } | NotionError::Upstream { status: 429, .. } => {
             Failure::RunWide("Notion rate limited the request; retry this import")

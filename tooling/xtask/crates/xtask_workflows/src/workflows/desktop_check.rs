@@ -32,6 +32,7 @@ pub const PATHS: &[RepoGlob<'static>] = &[
     xtask_paths::repo_glob!("crates/types/ids/database_id/**"),
     xtask_paths::repo_glob!("crates/databases/database_sql/database_sql_engine/**"),
     xtask_paths::repo_glob!("crates/types/models/document_sub_type/**"),
+    xtask_paths::repo_glob!("crates/documents/kb_capture/**"),
     xtask_paths::repo_glob!("crates/types/primitives/filter_ast/**"),
     xtask_paths::repo_glob!("crates/graphql/graphql_soup_filter_input/**"),
     xtask_paths::repo_glob!("crates/types/ids/id_newtype/**"),

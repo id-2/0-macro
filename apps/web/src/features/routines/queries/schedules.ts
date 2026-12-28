@@ -5,9 +5,11 @@ import { throwOnErr } from '@core/util/result';
 import { queryClient } from '@queries/client';
 import { connectorKeys } from '@queries/connectors/keys';
 import { type MutationCallbacks, withCallbacks } from '@queries/utils';
+import { Telemetry, type TraceContext } from '@rox-one/observability';
 import { scheduledActionClient } from '@service-scheduled-action/client';
 import type { ActionConfiguration } from '@service-scheduled-action/generated/schemas/actionConfiguration';
 import type { ActionConfigurationUpdate } from '@service-scheduled-action/generated/schemas/actionConfigurationUpdate';
+import type { ConfirmRoutinePlan } from '@service-scheduled-action/generated/schemas/confirmRoutinePlan';
 import type { InProgressExecution } from '@service-scheduled-action/generated/schemas/inProgressExecution';
 import { RoutineAppsCode } from '@service-scheduled-action/generated/schemas/routineAppsCode';
 import type { ScheduledAction } from '@service-scheduled-action/generated/schemas/scheduledAction';
@@ -453,12 +455,16 @@ function _useDeleteScheduleMutation(
   }));
 }
 
+type RunScheduleArgs = {
+  scheduleId: string;
+  /** Run only the plan version this confirms, at most once. */
+  confirmation?: ConfirmRoutinePlan;
+  /** The span the request belongs to; a mutation loses the active one. */
+  parentSpan?: TraceContext;
+};
+
 export function useRunScheduleNowMutation(
-  callbacks?: MutationCallbacks<
-    InProgressExecution,
-    Error,
-    { scheduleId: string }
-  >
+  callbacks?: MutationCallbacks<InProgressExecution, Error, RunScheduleArgs>
 ) {
   // History and claimed-state updates now arrive via the scheduled-action
   // websocket sync (features/routines/queries/sync.ts). Invalidating on
@@ -470,9 +476,17 @@ export function useRunScheduleNowMutation(
   // a 409 means another run is going, and a refetch would drop its pending
   // row.
   return useMutation(() => ({
-    mutationFn: async ({ scheduleId }: { scheduleId: string }) =>
-      throwOnErr(
-        async () => await scheduledActionClient.runNow({ scheduleId })
+    mutationFn: ({ scheduleId, confirmation, parentSpan }: RunScheduleArgs) =>
+      (parentSpan ?? Telemetry.captureContext()).run(() =>
+        throwOnErr(
+          async () =>
+            await (confirmation
+              ? scheduledActionClient.runRoutinePlan({
+                  scheduleId,
+                  confirmation,
+                })
+              : scheduledActionClient.runNow({ scheduleId }))
+        )
       ),
     ...withCallbacks(
       {
@@ -586,6 +600,17 @@ export function useConfirmSponsorshipMutation(
             view
           );
           await invalidateSchedules();
+        },
+        // Refused when the routine changed after the page showed its terms:
+        // show the current ones to agree to.
+        onError: (_error, { scheduleId }) => {
+          fireAndForget(
+            queryClient.invalidateQueries({
+              queryKey: scheduledActionKeys.sponsorship({ scheduleId })
+                .queryKey,
+            }),
+            'routines'
+          );
         },
       },
       callbacks

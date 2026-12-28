@@ -52,7 +52,7 @@ class CallService : Service() {
         // Satisfy startForegroundService before consulting mutable call state.
         try { updateForeground(); instance = this }
         catch (_: Exception) { Calls.end(this); stopSelf(); return }
-        mediaSession = android.media.session.MediaSession(this, "Macro call").apply {
+        mediaSession = android.media.session.MediaSession(this, "Rox call").apply {
             setCallback(object : android.media.session.MediaSession.Callback() {
                 override fun onStop() { callId?.let { Calls.end(this@CallService, it) } }
                 override fun onPlay() { Calls.scope.launch { runCatching { Calls.microphone(true) } } }
@@ -119,12 +119,13 @@ class CallService : Service() {
         presentation?.attribute("android.full_screen.allowed", Build.VERSION.SDK_INT < 34 || manager.canUseFullScreenIntent())
         presentation?.attribute("android.keyguard.locked", getSystemService(KeyguardManager::class.java).isKeyguardLocked)
         try {
-            val title = Calls.title ?: call?.title ?: "Macro call"
+            val title = Calls.title ?: call?.title ?: "Rox call"
             val caller = call?.callerName ?: title
             val builder = NotificationCompat.Builder(this, CHANNEL)
-                .setSmallIcon(android.R.drawable.sym_call_incoming).setContentTitle(if (ringing) caller else title)
-                .setContentText(if (ringing && call?.callerName != null) "Incoming Macro call · $title"
-                    else if (ringing) "Incoming Macro call" else "Call in progress")
+                .setSmallIcon(R.drawable.rox_call_notification)
+                .setContentTitle(if (ringing) caller else title)
+                .setContentText(if (ringing && call?.callerName != null) "Incoming Rox call · $title"
+                    else if (ringing) "Incoming Rox call" else "Call in progress")
                 .setPriority(NotificationCompat.PRIORITY_MAX)
                 .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
                 .setCategory(NotificationCompat.CATEGORY_CALL).setOngoing(true).setOnlyAlertOnce(true)
@@ -134,7 +135,7 @@ class CallService : Service() {
                 // Android downgrades this to a heads-up call notification when full-screen access is denied.
                 .setFullScreenIntent(if (ringing) screen(this, call?.callId) else null, ringing)
             if (call != null) {
-                val person = Person.Builder().setName((if (ringing) caller else title).ifBlank { "Macro call" }).setImportant(true).build()
+                val person = Person.Builder().setName((if (ringing) caller else title).ifBlank { "Rox call" }).setImportant(true).build()
                 builder.setStyle(if (ringing) NotificationCompat.CallStyle.forIncomingCall(person,
                     action(this, "end", call.callId), screen(this, call.callId, answer = true))
                     else NotificationCompat.CallStyle.forOngoingCall(person, action(this, "end", call.callId)))

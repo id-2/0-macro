@@ -12,10 +12,20 @@ const searchServiceHost = `${SERVER_HOSTS['document-storage-service']}`;
 
 import type { ChannelSearchRequest } from './generated/models/channelSearchRequest';
 import type { ChannelSearchResponse } from './generated/models/channelSearchResponse';
+import type { EmailCorrespondentOperator } from './generated/models/emailCorrespondentOperator';
+import type { EmailCorrespondentSuggestion } from './generated/models/emailCorrespondentSuggestion';
+import type { EmailCorrespondentSuggestionsRequest } from './generated/models/emailCorrespondentSuggestionsRequest';
+import type { EmailCorrespondentSuggestionsResponse } from './generated/models/emailCorrespondentSuggestionsResponse';
 import type { UnifiedSearchRequest } from './generated/models/unifiedSearchRequest';
 import type { UnifiedSearchResponse } from './generated/models/unifiedSearchResponse';
 
-export type { ChannelSearchRequest };
+export type {
+  ChannelSearchRequest,
+  EmailCorrespondentOperator,
+  EmailCorrespondentSuggestion,
+  EmailCorrespondentSuggestionsRequest,
+  EmailCorrespondentSuggestionsResponse,
+};
 
 /**
  * Why a search was refused: `OPERATORS_NEED_A_WORD` is a search of operators
@@ -82,7 +92,13 @@ export type BlockFieldCondition = {
   name: string;
   op: 'any_of' | 'none_of';
   values: string[];
+  /** Whether a relation or rollup with this name matches whatever it stores,
+   * for the caller to compare the value it shows. */
+  orDerived?: boolean;
 };
+
+/** A block's place in the fixed order pages are read in. */
+export type BlockQueryCursor = { documentId: string; nodeId: string };
 
 /** A query over the blocks of every document the caller can read. */
 export type BlockQueryRequest = {
@@ -91,6 +107,9 @@ export type BlockQueryRequest = {
   text?: string;
   projectIds?: string[];
   limit?: number;
+  /** To read every match: the `nextAfter` of the previous page, or empty ids
+   * for the first one. */
+  after?: BlockQueryCursor;
 };
 
 /** A block a query matched. */
@@ -105,7 +124,11 @@ export type BlockQueryItem = {
   fields: { name: string; type: string; value: string }[];
 };
 
-export type BlockQueryResponse = { items: BlockQueryItem[] };
+export type BlockQueryResponse = {
+  items: BlockQueryItem[];
+  /** Where the next page starts; null after the last one. */
+  nextAfter?: BlockQueryCursor | null;
+};
 
 type ChannelSearchArgs = {
   params: SearchParams;
@@ -170,5 +193,19 @@ export const searchClient = {
         ...init,
       })
     ).map((result) => result);
+  },
+
+  async suggestEmailCorrespondents(
+    request: EmailCorrespondentSuggestionsRequest,
+    init?: SafeFetchInit
+  ) {
+    return await searchServiceFetch<EmailCorrespondentSuggestionsResponse>(
+      '/search/email/correspondents',
+      {
+        method: 'POST',
+        body: JSON.stringify(request),
+        ...init,
+      }
+    );
   },
 };

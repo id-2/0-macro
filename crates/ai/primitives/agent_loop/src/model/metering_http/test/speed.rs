@@ -58,12 +58,12 @@ async fn responses_transport_prices_actual_tier_and_rejects_mismatched_request()
 async fn streaming_prices_completed_openai_and_claude_tiers_once() {
     for (model, protocol, speed, body, wire, expected) in [
         (
-            "openai/gpt-6-astra",
+            "openai/gpt-6.2-sol",
             WireProtocol::Responses,
             ModelSpeed::Ultrafast,
-            json!({"model":"gpt-6-astra","service_tier":"ultrafast"}),
+            json!({"model":"gpt-6.2-sol","service_tier":"ultrafast"}),
             "data: {\"type\":\"response.completed\",\"response\":{\"service_tier\":\"ultrafast\",\"usage\":{\"input_tokens\":10,\"output_tokens\":20}}}\n\n",
-            "gpt-6-astra:ultrafast",
+            "gpt-6.2-sol:ultrafast",
         ),
         (
             "anthropic/claude-opus-5-5",
@@ -143,7 +143,7 @@ async fn child_completion_does_not_inherit_parent_speed_pricing() {
     let parent = MeteringContext::for_session(
         recorder.clone(),
         &usage,
-        "openai/gpt-6-astra",
+        "openai/gpt-6.2-sol",
         ModelSpeed::Ultrafast,
     )
     .unwrap();
@@ -173,9 +173,9 @@ async fn missing_delivered_tier_preserves_legacy_provider_results() {
     for (protocol, model, speed, request_body, response) in [
         (
             WireProtocol::Responses,
-            "openai/gpt-6-astra",
+            "openai/gpt-6.2-sol",
             ModelSpeed::Ultrafast,
-            json!({"model":"gpt-6-astra","service_tier":"ultrafast"}),
+            json!({"model":"gpt-6.2-sol","service_tier":"ultrafast"}),
             json!({"status":"completed","usage":{"input_tokens":10,"output_tokens":20}}),
         ),
         (
@@ -281,4 +281,79 @@ fn model_call_span_records_the_tier_and_effort_sent() {
             vec![],
         ]
     );
+}
+
+#[tokio::test]
+async fn a_per_call_priced_model_served_by_the_rox_fallback_still_answers() {
+    use crate::model::anthropic_prompt_layout::AnthropicPromptLayout;
+    use crate::model::router::ModelRouter;
+    use crate::{AgentLoop, StreamPart};
+    use ai_toolset::AsyncToolCollection;
+    use futures::StreamExt;
+    use rig_core::providers::{anthropic, openai};
+
+    let transport = Transport::new(
+        "data: {\"id\":\"1\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"rox-r1-max\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"done\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":2,\"total_tokens\":12}}\n\ndata: [DONE]\n\n",
+    );
+    let anthropic = anthropic::Client::builder()
+        .api_key("test")
+        .http_client(AnthropicPromptLayout::new(MeteredHttpClient::new(
+            transport.clone(),
+            "anthropic",
+            WireProtocol::Anthropic,
+        )))
+        .build()
+        .unwrap();
+    let openai = openai::Client::builder()
+        .api_key("test")
+        .http_client(MeteredHttpClient::new(
+            transport.clone(),
+            "openai",
+            WireProtocol::Responses,
+        ))
+        .build()
+        .unwrap();
+    let rox = openai::CompletionsClient::builder()
+        .api_key("test")
+        .http_client(MeteredHttpClient::new(
+            transport.clone(),
+            "rox",
+            WireProtocol::ChatCompletions,
+        ))
+        .build()
+        .unwrap();
+    let router = ModelRouter::new(anthropic, openai)
+        .with_openai_client("rox", rox)
+        .with_rox_fallback(true);
+    let recorder = Arc::new(Recorder::default());
+    let mut session = AgentLoop::new(recorder.clone())
+        .with_model("openai/gpt-6-luna")
+        .with_max_tokens(20)
+        .test_routed_session(
+            &router,
+            Arc::new(AsyncToolCollection::<()>::new()),
+            Arc::new(()),
+            "system",
+            UsageContext::system(AiFeature::Chat),
+        )
+        .await;
+    let mut stream = session
+        .send_message(vec![rig_core::message::Message::user("hello")])
+        .await
+        .unwrap();
+    let mut output = String::new();
+    while let Some(item) = stream.next().await {
+        if let StreamPart::Content(text) = item.unwrap() {
+            output.push_str(&text);
+        }
+    }
+    assert_eq!(output, "done");
+    assert_eq!(
+        transport.bodies.lock().unwrap()[0]["model"],
+        json!("rox-r1-max")
+    );
+    // Usage is priced by the model that ran, not the one that was asked for.
+    let events = recorder.0.lock().unwrap();
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].model, "rox/rox-r1-max");
 }

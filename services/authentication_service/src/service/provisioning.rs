@@ -30,7 +30,15 @@ const OUTBOX_POLL_BATCH_LIMIT: i64 = 32;
 const MAX_WORKER_ROUNDS_PER_TICK: usize = 16;
 
 /// Default worker lease duration while an operation is in `processing`.
-pub const DEFAULT_LEASE_DURATION_SECS: i64 = 60;
+///
+/// Longer than an attempt and its reconciliation may take
+/// ([`PROVIDER_CALL_TIMEOUT`] each), so a lease that runs out means its worker
+/// is gone.
+pub const DEFAULT_LEASE_DURATION_SECS: i64 = 5 * 60;
+/// How long a worker waits for one provider call.
+const PROVIDER_CALL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2 * 60);
+/// Error code of an operation whose worker stopped before recording a result.
+const WORKER_LOST_ERROR: &str = "worker_lost";
 /// Base exponential backoff delay for `retryable` operations.
 pub const DEFAULT_BASE_BACKOFF_SECS: i64 = 5;
 /// Maximum exponential backoff delay cap for `retryable` operations.
@@ -43,7 +51,6 @@ pub const ACCOUNT_PROVISIONING_SLOTS: &[(ResourceKind, &str)] = &[
     (ResourceKind::DriveFolder, "personal"),
     (ResourceKind::InferenceKey, "default"),
     (ResourceKind::StarterContent, "default"),
-    (ResourceKind::StarterChannel, "default"),
 ];
 
 /// Canonical provisioning slots initialized when a Team is created (`team.created.v1`).
@@ -420,11 +427,21 @@ pub trait ProvisioningStore: Send + Sync {
         now: DateTime<Utc>,
     ) -> Result<Option<ProvisioningOperation>, ProvisioningError>;
 
-    /// Applies a guarded state transition, refusing to resurrect `revoked` rows or
-    /// mark operations `ready` for a closed owner.
+    /// Returns operations whose worker stopped before recording a result to
+    /// `retryable`, and how many there were.
+    ///
+    /// Every provisioner is safe to repeat for the same operation, so the next
+    /// attempt picks up whatever the lost one already created.
+    async fn release_lost_operations(&self, now: DateTime<Utc>) -> Result<u64, ProvisioningError>;
+
+    /// Records the result of `attempt`, the operation as it was claimed or read.
+    ///
+    /// Refuses to resurrect `revoked` rows or mark operations `ready` for a
+    /// closed owner. Once another worker has claimed the operation, the result
+    /// of the earlier attempt is ignored and the current row is returned.
     async fn finalize_operation(
         &self,
-        id: Uuid,
+        attempt: &ProvisioningOperation,
         transition: OperationTransition,
     ) -> Result<PersistOutcome, ProvisioningError>;
 
@@ -568,9 +585,12 @@ impl<S: ProvisioningStore> ProvisioningEngine<S> {
         let mut kinds: Vec<ResourceKind> = self.provisioners.keys().copied().collect();
         kinds.sort_by_key(|kind| kind.as_str());
 
+        let started = std::time::Instant::now();
         let mut outcomes = Vec::new();
         for kind in kinds {
-            if let Some(outcome) = self.run_worker_once(kind, now).await? {
+            // The kinds before this one may have taken minutes; its lease must not.
+            let claimed_at = now + Duration::from_std(started.elapsed()).unwrap_or_default();
+            if let Some(outcome) = self.run_worker_once(kind, claimed_at).await? {
                 outcomes.push(outcome);
             }
         }
@@ -613,7 +633,7 @@ impl<S: ProvisioningStore> ProvisioningEngine<S> {
             let outcome = self
                 .store
                 .finalize_operation(
-                    op.id,
+                    &op,
                     OperationTransition {
                         state: ProvisioningState::Blocked,
                         external_id: None,
@@ -641,7 +661,9 @@ impl<S: ProvisioningStore> ProvisioningEngine<S> {
         // late response can never commit after closure or a generation change.
         let pinned_generation = self.pinned_access_generation(&op).await?;
 
-        let attempt = provisioner.provision(&op).await;
+        let attempt = tokio::time::timeout(PROVIDER_CALL_TIMEOUT, provisioner.provision(&op))
+            .await
+            .unwrap_or(ProvisionAttemptResult::TimeoutAfterSend);
 
         // A provisioner that caught its own late issuance already revoked the key;
         // persist the local row as revoked without touching `finalize_operation`
@@ -698,7 +720,15 @@ impl<S: ProvisioningStore> ProvisioningEngine<S> {
             ProvisionAttemptResult::TimeoutAfterSend => {
                 // Never blindly create a duplicate after a post-send timeout:
                 // reconcile by the immutable operation_id first.
-                match provisioner.reconcile_by_operation_id(&op).await {
+                let reconciled = tokio::time::timeout(
+                    PROVIDER_CALL_TIMEOUT,
+                    provisioner.reconcile_by_operation_id(&op),
+                )
+                .await
+                .unwrap_or_else(|_| ReconcileResult::Unknown {
+                    error_code: "reconcile_timeout".to_owned(),
+                });
+                match reconciled {
                     ReconcileResult::Found { external_id } => {
                         if let Some(outcome) = self
                             .guard_late_key_issuance(
@@ -765,7 +795,7 @@ impl<S: ProvisioningStore> ProvisioningEngine<S> {
             },
         };
 
-        let persisted = self.store.finalize_operation(op.id, transition).await?;
+        let persisted = self.store.finalize_operation(&op, transition).await?;
         Ok(match persisted {
             PersistOutcome::SkippedRevoked => WorkerStepOutcome::SkippedRevoked {
                 operation_id: op.operation_id,
@@ -918,7 +948,7 @@ impl<S: ProvisioningStore> ProvisioningEngine<S> {
             let _ = self
                 .store
                 .finalize_operation(
-                    op.id,
+                    &op,
                     OperationTransition {
                         state: ProvisioningState::Blocked,
                         external_id: None,
@@ -944,7 +974,7 @@ impl<S: ProvisioningStore> ProvisioningEngine<S> {
                 match self
                     .store
                     .finalize_operation(
-                        op.id,
+                        &op,
                         OperationTransition {
                             state: ProvisioningState::Ready,
                             external_id: Some(external_id.clone()),
@@ -972,7 +1002,7 @@ impl<S: ProvisioningStore> ProvisioningEngine<S> {
                 let _ = self
                     .store
                     .finalize_operation(
-                        op.id,
+                        &op,
                         OperationTransition {
                             state: ProvisioningState::Unknown,
                             external_id: None,
@@ -1352,9 +1382,37 @@ impl ProvisioningStore for PgProvisioningStore {
         row.as_ref().map(decode_operation_row).transpose()
     }
 
+    async fn release_lost_operations(&self, now: DateTime<Utc>) -> Result<u64, ProvisioningError> {
+        let released = sqlx::query(
+            r#"
+            UPDATE provisioning_operations
+            SET state = 'retryable',
+                lease_until = NULL,
+                next_retry_at = $1,
+                error_code = $2,
+                updated_at = $1
+            WHERE id IN (
+                SELECT id
+                FROM provisioning_operations
+                WHERE state = 'processing'
+                  AND lease_until <= $1
+                  AND ($3::UUID IS NULL OR owner_id = $3)
+                FOR UPDATE SKIP LOCKED
+            )
+            "#,
+        )
+        .bind(now)
+        .bind(WORKER_LOST_ERROR)
+        .bind(self.owner_filter)
+        .execute(&self.db)
+        .await
+        .map_err(|e| ProvisioningError::Storage(e.to_string()))?;
+        Ok(released.rows_affected())
+    }
+
     async fn finalize_operation(
         &self,
-        id: Uuid,
+        attempt: &ProvisioningOperation,
         transition: OperationTransition,
     ) -> Result<PersistOutcome, ProvisioningError> {
         let mut tx = self
@@ -1373,13 +1431,13 @@ impl ProvisioningStore for PgProvisioningStore {
             FOR UPDATE
             "#,
         )
-        .bind(id)
+        .bind(attempt.id)
         .fetch_optional(&mut *tx)
         .await
         .map_err(|e| ProvisioningError::Storage(e.to_string()))?;
 
         let Some(existing_row) = existing_row else {
-            return Err(ProvisioningError::OperationNotFound(id));
+            return Err(ProvisioningError::OperationNotFound(attempt.id));
         };
         let existing = decode_operation_row(&existing_row)?;
 
@@ -1392,6 +1450,9 @@ impl ProvisioningStore for PgProvisioningStore {
 
         let owner_closed =
             is_owner_closed_in_tx(&mut tx, existing.owner_kind, existing.owner_id).await?;
+        if !owner_closed && existing.attempts != attempt.attempts {
+            return Ok(PersistOutcome::Updated(existing));
+        }
         if owner_closed {
             let blocked_row = sqlx::query(
                 r#"
@@ -1408,7 +1469,7 @@ impl ProvisioningStore for PgProvisioningStore {
                     state, external_id, attempts, lease_until, next_retry_at, error_code, updated_at
                 "#,
             )
-            .bind(id)
+            .bind(attempt.id)
             .bind(transition.updated_at)
             .fetch_one(&mut *tx)
             .await
@@ -1438,7 +1499,7 @@ impl ProvisioningStore for PgProvisioningStore {
                 state, external_id, attempts, lease_until, next_retry_at, error_code, updated_at
             "#,
         )
-        .bind(id)
+        .bind(attempt.id)
         .bind(transition.state.as_str())
         .bind(transition.external_id.as_deref())
         .bind(transition.next_retry_at)
@@ -1624,9 +1685,6 @@ pub fn load_provisioning_flags() -> RoxAccountFlags {
 // ---------------------------------------------------------------------------
 
 const DRIVE_FOLDER_NAMESPACE: Uuid = Uuid::from_u128(0x8c2a_71d4_5e93_4b16_92f0_4a8b_1c3d_7e59);
-const STARTER_CHANNEL_NAMESPACE: Uuid = Uuid::from_u128(0x61b4_9e20_3f7c_4a85_b3d1_8e50_2a9f_4c18);
-/// Matches `STARTER_DOC_ID_NAMESPACE` in `document_storage_service` (`initialize_starter_docs.rs`).
-const STARTER_DOC_ID_NAMESPACE: Uuid = Uuid::from_u128(0x3d1c_5f86_9e4b_45d2_a7c8_6b0e_2f9a_1d47);
 const STARTER_HOW_TO_GUIDE_NAME: &str = "Rox how to guide";
 
 /// Deterministic UUIDv5 for an account or team root folder slot.
@@ -1644,19 +1702,11 @@ fn deterministic_drive_share_perm_uuid(owner_kind: OwnerKind, owner_id: Uuid, sl
     )
 }
 
-/// Deterministic UUIDv5 for a user's starter document, matching `document_storage_service`.
-pub fn deterministic_starter_doc_uuid(rox_user_id: &str, document_name: &str) -> Uuid {
-    Uuid::new_v5(
-        &STARTER_DOC_ID_NAMESPACE,
-        format!("{rox_user_id}:{document_name}").as_bytes(),
-    )
-}
-
-fn deterministic_starter_channel_uuid(owner_kind: OwnerKind, owner_id: Uuid, slot: &str) -> Uuid {
-    Uuid::new_v5(
-        &STARTER_CHANNEL_NAMESPACE,
-        format!("channel:{}:{owner_id}:{slot}", owner_kind.as_str()).as_bytes(),
-    )
+/// UUIDv5 of an operation's starter document, matching `starter_doc_id` in
+/// `document_storage_service`: the operation id is the seed, so the id can't be
+/// worked out from the user.
+pub fn starter_doc_uuid(operation_id: Uuid, document_name: &str) -> Uuid {
+    Uuid::new_v5(&operation_id, document_name.as_bytes())
 }
 
 /// Resolved account identity passed to starter resource backends.
@@ -2318,21 +2368,21 @@ pub trait StarterContentBackend: Send + Sync {
 
     async fn find_existing_starter_content(
         &self,
-        identity: &ProvisioningAccountIdentity,
+        operation_id: Uuid,
     ) -> Result<Option<String>, String>;
 }
 
-/// Production [`StarterContentBackend`] calling `DocumentStorageServiceClient::initialize_starter_docs`.
+/// Production [`StarterContentBackend`] calling `DocumentStorageRpcClient::initialize_starter_docs`.
 #[derive(Clone)]
 pub struct DssStarterContentBackend {
     pool: PgPool,
-    client: Arc<document_storage_service_client::DocumentStorageServiceClient>,
+    client: Arc<document_storage_rpc::client::DocumentStorageRpcClient>,
 }
 
 impl DssStarterContentBackend {
     pub fn new(
         pool: PgPool,
-        client: Arc<document_storage_service_client::DocumentStorageServiceClient>,
+        client: Arc<document_storage_rpc::client::DocumentStorageRpcClient>,
     ) -> Self {
         Self { pool, client }
     }
@@ -2343,19 +2393,23 @@ impl StarterContentBackend for DssStarterContentBackend {
     async fn initialize_starter_docs_and_tasks(
         &self,
         identity: &ProvisioningAccountIdentity,
-        _operation_id: Uuid,
+        operation_id: Uuid,
     ) -> Result<String, ProvisioningBackendError> {
+        use document_storage_rpc::Cleanup as _;
+        let Ok(user_id) =
+            rox_user_id::user_id::RoxUserIdStr::parse_from_str(&identity.rox_user_profile_id)
+        else {
+            return Err(ProvisioningBackendError::Blocked(
+                "invalid_user_profile_id".to_owned(),
+            ));
+        };
         match self
             .client
-            .initialize_starter_docs(&identity.rox_user_profile_id)
+            .initialize_starter_docs(&user_id, operation_id)
             .await
         {
-            Ok(Some(guide)) => Ok(guide.document_id),
-            Ok(None) => Ok(deterministic_starter_doc_uuid(
-                &identity.rox_user_profile_id,
-                STARTER_HOW_TO_GUIDE_NAME,
-            )
-            .to_string()),
+            Ok(Some(guide)) => Ok(guide.document_id.to_string()),
+            Ok(None) => Ok(starter_doc_uuid(operation_id, STARTER_HOW_TO_GUIDE_NAME).to_string()),
             Err(err) => {
                 tracing::warn!(
                     error = ?err,
@@ -2375,13 +2429,9 @@ impl StarterContentBackend for DssStarterContentBackend {
     )]
     async fn find_existing_starter_content(
         &self,
-        identity: &ProvisioningAccountIdentity,
+        operation_id: Uuid,
     ) -> Result<Option<String>, String> {
-        let guide_id = deterministic_starter_doc_uuid(
-            &identity.rox_user_profile_id,
-            STARTER_HOW_TO_GUIDE_NAME,
-        )
-        .to_string();
+        let guide_id = starter_doc_uuid(operation_id, STARTER_HOW_TO_GUIDE_NAME).to_string();
         let exists: bool = sqlx::query_scalar(
             r#"SELECT EXISTS(SELECT 1 FROM "Document" WHERE "id" = $1 AND "deletedAt" IS NULL)"#,
         )
@@ -2499,13 +2549,17 @@ where
             Err(error_code) => return ReconcileResult::Unknown { error_code },
         }
 
-        let identity = match self.identities.resolve_account_identity(op.owner_id).await {
-            Ok(Ok(id)) => id,
+        match self.identities.resolve_account_identity(op.owner_id).await {
+            Ok(Ok(_)) => {}
             Ok(Err(_)) => return ReconcileResult::NotFound,
             Err(error_code) => return ReconcileResult::Unknown { error_code },
-        };
+        }
 
-        match self.backend.find_existing_starter_content(&identity).await {
+        match self
+            .backend
+            .find_existing_starter_content(op.operation_id)
+            .await
+        {
             Ok(Some(guide_id)) => {
                 let external_id = format!("rox-starter-content:{guide_id}");
                 let _ = self
@@ -2528,183 +2582,39 @@ where
     }
 }
 
-/// Backend port for initializing the personal support welcome channel and team starter channel.
+/// Backend port for a team's starter channel.
 #[async_trait::async_trait]
 pub trait StarterChannelBackend: Send + Sync {
-    async fn ensure_welcome_support_channel(
-        &self,
-        identity: &ProvisioningAccountIdentity,
-        channel_name: &str,
-        operation_id: Uuid,
-    ) -> Result<Uuid, ProvisioningBackendError>;
-
     async fn ensure_team_general_channel(
         &self,
         team_id: Uuid,
         operation_id: Uuid,
     ) -> Result<Uuid, ProvisioningBackendError>;
 
-    async fn find_existing_channel(
-        &self,
-        owner_kind: OwnerKind,
-        owner_id: Uuid,
-        account_identity: Option<&ProvisioningAccountIdentity>,
-        channel_name: Option<&str>,
-    ) -> Result<Option<Uuid>, String>;
+    async fn find_team_general_channel(&self, team_id: Uuid) -> Result<Option<Uuid>, String>;
 }
 
-fn build_welcome_channel_name(identity: &ProvisioningAccountIdentity) -> String {
-    if let Ok(parsed) = rox_user_id::email::Email::parse_from_str(identity.login_email()) {
-        crate::api::webhooks::user::create_user_webhook::support_channel_name(&parsed)
-    } else {
-        format!("Rox Support x {}", identity.handle)
-    }
-}
-
-/// Production [`StarterChannelBackend`] calling `ChannelService`, `FavoritesService`,
-/// and `post_support_channel_welcome`.
+/// Production [`StarterChannelBackend`] calling `ChannelService`.
 #[derive(Clone)]
 pub struct LiveStarterChannelBackend {
     pool: PgPool,
     channel_service: Arc<crate::api::context::ChannelServiceType>,
-    channel_messages: Arc<dyn messages_core::api::MessageCommands>,
-    favorites_service: Arc<crate::api::context::FavoritesServiceType>,
-    entity_access_service: Arc<crate::api::context::EntityAccessServiceType>,
 }
 
 impl LiveStarterChannelBackend {
     pub fn new(
         pool: PgPool,
         channel_service: Arc<crate::api::context::ChannelServiceType>,
-        channel_messages: Arc<dyn messages_core::api::MessageCommands>,
-        favorites_service: Arc<crate::api::context::FavoritesServiceType>,
-        entity_access_service: Arc<crate::api::context::EntityAccessServiceType>,
     ) -> Self {
         Self {
             pool,
             channel_service,
-            channel_messages,
-            favorites_service,
-            entity_access_service,
         }
     }
 }
 
 #[async_trait::async_trait]
 impl StarterChannelBackend for LiveStarterChannelBackend {
-    #[allow(
-        clippy::disallowed_methods,
-        reason = "checks comms_channels before creating support welcome channel"
-    )]
-    async fn ensure_welcome_support_channel(
-        &self,
-        identity: &ProvisioningAccountIdentity,
-        channel_name: &str,
-        _operation_id: Uuid,
-    ) -> Result<Uuid, ProvisioningBackendError> {
-        use channels_core::{
-            models::{CreateChannelRequest, CreateChannelType},
-            ports::ChannelService,
-        };
-        use favorites_core::ports::FavoritesService;
-
-        if let Some(existing_id) = sqlx::query_scalar::<_, Uuid>(
-            r#"
-            SELECT id
-            FROM comms_channels
-            WHERE owner_id = $1
-              AND channel_type = 'private'::comms_channel_type
-              AND name = $2
-            ORDER BY created_at ASC
-            LIMIT 1
-            "#,
-        )
-        .bind(&identity.rox_user_profile_id)
-        .bind(channel_name)
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(|_| {
-            ProvisioningBackendError::Retryable("lookup_support_channel_failed".to_owned())
-        })? {
-            return Ok(existing_id);
-        }
-
-        let owner_id =
-            rox_user_id::user_id::RoxUserIdStr::try_from(identity.rox_user_profile_id.clone())
-                .map_err(|_| {
-                    ProvisioningBackendError::Blocked("invalid_account_rox_user_id".to_owned())
-                })?;
-
-        let participants = crate::api::webhooks::user::create_user_webhook::ROX_SUPPORT_EMAILS
-            .into_iter()
-            .map(rox_user_id::user_id::RoxUserIdStr::try_from_email)
-            .collect::<Result<HashSet<_>, _>>()
-            .map_err(|_| {
-                ProvisioningBackendError::Blocked("invalid_support_participants".to_owned())
-            })?;
-
-        let channel = self
-            .channel_service
-            .create_system_channel(
-                owner_id.clone(),
-                CreateChannelRequest {
-                    name: Some(channel_name.to_owned()),
-                    channel_type: CreateChannelType::Private,
-                    team_id: None,
-                    auto_join_team: false,
-                    participants,
-                },
-            )
-            .await
-            .map_err(|err| {
-                tracing::warn!(
-                    error = ?err,
-                    account_id = %identity.account_id,
-                    "failed to create personal welcome support channel"
-                );
-                ProvisioningBackendError::Retryable("create_support_channel_failed".to_owned())
-            })?;
-
-        let channel_uuid = Uuid::parse_str(&channel.id).map_err(|_| {
-            ProvisioningBackendError::Retryable("invalid_created_channel_id".to_owned())
-        })?;
-
-        let channel_entity = entity_kind::EntityType::Channel.with_entity_str(&channel.id);
-        if let Err(err) = self
-            .favorites_service
-            .add_favorite_with_established_access(&owner_id, &channel_entity)
-            .await
-        {
-            tracing::warn!(
-                error = ?err,
-                channel_id = %channel.id,
-                "failed to favorite welcome support channel"
-            );
-        }
-
-        let welcome_gateway =
-            crate::service::user::support_channel_welcome::AuthorizedSupportChannelMessages::new(
-                self.channel_messages.clone(),
-                self.entity_access_service.clone(),
-            );
-        if let Err(err) =
-            crate::service::user::support_channel_welcome::post_support_channel_welcome(
-                &welcome_gateway,
-                &channel.id,
-                owner_id,
-            )
-            .await
-        {
-            tracing::warn!(
-                error = ?err,
-                channel_id = %channel.id,
-                "failed to post support welcome message; channel itself is ready"
-            );
-        }
-
-        Ok(channel_uuid)
-    }
-
     #[allow(
         clippy::disallowed_methods,
         reason = "checks comms_channels and team_user before creating team general channel"
@@ -2788,76 +2698,49 @@ impl StarterChannelBackend for LiveStarterChannelBackend {
         clippy::disallowed_methods,
         reason = "reconcile queries comms_channels"
     )]
-    async fn find_existing_channel(
-        &self,
-        owner_kind: OwnerKind,
-        owner_id: Uuid,
-        account_identity: Option<&ProvisioningAccountIdentity>,
-        channel_name: Option<&str>,
-    ) -> Result<Option<Uuid>, String> {
-        match owner_kind {
-            OwnerKind::Account => {
-                let (Some(identity), Some(name)) = (account_identity, channel_name) else {
-                    return Ok(None);
-                };
-                sqlx::query_scalar::<_, Uuid>(
-                    r#"
-                    SELECT id
-                    FROM comms_channels
-                    WHERE owner_id = $1
-                      AND channel_type = 'private'::comms_channel_type
-                      AND name = $2
-                    ORDER BY created_at ASC
-                    LIMIT 1
-                    "#,
-                )
-                .bind(&identity.rox_user_profile_id)
-                .bind(name)
-                .fetch_optional(&self.pool)
-                .await
-                .map_err(|e| e.to_string())
-            }
-            OwnerKind::Team => sqlx::query_scalar::<_, Uuid>(
-                r#"
-                SELECT id
-                FROM comms_channels
-                WHERE team_id = $1
-                  AND channel_type = 'team'::comms_channel_type
-                  AND lower(name) = 'general'
-                ORDER BY created_at ASC
-                LIMIT 1
-                "#,
-            )
-            .bind(owner_id)
-            .fetch_optional(&self.pool)
-            .await
-            .map_err(|e| e.to_string()),
-        }
+    async fn find_team_general_channel(&self, team_id: Uuid) -> Result<Option<Uuid>, String> {
+        sqlx::query_scalar::<_, Uuid>(
+            r#"
+            SELECT id
+            FROM comms_channels
+            WHERE team_id = $1
+              AND channel_type = 'team'::comms_channel_type
+              AND lower(name) = 'general'
+            ORDER BY created_at ASC
+            LIMIT 1
+            "#,
+        )
+        .bind(team_id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(|e| e.to_string())
     }
 }
 
-/// Real idempotent provisioner for `(starter_channel, default)` on both accounts and teams.
-pub struct StarterChannelProvisioner<B, I, R> {
+/// Error code left on an account's `(starter_channel, default)` operation that
+/// was queued before accounts stopped getting a channel.
+const ACCOUNT_CHANNEL_RETIRED: &str = "account_starter_channel_retired";
+
+/// Real idempotent provisioner for a team's `(starter_channel, default)`.
+///
+/// An account gets no channel at first sign-in: support has its own channel,
+/// one per workspace, once it is switched on. Operations queued before that
+/// are closed here, and a channel that already exists stays as it is.
+pub struct StarterChannelProvisioner<B, R> {
     backend: B,
-    identities: I,
     receipts: R,
 }
 
-impl<B, I, R> StarterChannelProvisioner<B, I, R> {
-    pub fn new(backend: B, identities: I, receipts: R) -> Self {
-        Self {
-            backend,
-            identities,
-            receipts,
-        }
+impl<B, R> StarterChannelProvisioner<B, R> {
+    pub fn new(backend: B, receipts: R) -> Self {
+        Self { backend, receipts }
     }
 }
 
 #[async_trait::async_trait]
-impl<B, I, R> ResourceProvisioner for StarterChannelProvisioner<B, I, R>
+impl<B, R> ResourceProvisioner for StarterChannelProvisioner<B, R>
 where
     B: StarterChannelBackend + 'static,
-    I: AccountIdentityLookup + 'static,
     R: ResourceReceiptRecorder + 'static,
 {
     fn resource_kind(&self) -> ResourceKind {
@@ -2867,61 +2750,18 @@ where
     async fn provision(&self, op: &ProvisioningOperation) -> ProvisionAttemptResult {
         match op.owner_kind {
             OwnerKind::Account => {
-                if let Ok(Some(existing_ext)) = self
+                match self
                     .receipts
                     .find_ready_receipt(op.owner_id, ResourceKind::StarterChannel, &op.slot)
                     .await
                 {
-                    return ProvisionAttemptResult::Ready {
-                        external_id: existing_ext,
-                    };
+                    Ok(Some(external_id)) => ProvisionAttemptResult::Ready { external_id },
+                    Ok(None) => ProvisionAttemptResult::Revoked {
+                        external_id: None,
+                        error_code: ACCOUNT_CHANNEL_RETIRED.to_owned(),
+                    },
+                    Err(error_code) => ProvisionAttemptResult::Retryable { error_code },
                 }
-
-                let identity = match self.identities.resolve_account_identity(op.owner_id).await {
-                    Ok(Ok(id)) => id,
-                    Ok(Err(code)) => {
-                        return ProvisionAttemptResult::Blocked {
-                            error_code: code.to_owned(),
-                        };
-                    }
-                    Err(_) => {
-                        return ProvisionAttemptResult::Retryable {
-                            error_code: "load_account_identity_failed".to_owned(),
-                        };
-                    }
-                };
-
-                let channel_name = build_welcome_channel_name(&identity);
-                let channel_uuid = match self
-                    .backend
-                    .ensure_welcome_support_channel(&identity, &channel_name, op.operation_id)
-                    .await
-                {
-                    Ok(id) => id,
-                    Err(err) => return err.into_attempt_result(),
-                };
-
-                let external_id = format!("rox-channel:{channel_uuid}");
-                if self
-                    .receipts
-                    .record_ready_receipt(
-                        op.owner_id,
-                        ResourceKind::StarterChannel,
-                        &op.slot,
-                        op.operation_id,
-                        "channels",
-                        "welcome support channel initialized",
-                        &external_id,
-                    )
-                    .await
-                    .is_err()
-                {
-                    return ProvisionAttemptResult::Retryable {
-                        error_code: "record_starter_channel_receipt_failed".to_owned(),
-                    };
-                }
-
-                ProvisionAttemptResult::Ready { external_id }
             }
             OwnerKind::Team => {
                 match self
@@ -2939,64 +2779,25 @@ where
     }
 
     async fn reconcile_by_operation_id(&self, op: &ProvisioningOperation) -> ReconcileResult {
-        if op.owner_kind == OwnerKind::Account {
-            match self
-                .receipts
-                .find_ready_receipt(op.owner_id, ResourceKind::StarterChannel, &op.slot)
-                .await
-            {
-                Ok(Some(external_id)) => return ReconcileResult::Found { external_id },
-                Ok(None) => {}
-                Err(error_code) => return ReconcileResult::Unknown { error_code },
-            }
-
-            let identity = match self.identities.resolve_account_identity(op.owner_id).await {
-                Ok(Ok(id)) => id,
-                Ok(Err(_)) => return ReconcileResult::NotFound,
-                Err(error_code) => return ReconcileResult::Unknown { error_code },
-            };
-            let channel_name = build_welcome_channel_name(&identity);
-            match self
-                .backend
-                .find_existing_channel(
-                    OwnerKind::Account,
-                    op.owner_id,
-                    Some(&identity),
-                    Some(&channel_name),
-                )
-                .await
-            {
-                Ok(Some(channel_uuid)) => {
-                    let external_id = format!("rox-channel:{channel_uuid}");
-                    let _ = self
-                        .receipts
-                        .record_ready_receipt(
-                            op.owner_id,
-                            ResourceKind::StarterChannel,
-                            &op.slot,
-                            op.operation_id,
-                            "channels",
-                            "welcome support channel reconciled",
-                            &external_id,
-                        )
-                        .await;
-                    ReconcileResult::Found { external_id }
+        match op.owner_kind {
+            OwnerKind::Account => {
+                match self
+                    .receipts
+                    .find_ready_receipt(op.owner_id, ResourceKind::StarterChannel, &op.slot)
+                    .await
+                {
+                    Ok(Some(external_id)) => ReconcileResult::Found { external_id },
+                    Ok(None) => ReconcileResult::NotFound,
+                    Err(error_code) => ReconcileResult::Unknown { error_code },
                 }
-                Ok(None) => ReconcileResult::NotFound,
-                Err(error_code) => ReconcileResult::Unknown { error_code },
             }
-        } else {
-            match self
-                .backend
-                .find_existing_channel(OwnerKind::Team, op.owner_id, None, None)
-                .await
-            {
+            OwnerKind::Team => match self.backend.find_team_general_channel(op.owner_id).await {
                 Ok(Some(channel_uuid)) => ReconcileResult::Found {
                     external_id: format!("rox-team-channel:{channel_uuid}"),
                 },
                 Ok(None) => ReconcileResult::NotFound,
                 Err(error_code) => ReconcileResult::Unknown { error_code },
-            }
+            },
         }
     }
 }
@@ -3011,17 +2812,12 @@ pub struct ProvisioningDependencies {
 }
 
 impl ProvisioningDependencies {
-    /// Builds production dependencies wired to `DocumentStorageServiceClient`,
-    /// `ChannelService`, `FavoritesService`, and `AuthorizedSupportChannelMessages`.
+    /// Builds production dependencies wired to `DocumentStorageRpcClient` and
+    /// `ChannelService`.
     pub fn from_services(
         pool: PgPool,
-        document_storage_service_client: Arc<
-            document_storage_service_client::DocumentStorageServiceClient,
-        >,
+        document_storage_rpc_client: Arc<document_storage_rpc::client::DocumentStorageRpcClient>,
         channel_service: Arc<crate::api::context::ChannelServiceType>,
-        channel_messages: Arc<dyn messages_core::api::MessageCommands>,
-        favorites_service: Arc<crate::api::context::FavoritesServiceType>,
-        entity_access_service: Arc<crate::api::context::EntityAccessServiceType>,
     ) -> Self {
         let identities = PgAccountIdentityLookup::new(pool.clone());
         let receipts = PgResourceReceiptRecorder::new(pool.clone());
@@ -3032,19 +2828,12 @@ impl ProvisioningDependencies {
                 receipts.clone(),
             )),
             starter_content: Arc::new(StarterContentProvisioner::new(
-                DssStarterContentBackend::new(pool.clone(), document_storage_service_client),
-                identities.clone(),
+                DssStarterContentBackend::new(pool.clone(), document_storage_rpc_client),
+                identities,
                 receipts.clone(),
             )),
             starter_channel: Arc::new(StarterChannelProvisioner::new(
-                LiveStarterChannelBackend::new(
-                    pool,
-                    channel_service,
-                    channel_messages,
-                    favorites_service,
-                    entity_access_service,
-                ),
-                identities,
+                LiveStarterChannelBackend::new(pool, channel_service),
                 receipts,
             )),
         }
@@ -4662,9 +4451,19 @@ async fn run_provisioning_worker_tick_scoped_with_deps(
     engine.register_provisioner(deps.starter_content.clone());
     engine.register_provisioner(deps.starter_channel.clone());
 
+    let lost = engine.store().release_lost_operations(now).await?;
+    if lost > 0 {
+        tracing::warn!(
+            lost,
+            "retrying provisioning operations whose worker stopped"
+        );
+    }
+
+    let started = std::time::Instant::now();
     let mut operations_processed = 0usize;
     for _ in 0..MAX_WORKER_ROUNDS_PER_TICK {
-        let outcomes = engine.run_all_due_once(now).await?;
+        let round = now + Duration::from_std(started.elapsed()).unwrap_or_default();
+        let outcomes = engine.run_all_due_once(round).await?;
         if outcomes.is_empty() {
             break;
         }
@@ -4938,14 +4737,32 @@ impl ProvisioningStore for InMemoryProvisioningStore {
         Ok(Some(op.clone()))
     }
 
+    async fn release_lost_operations(&self, now: DateTime<Utc>) -> Result<u64, ProvisioningError> {
+        let mut guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let mut released = 0;
+        for op in guard.by_id.values_mut() {
+            if op.state == ProvisioningState::Processing
+                && op.lease_until.is_some_and(|lease| lease <= now)
+            {
+                op.state = ProvisioningState::Retryable;
+                op.lease_until = None;
+                op.next_retry_at = Some(now);
+                op.error_code = Some(WORKER_LOST_ERROR.to_owned());
+                op.updated_at = now;
+                released += 1;
+            }
+        }
+        Ok(released)
+    }
+
     async fn finalize_operation(
         &self,
-        id: Uuid,
+        attempt: &ProvisioningOperation,
         transition: OperationTransition,
     ) -> Result<PersistOutcome, ProvisioningError> {
         let mut guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
-        let Some(existing) = guard.by_id.get(&id) else {
-            return Err(ProvisioningError::OperationNotFound(id));
+        let Some(existing) = guard.by_id.get(&attempt.id) else {
+            return Err(ProvisioningError::OperationNotFound(attempt.id));
         };
 
         if existing.state == ProvisioningState::Revoked {
@@ -4957,8 +4774,8 @@ impl ProvisioningStore for InMemoryProvisioningStore {
             .contains(&(existing.owner_kind, existing.owner_id));
         let op = guard
             .by_id
-            .get_mut(&id)
-            .ok_or(ProvisioningError::OperationNotFound(id))?;
+            .get_mut(&attempt.id)
+            .ok_or(ProvisioningError::OperationNotFound(attempt.id))?;
 
         if owner_closed {
             op.state = ProvisioningState::Blocked;
@@ -4967,6 +4784,10 @@ impl ProvisioningStore for InMemoryProvisioningStore {
             op.error_code = Some("owner_closed".to_owned());
             op.updated_at = transition.updated_at;
             return Ok(PersistOutcome::BlockedOwnerClosed(op.clone()));
+        }
+
+        if op.attempts != attempt.attempts {
+            return Ok(PersistOutcome::Updated(op.clone()));
         }
 
         op.state = transition.state;
@@ -5140,7 +4961,7 @@ mod tests {
             .enqueue_from_activation(account_id, t0)
             .await
             .expect("initial activation enqueue succeeds");
-        assert_eq!(first.len(), 6);
+        assert_eq!(first.len(), 5);
 
         let initial_op_ids: HashMap<(ResourceKind, String), Uuid> = first
             .iter()
@@ -5153,7 +4974,7 @@ mod tests {
                 .enqueue_from_activation(account_id, t0 + Duration::seconds(i))
                 .await
                 .expect("duplicate activation enqueue is idempotent");
-            assert_eq!(repeated.len(), 6);
+            assert_eq!(repeated.len(), 5);
             for op in &repeated {
                 assert_eq!(
                     initial_op_ids.get(&(op.resource_kind, op.slot.clone())),
@@ -5163,12 +4984,12 @@ mod tests {
             }
         }
 
-        assert_eq!(store.total_operations(), 6);
+        assert_eq!(store.total_operations(), 5);
         let listed = store
             .list_operations_for_owner(OwnerKind::Account, account_id)
             .await
             .unwrap();
-        assert_eq!(listed.len(), 6);
+        assert_eq!(listed.len(), 5);
     }
 
     #[tokio::test]
@@ -5415,9 +5236,9 @@ mod tests {
             .await
             .unwrap();
 
-        // First wave: storage folder fails, while mailbox, calendar, inference_key, starter_content, and starter_channel succeed.
+        // First wave: storage folder fails, while mailbox, calendar, inference_key, and starter_content succeed.
         let wave1 = engine.run_all_due_once(t0).await.unwrap();
-        assert_eq!(wave1.len(), 6);
+        assert_eq!(wave1.len(), 5);
 
         let mailbox_op = store
             .get_operation_by_slot(
@@ -5607,7 +5428,7 @@ mod tests {
         // finalize_operation after account closure or revocation, store rejects resurrection.
         let finalize_closed = store
             .finalize_operation(
-                closed_mailbox_op.id,
+                &closed_mailbox_op,
                 OperationTransition {
                     state: ProvisioningState::Ready,
                     external_id: Some("mbox-zombie".to_owned()),
@@ -5625,7 +5446,7 @@ mod tests {
 
         let finalize_revoked = store
             .finalize_operation(
-                claimed_key.id,
+                &claimed_key,
                 OperationTransition {
                     state: ProvisioningState::Ready,
                     external_id: Some("key-zombie".to_owned()),
@@ -5670,8 +5491,8 @@ mod tests {
             .enqueue_from_activation(account_id, t0 + Duration::seconds(5))
             .await
             .expect("repeat pg enqueue");
-        assert_eq!(first.len(), 6);
-        assert_eq!(second.len(), 6);
+        assert_eq!(first.len(), 5);
+        assert_eq!(second.len(), 5);
         for (a, b) in first.iter().zip(second.iter()) {
             assert_eq!(a.id, b.id);
             assert_eq!(a.operation_id, b.operation_id);
@@ -5694,7 +5515,7 @@ mod tests {
 
         let attempt_resurrect = store
             .finalize_operation(
-                revoked.id,
+                &revoked,
                 OperationTransition {
                     state: ProvisioningState::Ready,
                     external_id: Some("should-never-stick".to_owned()),
@@ -5725,7 +5546,7 @@ mod tests {
             .unwrap();
         let blocked = store
             .finalize_operation(
-                mailbox.id,
+                &mailbox,
                 OperationTransition {
                     state: ProvisioningState::Ready,
                     external_id: Some("mbox-should-not-stick".to_owned()),
@@ -5895,12 +5716,11 @@ mod tests {
                 )),
                 Arc::new(StarterContentProvisioner::new(
                     RecordingStarterContentBackend::default(),
-                    identities.clone(),
+                    identities,
                     receipts.clone(),
                 )),
                 Arc::new(StarterChannelProvisioner::new(
                     RecordingStarterChannelBackend::default(),
-                    identities,
                     receipts,
                 )),
             )
@@ -6035,7 +5855,7 @@ mod tests {
             "disabled and dry-run must not mutate domain_outbox"
         );
 
-        // 3. Enabled live mode: drains domain_outbox, seeds and completes all 6 slots.
+        // 3. Enabled live mode: drains domain_outbox, seeds and completes all 5 slots.
         let live_report = run_provisioning_worker_tick_scoped_with_deps(
             &pool,
             RoxAccountFlags::all_enabled(),
@@ -6048,7 +5868,7 @@ mod tests {
         assert!(!live_report.skipped_disabled);
         assert!(!live_report.skipped_dry_run);
         assert_eq!(live_report.outbox_events_processed, 1);
-        assert_eq!(live_report.operations_processed, 6);
+        assert_eq!(live_report.operations_processed, 5);
         let pending: i64 = sqlx::query_scalar(
             "SELECT count(*) FROM domain_outbox WHERE aggregate_id=$1 AND published_at IS NULL
              AND event_type IN ('account.entitlement.changed', 'team.membership.changed')",
@@ -6083,7 +5903,7 @@ mod tests {
             .list_operations_for_owner(OwnerKind::Account, account_id)
             .await
             .unwrap();
-        assert_eq!(ops.len(), 6);
+        assert_eq!(ops.len(), 5);
         for op in &ops {
             if op.resource_kind == ResourceKind::InferenceKey {
                 // No Core configured: retryable `core_unconfigured`, never fake-ready.
@@ -6163,7 +5983,39 @@ mod tests {
         assert_eq!(repeat_report.outbox_events_processed, 0);
         assert_eq!(repeat_report.operations_processed, 0);
 
-        // 5. The worker loop starts and stops cleanly via CancellationToken.
+        // 5. A tick finishes what a worker that stopped mid-operation left behind.
+        sqlx::query(
+            "UPDATE provisioning_operations SET state = 'processing', external_id = NULL, lease_until = $2
+             WHERE owner_id = $1 AND resource_kind = 'mailbox'",
+        )
+        .bind(account_id)
+        .bind(t0 - Duration::seconds(1))
+        .execute(&pool)
+        .await
+        .unwrap();
+        run_provisioning_worker_tick_scoped_with_deps(
+            &pool,
+            RoxAccountFlags::all_enabled(),
+            t0,
+            Some(account_id),
+            &deps,
+        )
+        .await
+        .expect("recovery tick succeeds");
+        let recovered = store
+            .get_operation_by_slot(
+                OwnerKind::Account,
+                account_id,
+                ResourceKind::Mailbox,
+                "primary",
+            )
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(recovered.state, ProvisioningState::Ready);
+        assert!(recovered.external_id.is_some());
+
+        // 6. The worker loop starts and stops cleanly via CancellationToken.
         let stop = CancellationToken::new();
         let handle_join =
             spawn_provisioning_worker_with_deps(pool.clone(), worker_deps(), stop.clone());
@@ -7273,7 +7125,7 @@ mod tests {
     #[derive(Clone, Default)]
     struct RecordingStarterContentBackend {
         calls: Arc<Mutex<Vec<(String, Uuid)>>>,
-        seeded_guides: Arc<Mutex<HashMap<String, String>>>,
+        seeded_guides: Arc<Mutex<HashMap<Uuid, String>>>,
         timeout_first: Arc<AtomicBool>,
     }
 
@@ -7288,15 +7140,11 @@ mod tests {
                 .lock()
                 .unwrap()
                 .push((identity.rox_user_profile_id.clone(), operation_id));
-            let guide_id = deterministic_starter_doc_uuid(
-                &identity.rox_user_profile_id,
-                STARTER_HOW_TO_GUIDE_NAME,
-            )
-            .to_string();
+            let guide_id = starter_doc_uuid(operation_id, STARTER_HOW_TO_GUIDE_NAME).to_string();
             self.seeded_guides
                 .lock()
                 .unwrap()
-                .insert(identity.rox_user_profile_id.clone(), guide_id.clone());
+                .insert(operation_id, guide_id.clone());
             if self.timeout_first.swap(false, Ordering::SeqCst) {
                 return Err(ProvisioningBackendError::TimeoutAfterSend);
             }
@@ -7305,57 +7153,25 @@ mod tests {
 
         async fn find_existing_starter_content(
             &self,
-            identity: &ProvisioningAccountIdentity,
+            operation_id: Uuid,
         ) -> Result<Option<String>, String> {
             Ok(self
                 .seeded_guides
                 .lock()
                 .unwrap()
-                .get(&identity.rox_user_profile_id)
+                .get(&operation_id)
                 .cloned())
         }
     }
 
     #[derive(Clone, Default)]
     struct RecordingStarterChannelBackend {
-        welcome_calls: Arc<Mutex<Vec<(String, String, Uuid)>>>,
         team_calls: Arc<Mutex<Vec<(Uuid, Uuid)>>>,
-        created_account_channels: Arc<Mutex<HashMap<(String, String), Uuid>>>,
         created_team_channels: Arc<Mutex<HashMap<Uuid, Uuid>>>,
-        timeout_first_welcome: Arc<AtomicBool>,
     }
 
     #[async_trait::async_trait]
     impl StarterChannelBackend for RecordingStarterChannelBackend {
-        async fn ensure_welcome_support_channel(
-            &self,
-            identity: &ProvisioningAccountIdentity,
-            channel_name: &str,
-            operation_id: Uuid,
-        ) -> Result<Uuid, ProvisioningBackendError> {
-            self.welcome_calls.lock().unwrap().push((
-                identity.rox_user_profile_id.clone(),
-                channel_name.to_owned(),
-                operation_id,
-            ));
-            let channel_uuid = deterministic_starter_channel_uuid(
-                OwnerKind::Account,
-                identity.account_id,
-                "default",
-            );
-            self.created_account_channels.lock().unwrap().insert(
-                (
-                    identity.rox_user_profile_id.clone(),
-                    channel_name.to_owned(),
-                ),
-                channel_uuid,
-            );
-            if self.timeout_first_welcome.swap(false, Ordering::SeqCst) {
-                return Err(ProvisioningBackendError::TimeoutAfterSend);
-            }
-            Ok(channel_uuid)
-        }
-
         async fn ensure_team_general_channel(
             &self,
             team_id: Uuid,
@@ -7365,8 +7181,7 @@ mod tests {
                 .lock()
                 .unwrap()
                 .push((team_id, operation_id));
-            let channel_uuid =
-                deterministic_starter_channel_uuid(OwnerKind::Team, team_id, "default");
+            let channel_uuid = Uuid::now_v7();
             self.created_team_channels
                 .lock()
                 .unwrap()
@@ -7374,38 +7189,108 @@ mod tests {
             Ok(channel_uuid)
         }
 
-        async fn find_existing_channel(
-            &self,
-            owner_kind: OwnerKind,
-            owner_id: Uuid,
-            account_identity: Option<&ProvisioningAccountIdentity>,
-            channel_name: Option<&str>,
-        ) -> Result<Option<Uuid>, String> {
-            match owner_kind {
-                OwnerKind::Account => {
-                    let (Some(identity), Some(name)) = (account_identity, channel_name) else {
-                        return Ok(None);
-                    };
-                    Ok(self
-                        .created_account_channels
-                        .lock()
-                        .unwrap()
-                        .get(&(identity.rox_user_profile_id.clone(), name.to_owned()))
-                        .copied())
-                }
-                OwnerKind::Team => Ok(self
-                    .created_team_channels
-                    .lock()
-                    .unwrap()
-                    .get(&owner_id)
-                    .copied()),
-            }
+        async fn find_team_general_channel(&self, team_id: Uuid) -> Result<Option<Uuid>, String> {
+            Ok(self
+                .created_team_channels
+                .lock()
+                .unwrap()
+                .get(&team_id)
+                .copied())
         }
     }
 
+    /// An account operation queued by an older version is closed, not retried.
     #[tokio::test]
-    async fn activation_invokes_real_drive_folder_starter_content_and_starter_channel_with_receipts()
-     {
+    async fn a_queued_account_starter_channel_is_closed_without_making_a_channel() {
+        let store = InMemoryProvisioningStore::new();
+        let mut engine = ProvisioningEngine::new(store.clone());
+        let backend = RecordingStarterChannelBackend::default();
+        let receipts = InMemoryReceiptRecorder::default();
+        engine.register_provisioner(Arc::new(StarterChannelProvisioner::new(
+            backend.clone(),
+            receipts.clone(),
+        )));
+        let t0 = base_time();
+        let queued = Uuid::now_v7();
+        let finished = Uuid::now_v7();
+        let finished_op = store
+            .enqueue_operation(
+                OwnerKind::Account,
+                finished,
+                ResourceKind::StarterChannel,
+                "default",
+                t0,
+            )
+            .await
+            .unwrap();
+        receipts
+            .record_ready_receipt(
+                finished,
+                ResourceKind::StarterChannel,
+                "default",
+                finished_op.operation_id,
+                "channels",
+                "welcome support channel initialized",
+                "rox-channel:existing",
+            )
+            .await
+            .unwrap();
+        store
+            .enqueue_operation(
+                OwnerKind::Account,
+                queued,
+                ResourceKind::StarterChannel,
+                "default",
+                t0,
+            )
+            .await
+            .unwrap();
+
+        engine.run_all_due_once(t0).await.unwrap();
+        engine
+            .run_all_due_once(t0 + Duration::seconds(1))
+            .await
+            .unwrap();
+
+        let state = async |account_id| {
+            let op = store
+                .get_operation_by_slot(
+                    OwnerKind::Account,
+                    account_id,
+                    ResourceKind::StarterChannel,
+                    "default",
+                )
+                .await
+                .unwrap()
+                .unwrap();
+            (op.state, op.external_id, op.error_code)
+        };
+        assert_eq!(
+            state(queued).await,
+            (
+                ProvisioningState::Revoked,
+                None,
+                Some(ACCOUNT_CHANNEL_RETIRED.to_owned())
+            )
+        );
+        assert_eq!(
+            state(finished).await,
+            (
+                ProvisioningState::Ready,
+                Some("rox-channel:existing".to_owned()),
+                None
+            )
+        );
+        assert!(backend.team_calls.lock().unwrap().is_empty());
+        let later = engine
+            .run_all_due_once(t0 + Duration::days(1))
+            .await
+            .unwrap();
+        assert!(later.is_empty());
+    }
+
+    #[tokio::test]
+    async fn activation_invokes_real_drive_folder_and_starter_content_with_receipts() {
         let store = InMemoryProvisioningStore::new();
         let mut engine = ProvisioningEngine::new(store.clone());
 
@@ -7442,7 +7327,6 @@ mod tests {
         )));
         engine.register_provisioner(Arc::new(StarterChannelProvisioner::new(
             channel_backend.clone(),
-            identities.clone(),
             receipts.clone(),
         )));
 
@@ -7451,15 +7335,15 @@ mod tests {
             .enqueue_from_activation(account_id, t0)
             .await
             .expect("enqueue activation slots");
-        assert_eq!(ops.len(), 6);
+        assert_eq!(ops.len(), 5);
 
         let outcomes = engine.run_all_due_once(t0).await.expect("run due workers");
-        assert_eq!(outcomes.len(), 6);
+        assert_eq!(outcomes.len(), 5);
         for outcome in &outcomes {
             assert!(matches!(outcome, WorkerStepOutcome::Ready { .. }));
         }
 
-        // Prove personal folder, starter docs/tasks, and welcome channel were actually invoked.
+        // Prove personal folder and starter docs/tasks were invoked, and no channel was made.
         let drive_calls = drive_backend.personal_calls.lock().unwrap().clone();
         assert_eq!(drive_calls.len(), 1);
         assert_eq!(drive_calls[0].0, "macro|newsolo@example.com");
@@ -7469,14 +7353,9 @@ mod tests {
         assert_eq!(content_calls.len(), 1);
         assert_eq!(content_calls[0].0, "macro|newsolo@example.com");
 
-        let welcome_calls = channel_backend.welcome_calls.lock().unwrap().clone();
-        assert_eq!(welcome_calls.len(), 1);
-        assert_eq!(welcome_calls[0].0, "macro|newsolo@example.com");
-        assert_eq!(welcome_calls[0].1, "Rox Support x newsolo");
-
-        // Prove clean idempotency receipts were recorded for all three starter resources.
+        // Prove clean idempotency receipts were recorded for both starter resources.
         let recorded = receipts.entries();
-        assert_eq!(recorded.len(), 3);
+        assert_eq!(recorded.len(), 2);
         assert!(recorded.iter().any(|r| {
             r.resource_kind == ResourceKind::DriveFolder
                 && r.slot == "personal"
@@ -7488,12 +7367,6 @@ mod tests {
                 && r.slot == "default"
                 && r.source == "document_storage_service"
                 && r.external_id.starts_with("rox-starter-content:")
-        }));
-        assert!(recorded.iter().any(|r| {
-            r.resource_kind == ResourceKind::StarterChannel
-                && r.slot == "default"
-                && r.source == "channels"
-                && r.external_id.starts_with("rox-channel:")
         }));
 
         // Redelivering activation and running another tick performs zero duplicate invocations.
@@ -7508,8 +7381,8 @@ mod tests {
         assert!(repeat_outcomes.is_empty());
         assert_eq!(drive_backend.personal_calls.lock().unwrap().len(), 1);
         assert_eq!(content_backend.calls.lock().unwrap().len(), 1);
-        assert_eq!(channel_backend.welcome_calls.lock().unwrap().len(), 1);
-        assert_eq!(receipts.entries().len(), 3);
+        assert!(channel_backend.team_calls.lock().unwrap().is_empty());
+        assert_eq!(receipts.entries().len(), 2);
     }
 
     #[tokio::test]
@@ -7538,10 +7411,7 @@ mod tests {
             timeout_first: Arc::new(AtomicBool::new(true)),
             ..Default::default()
         };
-        let channel_backend = RecordingStarterChannelBackend {
-            timeout_first_welcome: Arc::new(AtomicBool::new(true)),
-            ..Default::default()
-        };
+        let channel_backend = RecordingStarterChannelBackend::default();
 
         engine.register_provisioner(StubProvisioner::always_ready(ResourceKind::Mailbox, "mbox"));
         engine.register_provisioner(StubProvisioner::always_ready(ResourceKind::Calendar, "cal"));
@@ -7561,7 +7431,6 @@ mod tests {
         )));
         engine.register_provisioner(Arc::new(StarterChannelProvisioner::new(
             channel_backend.clone(),
-            identities.clone(),
             receipts.clone(),
         )));
 
@@ -7579,15 +7448,87 @@ mod tests {
             .await
             .unwrap();
         assert!(!round1.is_empty());
-        assert_eq!(round1.len() + round2.len(), 8);
+        assert_eq!(round1.len() + round2.len(), 7);
 
         // Even though the initial personal attempts returned TimeoutAfterSend,
-        // `reconcile_by_operation_id` recovered all three without a second create call!
+        // `reconcile_by_operation_id` recovered both without a second create call!
         assert_eq!(drive_backend.personal_calls.lock().unwrap().len(), 1);
         assert_eq!(content_backend.calls.lock().unwrap().len(), 1);
-        assert_eq!(channel_backend.welcome_calls.lock().unwrap().len(), 1);
         assert_eq!(drive_backend.team_calls.lock().unwrap().len(), 1);
         assert_eq!(channel_backend.team_calls.lock().unwrap().len(), 1);
-        assert_eq!(receipts.entries().len(), 3);
+        assert_eq!(receipts.entries().len(), 2);
+    }
+
+    /// A worker claims a folder and stops; another finishes it, then the first
+    /// one comes back with a failure.
+    async fn assert_lost_operation_is_retried(store: impl ProvisioningStore) {
+        let t0 = base_time();
+        let lease = Duration::seconds(DEFAULT_LEASE_DURATION_SECS);
+        let op = store
+            .enqueue_operation(
+                OwnerKind::Team,
+                Uuid::now_v7(),
+                ResourceKind::DriveFolder,
+                "team_shared",
+                t0,
+            )
+            .await
+            .unwrap();
+        let claim = async |now| {
+            store
+                .claim_due_operation(ResourceKind::DriveFolder, lease, now)
+                .await
+                .unwrap()
+        };
+        let start = t0 + Duration::days(3650);
+        let lost = claim(start).await.expect("the operation is due");
+        assert_eq!(lost.id, op.id);
+
+        let before = start + lease - Duration::seconds(1);
+        assert_eq!(store.release_lost_operations(before).await.unwrap(), 0);
+        assert_eq!(claim(before).await, None);
+
+        let after = start + lease;
+        assert_eq!(store.release_lost_operations(after).await.unwrap(), 1);
+        let released = store.get_operation_by_id(op.id).await.unwrap().unwrap();
+        assert_eq!(released.state, ProvisioningState::Retryable);
+        assert_eq!(released.error_code.as_deref(), Some("worker_lost"));
+        let retried = claim(after).await.expect("the operation is due again");
+        assert_eq!(retried.operation_id, op.operation_id);
+
+        let finish = |state, external_id: Option<&str>| OperationTransition {
+            state,
+            external_id: external_id.map(str::to_owned),
+            next_retry_at: None,
+            error_code: None,
+            updated_at: after,
+        };
+        // The lost worker answers while its replacement is still working.
+        store
+            .finalize_operation(&lost, finish(ProvisioningState::Retryable, None))
+            .await
+            .unwrap();
+        assert_eq!(claim(after).await, None);
+        store
+            .finalize_operation(&retried, finish(ProvisioningState::Ready, Some("folder")))
+            .await
+            .unwrap();
+        store
+            .finalize_operation(&lost, finish(ProvisioningState::Blocked, None))
+            .await
+            .unwrap();
+        let done = store.get_operation_by_id(op.id).await.unwrap().unwrap();
+        assert_eq!(done.state, ProvisioningState::Ready);
+        assert_eq!(done.external_id.as_deref(), Some("folder"));
+    }
+
+    #[tokio::test]
+    async fn a_lost_operation_is_retried_in_memory() {
+        assert_lost_operation_is_retried(InMemoryProvisioningStore::new()).await;
+    }
+
+    #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+    async fn a_lost_operation_is_retried_in_postgres(pool: PgPool) {
+        assert_lost_operation_is_retried(PgProvisioningStore::new(pool)).await;
     }
 }

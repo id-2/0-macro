@@ -1,13 +1,14 @@
+import { EntityDetail } from '@app/components/entity-detail/EntityDetail';
+import { EntityDetailFrame } from '@app/components/entity-detail/EntityDetailFrame';
 import {
-  EntityDetail,
   entityDetailBlockType,
   entityDetailOpensMarkdown,
-} from '@app/components/entity-detail/EntityDetail';
-import { EntityDetailFrame } from '@app/components/entity-detail/EntityDetailFrame';
+} from '@app/components/entity-detail/entity-detail-block-type';
 import type { EntityDetailTarget } from '@app/components/entity-detail/entity-detail-target';
 import { ViewBreadcrumbs, ViewShell } from '@app/components/view-shell';
 import { FileDetailBreadcrumbItem } from '@app/features/drive-view/views/FileDetailBreadcrumbItem';
 import { MarkdownDetail } from '@app/features/drive-view/views/MarkdownDetail';
+import { t } from '@app/lib/i18n';
 import { MarkdownDetailBreadcrumbItem } from '@block-md/component/MarkdownDetailBreadcrumbItem';
 import { SidePanel } from '@components/app/side-panel';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
@@ -135,9 +136,11 @@ export function CrmItemDetail(props: { sourceName: string }) {
                 <ViewShell.TopBar class="touch:flex">
                   <ViewShell.TopBarTitle>
                     <ViewBreadcrumbs.Outlet
-                      aria-label="CRM item location"
+                      aria-label={t('crmExtra.itemLocation')}
                       fallback={
-                        <Skeleton.Breadcrumb label="Loading location" />
+                        <Skeleton.Breadcrumb
+                          label={t('crmExtra.loadingLocation')}
+                        />
                       }
                     />
                   </ViewShell.TopBarTitle>
@@ -164,7 +167,7 @@ export function CrmItemDetail(props: { sourceName: string }) {
                 target={target()}
                 previewHeaderLeading={
                   <ViewBreadcrumbs.Outlet
-                    aria-label="CRM item location"
+                    aria-label={t('crmExtra.itemLocation')}
                     class="max-w-[min(40vw,24rem)] overflow-hidden"
                   />
                 }
@@ -177,7 +180,9 @@ export function CrmItemDetail(props: { sourceName: string }) {
                 value={value()}
                 order={records().length + 1}
                 headerLeading={
-                  <ViewBreadcrumbs.Outlet aria-label="CRM item location" />
+                  <ViewBreadcrumbs.Outlet
+                    aria-label={t('crmExtra.itemLocation')}
+                  />
                 }
               />
             )}

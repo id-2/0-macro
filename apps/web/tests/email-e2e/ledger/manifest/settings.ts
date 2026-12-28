@@ -85,7 +85,7 @@ export const settings = {
     },
     {
       id: 'SX-10',
-      name: 'Share inbox conflict dialog (inbox already owned by another Macro user)',
+      name: 'Share inbox conflict dialog (inbox already owned by another Rox user)',
       opened: 'Returned from consent with SharedInboxConflict',
       viewports: BOTH_VIEWPORTS,
     },
@@ -547,7 +547,7 @@ export const settings = {
       action:
         'Return to the app from the browser page; a callback the app already handled only brings the app forward',
       trigger:
-        'the page opens macro:///inbox-link-callback itself; link "Return to Macro"',
+        'the page opens macro:///inbox-link-callback itself; link "Return to Rox"',
       source: [
         'src/lib/core/email-link/desktop-return-page.ts',
         'src/lib/core/email-link/return-layout.ts',
@@ -916,8 +916,9 @@ export const settings = {
       surface: 'SX-02',
       fn: ['F-009'],
       state:
-        'Dialog "Remove inbox": own inbox text vs shared "Remove access to … The inbox and its data stay with its owner."',
-      trigger: 'Remove on an own inbox / on an inbox shared with the user',
+        'Dialog "Remove inbox": own inbox text vs shared "Remove access to … The inbox and its data stay with its owner." vs last with access "… No one else has access to it, so this clears all of its email data …"',
+      trigger:
+        'Remove on an own inbox / on an inbox shared with the user / on one no one else has access to',
       source: ['src/features/settings/Email.tsx'],
     },
     {
@@ -974,6 +975,19 @@ export const settings = {
       providers: ['gmail'],
     },
     {
+      id: 'STX-980',
+      surface: 'SX-04',
+      fn: ['F-148'],
+      state:
+        'Each send-as alias of the inbox listed under it with its own signature editor, below one line: "Aliases without a signature use the inbox\'s."',
+      trigger: 'a Gmail inbox with send-as aliases',
+      source: [
+        'src/features/settings/email-settings.tsx',
+        'src/features/settings/components/signature-form.tsx',
+      ],
+      providers: ['gmail'],
+    },
+    {
       id: 'STX-017',
       surface: 'SX-04',
       fn: ['F-149'],
@@ -1006,11 +1020,12 @@ export const settings = {
       surface: 'SX-04',
       fn: ['F-149'],
       state:
-        'Touch layout: preview only ("No signature saved." when empty) with "Update your signature on desktop."; no tabs, Save or Import',
+        'Touch layout: preview only ("No signature saved." when empty), with "Update your signatures on desktop." once for the whole section, not under each inbox or alias; no tabs, Save or Import',
       trigger: 'phone width on a touch device (isMobile)',
       source: [
         'src/features/settings/components/signature-workspace.tsx',
         'src/features/settings/components/signature-form.tsx',
+        'src/features/settings/email-settings.tsx',
       ],
       viewports: ['phone'],
     },
@@ -1128,7 +1143,7 @@ export const settings = {
       surface: 'SX-121',
       fn: ['F-001', 'F-002'],
       state:
-        '"Authorization finished. Return to Macro to finish connecting your inbox." with "Return to Macro"',
+        '"Authorization finished. Return to Rox to finish connecting your inbox." with "Return to Rox"',
       trigger: 'desktop consent returned with a link_id',
       source: ['src/lib/core/email-link/desktop-return-page.ts'],
     },
@@ -1137,7 +1152,7 @@ export const settings = {
       surface: 'SX-121',
       fn: ['F-006'],
       state:
-        'How the connect ended ("Connection canceled.", "This sign-in expired before it finished.", admin approval required, email permissions not granted, not connected) with "Return to Macro"',
+        'How the connect ended ("Connection canceled.", "This sign-in expired before it finished.", admin approval required, email permissions not granted, not connected) with "Return to Rox"',
       trigger: 'desktop consent returned with email_link_error',
       source: ['src/lib/core/email-link/desktop-return-page.ts'],
     },
@@ -1211,7 +1226,7 @@ export const settings = {
       surface: 'SX-12',
       fn: ['F-157'],
       state:
-        'Persistent toast "Enable calendar": "Macro can now sync your calendar. Grant calendar access for <address> to turn it on."',
+        'Persistent toast "Enable calendar": "Rox can now sync your calendar. Grant calendar access for <address> to turn it on."',
       trigger: 'own inbox with needs_calendar_permission, not dismissed before',
       source: ['src/features/auth/CalendarPermissionPrompt.tsx'],
     },
@@ -1220,7 +1235,7 @@ export const settings = {
       surface: 'SX-13',
       fn: ['F-006'],
       state:
-        'Persistent toast "Email access required": "Macro connects an account\'s email and calendar together, so keep the email permissions checked. The account was not connected."',
+        'Persistent toast "Email access required": "Rox connects an account\'s email and calendar together, so keep the email permissions checked. The account was not connected."',
       trigger: 'email_link_error=gmail_not_granted',
       source: ['src/features/auth/EmailAuth.tsx'],
       providers: ['gmail'],

@@ -1,4 +1,5 @@
 import { ImperativeDialogHost } from '@app/components/ui/components/ImperativeDialog';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { queryClient } from '@queries/client';
 import type { SmartTagPreview } from '@service-storage/generated/schemas/smartTagPreview';
 import {
@@ -12,7 +13,6 @@ import { QueryClientProvider } from '@tanstack/solid-query';
 import { type Ok, ok } from 'neverthrow';
 import type { ComponentProps, ParentProps } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 
 import { promptSmartTag } from './SmartTagDialog';
 
@@ -43,6 +43,7 @@ vi.mock('@ui', async () => ({
   Layer: (props: ParentProps) => props.children,
   Surface: (props: ParentProps) => <div>{props.children}</div>,
   Input: (props: ComponentProps<'input'>) => <input {...props} />,
+  TruncatedText: (props: { text: string }) => <span>{props.text}</span>,
   Button: (props: ComponentProps<'button'>) => (
     <button type={props.type} disabled={props.disabled} onClick={props.onClick}>
       {props.children}

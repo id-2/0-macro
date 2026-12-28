@@ -76,6 +76,18 @@ use teams_core::{
     team_service::applications::TeamJoinApplicationService,
 };
 
+/// Re-authenticates the caller and refuses an account manager's credential
+/// (403). Team routes authenticate inside their team extractor, which keeps
+/// only the receipt, so the routes that change who is on the team, what it
+/// pays, or whether it exists take this as an extra argument: a manager
+/// acting as a member must not leave access or charges behind that outlast
+/// its revocation, nor do what can't be undone.
+pub(crate) type NotAccountManagerExtractor<Auth> =
+    rox_authorization_inbound::RoxAuthorizationExtractor<
+        Auth,
+        rox_authorization_inbound::NotAccountManager<rox_authorization_inbound::AnyPrincipal>,
+    >;
+
 /// Why a team route refused a request that named a team other than the
 /// caller's current one.
 const NOT_CURRENT_TEAM: &str = "the requested team is not the caller's current team";
@@ -238,7 +250,7 @@ where
 }
 
 /// Why a program may not change who is on the team or what they can reach.
-const PROGRAM_TEAM_REFUSAL: &str = "An agent's program cannot join a team, invite people, make a join link, or change members' roles, plans, CRM access or the team's sharing defaults. Tell the user to do it in Macro, under Settings, Team.";
+const PROGRAM_TEAM_REFUSAL: &str = "An agent's program cannot join a team, invite people, make a join link, or change members' roles, plans, CRM access or the team's sharing defaults. Tell the user to do it in Rox, under Settings, Team.";
 
 /// Joining a team (accepting an invitation or using a join link), inviting
 /// people, minting a lasting join link, changing members' roles,

@@ -6,17 +6,20 @@ import CaretRight from '@icon/system/regular/caret-right.svg';
 import Indent from '@icon/system/regular/text-indent.svg';
 import Outdent from '@icon/system/regular/text-outdent.svg';
 import { Key } from '@solid-primitives/keyed';
-import { Button, Scroll } from '@ui';
+import { Button } from '@ui';
 import {
   createMemo,
   createSignal,
   For,
   type JSX,
+  mergeProps,
   type ParentProps,
   Show,
 } from 'solid-js';
+import { createStore } from 'solid-js/store';
 import { BlockCard, EditBlock, OpenBlock } from './BlockCard';
 import { BlockReferenceButton } from './BlockReferences';
+import { BlockScroll } from './BlockScroll';
 import {
   calendarMonth,
   dayNumber,
@@ -29,6 +32,7 @@ import {
   utcDay,
 } from './block-layouts';
 import type { BlockViewRow } from './block-views';
+import { GrowingRows } from './GrowingRows';
 import type { OutlineMove } from './outline-edit';
 
 /** Restructures the document's outline from a view. */
@@ -47,7 +51,10 @@ export type LayoutProps = {
   outline?: OutlineEdit;
 };
 
-const COLUMN_PAGE = 90;
+/** Columns likely to be on screen at once. Later ones fill as they come near. */
+const FIRST_COLUMNS = 6;
+/** How many blocks a calendar day shows before it is opened up. */
+const DAY_PAGE = 5;
 
 function formatDay(day: number, options: Intl.DateTimeFormatOptions) {
   return new Date(day * 86_400_000).toLocaleDateString(formatLocale(), {
@@ -127,10 +134,7 @@ export function BlockKanban(
   }
 ) {
   const drag = createDrag(props, () => kanbanField(props.group));
-  const [limits, setLimits] = createSignal<ReadonlyMap<string, number>>(
-    new Map()
-  );
-  const limit = (column: string) => limits().get(column) ?? COLUMN_PAGE;
+  const [scroller, setScroller] = createSignal<HTMLDivElement>();
   // On a board that edits, a column stays a drop target after its last card
   // leaves it, and a property's columns always include one that clears it.
   // A read-only board shows only the values it currently reads.
@@ -158,10 +162,10 @@ export function BlockKanban(
         </p>
       }
     >
-      <Scroll orientation="both">
+      <BlockScroll orientation="both" scrollRef={setScroller}>
         <div class="flex min-h-full items-start gap-3 p-4">
           <For each={columns().columns}>
-            {(column) => {
+            {(column, position) => {
               const rows = () => props.groups.get(column) ?? [];
               return (
                 <section
@@ -176,7 +180,11 @@ export function BlockKanban(
                     {column || t('markdownEditor.viewNoValue')}
                     <Count value={rows().length} />
                   </h3>
-                  <Key each={rows().slice(0, limit(column))} by="key">
+                  <GrowingRows
+                    rows={rows()}
+                    first={position() < FIRST_COLUMNS ? 6 : 0}
+                    scroller={scroller()}
+                  >
                     {(row) => (
                       <div {...drag.source(row())}>
                         <BlockCard
@@ -186,29 +194,13 @@ export function BlockKanban(
                         />
                       </div>
                     )}
-                  </Key>
-                  <Show when={rows().length > limit(column)}>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() =>
-                        setLimits((current) =>
-                          new Map(current).set(
-                            column,
-                            limit(column) + COLUMN_PAGE
-                          )
-                        )
-                      }
-                    >
-                      {t('common.showMore')}
-                    </Button>
-                  </Show>
+                  </GrowingRows>
                 </section>
               );
             }}
           </For>
         </div>
-      </Scroll>
+      </BlockScroll>
     </Show>
   );
 }
@@ -255,7 +247,24 @@ export function BlockCalendar(
   const month = createMemo(() =>
     calendarMonth(props.rows, props.field, cursor().year, cursor().month)
   );
-  const drag = createDrag(props, () => props.field || undefined);
+  const [opened, setOpened] = createStore<Record<number, boolean>>({});
+  // A block dropped on a day with more blocks than it shows stays in sight.
+  const drag = createDrag(
+    mergeProps(props, {
+      get onField() {
+        const set = props.onField;
+        return (
+          set &&
+          ((row: BlockViewRow, name: string, value: string) => {
+            const day = dayNumber(value);
+            if (day !== undefined) setOpened(day, true);
+            set(row, name, value);
+          })
+        );
+      },
+    }),
+    () => props.field || undefined
+  );
   const shift = (by: number) =>
     setCursor(({ year, month }) => {
       const next = new Date(utcDay(year, month + by, 1) * 86_400_000);
@@ -306,7 +315,7 @@ export function BlockCalendar(
           </span>
         </Show>
       </div>
-      <Scroll orientation="both">
+      <BlockScroll orientation="both">
         <div class="grid min-w-[42rem] grid-cols-7 gap-px bg-edge-muted">
           <For each={month().days.slice(0, 7)}>
             {(day) => (
@@ -316,44 +325,71 @@ export function BlockCalendar(
             )}
           </For>
           <Key each={month().days} by="day">
-            {(day) => (
-              <section
-                aria-label={formatDay(day().day, { dateStyle: 'full' })}
-                class="flex min-h-24 flex-col gap-1 bg-surface p-1"
-                classList={{
-                  'bg-inset/50 text-ink-muted': !day().inMonth,
-                  'outline-2 -outline-offset-2 outline-edge-focus':
-                    drag.over() === day().value,
-                }}
-                {...(dayNumber(day().value) === undefined
-                  ? {}
-                  : drag.target(day().value))}
-              >
-                <span
-                  class="self-end px-1 text-xs tabular-nums"
+            {(day) => {
+              let section!: HTMLElement;
+              const rows = () =>
+                opened[day().day] ? day().rows : day().rows.slice(0, DAY_PAGE);
+              return (
+                <section
+                  ref={section}
+                  aria-label={formatDay(day().day, { dateStyle: 'full' })}
+                  class="flex min-h-24 flex-col gap-1 bg-surface p-1"
                   classList={{
-                    'rounded-full bg-accent text-surface':
-                      day().value === today,
+                    'bg-inset/50 text-ink-muted': !day().inMonth,
+                    'outline-2 -outline-offset-2 outline-edge-focus':
+                      drag.over() === day().value,
                   }}
+                  {...(dayNumber(day().value) === undefined
+                    ? {}
+                    : drag.target(day().value))}
                 >
-                  {formatDay(day().day, { day: 'numeric' })}
-                </span>
-                <Key each={day().rows} by="key">
-                  {(row) => (
-                    <div {...drag.source(row())}>
-                      <CompactBlock
-                        row={row()}
-                        onOpen={props.onOpen}
-                        onEdit={props.onEdit}
-                      />
-                    </div>
-                  )}
-                </Key>
-              </section>
-            )}
+                  <span
+                    class="self-end px-1 text-xs tabular-nums"
+                    classList={{
+                      'rounded-full bg-accent text-surface':
+                        day().value === today,
+                    }}
+                  >
+                    {formatDay(day().day, { day: 'numeric' })}
+                  </span>
+                  <Key each={rows()} by="key">
+                    {(row) => (
+                      <div {...drag.source(row())}>
+                        <CompactBlock
+                          row={row()}
+                          onOpen={props.onOpen}
+                          onEdit={props.onEdit}
+                        />
+                      </div>
+                    )}
+                  </Key>
+                  <Show when={day().rows.length > rows().length}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label={t('markdownEditor.viewDayMore', {
+                        count: day().rows.length - DAY_PAGE,
+                      })}
+                      onClick={(event) => {
+                        // This button goes, so its focus moves on to what it showed.
+                        const focused =
+                          document.activeElement === event.currentTarget;
+                        setOpened(day().day, true);
+                        if (focused)
+                          section
+                            .querySelectorAll<HTMLElement>('[data-view-source]')
+                            [DAY_PAGE]?.focus();
+                      }}
+                    >
+                      +{day().rows.length - DAY_PAGE}
+                    </Button>
+                  </Show>
+                </section>
+              );
+            }}
           </Key>
         </div>
-      </Scroll>
+      </BlockScroll>
     </DateNotice>
   );
 }
@@ -366,9 +402,14 @@ export function BlockTimeline(
     end?: string;
   }
 ) {
+  const [scroller, setScroller] = createSignal<HTMLDivElement>();
   const data = createMemo(() =>
     timelineBars(props.rows, props.field, props.end)
   );
+  const bars = createMemo(
+    () => new Map(data().bars.map((bar) => [bar.row.key, bar]))
+  );
+  const rows = createMemo(() => data().bars.map((bar) => bar.row));
   return (
     <DateNotice field={props.field}>
       <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-edge-muted px-3 py-2 text-xs text-ink-muted">
@@ -384,38 +425,46 @@ export function BlockTimeline(
           </span>
         </Show>
       </div>
-      <Scroll orientation="both">
+      <BlockScroll orientation="both" scrollRef={setScroller}>
         <ol class="min-w-[36rem] p-2">
-          <Key each={data().bars} by={(bar) => bar.row.key}>
-            {(bar) => (
-              <li class="grid grid-cols-[minmax(10rem,16rem)_1fr] items-center gap-2 border-b border-edge-muted last:border-0">
-                <div class="min-w-0">
-                  <CompactBlock
-                    row={bar().row}
-                    onOpen={props.onOpen}
-                    onEdit={props.onEdit}
-                  />
-                  <span class="px-2 text-xs text-ink-muted tabular-nums">
-                    {bar().start === bar().end
-                      ? formatDay(bar().start, { dateStyle: 'medium' })
-                      : `${formatDay(bar().start, { dateStyle: 'medium' })} – ${formatDay(bar().end, { dateStyle: 'medium' })}`}
-                  </span>
-                </div>
-                <div class="relative h-6">
-                  {/* A one-day bar keeps a visible width without leaving the axis. */}
-                  <div
-                    class="absolute inset-y-1 min-w-1.5 rounded-sm bg-accent"
-                    style={{
-                      left: `min(${bar().left * 100}%, 100% - 0.375rem)`,
-                      width: `${bar().width * 100}%`,
-                    }}
-                  />
-                </div>
-              </li>
+          <GrowingRows rows={rows()} first={16} scroller={scroller()} end="li">
+            {(row, index) => (
+              <Show when={bars().get(row().key)}>
+                {(bar) => (
+                  <li
+                    aria-setsize={rows().length}
+                    aria-posinset={index() + 1}
+                    class="grid grid-cols-[minmax(10rem,16rem)_1fr] items-center gap-2 border-b border-edge-muted last:border-0"
+                  >
+                    <div class="min-w-0">
+                      <CompactBlock
+                        row={row()}
+                        onOpen={props.onOpen}
+                        onEdit={props.onEdit}
+                      />
+                      <span class="px-2 text-xs text-ink-muted tabular-nums">
+                        {bar().start === bar().end
+                          ? formatDay(bar().start, { dateStyle: 'medium' })
+                          : `${formatDay(bar().start, { dateStyle: 'medium' })} – ${formatDay(bar().end, { dateStyle: 'medium' })}`}
+                      </span>
+                    </div>
+                    <div class="relative h-6">
+                      {/* A one-day bar keeps a visible width without leaving the axis. */}
+                      <div
+                        class="absolute inset-y-1 min-w-1.5 rounded-sm bg-accent"
+                        style={{
+                          left: `min(${bar().left * 100}%, 100% - 0.375rem)`,
+                          width: `${bar().width * 100}%`,
+                        }}
+                      />
+                    </div>
+                  </li>
+                )}
+              </Show>
             )}
-          </Key>
+          </GrowingRows>
         </ol>
-      </Scroll>
+      </BlockScroll>
     </DateNotice>
   );
 }
@@ -430,13 +479,23 @@ function shallowest(rows: readonly BlockViewRow[]) {
 export function BlockOutlineList(
   props: LayoutProps & { rows: readonly BlockViewRow[] }
 ) {
+  const [scroller, setScroller] = createSignal<HTMLDivElement>();
   const top = createMemo(() => shallowest(props.rows));
   return (
-    <Scroll orientation="both">
+    <BlockScroll orientation="both" scrollRef={setScroller}>
       <ol class="flex flex-col gap-0.5 p-3">
-        <Key each={props.rows} by="key">
-          {(row) => (
-            <li style={{ 'padding-inline-start': `${row().depth - top()}rem` }}>
+        <GrowingRows
+          rows={props.rows}
+          first={36}
+          scroller={scroller()}
+          end="li"
+        >
+          {(row, index) => (
+            <li
+              aria-setsize={props.rows.length}
+              aria-posinset={index() + 1}
+              style={{ 'padding-inline-start': `${row().depth - top()}rem` }}
+            >
               <CompactBlock
                 row={row()}
                 onOpen={props.onOpen}
@@ -444,9 +503,9 @@ export function BlockOutlineList(
               />
             </li>
           )}
-        </Key>
+        </GrowingRows>
       </ol>
-    </Scroll>
+    </BlockScroll>
   );
 }
 
@@ -467,12 +526,13 @@ export function BlockLanes(
     rows: readonly BlockViewRow[];
   }
 ) {
+  const [scroller, setScroller] = createSignal<HTMLDivElement>();
   const data = createMemo(() => outlineLanes(props.all, shown(props)));
   return (
-    <Scroll orientation="both">
+    <BlockScroll orientation="both" scrollRef={setScroller}>
       <div class="flex min-h-full items-start gap-3 p-4">
         <Key each={data().lanes} by={(lane) => lane.head.key}>
-          {(lane) => (
+          {(lane, position) => (
             <section
               aria-label={lane().head.text || t('markdownEditor.emptyBlock')}
               class="flex w-72 shrink-0 flex-col gap-1 rounded-lg bg-inset p-2"
@@ -487,7 +547,11 @@ export function BlockLanes(
                 </div>
                 <Count value={lane().rows.length} />
               </div>
-              <Key each={lane().rows} by="key">
+              <GrowingRows
+                rows={lane().rows}
+                first={position() < FIRST_COLUMNS ? 22 : 0}
+                scroller={scroller()}
+              >
                 {(row) => (
                   <div
                     style={{
@@ -501,12 +565,12 @@ export function BlockLanes(
                     />
                   </div>
                 )}
-              </Key>
+              </GrowingRows>
             </section>
           )}
         </Key>
       </div>
-    </Scroll>
+    </BlockScroll>
   );
 }
 
@@ -632,7 +696,7 @@ export function BlockMindMap(
           )}
         </Show>
       </div>
-      <Scroll orientation="both">
+      <BlockScroll orientation="both">
         <div ref={map} class="p-6">
           <ul class="flex flex-col gap-2">
             <Key each={tree()} by={(node) => node.row.key}>
@@ -640,7 +704,7 @@ export function BlockMindMap(
             </Key>
           </ul>
         </div>
-      </Scroll>
+      </BlockScroll>
     </>
   );
 }

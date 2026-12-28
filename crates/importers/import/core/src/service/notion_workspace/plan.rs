@@ -337,7 +337,7 @@ impl PlanTree {
 
 /// Why an object a teammate already imported is not copied.
 const ALREADY_IN_MACRO: &str =
-    "Already in Macro: a teammate imported it and shared it with the team.";
+    "Already in Rox: a teammate imported it and shared it with the team.";
 
 fn triage_item(node: &Node, key: &str) -> TriageItem {
     TriageItem {

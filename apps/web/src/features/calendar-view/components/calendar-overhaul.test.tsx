@@ -78,6 +78,30 @@ describe('CalendarModeTabs', () => {
     fireEvent.click(slotsTab);
     expect(onChange).toHaveBeenCalledWith('slots');
   });
+
+  it('is one tab stop moved by arrow, Home and End keys', () => {
+    const onChange = vi.fn();
+    render(() => (
+      <CalendarModeTabs activeMode="calendar" onChange={onChange} />
+    ));
+    const calendarTab = screen.getByRole('tab', { name: 'Календарь' });
+    const roomsTab = screen.getByRole('tab', { name: 'Переговорки' });
+    const slotsTab = screen.getByRole('tab', { name: 'Слоты записи' });
+    expect(
+      [calendarTab, roomsTab, slotsTab].map((tab) => tab.tabIndex)
+    ).toEqual([0, -1, -1]);
+
+    fireEvent.keyDown(calendarTab, { key: 'ArrowRight' });
+    expect(onChange).toHaveBeenLastCalledWith('rooms');
+    expect(document.activeElement).toBe(roomsTab);
+
+    fireEvent.keyDown(calendarTab, { key: 'ArrowLeft' });
+    expect(onChange).toHaveBeenLastCalledWith('slots');
+    expect(document.activeElement).toBe(slotsTab);
+
+    fireEvent.keyDown(slotsTab, { key: 'Home' });
+    expect(onChange).toHaveBeenLastCalledWith('calendar');
+  });
 });
 
 describe('CalendarModePanel', () => {
@@ -87,6 +111,12 @@ describe('CalendarModePanel', () => {
 
     expect(screen.getByTestId('calendar-mode-panel-rooms')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Переговорки' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Открыть настройки календаря' })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Скопировать запрос администратору' })
+    ).toBeTruthy();
     fireEvent.click(
       screen.getByRole('button', { name: 'Вернуться к календарю' })
     );

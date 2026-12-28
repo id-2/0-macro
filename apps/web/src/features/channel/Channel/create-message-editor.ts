@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { InputSnapshot } from '@channel/Input';
 import { toast } from '@core/component/Toast/Toast';
 import type { NewAttachment } from '@service-storage/generated/schemas/newAttachment';
@@ -83,7 +84,7 @@ export function createMessageEditor(
   const save: MessageEditor['save'] = (message, snapshot) => {
     const nextContent = snapshot.value.trim();
     if (nextContent.length === 0 && snapshot.attachments.length === 0) {
-      toast.failure('Message cannot be empty');
+      toast.failure(t('channelView.messageEmpty'));
       return;
     }
 

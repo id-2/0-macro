@@ -1,6 +1,7 @@
 import { openAgentsPage } from '@app/features/agents-view/primitives/open-page';
 import { useMobileSettings } from '@app/features/settings/context/mobile-settings';
 import { SettingsPage } from '@app/features/settings/primitives';
+import { t } from '@app/lib/i18n';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import { toast } from '@core/component/Toast/Toast';
 import { useUserId } from '@core/context/user';
@@ -18,7 +19,9 @@ export function RoutineSettings() {
   const userId = useUserId();
   const discover = useRoutinesDiscover({ onLeave: () => settings.close() });
   const source = createRoutineListSource((error) =>
-    toast.alert('Could not update routine', { subtext: getErrorMessage(error) })
+    toast.alert(t('routinesUi.couldNotUpdateRoutine'), {
+      subtext: getErrorMessage(error),
+    })
   );
   const open = (id: string) => {
     settings.close();
@@ -32,7 +35,10 @@ export function RoutineSettings() {
     layout.popoverSplit({ type: 'component', id: 'routine-compose' });
   };
   return (
-    <SettingsPage title="Routines" bodyClass="[--mobile-content-inset-top:0px]">
+    <SettingsPage
+      title={t('routinesUi.routines')}
+      bodyClass="[--mobile-content-inset-top:0px]"
+    >
       <RoutinesListView
         source={source}
         userId={userId}

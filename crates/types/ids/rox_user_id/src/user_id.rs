@@ -238,6 +238,16 @@ impl<'a> CowLike<'a> for RoxUserIdStr<'a> {
     }
 }
 
+impl<T: AsRef<str>> RoxUserId<T> {
+    /// Whether this is an agent teammate's account: its address is on
+    /// [`AGENT_EMAIL_DOMAIN`]. A person's account never is.
+    pub fn is_agent_account(&self) -> bool {
+        self.as_ref()
+            .rsplit_once('@')
+            .is_some_and(|(_, domain)| domain.eq_ignore_ascii_case(AGENT_EMAIL_DOMAIN))
+    }
+}
+
 impl<T> RoxUserId<T> {
     fn map<F, U>(self, f: F) -> RoxUserId<U>
     where

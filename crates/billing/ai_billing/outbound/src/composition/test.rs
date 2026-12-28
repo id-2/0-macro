@@ -138,6 +138,15 @@ async fn configured_recorders_preserve_analytics_and_count_only_enabled_billable
     assert_eq!(usage[0].used_cents, cost_cents(5.0));
 }
 
+struct NothingPinned;
+
+#[async_trait::async_trait]
+impl ai_billing_core::admission::PinnedSessions for NothingPinned {
+    async fn is_pinned(&self, _: rox_uuid::Uuid) -> Result<bool, rootcause::Report> {
+        Ok(false)
+    }
+}
+
 #[tokio::test]
 async fn configured_composition_skips_billing_only_for_disabled_or_exempt_work() {
     // A closed pool makes every billing access fail immediately, without relying
@@ -153,6 +162,7 @@ async fn configured_composition_skips_billing_only_for_disabled_or_exempt_work()
         AiUsageEnforcement::Disabled,
         crate::pricing_fixture::pricing(),
         Arc::new(ai_billing_core::admission::NoRoutineRequests),
+        Arc::new(NothingPinned),
     );
     assert_eq!(disabled.admit(&user, AiFeature::Chat).await, Ok(()));
 
@@ -162,6 +172,7 @@ async fn configured_composition_skips_billing_only_for_disabled_or_exempt_work()
         AiUsageEnforcement::Enabled,
         crate::pricing_fixture::pricing(),
         Arc::new(ai_billing_core::admission::NoRoutineRequests),
+        Arc::new(NothingPinned),
     );
     for feature in ai_usage_core::NON_BILLABLE_AI_FEATURES {
         assert_eq!(enabled.admit(&user, feature).await, Ok(()));

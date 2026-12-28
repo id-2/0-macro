@@ -98,6 +98,12 @@ vi.mock('./components/coding-preferences-setting', () => ({
 vi.mock('./components/conversation-defaults-setting', () => ({
   ConversationDefaultsSetting: () => null,
 }));
+vi.mock('./components/agent-object-access-setting', () => ({
+  AgentObjectAccessSetting: () => null,
+}));
+vi.mock('@app/features/agent-requests/views/object-access-requests', () => ({
+  ObjectAccessRequests: () => null,
+}));
 vi.mock('./components/auto-archive-setting', () => ({
   AutoArchiveSetting: () => null,
 }));
@@ -242,6 +248,8 @@ const harnessMocks = vi.hoisted(() => ({
 
 vi.mock('@queries/harnesses/harnesses', () => ({
   useRunnableHarnessesQuery: vi.fn(() => harnessMocks.query),
+  // Every runtime, agent teammates' computers included.
+  useHarnessesQuery: vi.fn(() => harnessMocks.query),
 }));
 
 vi.mock('@queries/agents/agents', () => ({
@@ -319,6 +327,8 @@ const connectorMocks = vi.hoisted(() => ({
       description: 'Issue tracking',
       iconUrl: null,
       categories: [],
+      products: [],
+      availability: 'available',
     },
     {
       key: 'app/notion',
@@ -327,6 +337,29 @@ const connectorMocks = vi.hoisted(() => ({
       description: 'Docs and wikis',
       iconUrl: null,
       categories: [],
+      products: [],
+      availability: 'available',
+    },
+    {
+      key: 'app/gmail',
+      slug: 'gmail',
+      name: 'Gmail',
+      description: 'Email',
+      iconUrl: null,
+      categories: [],
+      products: [],
+      availability: 'unavailable',
+    },
+    {
+      key: 'app/stripe',
+      slug: 'stripe',
+      name: 'Stripe',
+      description: 'Payments',
+      iconUrl: null,
+      categories: [],
+      products: [],
+      availability: 'unavailable',
+      notices: [{ kind: 'outage' }],
     },
   ],
 }));
@@ -339,7 +372,7 @@ vi.mock('@queries/connectors', async () => {
       connectedApps: () => new Set(connectorMocks.connected),
       ready: () => true,
     }),
-    useConnectorCatalogIconsQuery: () => ({
+    useConnectorCatalogAppsQuery: () => ({
       isPending: false,
       data: new Map(),
     }),
@@ -545,7 +578,7 @@ describe('Agents', () => {
       within(list)
         .getAllByText(/^@/)
         .map((tag) => tag.textContent)
-    ).toEqual(['@macro']);
+    ).toEqual(['@rox']);
     expect(within(list).getByText('Team')).toBeTruthy();
     expect(
       within(list).getByText(`In ${displayName} · Sonnet 5.5 · All channels`)
@@ -669,7 +702,7 @@ describe('Agents', () => {
       within(list)
         .getAllByText(/^@/)
         .map((tag) => tag.textContent)
-    ).toEqual(['@macro', '@release-helper', '@bug-fixer']);
+    ).toEqual(['@rox', '@release-helper', '@bug-fixer']);
     expect(within(list).queryByText('Coordinates releases.')).toBeNull();
     expect(within(list).queryByText('Finds and fixes bugs.')).toBeNull();
 
@@ -760,6 +793,45 @@ describe('Agents', () => {
     ).toBeTruthy();
   });
 
+  it("offers no permissions for an agent on an agent teammate's computer", () => {
+    const teammateComputer = {
+      ...ROXD_HARNESS,
+      id: '9d2e3f1c-4b8a-4d5c-8f9e-2b3c4d5e6f1a',
+      name: 'Tom’s computer',
+      team_agent_user_id: 'macro|tom@agents.macro.invalid',
+    };
+    harnessMocks.query.data = [ROXD_HARNESS, teammateComputer];
+    const owner = { type: 'user', user_id: 'macro|user@example.com' };
+    const onHarness = (id: string, name: string, harnessId: string) => ({
+      bot: { id, kind: 'owned', owner, name, handle: id, has_agent: true },
+      instructions: '',
+      harness: 'roxd',
+      harness_id: harnessId,
+      default_model: 'codex',
+      channel_scope: 'all',
+      channel_ids: [],
+    });
+    agentMocks.query.data = [
+      onHarness('agent-helper', 'Helper', ROXD_HARNESS.id),
+      onHarness('agent-teammate', 'Tom', teammateComputer.id),
+    ];
+
+    render(() => (
+      <Agents
+        {...agentsPageProps}
+        permissions={{ enabled: () => true, backToConversation: vi.fn() }}
+      />
+    ));
+    const list = screen.getByRole('region', { name: 'Your agents' });
+
+    expect(
+      within(list).getByRole('button', { name: 'Show Helper’s permissions' })
+    ).toBeTruthy();
+    expect(
+      within(list).queryByRole('button', { name: 'Show Tom’s permissions' })
+    ).toBeNull();
+  });
+
   it("names the model a machine's default choice runs", () => {
     harnessMocks.query.data = [ROXD_HARNESS];
     modelMocks.queries[`macrod:${ROXD_HARNESS.id}`] = successfulModels([
@@ -823,7 +895,7 @@ describe('Agents', () => {
       within(screen.getByRole('region', { name: 'Your agents' }))
         .getAllByText(/^@/)
         .map((tag) => tag.textContent)
-    ).toEqual(['@macro']);
+    ).toEqual(['@rox']);
   });
 
   it("does not list another team's mentionable agent in Settings", () => {
@@ -1520,6 +1592,79 @@ describe('Agents', () => {
     expect((create as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it('keeps a team agent off a machine its team does not share', async () => {
+    harnessMocks.query.data = [ROXD_HARNESS];
+    modelMocks.queries[`macrod:${ROXD_HARNESS.id}`] = successfulModels([
+      { id: 'claude-code', name: 'Claude Code' },
+    ]);
+    render(() => <Agents {...agentsPageProps} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add agent' }));
+
+    const dialog = screen.getByRole('region', { name: /^(New|Edit) agent$/ });
+    fireEvent.input(within(dialog).getByLabelText('Name'), {
+      target: { value: 'Bug fixer' },
+    });
+    fireEvent.click(within(dialog).getByLabelText('Team'));
+    fireEvent.click(
+      within(dialog).getByRole('radio', { name: 'On your machine' })
+    );
+
+    // The server refuses a team agent on an unshared machine, so the form
+    // falls back to private instead of failing on Create.
+    expect(within(dialog).getByLabelText('Private')).toHaveProperty(
+      'checked',
+      true
+    );
+    expect(within(dialog).getByLabelText('Team')).toHaveProperty(
+      'disabled',
+      true
+    );
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Create agent' })
+    );
+    await waitFor(() =>
+      expect(agentMocks.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          harness: 'roxd',
+          harnessId: ROXD_HARNESS.id,
+          teamId: undefined,
+        })
+      )
+    );
+  });
+
+  it('makes a team agent on a machine shared with the team', async () => {
+    harnessMocks.query.data = [
+      { ...ROXD_HARNESS, shared_team_ids: ['team-1'] },
+    ];
+    modelMocks.queries[`macrod:${ROXD_HARNESS.id}`] = successfulModels([
+      { id: 'claude-code', name: 'Claude Code' },
+    ]);
+    render(() => <Agents {...agentsPageProps} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add agent' }));
+
+    const dialog = screen.getByRole('region', { name: /^(New|Edit) agent$/ });
+    fireEvent.input(within(dialog).getByLabelText('Name'), {
+      target: { value: 'Bug fixer' },
+    });
+    fireEvent.click(within(dialog).getByLabelText('Team'));
+    fireEvent.click(
+      within(dialog).getByRole('radio', { name: 'On your machine' })
+    );
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Create agent' })
+    );
+    await waitFor(() =>
+      expect(agentMocks.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          harness: 'roxd',
+          harnessId: ROXD_HARNESS.id,
+          teamId: 'team-1',
+        })
+      )
+    );
+  });
+
   it("saves a new agent's API key after the agent, for its model's provider", async () => {
     render(() => <Agents {...agentsPageProps} />);
     fireEvent.click(screen.getByRole('button', { name: 'Add agent' }));
@@ -2081,7 +2226,7 @@ describe('Agents', () => {
     ).toBeTruthy();
   });
 
-  it('shows and saves a Macro agent on a retired model as its replacement', async () => {
+  it('shows and saves a Rox agent on a retired model as its replacement', async () => {
     agentMocks.query.data = [
       {
         bot: {
@@ -2268,6 +2413,42 @@ describe('Agents', () => {
         })
       );
     });
+  });
+
+  it('lists a catalog app that cannot be connected greyed, and never picks it', async () => {
+    render(() => <Agents {...agentsPageProps} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add agent' }));
+    const dialog = screen.getByRole('region', { name: /^(New|Edit) agent$/ });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Show' }));
+    fireEvent.click(within(dialog).getByLabelText('Specific apps'));
+
+    fireEvent.input(within(dialog).getByLabelText('Search connectors'), {
+      target: { value: 'gm' },
+    });
+    const gmail = await screen.findByRole('option', { name: /Gmail/ });
+    expect(gmail).toHaveProperty('disabled', true);
+    expect(gmail.textContent).toContain('Unavailable');
+    fireEvent.click(gmail);
+
+    expect(
+      within(dialog).getByText('No apps selected yet. Search above to add one.')
+    ).toBeTruthy();
+  });
+
+  it('lists an app an outage stops greyed, as temporarily unavailable', async () => {
+    connectorMocks.connected = ['stripe'];
+    render(() => <Agents {...agentsPageProps} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add agent' }));
+    const dialog = screen.getByRole('region', { name: /^(New|Edit) agent$/ });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Show' }));
+    fireEvent.click(within(dialog).getByLabelText('Specific apps'));
+
+    fireEvent.input(within(dialog).getByLabelText('Search connectors'), {
+      target: { value: 'str' },
+    });
+    const stripe = await screen.findByRole('option', { name: /Stripe/ });
+    expect(stripe).toHaveProperty('disabled', true);
+    expect(stripe.textContent).toContain('Temporarily unavailable');
   });
 
   it('connects a picked app in place and flips its indicator without saving', async () => {

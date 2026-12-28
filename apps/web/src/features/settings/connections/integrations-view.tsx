@@ -1,8 +1,10 @@
 import { SearchBar } from '@app/components/view-shell';
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { connectFailureMessage } from '@core/connectors/connect-failure';
 import {
   clearPendingConnectApp,
+  type PendingConnectRequest,
   pendingConnectApp,
 } from '@core/connectors/pendingConnect';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -13,11 +15,10 @@ import {
   createConnectorCatalogSearch,
   GITHUB_CONNECTOR_KEY,
   readConnectors,
-  useConnectV2Enabled,
+  useConnectorCatalogAppsQuery,
 } from '@queries/connectors';
 import { makeEventListener } from '@solid-primitives/event-listener';
-import { Button } from '@ui';
-import { Skeleton } from '@ui/components/Skeleton';
+import { Button, Tabs } from '@ui';
 import { ResultAsync } from 'neverthrow';
 import {
   type Accessor,
@@ -30,12 +31,13 @@ import {
   Show,
   Suspense,
 } from 'solid-js';
+import { match } from 'ts-pattern';
 import { GRANOLA_APP_SLUG } from '../../granola-connect/core/granola';
 import { SettingsRowsSkeleton } from '../components/settings-skeletons';
 import { SettingsPage } from '../primitives';
 import { AddCustomMcpDialog } from './add-custom-mcp-dialog';
 import { AiProviderPage } from './ai-provider';
-import { CatalogRows } from './catalog-rows';
+import { CatalogProgress, CatalogRows } from './catalog-rows';
 import {
   aiAppItems,
   type IntegrationItemHosts,
@@ -48,21 +50,22 @@ import {
   type IntegrationItem,
   IntegrationItemRow,
   IntegrationsTable,
+  isHeld,
+  kindsOf,
   matchesIntegration,
 } from './integrations-list';
 import { LeftoverRow, leftoverCategories } from './leftover-row';
 import {
   type ConnectionsModel,
+  CURATED_AI,
   capabilityFor,
+  isCuratedAi,
   type Leftover,
   type ProviderId,
 } from './model';
 import { ConnectorsOutageBanner } from './outage-banner';
-import {
-  CATALOG_HIDDEN_SLUGS,
-  CONNECT_V2_CATALOG_HIDDEN_SLUGS,
-  OWN_ROW_APPS,
-} from './provider-meta';
+import { PreviousAppsCard } from './previous-apps-card';
+import { CATALOG_HIDDEN_SLUGS, OWN_ROW_APPS } from './provider-meta';
 import { SlackChannelImportFlow } from './slack-channel-import/SlackChannelImportFlow';
 import { useConnectionsModel } from './use-connections-model';
 import {
@@ -102,11 +105,29 @@ async function githubAlreadyHeld(): Promise<boolean> {
   );
 }
 
+/**
+ * What users know a requested app as: the catalog name the request carries,
+ * a featured app's title, and only failing both its slug.
+ */
+function appName(requested: PendingConnectRequest): string {
+  if (requested.name) return requested.name;
+  return isCuratedAi(requested.appSlug)
+    ? CURATED_AI[requested.appSlug].title
+    : requested.appSlug;
+}
+
 function ConnectionsContent(props: IntegrationsViewProps) {
   const { model, ready, error, retry } = useConnectionsModel();
   // A consent finished in the system browser leaves the page visible, so the
   // queries' visibility-based focus refetch never fires on return.
   makeEventListener(window, 'focus', retry);
+  // A row inside the overview reads the same list, and mounting it refetches a
+  // failed read, which clears the error. Swapping back to the skeleton then
+  // would unmount the row and start over, so the first answer keeps it shown.
+  const settled = createMemo<boolean>(
+    (before) => before || ready() || error(),
+    false
+  );
   const view = useConnectionsView();
   const [importSlackChannels, setImportSlackChannels] = createSignal(false);
   // External entry points request a connector or the complete channel import flow.
@@ -119,7 +140,7 @@ function ConnectionsContent(props: IntegrationsViewProps) {
         return;
       }
       fireAndForget(
-        connectRequestedApp(requested.appSlug),
+        connectRequestedApp(requested.appSlug, appName(requested)),
         'connections-settings'
       );
     })
@@ -128,7 +149,7 @@ function ConnectionsContent(props: IntegrationsViewProps) {
   onCleanup(() => {
     disposed = true;
   });
-  async function connectRequestedApp(appSlug: string) {
+  async function connectRequestedApp(appSlug: string, name: string) {
     try {
       const key = appConnectorKey(appSlug);
       // A request to connect a GitHub that is already held means its agent
@@ -143,15 +164,25 @@ function ConnectionsContent(props: IntegrationsViewProps) {
         return;
       }
       await connectConnector({ key });
-    } catch {
+    } catch (error) {
       toast.failure(
         connectFailureMessage(
-          appConnectorKey(appSlug),
-          `Failed to connect ${appSlug}`
+          { error, key: appConnectorKey(appSlug), name },
+          t('settingsIntegrations.connectFailed', { name })
         )
       );
     }
   }
+  // One value for "no provider page": a keyed `Show` rebuilds its fallback, the
+  // whole list, when its condition changes between two falsy values.
+  // GitHub's page also holds a setting that needs no connection, so a failed
+  // read doesn't close it.
+  const openProvider = () => {
+    const provider = view.provider();
+    return provider && (ready() || (settled() && provider === 'github'))
+      ? provider
+      : undefined;
+  };
   const slackConnected = () =>
     capabilityFor(model(), 'slack')?.status === 'connected';
 
@@ -160,35 +191,38 @@ function ConnectionsContent(props: IntegrationsViewProps) {
       when={importSlackChannels()}
       fallback={
         <Show
-          when={ready() && view.provider()}
+          when={openProvider()}
           keyed
           fallback={
             <SettingsPage
-              title="Integrations"
+              title={t('settingsIntegrations.title')}
+              description={t('settingsIntegrations.description')}
               bodyClass="mt-6 gap-4"
               contentClass="max-w-none px-8"
             >
-              <ConnectorsOutageBanner />
+              <ConnectorsOutageBanner previousApps={false} />
+              <PreviousAppsCard
+                onOpenEmailSettings={props.onOpenEmailSettings}
+              />
               <Show when={error()}>
                 <div
                   role="status"
                   class="flex items-center gap-3 text-sm text-ink-muted"
                 >
-                  Couldn't load agent tools.
+                  <span class="min-w-0">
+                    {t('settingsIntegrations.loadFailed')}
+                  </span>
                   <Button variant="secondary" size="sm" onClick={retry}>
-                    Retry
+                    {t('common.retry')}
                   </Button>
                 </div>
               </Show>
-              <Show
-                when={ready() || error()}
-                fallback={<IntegrationsSkeleton />}
-              >
+              <Show when={settled()} fallback={<IntegrationsSkeleton />}>
                 <Suspense fallback={<IntegrationsSkeleton />}>
                   <IntegrationsOverview
                     {...props}
                     model={model}
-                    agentToolsAvailable={!error()}
+                    agentToolsAvailable={ready() && !error()}
                   />
                 </Suspense>
               </Show>
@@ -202,12 +236,18 @@ function ConnectionsContent(props: IntegrationsViewProps) {
       <Show
         when={ready()}
         fallback={
-          <SettingsRowsSkeleton label="Loading Slack connection" count={4} />
+          <SettingsRowsSkeleton
+            label={t('settingsIntegrations.slackLoadingConnection')}
+            count={4}
+          />
         }
       >
         <Suspense
           fallback={
-            <SettingsRowsSkeleton label="Loading Slack channels" count={4} />
+            <SettingsRowsSkeleton
+              label={t('settingsIntegrations.slackLoadingChannels')}
+              count={4}
+            />
           }
         >
           <SlackChannelImportFlow
@@ -220,15 +260,42 @@ function ConnectionsContent(props: IntegrationsViewProps) {
   );
 }
 
-function leftoverMatches(leftover: Leftover, query: string): boolean {
+function leftoverMatches(
+  leftover: Leftover,
+  query: string,
+  description: string | undefined
+): boolean {
   return matchesIntegration(
     {
       name: leftover.title,
-      description: leftover.kind === 'server' ? leftover.subtitle : '',
+      accounts: leftover.kind === 'server' ? leftover.subtitle : undefined,
+      description: description ?? '',
       categories: leftoverCategories(leftover),
     },
     query
   );
+}
+
+/** Which integrations the list shows, by whether and how they work. */
+type IntegrationFilter = 'all' | 'connected' | 'native' | 'mcp';
+
+function inFilter(
+  filter: IntegrationFilter,
+  item: Pick<IntegrationItem, 'kind' | 'status'>
+): boolean {
+  return match(filter)
+    .with('all', () => true)
+    .with('connected', () => isHeld(item.status))
+    .with('native', () => kindsOf(item.kind).includes('native'))
+    .with('mcp', () =>
+      kindsOf(item.kind).some((kind) => kind === 'mcp' || kind === 'api')
+    )
+    .exhaustive();
+}
+
+/** The same for a connection without a featured row. */
+function inLeftoverFilter(filter: IntegrationFilter, row: Leftover): boolean {
+  return filter !== 'connected' || row.status !== 'not-connected';
 }
 
 /**
@@ -243,29 +310,34 @@ function IntegrationsOverview(
   }
 ) {
   const [query, setQuery] = createSignal('');
+  const [filter, setFilter] = createSignal<IntegrationFilter>('all');
   const [addingCustom, setAddingCustom] = createSignal(false);
   const view = useConnectionsView();
-  // With `connect-v2` on, the catalog the server returns is the list of
-  // apps to connect: featured rows show only once held, and the rest come
-  // from the catalog like any other app.
-  const connectV2 = useConnectV2Enabled();
-  const catalog = createConnectorCatalogSearch(() =>
-    connectV2() ? CONNECT_V2_CATALOG_HIDDEN_SLUGS : CATALOG_HIDDEN_SLUGS
-  );
+  // The catalog the server returns is the list of apps to connect: featured
+  // rows show only once held, and the rest come from the catalog like any
+  // other app.
+  const catalogApps = useConnectorCatalogAppsQuery();
+  // A connected app shows the catalog's description of it.
+  const connectedDescription = (leftover: Leftover): string | undefined =>
+    leftover.kind === 'app'
+      ? (catalogApps.data?.get(leftover.appSlug)?.description ?? undefined)
+      : undefined;
+  const catalog = createConnectorCatalogSearch(() => CATALOG_HIDDEN_SLUGS);
   const search = (value: string) => {
     setQuery(value);
     catalog.onSearchInput(value);
   };
 
+  const known = () => props.agentToolsAvailable;
   const agentTools = [
-    useAgentProviderItem(props.model, 'slack'),
-    useAgentProviderItem(props.model, 'linear'),
-    useAgentProviderItem(props.model, 'notion'),
+    useAgentProviderItem(props.model, 'slack', known),
+    useAgentProviderItem(props.model, 'linear', known),
+    useAgentProviderItem(props.model, 'notion', known),
   ];
   const emailItems = useEmailItems(props);
   const granola = useGranolaItem();
   const otherItems = [
-    useGithubItem(props.model),
+    useGithubItem(props.model, known),
     ...agentTools,
     granola,
     ...aiAppItems(props),
@@ -280,19 +352,25 @@ function IntegrationsOverview(
           );
   const featured = (item: IntegrationItem) =>
     agentTools.includes(item) || item === granola;
-  // Agent tool rows need connector records; without them their state is unknown.
   const matching = () =>
     [...emailItems(), ...otherItems].filter(
       (item) =>
-        (props.agentToolsAvailable || !agentTools.includes(item)) &&
-        (!connectV2() || !featured(item) || held(item)) &&
+        inFilter(filter(), item) &&
+        (!featured(item) || held(item)) &&
         matchesIntegration(item, query())
     );
-  const inUse = () => matching().filter((item) => item.status !== 'available');
-  const available = () =>
-    matching().filter((item) => item.status === 'available');
+  const inUse = () => matching().filter((item) => isHeld(item.status));
+  const available = () => matching().filter((item) => !isHeld(item.status));
   const leftovers = () =>
-    props.model().leftovers.filter((row) => leftoverMatches(row, query()));
+    filter() === 'native'
+      ? []
+      : props
+          .model()
+          .leftovers.filter(
+            (row) =>
+              inLeftoverFilter(filter(), row) &&
+              leftoverMatches(row, query(), connectedDescription(row))
+          );
   // Servers the user added themselves lead the list.
   const customLeftovers = () =>
     leftovers().filter((leftover) => leftover.kind === 'server');
@@ -315,39 +393,55 @@ function IntegrationsOverview(
           ),
       ])
   );
+  const catalogSearched = () =>
+    !catalog.query.isPlaceholderData &&
+    catalog.search().trim() === query().trim();
+  // The catalog holds apps agents use, so it belongs to those views.
+  const showCatalog = () =>
+    props.agentToolsAvailable && (filter() === 'all' || filter() === 'mcp');
   const catalogEntries = createMemo(() =>
-    props.agentToolsAvailable
+    showCatalog()
       ? catalog.entries().filter(
           (entry) =>
             !alreadyHave().has(entry.slug) &&
-            matchesIntegration(
-              {
-                name: entry.name,
-                description: `${entry.description ?? ''} ${entry.slug}`,
-                categories: entry.categories ?? [],
-              },
-              query()
-            )
+            // The server searched for what is typed: its matches stand (it
+            // finds an app by its name and description). Until then, narrow
+            // the shown page here.
+            (catalogSearched() ||
+              matchesIntegration(
+                {
+                  name: entry.name,
+                  description: [entry.description ?? '', entry.slug].join(' '),
+                },
+                query()
+              ))
         )
       : []
   );
   const nothingMatches = () =>
     matching().length === 0 &&
-    leftovers().length === 0 &&
+    customLeftovers().length === 0 &&
+    otherLeftovers().length === 0 &&
     catalogEntries().length === 0 &&
-    !catalog.query.isFetching;
+    !(showCatalog() && (catalog.query.isFetching || catalog.query.isError));
+  const filterHint = () =>
+    match(filter())
+      .with('native', () => t('settingsIntegrations.filterNativeHint'))
+      .with('mcp', () => t('settingsIntegrations.filterMcpHint'))
+      .with('all', 'connected', () => undefined)
+      .exhaustive();
 
   return (
     <>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <SearchBar
           size="sm"
-          label="Search integrations"
-          placeholder="Search integrations"
+          label={t('settingsIntegrations.search')}
+          placeholder={t('settingsIntegrations.search')}
           value={query()}
           onValueChange={search}
           onEscape={() => search('')}
-          class="min-w-0 flex-1"
+          class="min-w-48 flex-1"
         />
         <Show when={props.agentToolsAvailable}>
           <Button
@@ -355,30 +449,73 @@ function IntegrationsOverview(
             size="md"
             onClick={() => setAddingCustom(true)}
           >
-            <PlusIcon class="size-4" /> Add custom
+            <PlusIcon class="size-4" />
+            {t('settingsIntegrations.addCustom')}
           </Button>
+        </Show>
+      </div>
+      <div class="flex flex-col gap-2">
+        <Tabs
+          size="sm"
+          class="max-w-full flex-wrap"
+          aria-label={t('settingsIntegrations.filterLabel')}
+          value={filter()}
+          onChange={setFilter}
+          options={[
+            { value: 'all', label: t('settingsIntegrations.filterAll') },
+            {
+              value: 'connected',
+              label: t('settingsIntegrations.filterConnected'),
+            },
+            { value: 'native', label: t('settingsIntegrations.filterNative') },
+            { value: 'mcp', label: t('settingsIntegrations.filterMcp') },
+          ]}
+        />
+        <Show when={filterHint()}>
+          {(hint) => <p class="text-sm text-ink-muted">{hint()}</p>}
+        </Show>
+        <Show when={showCatalog()}>
+          <CatalogProgress
+            catalog={catalog}
+            count={catalogEntries().length}
+            searching={query().trim() !== ''}
+          />
         </Show>
       </div>
       <IntegrationsTable
         after={
           <Show when={nothingMatches()}>
             <p class="px-3 py-6 text-sm text-ink-muted">
-              No integrations match “{query().trim()}”.
+              {query().trim()
+                ? t('settingsIntegrations.noMatches', {
+                    query: query().trim(),
+                  })
+                : t('settingsIntegrations.noneInFilter')}
             </p>
           </Show>
         }
       >
         <For each={customLeftovers()}>
-          {(leftover) => <LeftoverRow leftover={leftover} />}
+          {(leftover) => (
+            <LeftoverRow
+              leftover={leftover}
+              description={connectedDescription(leftover)}
+            />
+          )}
         </For>
         <For each={inUse()}>{(item) => <IntegrationItemRow item={item} />}</For>
         <For each={otherLeftovers()}>
-          {(leftover) => <LeftoverRow leftover={leftover} />}
+          {(leftover) => (
+            <LeftoverRow
+              leftover={leftover}
+              description={connectedDescription(leftover)}
+            />
+          )}
         </For>
         <For each={available()}>
           {(item) => <IntegrationItemRow item={item} />}
         </For>
-        <Show when={props.agentToolsAvailable}>
+        <Show when={showCatalog()}>
           <CatalogRows catalog={catalog} entries={catalogEntries} />
         </Show>
       </IntegrationsTable>
@@ -391,16 +528,13 @@ function IntegrationsOverview(
   );
 }
 
-/** Integration cards in the page's two-column grid. */
 function IntegrationsSkeleton() {
   return (
-    <Skeleton.Root
-      label="Loading integrations"
-      class="grid grid-cols-1 gap-3 @lg:grid-cols-2"
-    >
-      <For each={[0, 1, 2, 3, 4, 5]}>
-        {() => <Skeleton.Box radius="xl" class="h-20 w-full" />}
-      </For>
-    </Skeleton.Root>
+    <SettingsRowsSkeleton
+      label={t('settingsIntegrations.loading')}
+      count={6}
+      leading="icon"
+      control="button"
+    />
   );
 }

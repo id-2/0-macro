@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { CallMediaPath } from '@channel/Call/CallSessionController';
 import {
   cleanup,
@@ -9,11 +10,13 @@ import {
   waitFor,
 } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { MeetingSessionProvider } from '../meeting-session-provider';
 import { createMeetingSessionLifecycle } from '../primitives/meeting-session-lifecycle';
 import { fakeMediaAccess, stubMediaStream } from '../tests/fake-media';
 import { MeetingPage } from './meeting-page';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 afterEach(() => {
   cleanup();

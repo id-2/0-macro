@@ -118,6 +118,7 @@ fn test_email_search_args_quoted_phrase_uses_phrase_query_in_sqs() -> anyhow::Re
         bcc: vec![],
         recipients: vec![],
         label_link_ids: vec![],
+        own_domains: Vec::new(),
         include_labels: vec![],
         exclude_labels: vec![],
         importance: None,
@@ -131,6 +132,7 @@ fn test_email_search_args_quoted_phrase_uses_phrase_query_in_sqs() -> anyhow::Re
         text_conditions: vec![],
         label_conditions: vec![],
         sender_condition: None,
+        narrowed_sender: None,
         exclude_thread_ids: vec![],
         sent_after_millis: None,
         sent_before_millis: None,
@@ -165,6 +167,7 @@ fn test_email_search_args_build_injects_simple_query_string() -> anyhow::Result<
         bcc: vec![],
         recipients: vec![],
         label_link_ids: vec![],
+        own_domains: Vec::new(),
         include_labels: vec![],
         exclude_labels: vec![],
         importance: None,
@@ -178,6 +181,7 @@ fn test_email_search_args_build_injects_simple_query_string() -> anyhow::Result<
         text_conditions: vec![],
         label_conditions: vec![],
         sender_condition: None,
+        narrowed_sender: None,
         exclude_thread_ids: vec![],
         sent_after_millis: None,
         sent_before_millis: None,
@@ -876,6 +880,7 @@ fn terms_json(terms: &[&str], match_type: &str) -> serde_json::Value {
         match_type,
         EMAIL_KEYWORD_FIELDS,
         EMAIL_TEXT_FIELDS,
+        &[],
         false,
     )
     .to_json()
@@ -979,6 +984,62 @@ fn words_match_together_in_the_address_fields_or_in_the_text_fields() {
     }
 }
 
+/// The queries over the address fields `terms` match in, given the searcher's
+/// own domains.
+fn address_queries(terms: &[&str], match_type: &str, own_domains: &[&str]) -> usize {
+    let terms: Vec<String> = terms.iter().map(|term| term.to_string()).collect();
+    let domains: Vec<String> = own_domains.iter().map(|name| name.to_string()).collect();
+    let words = domain_words(&domains);
+    let json = terms_query(
+        &terms,
+        match_type,
+        EMAIL_KEYWORD_FIELDS,
+        EMAIL_TEXT_FIELDS,
+        &words,
+        false,
+    )
+    .to_json();
+    let queries = json["bool"]["should"].as_array().expect("one group");
+    // The last is the query over the text fields.
+    queries.len() - 1
+}
+
+#[test]
+fn a_word_of_the_searchers_own_domain_matches_no_address_by_segment() {
+    let own = &["Mail.Example-Corp.test"];
+    for match_type in ["partial", "exact"] {
+        for terms in [
+            vec!["example"],
+            vec!["Corp"],
+            vec!["(mail)"],
+            vec!["example-corp"],
+            vec!["example", "corp"],
+        ] {
+            assert_eq!(
+                address_queries(&terms, match_type, own),
+                1,
+                "{terms:?} in {match_type} match"
+            );
+        }
+        for terms in [
+            vec!["lunch"],
+            vec!["exam"],
+            vec!["example", "lunch"],
+            vec!["example-corp.test"],
+            vec!["@example"],
+            vec!["example corp"],
+        ] {
+            assert_eq!(
+                address_queries(&terms, match_type, own),
+                2,
+                "{terms:?} in {match_type} match"
+            );
+        }
+        assert_eq!(address_queries(&["example"], match_type, &[]), 2);
+    }
+    assert_eq!(address_queries(&["example"], "regexp", own), 1);
+}
+
 #[test]
 fn regexp_input_that_uses_syntax_stays_whole_beside_an_address() {
     assert_eq!(
@@ -992,7 +1053,7 @@ fn regexp_input_that_uses_syntax_stays_whole_beside_an_address() {
 fn a_hyphenated_word_matches_its_words_together_in_one_field() {
     let terms = vec!["menu".to_string(), "follow-up".to_string()];
 
-    let json = terms_query(&terms, "partial", &[], &["subject", "content"], false).to_json();
+    let json = terms_query(&terms, "partial", &[], &["subject", "content"], &[], false).to_json();
 
     assert_eq!(
         json,
@@ -1030,7 +1091,7 @@ fn a_hyphenated_word_matches_its_words_together_in_one_field() {
 fn a_hyphenated_word_alone_needs_no_query_string() {
     let terms = vec!["re-org".to_string()];
 
-    let json = terms_query(&terms, "partial", &[], &["subject"], false).to_json();
+    let json = terms_query(&terms, "partial", &[], &["subject"], &[], false).to_json();
 
     assert_eq!(
         json["bool"]["should"][0],
@@ -1062,7 +1123,7 @@ fn a_term_of_one_word_or_an_exact_short_or_quoted_one_stays_in_the_query_string(
     ] {
         let terms: Vec<String> = terms.into_iter().map(str::to_string).collect();
 
-        let json = terms_query(&terms, match_type, &[], &["subject"], false).to_json();
+        let json = terms_query(&terms, match_type, &[], &["subject"], &[], false).to_json();
 
         assert_eq!(
             json["bool"]["should"][0]["simple_query_string"]["query"], query,
@@ -1085,7 +1146,7 @@ fn a_run_unicode_splits_into_words_matches_as_a_phrase_prefix() {
     ] {
         let terms = vec![term.to_string()];
 
-        let json = terms_query(&terms, "partial", &[], &["subject"], false).to_json();
+        let json = terms_query(&terms, "partial", &[], &["subject"], &[], false).to_json();
 
         assert_eq!(
             json["bool"]["should"][0]["bool"]["must"][0]["bool"]["should"][0],
@@ -1164,6 +1225,7 @@ fn regexp_syntax_runs_as_typed_over_every_address_field() {
         "regexp",
         EMAIL_KEYWORD_FIELDS,
         EMAIL_TEXT_FIELDS,
+        &[],
         false,
     )
     .to_json();
@@ -1306,7 +1368,7 @@ fn a_term_that_may_be_one_token_is_read_by_the_analyzer() {
     ] {
         let terms = vec![term.to_string()];
 
-        let json = terms_query(&terms, "partial", &[], &["subject"], false).to_json();
+        let json = terms_query(&terms, "partial", &[], &["subject"], &[], false).to_json();
 
         assert_eq!(
             json["bool"]["should"][0]["bool"]["must"][0]["bool"]["should"][0],
@@ -1444,5 +1506,84 @@ fn a_sender_condition_matches_mail_from_any_of_its_addresses() -> anyhow::Result
             .any(|clause| clause.to_string().contains("ana@example.org")),
         "{json}"
     );
+    Ok(())
+}
+
+fn from_condition(text: &str, exclude: bool) -> EmailTextCondition {
+    EmailTextCondition {
+        fields: EmailTextFields::From,
+        text: text.to_string(),
+        exclude,
+    }
+}
+
+fn from_query(narrowed_sender: Option<NarrowedSender>) -> anyhow::Result<serde_json::Value> {
+    Ok(EmailQueryBuilder::new(Vec::new())
+        .inbox_link_ids(vec!["own-link".to_string()])
+        .text_conditions(vec![
+            from_condition("Ana@example.com", false),
+            from_condition("bea@example.com", true),
+        ])
+        .narrowed_sender(narrowed_sender)
+        .build_bool_query()?
+        .build()
+        .to_json())
+}
+
+#[test]
+fn a_narrowed_sender_matches_its_own_mail_in_its_threads_and_other_mail_as_before()
+-> anyhow::Result<()> {
+    let plain = from_query(None)?;
+    let matched = plain["bool"]["must"]
+        .as_array()
+        .and_then(|must| must.first())
+        .cloned()
+        .expect("the from: condition");
+
+    let narrowed = from_query(Some(NarrowedSender {
+        condition_text: "Ana@example.com".to_string(),
+        address: "ana@example.com".to_string(),
+        thread_ids: vec!["thread-1".to_string(), "thread-2".to_string()],
+    }))?;
+
+    assert_eq!(
+        narrowed["bool"]["must"],
+        json!([{ "bool": {
+            "minimum_should_match": 1,
+            "should": [
+                { "bool": {
+                    "must": [matched],
+                    "filter": [{ "terms": { "entity_id": ["thread-1", "thread-2"] } }],
+                } },
+                { "bool": {
+                    "must": [matched],
+                    "must_not": [{ "term": { "sender": "ana@example.com" } }],
+                } },
+                { "bool": {
+                    "must": [matched],
+                    "must_not": [{ "exists": { "field": "sent_at_millis" } }],
+                } },
+            ],
+        } }]),
+        "{narrowed}"
+    );
+    assert_eq!(
+        narrowed["bool"]["must_not"], plain["bool"]["must_not"],
+        "the excluded sender stays as it was"
+    );
+    Ok(())
+}
+
+#[test]
+fn only_the_condition_a_sender_names_is_narrowed() -> anyhow::Result<()> {
+    let plain = from_query(None)?;
+    for condition_text in ["ana@example.com", "bea@example.com"] {
+        let narrowed = from_query(Some(NarrowedSender {
+            condition_text: condition_text.to_string(),
+            address: condition_text.to_lowercase(),
+            thread_ids: vec!["thread-1".to_string()],
+        }))?;
+        assert_eq!(narrowed, plain, "{condition_text}");
+    }
     Ok(())
 }

@@ -45,7 +45,8 @@ const CLEAR_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_DIGEST_STEPS: usize = 10;
 /// The PostHog flag that turns summaries off. Unset, unreadable or without a
 /// flag client, summaries stay on.
-pub const KILL_SWITCH_FLAG: &str = "disable-agent-activity-summary";
+pub const KILL_SWITCH_FLAG: feature_flags_core::Flag =
+    feature_flags_core::flags::DISABLE_AGENT_ACTIVITY_SUMMARY;
 
 /// What a turn's tool calls look like right now: the newest steps, worded as
 /// the session's own activity rows already show them to every reader.
@@ -277,6 +278,15 @@ where
     }
 }
 
+/// What came of asking for one status line.
+enum Line {
+    Published(String),
+    /// The model had nothing usable.
+    Empty,
+    /// The conversation is pinned to its own model, so none was asked.
+    Pinned,
+}
+
 #[expect(
     clippy::too_many_arguments,
     reason = "one detached task's inputs, passed once"
@@ -364,15 +374,24 @@ async fn run_turn<R, Rt, S, Flags>(
         );
         let summarizer = Arc::clone(&summarizer);
         let realtime = &realtime;
+        let repo = &repo;
         let usage = usage.clone();
         async move {
             let span = tracing::Span::current();
             let line = async {
+                // Read for every line, so a pin set during the turn holds.
+                if repo
+                    .processing_pinned(id)
+                    .await
+                    .map_err(|error| rootcause::report!(error))?
+                {
+                    return Ok(Line::Pinned);
+                }
                 let Some(text) = summarizer
                     .summarize(usage, previous.as_deref(), &digest)
                     .await?
                 else {
-                    return Ok::<_, rootcause::Report>(None);
+                    return Ok::<_, rootcause::Report>(Line::Empty);
                 };
                 realtime
                     .publish_activity_summarized(AgentSessionActivitySummarized {
@@ -380,16 +399,20 @@ async fn run_turn<R, Rt, S, Flags>(
                         text: Some(text.clone()),
                     })
                     .await?;
-                Ok(Some(text))
+                Ok(Line::Published(text))
             }
             .await;
             match line {
-                Ok(Some(text)) => {
+                Ok(Line::Published(text)) => {
                     span.record("agent.activity.outcome", "published");
                     Some(text)
                 }
-                Ok(None) => {
+                Ok(Line::Empty) => {
                     span.record("agent.activity.outcome", "empty");
+                    None
+                }
+                Ok(Line::Pinned) => {
+                    span.record("agent.activity.outcome", "pinned");
                     None
                 }
                 Err(error) => {

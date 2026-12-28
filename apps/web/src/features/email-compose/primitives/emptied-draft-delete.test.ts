@@ -1,10 +1,12 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import 'fake-indexeddb/auto';
 import { CombinedError, createClient, type Operation } from '@urql/core';
 import { IDBFactory } from 'fake-indexeddb';
 import { Kind } from 'graphql';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { filter, fromPromise, mergeMap, pipe } from 'wonka';
 import {
+  DraftDiscardChangedElsewhere,
   DraftPersistRejected,
   type EmailInbox,
   type SaveEmailDraft,
@@ -14,6 +16,8 @@ import type { EmailRecipient } from '../core/email-recipient';
 import { createComposeContext } from '../tests/capabilities';
 import { mountEmailComposer } from '../tests/composer';
 import { mountReplyComposer } from '../tests/reply';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const network = vi.hoisted(() => ({
   client: undefined as unknown,
@@ -180,9 +184,12 @@ function createQueueContext(inbox: EmailInbox) {
       draftGeneration: input.draftGeneration,
       threadId: input.threadId,
       completingThread: input.completingThread,
+      expectedLocalVersion: input.expectedLocalVersion,
+      requestedBy: input.requestedBy,
     });
     if (outcome.kind === 'rejected')
       throw new DraftPersistRejected(outcome.code);
+    if (outcome.kind === 'changed') throw new DraftDiscardChangedElsewhere();
   });
   return {
     context,

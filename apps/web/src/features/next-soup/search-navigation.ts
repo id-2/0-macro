@@ -68,9 +68,10 @@ export function searchLocationTarget(
         documentId: entityId,
         nodeId: target.nodeId,
         commentId: '',
+        view: '',
         seek,
       })!,
-      fields: ['documentId', 'nodeId', 'commentId', 'seek'],
+      fields: ['documentId', 'nodeId', 'commentId', 'view', 'seek'],
     }))
     .with({ type: 'pdf' }, (target) => ({
       namespace: pdfDetailSearch.namespace,

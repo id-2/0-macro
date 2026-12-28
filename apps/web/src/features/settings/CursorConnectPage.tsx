@@ -1,3 +1,4 @@
+import { formatLocale, t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { ThrownResultError } from '@core/util/result';
@@ -19,8 +20,8 @@ import {
 } from './components/runtime-setup-steps';
 import { SettingsSelectSkeleton } from './components/settings-skeletons';
 import {
-  CURSOR_KEY_FORMAT_ERROR,
   CURSOR_KEY_PREFIX,
+  cursorKeyFormatError,
   isCursorApiKey,
 } from './core/cursor-api-key';
 import { SettingsPage, SettingsSurface } from './primitives';
@@ -54,16 +55,16 @@ export function CursorConnectPage(props: { onClose: () => void }) {
     const key = apiKey().trim();
     if (!key || saveKey.isPending) return;
     if (!isCursorApiKey(key)) {
-      toast.failure(CURSOR_KEY_FORMAT_ERROR);
+      toast.failure(cursorKeyFormatError());
       return;
     }
     try {
       await saveKey.mutateAsync(key);
       setApiKey('');
-      toast.success('Cursor connected');
+      toast.success(t('settingsMachines.cursorConnected'));
     } catch (error) {
       toast.failure(
-        failureMessage(error, 'Failed to save your Cursor API key')
+        failureMessage(error, t('settingsMachines.cursorSaveFailed'))
       );
     }
   };
@@ -71,32 +72,34 @@ export function CursorConnectPage(props: { onClose: () => void }) {
   const disconnectCursor = async () => {
     if (disconnect.isPending) return;
     const confirmed = await confirmDialog({
-      title: 'Disconnect Cursor?',
-      body: "Remove your Cursor connection from Rox? This removes Rox's copy of the API key but does not revoke it in Cursor.",
-      confirmLabel: 'Disconnect',
+      title: t('settingsMachines.cursorDisconnectTitle'),
+      body: t('settingsMachines.cursorDisconnectBody'),
+      confirmLabel: t('settingsMachines.disconnect'),
       tone: 'danger',
     });
     if (!confirmed || disconnect.isPending) return;
     try {
       await disconnect.mutateAsync();
     } catch (error) {
-      toast.failure(failureMessage(error, 'Failed to disconnect Cursor'));
+      toast.failure(
+        failureMessage(error, t('settingsMachines.cursorDisconnectFailed'))
+      );
     }
   };
 
   return (
     <SettingsPage
-      title={connected() ? 'Cursor' : 'Connect Cursor'}
+      title={connected() ? 'Cursor' : t('settingsMachines.connectCursor')}
       showTitleInSheet
-      description="Run agents on your own Cursor subscription. Sessions run in Cursor Cloud and stream into Rox."
+      description={t('settingsMachines.connectCursorDescription')}
       actions={
         <Button variant="ghost" size="sm" onClick={props.onClose}>
           <ArrowLeftIcon class="size-3 touch:size-6 shrink-0 pointer-events-none" />
-          Back
+          {t('settingsMachines.back')}
         </Button>
       }
     >
-      <section aria-label="Connect Cursor">
+      <section aria-label={t('settingsMachines.connectCursor')}>
         <SettingsSurface class="@container p-6">
           <form
             onSubmit={(event) => {
@@ -104,42 +107,44 @@ export function CursorConnectPage(props: { onClose: () => void }) {
               fireAndForget(connect(), 'cursor-connect');
             }}
           >
-            <ol aria-label="Cursor setup steps" class="list-none">
-              <SetupStep number={1} title="Create an API key in Cursor">
-                <p>
-                  In the Cursor dashboard, open{' '}
-                  <span class="font-medium text-ink">API &amp; SSH Keys</span>{' '}
-                  and click{' '}
-                  <span class="font-medium text-ink">New API Key</span>.
-                </p>
+            <ol
+              aria-label={t('settingsMachines.cursorSteps')}
+              class="list-none"
+            >
+              <SetupStep
+                number={1}
+                title={t('settingsMachines.cursorCreateKey')}
+              >
+                <p>{t('settingsMachines.cursorCreateKeyHelp')}</p>
                 <img
                   src={cursorApiKeysScreenshot}
-                  alt="Cursor dashboard with API & SSH Keys selected and the New API Key button"
+                  alt={t('settingsMachines.cursorKeysImage')}
                   width={1200}
                   height={145}
                   class="block h-auto w-full rounded-[10px] border border-ink/10"
                 />
                 <SetupLink href={CURSOR_API_KEYS_URL}>
-                  Open API &amp; SSH Keys
+                  {t('settingsMachines.cursorOpenKeys')}
                 </SetupLink>
               </SetupStep>
-              <SetupStep number={2} title="Paste your API key">
-                <p>
-                  Rox stores it encrypted and only uses it to start and follow
-                  your Cursor sessions.
-                </p>
+              <SetupStep
+                number={2}
+                title={t('settingsMachines.cursorPasteKey')}
+              >
+                <p>{t('settingsMachines.cursorKeyUse')}</p>
                 <Show
                   when={loaded()}
                   fallback={
                     <Show
                       when={status.isError}
                       fallback={
-                        <SettingsSelectSkeleton label="Loading Cursor connection" />
+                        <SettingsSelectSkeleton
+                          label={t('settingsMachines.cursorLoading')}
+                        />
                       }
                     >
                       <p class="text-xs">
-                        Could not load your Cursor connection. Try refreshing
-                        this page.
+                        {t('settingsMachines.cursorLoadFailed')}
                       </p>
                     </Show>
                   }
@@ -152,7 +157,7 @@ export function CursorConnectPage(props: { onClose: () => void }) {
                           for="cursor-api-key"
                           class="text-xs font-medium text-ink"
                         >
-                          API key
+                          {t('settingsMachines.apiKey')}
                         </label>
                         <SecretInput
                           ref={focusOnMount}
@@ -170,20 +175,23 @@ export function CursorConnectPage(props: { onClose: () => void }) {
                           id="cursor-api-key-help"
                           class="text-xs text-ink-extra-muted"
                         >
-                          You can remove the key at any time from this page.
+                          {t('settingsMachines.cursorKeyRemovable')}
                         </p>
                       </div>
                     }
                   >
                     <div class="flex flex-wrap items-center gap-3">
                       <span class="inline-flex h-5 shrink-0 items-center whitespace-nowrap rounded-md bg-success-bg px-2 text-[11px]/none font-medium text-success">
-                        Connected
+                        {t('settingsMachines.connected')}
                       </span>
                       <Show when={status.data?.updatedAt}>
                         {(updatedAt) => (
                           <span class="text-xs text-ink-muted">
-                            Key saved{' '}
-                            {new Date(updatedAt()).toLocaleDateString()}
+                            {t('settingsMachines.cursorKeySaved', {
+                              date: new Date(updatedAt()).toLocaleDateString(
+                                formatLocale()
+                              ),
+                            })}
                           </span>
                         )}
                       </Show>
@@ -197,27 +205,27 @@ export function CursorConnectPage(props: { onClose: () => void }) {
                           fireAndForget(disconnectCursor(), 'cursor-connect')
                         }
                       >
-                        Disconnect
+                        {t('settingsMachines.disconnect')}
                       </Button>
                     </div>
                   </Show>
                 </Show>
               </SetupStep>
-              <SetupStep number={3} title="Choose default model">
-                <p>
-                  New Cursor agents start with this model. You can change it per
-                  agent.
-                </p>
+              <SetupStep
+                number={3}
+                title={t('settingsMachines.cursorChooseModel')}
+              >
+                <p>{t('settingsMachines.cursorChooseModelHelp')}</p>
                 <div class="flex flex-col gap-1.5">
                   <span class="text-xs font-medium text-ink">
-                    Default model
+                    {t('settingsMachines.defaultModel')}
                   </span>
                   <Show
                     when={connected()}
                     fallback={
                       <SetupField class="text-sm text-ink-muted">
                         <span aria-disabled="true">
-                          Available once Cursor is connected
+                          {t('settingsMachines.cursorModelLocked')}
                         </span>
                       </SetupField>
                     }
@@ -225,7 +233,7 @@ export function CursorConnectPage(props: { onClose: () => void }) {
                     <CursorDefaultModel triggerClass="flex w-full items-center justify-between gap-2 rounded-lg border border-edge-muted bg-ink/[0.025] px-3 py-2 text-left text-sm text-ink outline-none transition-colors hover:border-ink/20 focus-visible:border-accent data-expanded:border-accent" />
                   </Show>
                   <p class="text-xs text-ink-extra-muted">
-                    Used when an agent doesn’t pick its own.
+                    {t('settingsMachines.cursorModelFallback')}
                   </p>
                 </div>
               </SetupStep>
@@ -241,7 +249,7 @@ export function CursorConnectPage(props: { onClose: () => void }) {
                       size="sm"
                       onClick={props.onClose}
                     >
-                      Cancel
+                      {t('settingsMachines.cancel')}
                     </Button>
                     <Button
                       type="submit"
@@ -249,7 +257,9 @@ export function CursorConnectPage(props: { onClose: () => void }) {
                       size="sm"
                       disabled={!apiKey().trim() || saveKey.isPending}
                     >
-                      {saveKey.isPending ? 'Connecting…' : 'Connect Cursor'}
+                      {saveKey.isPending
+                        ? t('settingsMachines.connecting')
+                        : t('settingsMachines.connectCursor')}
                     </Button>
                   </>
                 }
@@ -260,7 +270,7 @@ export function CursorConnectPage(props: { onClose: () => void }) {
                   size="sm"
                   onClick={props.onClose}
                 >
-                  Done
+                  {t('settingsMachines.done')}
                 </Button>
               </Show>
             </div>

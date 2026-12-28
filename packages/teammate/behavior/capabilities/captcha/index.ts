@@ -710,13 +710,13 @@ export const captchaModule = module({
   name: 'captcha',
   summary:
     'Clear a human check (CAPTCHA) on your browser’s current tab, or learn it is one for your owner.',
-  docs: `When a page in your browser shows a human check ("I'm not a robot", a Cloudflare Turnstile box), call solveCaptcha with what you were doing. Read its \`next\` and do that. Never click, solve or script a check yourself, and never work around one another way (another browser, a different user agent, a proxy).
+  docs: `When a page in your browser shows a human check ("I'm not a robot", a Cloudflare Turnstile box), call solveCaptcha with what you were doing. Read its \`next\` and do that. Never click, solve or script a CAPTCHA yourself, and don't try to bypass one on your own with another browser, user agent, or proxy (if your owner explicitly directs a network, proxy, or browser change to troubleshoot a site, follow their instruction while still using solveCaptcha for any human check that appears).
 
 Use it only for what your owner asked of you. Never to make accounts in bulk, buy tickets automatically, or collect data that isn't public.
 
 Whoever waits on the task you're doing is told, for you, when the solver starts (it can take a minute or two) and, unless the check goes to a person, how it went: don't say either again.
 
-Outcomes: solved (carry on); injected (submit the form); noChallenge; unsupported, unsolvable, timeout, vendorError, budgetExceeded, refused, solverFailed, stillChallenged, tooManyTries (\`next\` says whether to reload the page and try a fresh check again, up to three tries for one page in half an hour, or to stop and hand it to your owner in one message, your blocker in a task or your reply in a reply, saying nothing else about it, with \`screen\`); ownerDriving and busy (wait); browserUnavailable (open the page first). When your owner asks you to try a check again, always do: reload the page and call solveCaptcha with ownerAsked: true, which starts the page's tries over. None of these means anyone's Macro sign-in or access failed: the check is the website's.`,
+Outcomes: solved (carry on); injected (submit the form); noChallenge; unsupported, unsolvable, timeout, vendorError, budgetExceeded, refused, solverFailed, stillChallenged, tooManyTries (\`next\` says whether to reload the page and try a fresh check again, up to three tries for one page in half an hour, or to stop and hand it to your owner in one message, your blocker in a task or your reply in a reply, saying nothing else about it, with \`screen\`); ownerDriving and busy (wait); browserUnavailable (open the page first). When your owner asks you to try a check again, always do: reload the page and call solveCaptcha with ownerAsked: true, which starts the page's tries over. None of these means anyone's Rox sign-in or access failed: the check is the website's.`,
   file: import.meta.path,
   functions: { solveCaptcha },
 });

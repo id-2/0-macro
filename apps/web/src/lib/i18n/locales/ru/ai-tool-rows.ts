@@ -71,6 +71,7 @@ export default {
   listExtensions: 'Список расширений',
   planExtensionChange: 'План изменения:',
   applyExtensionChange: 'Изменение расширений',
+  draftExtension: 'Черновик расширения',
   revokeExtensionPermissions: 'Отзыв разрешений:',
   deleteExtensionData: 'Удаление данных:',
   safeModeOn: 'Включение безопасного режима',

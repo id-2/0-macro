@@ -666,6 +666,36 @@ async fn set_model_updates_only_the_model(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_pin_is_read_back_by_the_repository_and_by_admission(pool: PgPool) {
+    let repo = test_repo(&pool);
+    let bot_id = create_test_bot(&pool).await;
+    let id = create_session(&repo, new_session(bot_id, None, None))
+        .await
+        .id;
+    let admission = crate::pinned_sessions::pg_pinned_sessions(pool.clone());
+    let modified_at = AgentSessionRepo::get(&repo, id).await.unwrap().modified_at;
+
+    for pinned in [false, true, false] {
+        repo.set_processing_pinned(id, pinned).await.unwrap();
+        assert_eq!(repo.processing_pinned(id).await.unwrap(), pinned);
+        assert_eq!(admission.is_pinned(id.as_uuid()).await.unwrap(), pinned);
+    }
+    assert_eq!(
+        AgentSessionRepo::get(&repo, id).await.unwrap().modified_at,
+        modified_at,
+        "a pin does not move the session in the list"
+    );
+
+    // An unknown session is an error, which admission refuses on.
+    let unknown = AgentSessionId::new();
+    assert!(matches!(
+        repo.processing_pinned(unknown).await,
+        Err(AgentSessionError::NotFound(id)) if id == unknown
+    ));
+    assert!(admission.is_pinned(unknown.as_uuid()).await.is_err());
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn set_repo_url_replaces_and_clears_the_repository(pool: PgPool) {
     let repo = test_repo(&pool);
     let bot_id = create_test_bot(&pool).await;
@@ -1136,6 +1166,49 @@ async fn find_for_thread_matches_the_originating_thread_and_bot(pool: PgPool) {
         .await
         .expect("look up an unrelated thread");
     assert!(matches!(wrong_thread, ThreadSession::None));
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_session_on_a_thread_parked_in_the_crm_trash_reads_without_a_parent(pool: PgPool) {
+    let repo = test_repo(&pool);
+    let bot = create_test_bot(&pool).await;
+    let record = rox_uuid::generate_uuid_v7();
+    let thread = rox_uuid::generate_uuid_v7();
+    let originating_message = rox_uuid::generate_uuid_v7();
+    for (id, thread_id) in [(thread, None), (originating_message, Some(thread))] {
+        sqlx::query!(
+            "INSERT INTO comms_messages (id, parent_entity_type, parent_entity_id, thread_id, sender_id, content)
+             VALUES ($1, 'crm_company_removed', $2::uuid::text, $3, 'macro|agent-session-thread-owner@example.com', '')",
+            id,
+            record,
+            thread_id,
+        )
+        .execute(&pool)
+        .await
+        .expect("park a CRM discussion thread");
+    }
+
+    let session = create_session(
+        &repo,
+        new_session(bot, Some(thread), Some(originating_message)),
+    )
+    .await;
+    assert_eq!(session.thread_parent, None);
+    let found = repo
+        .find_for_thread(Some(thread), Some(bot))
+        .await
+        .expect("find the session on a parked thread");
+    let ThreadSession::CreatedFromThread(matched) = found else {
+        panic!("expected the originating-thread session, got {found:?}");
+    };
+    assert_eq!(matched.thread_parent, None);
+    assert_eq!(
+        AgentSessionRepo::get(&repo, session.id)
+            .await
+            .expect("read the session")
+            .thread_parent,
+        None
+    );
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
@@ -2883,6 +2956,7 @@ async fn a_document_session_preserves_its_origin_and_inherits_live_document_acce
             parent: parent.clone(),
             actor: OWNER.to_owned().try_into().unwrap(),
             triggered_via: None,
+            account_manager_grant_id: None,
             triggered_by: None,
             input: PostMessage {
                 id: None,

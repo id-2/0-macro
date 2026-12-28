@@ -8,8 +8,8 @@ sessions and excludes legacy chats. Layers: [`core`](core/AGENTS.md), [`inbound`
 
 ## Checks
 
-- `cargo test -p soup_core -p soup_inbound -p soup_outbound` (local RoxDB, `SQLX_OFFLINE` unset).
-- `cargo clippy -p soup_core -p soup_inbound -p soup_outbound`, and again with
+- `just rust-test -p soup_core -p soup_inbound -p soup_outbound` (local RoxDB).
+- `just clippy -p soup_core -p soup_inbound -p soup_outbound`, and again with
   `--features ai_tools`.
 - After query changes: `nix develop --command just prepare_db`.
 
@@ -43,4 +43,7 @@ sessions and excludes legacy chats. Layers: [`core`](core/AGENTS.md), [`inbound`
   date-only values read in the viewer's zone. Never change deployed timestamp
   cursor encodings.
 - Don't widen `unexpanded` to hydrate; add an `expanded` path.
+- Every page passes `core/src/service/agent_levels.rs`, which leaves out or
+  blanks what people keep from an agent. A new way to list documents or email
+  applies it; placeholders appear only in unfiltered lists by time.
 - Page size caps at 500, including merged email and CRM-contact legs.

@@ -1,3 +1,4 @@
+import { formatLocale, t } from '@app/lib/i18n';
 import { getCallExitPath } from '@channel/Call/call-exit';
 import { HeaderIsland } from '@components/app/split-layout/components/HeaderIsland';
 import type { BackgroundEffect } from '@core/media/background-effect';
@@ -221,7 +222,7 @@ export function MeetingPage(props: {
             <Button
               variant="ghost"
               size="icon-lg"
-              aria-label="Back"
+              aria-label={t('meetings.back')}
               onClick={props.onBack}
             >
               <ArrowLeft class="size-6" />
@@ -247,7 +248,7 @@ export function MeetingPage(props: {
                   class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-ink-muted hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent"
                 >
                   <ArrowLeft class="size-4" />
-                  Back to Rox
+                  {t('meetings.backToRox')}
                 </a>
               </Show>
             }
@@ -258,7 +259,7 @@ export function MeetingPage(props: {
               class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-ink-muted hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent"
             >
               <ArrowLeft class="size-4" />
-              Back to Rox
+              {t('meetings.backToRox')}
             </button>
           </Show>
           <Show
@@ -267,16 +268,18 @@ export function MeetingPage(props: {
               <div class="flex items-center gap-3">
                 <Phone class="size-6 text-accent" />
                 <div>
-                  <p class="text-xs font-medium text-ink-muted">Rox Calls</p>
+                  <p class="text-xs font-medium text-ink-muted">
+                    {t('meetings.roxCalls')}
+                  </p>
                   <h1 class="text-lg font-semibold">
-                    {ready()?.title || 'Call'}
+                    {ready()?.title || t('meetings.call')}
                   </h1>
                 </div>
               </div>
             }
           >
             <MeetingCallHeading
-              title={ready()?.title || 'Call'}
+              title={ready()?.title || t('meetings.call')}
               onRename={props.onRename}
             />
           </Show>
@@ -288,7 +291,7 @@ export function MeetingPage(props: {
             class="flex flex-1 items-center justify-center text-ink-muted"
             role="status"
           >
-            Leaving call…
+            {t('meetings.leaving')}
           </div>
         </Match>
         <Match when={inCall()}>
@@ -310,26 +313,23 @@ export function MeetingPage(props: {
         </Match>
         <Match when={props.source().kind === 'unavailable'}>
           <div class="m-auto max-w-md text-center">
-            <h2 class="text-2xl font-semibold">This call is unavailable</h2>
-            <p class="mt-3 text-ink-muted">
-              The link may have expired or the call may have been canceled. Ask
-              the organizer for a new link.
-            </p>
+            <h2 class="text-2xl font-semibold">{t('meetings.unavailable')}</h2>
+            <p class="mt-3 text-ink-muted">{t('meetings.unavailableHint')}</p>
           </div>
         </Match>
         <Match when={membersOnly()}>
           <div class="m-auto max-w-md text-center">
-            <h2 class="text-2xl font-semibold">{ready()?.title || 'Call'}</h2>
-            <p class="mt-3 text-ink-muted">
-              This call is for Rox members. Sign in to join.
-            </p>
+            <h2 class="text-2xl font-semibold">
+              {ready()?.title || t('meetings.call')}
+            </h2>
+            <p class="mt-3 text-ink-muted">{t('meetings.membersOnly')}</p>
             <Button
               variant="ghost"
               size="lg"
-              class="mt-6 bg-hover text-ink not-touch:not-disabled:hover:bg-active focus-visible:outline-2 focus-visible:outline-accent"
+              class="mt-6 bg-hover text-ink not-touch:not-disabled:hover:bg-active keyboard-focus:focus-visible:outline-2 keyboard-focus:focus-visible:outline-accent"
               onClick={() => props.onSignIn?.()}
             >
-              Sign in
+              {t('meetings.signIn')}
             </Button>
           </div>
         </Match>
@@ -362,15 +362,15 @@ export function MeetingPage(props: {
                   <div>
                     <h2 class="text-2xl font-semibold">
                       {session.hasLeft()
-                        ? 'You left the call'
+                        ? t('meetings.youLeft')
                         : props.startCall
-                          ? 'Ready to start?'
-                          : 'Ready to join?'}
+                          ? t('meetings.readyToStart')
+                          : t('meetings.readyToJoin')}
                     </h2>
                     <Show when={ready()?.scheduledStart}>
                       {(start) => (
                         <p class="mt-2 text-sm text-ink-muted">
-                          {new Date(start()).toLocaleString([], {
+                          {new Date(start()).toLocaleString(formatLocale(), {
                             weekday: 'short',
                             month: 'short',
                             day: 'numeric',
@@ -389,15 +389,15 @@ export function MeetingPage(props: {
                   when={!props.authenticated()}
                   fallback={
                     <p class="text-sm text-ink-muted">
-                      Joining as {props.author()}
+                      {t('meetings.joiningAs', { name: props.author() })}
                     </p>
                   }
                 >
                   <label class="flex flex-col gap-2 text-sm font-medium">
-                    Your name
+                    {t('meetings.yourName')}
                     <Input
                       size="lg"
-                      placeholder="Enter your name"
+                      placeholder={t('meetings.enterName')}
                       autocomplete="name"
                       value={name()}
                       maxLength={80}
@@ -416,7 +416,7 @@ export function MeetingPage(props: {
                   when={session.joinedCallId() && !props.session.isInCall()}
                 >
                   <p role="status" class="text-sm text-ink-muted">
-                    You were disconnected. Join again to reconnect.
+                    {t('meetings.disconnected')}
                   </p>
                 </Show>
                 <Show
@@ -427,7 +427,7 @@ export function MeetingPage(props: {
                 <Button
                   variant="ghost"
                   size="lg"
-                  class="w-full bg-hover text-ink not-touch:not-disabled:hover:bg-active focus-visible:outline-2 focus-visible:outline-accent"
+                  class="w-full bg-hover text-ink not-touch:not-disabled:hover:bg-active keyboard-focus:focus-visible:outline-2 keyboard-focus:focus-visible:outline-accent"
                   type="submit"
                   disabled={
                     session.joining() ||
@@ -439,18 +439,15 @@ export function MeetingPage(props: {
                   <Phone class="size-5" />
                   {session.joining()
                     ? props.startCall
-                      ? 'Starting…'
-                      : 'Joining…'
+                      ? t('meetings.starting')
+                      : t('meetings.joining')
                     : session.hasLeft()
-                      ? 'Rejoin call'
+                      ? t('meetings.rejoin')
                       : props.startCall
-                        ? 'Start call'
-                        : 'Join call'}
+                        ? t('meetings.startCall')
+                        : t('meetings.joinCall')}
                 </Button>
-                <p class="text-xs text-ink-muted">
-                  Calls are recorded and transcribed for the organizer and Rox
-                  participants.
-                </p>
+                <p class="text-xs text-ink-muted">{t('meetings.recorded')}</p>
               </form>
             </div>
           </div>

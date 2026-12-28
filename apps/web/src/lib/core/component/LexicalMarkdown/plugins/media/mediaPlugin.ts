@@ -178,7 +178,9 @@ async function processFile(file: UploadFile): Promise<UploadFile> {
  * Upload a file to the static file service. Resolves to its static file id, or
  * undefined when the upload fails.
  */
-async function uploadStaticFile(file: File): Promise<string | undefined> {
+export async function uploadStaticFile(
+  file: File
+): Promise<string | undefined> {
   const uploaded = await ResultAsync.fromPromise(
     processFile(createUploadFile(file)),
     () => undefined

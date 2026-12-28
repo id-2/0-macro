@@ -64,7 +64,7 @@ async fn captured_wire_body(streaming: bool) -> Value {
     );
     let request = CompletionRequest {
         model: None,
-        preamble: Some("You are Macro.".into()),
+        preamble: Some("You are Rox.".into()),
         chat_history: rig_core::OneOrMany::many(vec![
             Message::user("Find my notes"),
             Message::assistant("Searching."),
@@ -112,7 +112,7 @@ async fn assert_cached_wire_body(streaming: bool) {
     let ephemeral = json!({"type": "ephemeral"});
     assert_eq!(body["tools"][0].get("cache_control"), None);
     assert_eq!(body["tools"][1]["cache_control"], ephemeral);
-    assert_eq!(body["system"][0]["text"], "You are Macro.");
+    assert_eq!(body["system"][0]["text"], "You are Rox.");
     assert_eq!(body["system"][0]["cache_control"], ephemeral);
     assert_eq!(body["cache_control"], ephemeral);
     assert!(
@@ -141,39 +141,6 @@ async fn completion_caches_tools_system_and_conversation() {
 #[tokio::test]
 async fn stream_caches_tools_system_and_conversation() {
     assert_cached_wire_body(true).await;
-}
-
-#[test]
-fn only_probed_models_load_tools_by_reference() {
-    let client = Arc::new(
-        anthropic::Client::builder()
-            .api_key("test-anthropic-key")
-            .build()
-            .unwrap(),
-    );
-    let loads_by_reference = |id: &str| {
-        AnthropicModel::new(Model::try_from(id).unwrap(), client.clone()).loads_tools_by_reference()
-    };
-    for id in [
-        "anthropic/claude-haiku-4-5",
-        "anthropic/claude-opus-4-7",
-        "anthropic/claude-opus-4-8",
-        "anthropic/claude-opus-5",
-        "anthropic/claude-opus-5-5",
-        "anthropic/claude-sonnet-4-6",
-        "anthropic/claude-sonnet-5",
-        "anthropic/claude-sonnet-5-5",
-    ] {
-        assert!(loads_by_reference(id), "{id}");
-    }
-    for id in [
-        "anthropic/claude-fable-5",
-        "anthropic/claude-fable-5-1",
-        "anthropic/claude-opus-4-6",
-        "anthropic/claude-opus-4-8-unreleased",
-    ] {
-        assert!(!loads_by_reference(id), "{id}");
-    }
 }
 
 #[test]

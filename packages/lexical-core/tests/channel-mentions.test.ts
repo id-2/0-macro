@@ -78,10 +78,20 @@ describe('extractChannelMentionsFromMarkdown', () => {
     ).toEqual([{ entityType: 'document', entityId: 'doc-1' }]);
   });
 
+  it('never sends a database_row mention as a channel reference', () => {
+    // Database rows inherit their parent database's access and must never be
+    // emitted as permission-bearing document references in channel messages.
+    expect(
+      extractChannelMentionsFromMarkdown(
+        `${documentMention('row-1', 'database_row')} ${documentMention('doc-1', 'md')}`
+      )
+    ).toEqual([{ entityType: 'document', entityId: 'doc-1' }]);
+  });
+
   it('extracts user mentions and re-tags bot principals', () => {
     const markdown =
       '<m-user-mention>{"userId":"macro|a@b.com","email":"a@b.com"}</m-user-mention> and ' +
-      '<m-user-mention>{"userId":"bot|00000000-0000-0000-0000-00000000a1a1","email":"Macro"}</m-user-mention>';
+      '<m-user-mention>{"userId":"bot|00000000-0000-0000-0000-00000000a1a1","email":"Rox"}</m-user-mention>';
     expect(extractChannelMentionsFromMarkdown(markdown)).toEqual([
       { entityType: 'user', entityId: 'macro|a@b.com' },
       {

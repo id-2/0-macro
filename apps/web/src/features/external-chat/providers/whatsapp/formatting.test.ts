@@ -1,4 +1,5 @@
 import { createHeadlessEditor } from '@lexical/headless';
+import { $createLinkNode } from '@lexical/link';
 import {
   $convertFromMarkdownString,
   $convertToMarkdownString,
@@ -6,6 +7,7 @@ import {
 import { SupportedNodeTypes } from '@rox-one/lexical-core/node-list';
 import { ALL_TRANSFORMERS } from '@rox-one/lexical-core/transformers';
 import {
+  $createTextNode,
   $getRoot,
   $isElementNode,
   $isTextNode,
@@ -35,6 +37,58 @@ describe('composer Markdown to WhatsApp', () => {
         '[https://a.example](https://a.example) <https://b.example>'
       )
     ).toBe('https://a.example https://b.example');
+  });
+  it("spells out the composer's link tags instead of sending them raw", () => {
+    const link = (data: Record<string, unknown>) =>
+      `<m-link>${JSON.stringify(data)}</m-link>`;
+    expect(
+      markdownToWhatsApp(
+        `see ${link({ url: 'https://a.example/x_y*z', text: 'https://a.example/x_y*z', title: '' })} now`
+      )
+    ).toBe('see https://a.example/x_y*z now');
+    expect(
+      markdownToWhatsApp(
+        `${link({ url: 'https://a.example/doc', text: 'the doc', title: '' })} and ${link({ url: 'https://b.example', text: 'b.example', title: '' })}`
+      )
+    ).toBe('the doc (https://a.example/doc) and b.example');
+    expect(
+      markdownToWhatsApp(
+        `**read** ${link({ url: 'https://a.example/a_b*c', text: 'https://a.example/a_b*c', title: '' })} **now**`
+      )
+    ).toBe('*read* https://a.example/a_b*c *now*');
+    expect(
+      markdownToWhatsApp(
+        link({
+          url: 'https://a.example',
+          text: 'a.example',
+          title: '',
+          unlinked: true,
+          format: 0,
+        })
+      )
+    ).toBe('a.example');
+  });
+  it('sends a link the composer wrote as its URL', () => {
+    const editor = createHeadlessEditor({ nodes: SupportedNodeTypes });
+    let markdown = '';
+    editor.update(
+      () => {
+        $convertFromMarkdownString('placeholder', ALL_TRANSFORMERS);
+        const paragraph = $getRoot().getFirstChildOrThrow();
+        if (!$isElementNode(paragraph)) throw new Error('no paragraph');
+        paragraph.clear();
+        paragraph.append(
+          $createTextNode('see '),
+          $createLinkNode('https://a.example/path?q=1').append(
+            $createTextNode('https://a.example/path?q=1')
+          )
+        );
+        markdown = $convertToMarkdownString(ALL_TRANSFORMERS);
+      },
+      { discrete: true }
+    );
+    expect(markdown).toContain('<m-link>');
+    expect(markdownToWhatsApp(markdown)).toBe('see https://a.example/path?q=1');
   });
   it('sends fenced code as monospace without converting inside it', () => {
     expect(
@@ -91,7 +145,7 @@ describe('WhatsApp to Markdown for display', () => {
     ]);
   });
 
-  it('shows Macro tags a sender typed as text, never as chips', () => {
+  it('shows Rox tags a sender typed as text, never as chips', () => {
     const body =
       'hi <m-user-mention>{"userId":"macro|ceo@corp.com","email":"ceo@corp.com"}</m-user-mention> ' +
       '<m-document-mention>{"documentId":"d1","documentName":"Payroll","blockName":"md"}</m-document-mention>';
@@ -103,10 +157,10 @@ describe('WhatsApp to Markdown for display', () => {
 
   it('shows Markdown a sender typed as text: links, headings, maths, citations', () => {
     expect(
-      rendered(whatsappToMarkdown('[Macro login](javascript:alert(1))'))
+      rendered(whatsappToMarkdown('[Rox login](javascript:alert(1))'))
     ).toEqual({
-      text: '[Macro login](javascript:alert(1))',
-      nodes: ['text:[Macro login](javascript:alert(1))'],
+      text: '[Rox login](javascript:alert(1))',
+      nodes: ['text:[Rox login](javascript:alert(1))'],
     });
     for (const body of [
       '# Urgent',
@@ -172,7 +226,7 @@ describe('WhatsApp to Markdown for display', () => {
     ]);
   });
 
-  it('chips only verified Macro users, and a name cannot close the chip', () => {
+  it('chips only verified Rox users, and a name cannot close the chip', () => {
     const markdown = whatsappToMarkdown('hi @1555, @1666 and @15550', [
       {
         token: '1555',

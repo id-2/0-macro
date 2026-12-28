@@ -1,3 +1,9 @@
+import { t } from '@app/lib/i18n';
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import {
   cleanup,
   fireEvent,
@@ -7,8 +13,20 @@ import {
 } from '@solidjs/testing-library';
 import { Dropdown } from '@ui';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { ModelSelector, SessionModelSelector } from './ModelSelector';
+
+beforeAll(() => setInterfaceLanguage(Language.en));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const options = [
   { id: 'gpt-5', name: 'GPT-5', description: null, group: null },
@@ -41,7 +59,7 @@ describe('shared model selector', () => {
         changingTo={changingTo()}
       />
     ));
-    const trigger = screen.getByRole('button', { name: 'Model' });
+    const trigger = screen.getByRole('button', { name: t('aiStudio.model') });
     fireEvent.keyDown(trigger, { key: 'Enter' });
     fireEvent.keyDown(screen.getByRole('menuitem', { name: /Kimi K3/ }), {
       key: 'Enter',
@@ -67,9 +85,12 @@ describe('shared model selector', () => {
         </Dropdown.Group>
       </ModelSelector>
     ));
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Model' }), {
-      key: 'Enter',
-    });
+    fireEvent.keyDown(
+      screen.getByRole('button', { name: t('aiStudio.model') }),
+      {
+        key: 'Enter',
+      }
+    );
     expect(
       screen.getByRole('menuitem', { name: 'Agent default' })
     ).toBeTruthy();
@@ -96,7 +117,7 @@ describe('shared model selector', () => {
         onSelect={select}
       />
     ));
-    const trigger = screen.getByRole('button', { name: 'Model' });
+    const trigger = screen.getByRole('button', { name: t('aiStudio.model') });
     expect(trigger.textContent).toBe('Sonnet 5.5');
     expect(trigger.title).toBe('Sonnet 5.5');
     fireEvent.keyDown(trigger, { key: 'Enter' });
@@ -126,9 +147,12 @@ describe('shared model selector', () => {
         </Dropdown.Group>
       </ModelSelector>
     ));
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Model' }), {
-      key: 'Enter',
-    });
+    fireEvent.keyDown(
+      screen.getByRole('button', { name: t('aiStudio.model') }),
+      {
+        key: 'Enter',
+      }
+    );
     expect(screen.getByRole('status').textContent).toBe(
       'Start a session to choose models.'
     );
@@ -153,9 +177,12 @@ describe('shared model selector', () => {
         onSelect={select}
       />
     ));
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Model' }), {
-      key: 'Enter',
-    });
+    fireEvent.keyDown(
+      screen.getByRole('button', { name: t('aiStudio.model') }),
+      {
+        key: 'Enter',
+      }
+    );
     expect(screen.getAllByRole('menuitem')).toHaveLength(60);
     expect(screen.queryByRole('menuitem', { name: /More models/ })).toBeNull();
     expect(screen.getByRole('group', { name: 'OpenAI' })).toBeTruthy();
@@ -181,7 +208,7 @@ describe('shared model selector', () => {
         onSelect={select}
       />
     ));
-    const trigger = screen.getByRole('button', { name: 'Model' });
+    const trigger = screen.getByRole('button', { name: t('aiStudio.model') });
     // The id is all the selector has until the catalog lands; it still reads
     // as a name rather than a slug.
     expect(trigger.textContent).toContain('GPT-5');

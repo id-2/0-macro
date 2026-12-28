@@ -1,0 +1,80 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.test-bundle",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "icon": "flask-conical",
+    "categories": [
+      "diagnostics"
+    ]
+  },
+  "listing": {
+    "taskKey": "listing_task",
+    "exampleKey": "listing_example",
+    "capabilityKeys": [
+      "cap_command"
+    ],
+    "firstRun": {
+      "labelKey": "listing_first_run",
+      "command": "bundle-ping"
+    }
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.2.0",
+      "below": "0.3.0"
+    }
+  },
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "locales": {
+    "namespace": "extControlPackage",
+    "supported": [
+      "en",
+      "ru"
+    ]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": false
+  },
+  "contributions": [
+    {
+      "kind": "command",
+      "id": "bundle-ping",
+      "titleKey": "command_ping",
+      "keywordKeys": [
+        "command_ping_keyword"
+      ],
+      "handler": "runBundlePing"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "tasks.read",
+      "reasonKey": "perm_tasks_read_reason"
+    }
+  ],
+  "settings": [],
+  "limits": {
+    "callsPerMinute": 60
+  },
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

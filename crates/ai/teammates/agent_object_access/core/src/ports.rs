@@ -4,7 +4,7 @@ use chrono::{DateTime, Utc};
 use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
-use crate::models::{AccessRequest, AgentDefault, Answer, Denial, Grant, ObjectRef};
+use crate::models::{AccessRequest, AgentDefault, Answer, Denial, DenyReason, Grant, ObjectRef};
 
 /// What the agent holds on one object.
 #[derive(Clone, Debug, Default)]
@@ -28,6 +28,15 @@ pub enum AccessError {
     /// The input breaks a rule; the text says which.
     #[error("invalid: {0}")]
     Invalid(String),
+    /// Nothing the agent holds allows it.
+    #[error("refused: {}", .0.as_str())]
+    Refused(DenyReason),
+    /// The approved part of the document was edited since the agent asked.
+    #[error("changed since it was asked for")]
+    Changed,
+    /// The object or attachment has no text form.
+    #[error("no text")]
+    NoText,
     /// Storage failed; the caller must treat the need as refused.
     #[error("unavailable")]
     Unavailable,
@@ -57,6 +66,20 @@ pub trait AccessRepository: Send + Sync + 'static {
         object: &ObjectRef,
         task: Option<Uuid>,
     ) -> Result<Holdings, AccessError>;
+
+    /// Every default the person set, by agent, then kind.
+    async fn defaults_of(
+        &self,
+        owner: &RoxUserIdStr<'_>,
+        limit: i64,
+    ) -> Result<Vec<AgentDefault>, AccessError>;
+
+    /// The person's unrevoked, unexpired grants, newest first.
+    async fn grants_of(
+        &self,
+        owner: &RoxUserIdStr<'_>,
+        limit: i64,
+    ) -> Result<Vec<Grant>, AccessError>;
 
     /// Set or replace the person's default for the agent and kind.
     async fn set_default(&self, default: &AgentDefault) -> Result<(), AccessError>;

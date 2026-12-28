@@ -1,16 +1,25 @@
 //! The adapters the search routes read through, as one type the host picks.
 
-use std::{collections::HashMap, future::Future};
+use std::{
+    collections::{HashMap, HashSet},
+    future::Future,
+};
 
+use channels_core::channel_search::ChannelSearchReads;
 use crm_core::search_service::CrmSearchService;
+use messages_core::channel_message_search::ChannelMessageSearch;
 use properties_types::EntityReference;
 use properties_types::service::entity_property_with_definition::EntityPropertyWithDefinition;
 use rox_authorization_core::ports::RoxAuthorizationService;
-use rox_user_id::user_id::RoxUserIdStr;
+use rox_user_id::{
+    lowercased::Lowercase,
+    user_id::{RoxUserId, RoxUserIdStr},
+};
 use uuid::Uuid;
 
 use crate::agent_session::AgentSessionSearchSource;
 use crate::content::ContentIndex;
+use crate::email_correspondents::EmailCorrespondentSource;
 use crate::email_search::EmailSearchSource;
 use crate::operator_names::OperatorNameSource;
 
@@ -29,10 +38,18 @@ pub trait SearchAdapters: Clone + Send + Sync + 'static {
     type TeamAccess: entity_access_core::ports::EntityAccessService;
     /// Reads the email threads a search's filters reach.
     type Emails: EmailSearchSource + Send + Sync;
+    /// Reads `from:` and `to:` correspondent suggestions from the caller's mail.
+    type Correspondents: EmailCorrespondentSource + Send + Sync;
     /// Reads what the names typed into search operators name.
     type OperatorNames: OperatorNameSource;
+    /// Reads the inboxes the caller owns or was delegated.
+    type EmailLinks: email_links_core::ports::InboxDirectory;
     /// Reads the agent sessions the caller may search.
     type AgentSessions: AgentSessionSearchSource + Send + Sync;
+    /// Reads the channels a search reaches and the caller's history with them.
+    type Channels: ChannelSearchReads;
+    /// Reads the deletion states of the channel messages a search hit.
+    type ChannelMessages: ChannelMessageSearch;
     /// Why a content index query failed.
     type IndexError: Send;
     /// The content index.
@@ -51,14 +68,35 @@ pub trait SearchAdapters: Clone + Send + Sync + 'static {
         viewer: &RoxUserIdStr<'_>,
     ) -> impl Future<Output = anyhow::Result<HashMap<String, Vec<EntityPropertyWithDefinition>>>> + Send;
 
+    /// The ids among `documents` and `email_threads` whose content their owners
+    /// keep from the agent `viewer` names; none for a person.
+    fn withheld_from_agent(
+        &self,
+        viewer: &RoxUserId<Lowercase<'_>>,
+        documents: &[Uuid],
+        email_threads: &[Uuid],
+    ) -> impl Future<Output = anyhow::Result<HashSet<Uuid>>> + Send;
+
     /// The email thread reads for one request.
     fn emails(&self) -> Self::Emails;
+
+    /// The email correspondent reads for one request.
+    fn correspondents(&self) -> Self::Correspondents;
 
     /// The operator name reads for one request.
     fn operator_names(&self) -> Self::OperatorNames;
 
+    /// The caller's inboxes for one request.
+    fn email_links(&self) -> Self::EmailLinks;
+
     /// The agent session reads for one request.
     fn agent_sessions(&self) -> Self::AgentSessions;
+
+    /// The channel reads for one request.
+    fn channels(&self) -> Self::Channels;
+
+    /// The channel message reads for one request.
+    fn channel_messages(&self) -> Self::ChannelMessages;
 
     /// The content index for one request.
     fn content(&self) -> Self::Content<'_>;

@@ -26,7 +26,7 @@ export const organise = {
     },
     {
       id: 'SL-30',
-      name: 'Thread header action groups (unread/done/remind, prev/next, Ask Macro/Create task, Share/copy link, side-panel toggle)',
+      name: 'Thread header action groups (unread/done/remind, prev/next, Ask Rox/Create task, Share/copy link, side-panel toggle)',
       opened: 'Top right of open thread (desktop)',
       viewports: ['desktop'],
     },
@@ -251,7 +251,6 @@ export const organise = {
       trigger: 'context menu item',
       source: ['src/features/soup/createSoupEntityActions.ts'],
       viewports: ['desktop'],
-      flag: 'enable-desktop-tabs-v2',
     },
     {
       id: 'AL-091',
@@ -415,8 +414,8 @@ export const organise = {
       id: 'AL-129',
       surface: 'SL-30',
       fn: ['F-167'],
-      action: 'Ask Macro',
-      trigger: 'header "Ask Macro" button',
+      action: 'Ask Rox',
+      trigger: 'header "Ask Rox" button',
       source: [
         'src/features/block-email/views/email-thread-parts.tsx',
         'src/features/chat/ChatWithAgentButton.tsx',
@@ -523,7 +522,7 @@ export const organise = {
       id: 'AL-152',
       surface: 'SL-31',
       fn: ['F-167'],
-      action: 'Ask Macro',
+      action: 'Ask Rox',
       trigger: 'title menu',
       source: ['src/features/block-email/component/useEmailThreadTools.tsx'],
       needs: 'the AI service',
@@ -1317,6 +1316,19 @@ export const organise = {
         'result: the browser saves "<subject>.eml" with the source of the latest message',
       trigger: 'after the action succeeds',
       source: ['src/features/email-message/eml-download-adapter.ts'],
+    },
+    {
+      id: 'STL-1003',
+      surface: 'SL-31',
+      fn: ['F-086', 'F-193'],
+      state:
+        'toast "Could not save the label change. Please try again." once the Labels dialog has closed',
+      trigger:
+        'close the Labels dialog (title menu → Labels) while a label write is saving, and the write fails',
+      source: ['src/features/email-view/components/EmailLabelManager.tsx'],
+      toasts: [
+        'src/features/email-view/components/EmailLabelManager.tsx#emailViews.labelSaveFailed',
+      ],
     },
   ],
 } as const satisfies Group;

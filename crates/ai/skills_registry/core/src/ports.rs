@@ -67,15 +67,28 @@ pub struct SkillUpdatePlan {
     pub new_revision: Option<NewRevisionPayload>,
 }
 
+/// Markdown of an appended revision.
+#[derive(Debug, Clone)]
+pub enum NewRevisionBody {
+    /// New text from the caller.
+    Replaced {
+        /// Full markdown body.
+        markdown_body: String,
+        /// Verified 64-character hex SHA-256 digest.
+        content_sha256: String,
+    },
+    /// The body the skill has when the revision is appended. The repository
+    /// reads it under its lock, so an edit saved meanwhile is kept.
+    Latest,
+}
+
 /// Immutable revision payload appended during a skill content update.
 #[derive(Debug, Clone)]
 pub struct NewRevisionPayload {
     /// Fresh revision UUID.
     pub revision_id: Uuid,
-    /// Verified 64-character hex SHA-256 digest.
-    pub content_sha256: String,
-    /// Full markdown body.
-    pub markdown_body: String,
+    /// Markdown the revision holds.
+    pub body: NewRevisionBody,
     /// Frontmatter JSON object.
     pub frontmatter_json: serde_json::Value,
     /// Actor user ID.
@@ -103,8 +116,9 @@ pub struct StoredSessionJournalRow {
     pub markdown_body: String,
     /// Current live runtime enabled state for the caller.
     pub runtime_enabled: bool,
-    /// Whether the skill has been archived.
-    pub is_archived: bool,
+    /// Whether the skill is archived, or belongs to a team the caller has left. Such a skill
+    /// is not part of the session any more, so its text is not returned either.
+    pub is_unavailable: bool,
 }
 
 /// A skill's runtime revision with the digest stored beside it, verified by the service.
@@ -246,7 +260,9 @@ pub trait SkillsRegistryRepository: Send + Sync + 'static {
         user_id: &str,
         skill_id: Uuid,
     ) -> impl Future<Output = Result<Option<StoredRuntimeSkill>, SkillRegistryError>> + Send;
-    /// The non-archived skills bound to a target, enabled for `user_id`, oldest binding first.
+    /// The non-archived skills bound to a target and enabled for `user_id`, oldest binding
+    /// first. A team's skill is left out for a person who is not in the team. A colleague's
+    /// personal skill stays: they attached it for everyone who uses the target.
     fn list_bound_skills(
         &self,
         user_id: &str,

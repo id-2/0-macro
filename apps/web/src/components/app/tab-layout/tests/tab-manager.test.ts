@@ -170,6 +170,83 @@ describe('desktop tab manager', () => {
     expect(tabManager.tabs()).toHaveLength(1);
   });
 
+  it('opens the tabs, panes and sizes another session captured', async () => {
+    const first = setup('/home/~/drive');
+    first.router.resizeLayout([], [0.7, 0.3]);
+    first.tabManager.newTab();
+    await flush(first.router);
+    await first.router.navigatePane(first.router.panes()[0]!, '/mail/t1');
+    const saved = first.tabManager.portableTabs();
+    first.dispose();
+
+    const { router, tabManager } = track(setup('/drive'));
+    tabManager.newTab();
+    await flush(router);
+    expect(await tabManager.replaceTabs(saved)).toBe(true);
+
+    expect(tabManager.tabs()).toHaveLength(2);
+    expect(routeIds(router)).toEqual([['mail', 'mail-thread']]);
+    expect(router.retainedPanes()).toHaveLength(1);
+    expect(tabManager.portableTabs()).toEqual(saved);
+
+    tabManager.activateTab(tabManager.tabs()[0]!.id);
+    await flush(router);
+    expect(routeIds(router)).toEqual([['home'], ['drive']]);
+    expect(router.layout()).toMatchObject({ shares: [0.7, 0.3] });
+  });
+
+  it('keeps every tab when a pane refuses to close for another layout', async () => {
+    const { router, tabManager } = track(setup('/mail/t1'));
+    const before = tabManager.tabs();
+    router.registerGuard(router.panes()[0]!, PANE_LEVEL, () => false);
+
+    const replaced = await tabManager.replaceTabs({
+      active: 0,
+      tabs: [
+        {
+          title: 'Drive',
+          paneCount: 1,
+          layout: { href: '/drive', sizes: [] },
+        },
+      ],
+    });
+
+    expect(replaced).toBe(false);
+    expect(tabManager.tabs()).toBe(before);
+    expect(routeIds(router)).toEqual([['mail', 'mail-thread']]);
+  });
+
+  it('keeps every tab when a pane in the background refuses to close', async () => {
+    const { router, tabManager } = track(setup('/mail/t1'));
+    const [draft] = router.panes();
+    const guard = vi.fn(() => false);
+    router.registerGuard(draft!, PANE_LEVEL, guard);
+    tabManager.newTab();
+    await flush(router);
+    const before = tabManager.tabs();
+    const drive = {
+      active: 0,
+      tabs: [
+        {
+          title: 'Drive',
+          paneCount: 1,
+          layout: { href: '/drive', sizes: [] },
+        },
+      ],
+    };
+
+    expect(await tabManager.replaceTabs(drive)).toBe(false);
+    expect(guard).toHaveBeenCalledOnce();
+    expect(tabManager.tabs()).toBe(before);
+    expect(router.retainedPanes()).toContain(draft);
+    expect(routeIds(router)).toEqual([['home']]);
+
+    guard.mockReturnValue(true);
+    expect(await tabManager.replaceTabs(drive)).toBe(true);
+    expect(router.retainedPanes()).toHaveLength(1);
+    expect(routeIds(router)).toEqual([['drive']]);
+  });
+
   it('Cmd+W closes the active tab and keeps the window while another tab is open', async () => {
     const { router, tabManager } = track(setup('/mail/t1'));
     const [first] = tabManager.tabs();
@@ -240,6 +317,36 @@ describe('desktop tab manager', () => {
       kind: 'url',
       url: '/mail/t1',
     });
+  });
+
+  it('a named tab shows its name over the live title until the name is reset', async () => {
+    const userId = 'user-named-tab';
+    const host = { ...fakeHost(), tabTitle: () => 'Inbox' };
+    const { router, tabManager, dispose } = track(
+      setup('/mail/t1', userId, host)
+    );
+    const first = () => tabManager.tabs()[0]!;
+    expect(tabManager.tabTitle(first())).toBe('Inbox');
+
+    tabManager.renameTab(first().id, '  Triage  ');
+    expect(tabManager.tabTitle(first())).toBe('Triage');
+
+    // The name survives parking the tab and the next start.
+    tabManager.newTab();
+    await flush(router);
+    expect(tabManager.tabTitle(first())).toBe('Triage');
+    dispose();
+
+    const second = track(setup('/drive', userId, host));
+    const restored = second.tabManager.tabs()[0]!;
+    expect(restored.name).toBe('Triage');
+    expect(second.tabManager.tabTitle(restored)).toBe('Triage');
+
+    // A blank name returns the tab to its automatic title.
+    second.tabManager.renameTab(restored.id, ' ');
+    const reset = second.tabManager.tabs()[0]!;
+    expect(reset.name).toBeUndefined();
+    expect(second.tabManager.tabTitle(reset)).toBe('Inbox');
   });
 
   it('keeps the tabs on a page outside the app layout, such as a call', async () => {

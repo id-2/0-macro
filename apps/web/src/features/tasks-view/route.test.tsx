@@ -28,6 +28,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { projectClaim } from '../projects/project-content';
 import type { SavedView } from '../saved-views/core/saved-view';
 import { projectDetailSearch } from './project-detail-search';
+import { taskQuickActions } from './task-quick-actions';
 import { tasksTabSearchCodec } from './tasks-tab-search';
 import {
   type TasksViewContext,
@@ -74,12 +75,18 @@ vi.mock('@components/app/createPreviewSelectionGuard', () => ({
 vi.mock('@components/app/GlobalAppState', () => ({
   useGlobalNotificationSource: () => undefined,
 }));
-vi.mock('@core/context/user', () => ({ useUserId: () => () => 'viewer' }));
-const flags = vi.hoisted(() => ({ taskTree: true }));
+vi.mock('@core/context/user', () => ({
+  useUserId: () => () => 'viewer',
+  useIsAuthenticated: () => () => true,
+}));
+const flags = vi.hoisted(() => ({ taskTree: true, taskColumns: true }));
 vi.mock('@app/lib/analytics/posthog', () => ({
-  useFeatureFlag: (flag: { key: string }) => () => ({
-    enabled: flag.key !== 'enable-task-tree' || flags.taskTree,
-  }),
+  useFeatureFlag: (flag: { key: string }) => () => {
+    if (flag.key === 'enable-task-tree-v2') return { enabled: flags.taskTree };
+    if (flag.key === 'enable-task-columns')
+      return { enabled: flags.taskColumns };
+    return { enabled: true };
+  },
 }));
 vi.mock('@property/hooks/useStartDateEnabled', () => ({
   useStartDatesOff: () => () => false,
@@ -244,10 +251,11 @@ describe('project routes in Tasks', () => {
 });
 
 describe.each([
-  ['saved task lists', '/tasks', false],
-  ['saved task details', '/tasks/task-1', false],
-  ['edited saved task lists', '/tasks', true],
-] as const)('leaving %s', (_label, path, edited) => {
+  ['saved task lists', '/tasks', false, false],
+  ['saved task details', '/tasks/task-1', false, false],
+  ['edited saved task lists', '/tasks', true, false],
+  ['saved task lists by a quick action', '/tasks', false, true],
+] as const)('leaving %s', (_label, path, edited, quick) => {
   it.each([
     ['my-tasks', 'priority'],
     ['created-by-me', 'status'],
@@ -368,7 +376,25 @@ describe.each([
         }
         dirtyStates.length = 0;
 
-        view.setTab(tab);
+        const dueToday = tab === 'my-tasks' && quick;
+        if (dueToday) {
+          view.setState('dueDate', {
+            type: 'range',
+            start: '2026-01-01',
+            end: '2026-01-31',
+          });
+          const actions = taskQuickActions(view, { board: true });
+          actions['filter-overdue']?.();
+          expect(view.state.dueDate).toEqual({ type: 'overdue' });
+          expect(view.savedViews?.capture()?.isOk()).toBe(true);
+          view.setState('layout', 'list');
+          actions['view-board']?.();
+          expect(view.state.layout).toBe('board');
+          expect(view.state.groupBy).toBe('status');
+          expect(view.state.dueDate).toEqual({ type: 'overdue' });
+          dirtyStates.length = 0;
+          actions['filter-today']?.();
+        } else view.setTab(tab);
         await router.settled();
         const selected = tasksTabSearchCodec.parse(
           router.entry(pane)?.location.search?.tasks
@@ -379,7 +405,10 @@ describe.each([
         expect(view.state.tab).toBe(tab);
         expect(view.selectedTask()).toBeUndefined();
         expect(view.state.facets.priority).toBeUndefined();
-        expect(view.state.dueDate).toBeUndefined();
+        expect(view.state.dueDate).toEqual(
+          dueToday ? { type: 'today' } : undefined
+        );
+        expect(selected.value.dueDate).toBe(dueToday ? 'today' : 'any');
         expect(view.state.startDate).toBeUndefined();
         expect(view.state.groupBy).toBe(groupBy);
         expect(dirtyStates).not.toContain(true);
@@ -561,4 +590,309 @@ describe('a tree layout URL', () => {
       }
     }
   );
+});
+
+describe('quick actions', () => {
+  it.each([
+    ['/tasks', 'my-tasks'],
+    ['/tasks?s0.tasks.tab=team-tasks', 'team-tasks'],
+  ] as const)('filter the real task list from %s', async (path, tab) => {
+    const { router, dispose } = createRoot((dispose) => ({
+      router: createSplitRouter({
+        routes: {
+          definitions: [{ ...tasksSplitRoute, children: [taskDetailRoute] }],
+          defaultRoute: () => ({
+            matches: [{ id: tasksSplitRoute.id, params: {} }],
+          }),
+        },
+        history: createMemoryHistory(path),
+        paneStore: createMemoryPaneStore(),
+        policy: {
+          placeNewPane: () => ({ insertAt: 0 }),
+          closeAction: () => ({ type: 'keep' }),
+          activate: () => {},
+        },
+      }),
+      dispose,
+    }));
+    let view!: TasksViewContext;
+    const Capture = () => {
+      view = useTasksView();
+      return null;
+    };
+    let unmount = () => {};
+    try {
+      await router.ready;
+      const pane = router.panes()[0]!;
+      ({ unmount } = render(() => (
+        <SplitRouterProvider router={router}>
+          <PaneScope pane={pane}>
+            <TasksViewProvider
+              sourceFactory={() => ({
+                items: () => [],
+                isLoading: () => false,
+                isFetching: () => false,
+                isLoadingMore: () => false,
+                error: () => undefined,
+                refresh: async () => {},
+                hasMore: () => false,
+                loadMore: async () => {},
+                loadMoreGroup: async () => {},
+                sortsSearchResults: false,
+              })}
+            >
+              <Capture />
+            </TasksViewProvider>
+          </PaneScope>
+        </SplitRouterProvider>
+      )));
+      await router.settled();
+      expect(view.state.tab).toBe(tab);
+      const actions = taskQuickActions(view, { board: true });
+      const search = () =>
+        tasksTabSearchCodec.parse(router.entry(pane)?.location.search?.tasks)
+          .value;
+
+      actions['filter-overdue']?.();
+      await router.settled();
+      expect(view.state).toMatchObject({ tab, dueDate: { type: 'overdue' } });
+      expect(search()).toMatchObject({ tab, dueDate: 'overdue' });
+
+      actions['filter-today']?.();
+      await router.settled();
+      expect(view.state).toMatchObject({
+        tab: 'my-tasks',
+        dueDate: { type: 'today' },
+      });
+      expect(search()).toMatchObject({ tab: 'my-tasks', dueDate: 'today' });
+
+      actions['view-board']?.();
+      await router.settled();
+      expect(view.state).toMatchObject({
+        tab: 'my-tasks',
+        layout: 'board',
+        dueDate: { type: 'today' },
+      });
+    } finally {
+      unmount();
+      router.dispose();
+      dispose();
+    }
+  });
+});
+
+describe('the column layout of a task list', () => {
+  const record: SavedView = {
+    id: '10000000-0000-4000-8000-000000000001',
+    ownerId: 'viewer',
+    name: 'Saved view',
+    sharedTeamId: null,
+    revision: 1,
+    config: {
+      kind: 'tasks',
+      version: 1,
+      columns: [{ id: 'assignees', width: 160 }],
+      filters: {
+        statusOptionIds: [],
+        priorityOptionIds: [],
+        assignees: [],
+        creators: [],
+        tags: [],
+      },
+    },
+  };
+
+  afterEach(() => {
+    localStorage.clear();
+    flags.taskColumns = true;
+  });
+
+  /** The Tasks view at `path`, with the saved view on offer. `reload` is a new page load. */
+  async function openTasks(path: string) {
+    const { router, dispose } = createRoot((dispose) => ({
+      router: createSplitRouter({
+        routes: {
+          definitions: [{ ...tasksSplitRoute, children: [taskDetailRoute] }],
+          defaultRoute: () => ({
+            matches: [{ id: tasksSplitRoute.id, params: {} }],
+          }),
+        },
+        history: createMemoryHistory(path),
+        paneStore: createMemoryPaneStore(),
+        policy: {
+          placeNewPane: () => ({ insertAt: 0 }),
+          closeAction: () => ({ type: 'keep' }),
+          activate: () => {},
+        },
+      }),
+      dispose,
+    }));
+    await router.ready;
+    const pane = router.panes()[0]!;
+    let view!: TasksViewContext;
+    const Capture = () => {
+      view = useTasksView();
+      return null;
+    };
+    let unmount = () => {};
+    const reload = async () => {
+      unmount();
+      ({ unmount } = render(() => (
+        <SplitRouterProvider router={router}>
+          <PaneScope pane={pane}>
+            <TasksViewProvider
+              savedViewsSource={() => ({
+                items: () => [record],
+                error: () => undefined,
+                loading: () => false,
+                hasMore: () => false,
+                loadingMore: () => false,
+                loadMore: async () => {},
+                refresh: async () => {},
+              })}
+              savedViewSource={(selectedId) => ({
+                data: () => (selectedId() === record.id ? record : undefined),
+                viewerId: () => 'viewer',
+                loading: () => false,
+                error: () => undefined,
+                refresh: async () => {},
+              })}
+              sourceFactory={() => ({
+                items: () => [],
+                isLoading: () => false,
+                isFetching: () => false,
+                isLoadingMore: () => false,
+                error: () => undefined,
+                refresh: async () => {},
+                hasMore: () => false,
+                loadMore: async () => {},
+                loadMoreGroup: async () => {},
+                sortsSearchResults: false,
+              })}
+            >
+              <Capture />
+            </TasksViewProvider>
+          </PaneScope>
+        </SplitRouterProvider>
+      )));
+      await router.settled();
+    };
+    await reload();
+    return {
+      view: () => view,
+      shown: () =>
+        view.columns
+          .shown()
+          .map((column) => [column.spec.id, column.width] as const),
+      settled: () => router.settled(),
+      reload,
+      close: () => {
+        unmount();
+        router.dispose();
+        dispose();
+      },
+    };
+  }
+
+  it('is the saved view’s own while one is open, and the device’s on every other list', async () => {
+    const tasks = await openTasks('/tasks');
+    try {
+      const view = tasks.view();
+      expect(view.columns.modified()).toBe(false);
+
+      view.columns.toggle('createdBy');
+      view.columns.setWidth('dueDate', 200);
+      const deviceLayout = tasks.shown();
+      expect(deviceLayout.map(([id]) => id)).not.toContain('createdBy');
+      expect(deviceLayout).toContainEqual(['dueDate', 200]);
+
+      view.selectSavedView(record.id);
+      await tasks.settled();
+      expect(tasks.shown()).toEqual([['assignees', 160]]);
+      expect(view.savedViews?.view()).toMatchObject({
+        kind: 'saved',
+        dirty: false,
+      });
+
+      view.columns.toggle('dueDate');
+      expect(tasks.shown().map(([id]) => id)).toEqual(['assignees', 'dueDate']);
+      expect(view.savedViews?.view()).toMatchObject({
+        kind: 'saved',
+        dirty: true,
+      });
+      expect(view.savedViews?.capture()._unsafeUnwrap().columns).toEqual([
+        { id: 'assignees', width: 160 },
+        { id: 'dueDate' },
+      ]);
+
+      // A reload on the saved view keeps drawing the view's layout.
+      await tasks.reload();
+      const reloaded = tasks.view();
+      expect(reloaded.state.savedViewActive).toBe(true);
+      expect(tasks.shown()).toEqual([['assignees', 160]]);
+
+      reloaded.leaveSavedView();
+      await tasks.settled();
+      expect(reloaded.state.savedViewActive).toBe(false);
+      expect(tasks.shown()).toEqual(deviceLayout);
+
+      // A new view starts from the device's layout and then keeps its own.
+      reloaded.startSavedView();
+      await tasks.settled();
+      expect(reloaded.savedViews?.view()).toEqual({
+        kind: 'new',
+        changed: false,
+      });
+      expect(tasks.shown()).toEqual(deviceLayout);
+      reloaded.columns.toggle('initiative');
+      expect(tasks.shown()).not.toEqual(deviceLayout);
+      expect(reloaded.savedViews?.view()).toEqual({
+        kind: 'new',
+        changed: true,
+      });
+
+      reloaded.leaveSavedView();
+      await tasks.settled();
+      expect(tasks.shown()).toEqual(deviceLayout);
+    } finally {
+      tasks.close();
+    }
+  });
+
+  it('draws the default columns with the flag off, and keeps a saved view’s layout stored', async () => {
+    flags.taskColumns = false;
+    localStorage.setItem(
+      'macro:tasks:columns:v1:viewer',
+      '[{"id":"dueDate","width":200}]'
+    );
+    const tasks = await openTasks(`/tasks?s0.tasks.savedView=${record.id}`);
+    try {
+      const view = tasks.view();
+      const defaultColumns = [
+        'dueDate',
+        'initiative',
+        'assignees',
+        'tags',
+        'timestamp',
+        'createdBy',
+      ];
+      expect(view.columns.modified()).toBe(false);
+      expect(tasks.shown().map(([id]) => id)).toEqual(defaultColumns);
+      // The view is not dirty, and a save would keep its layout.
+      expect(view.savedViews?.view()).toMatchObject({
+        kind: 'saved',
+        dirty: false,
+      });
+      expect(view.savedViews?.capture()._unsafeUnwrap().columns).toEqual([
+        { id: 'assignees', width: 160 },
+      ]);
+
+      view.leaveSavedView();
+      await tasks.settled();
+      expect(view.columns.modified()).toBe(false);
+      expect(tasks.shown().map(([id]) => id)).toEqual(defaultColumns);
+    } finally {
+      tasks.close();
+    }
+  });
 });

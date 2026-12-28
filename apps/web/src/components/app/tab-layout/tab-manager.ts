@@ -2,6 +2,7 @@ import type {
   Entry,
   LayoutSnapshot,
   PaneId,
+  PortableLayout,
   ShowLayoutOptions,
   SplitRouter,
 } from '@app/lib/split-router';
@@ -26,7 +27,9 @@ import {
   untrack,
 } from 'solid-js';
 import { match } from 'ts-pattern';
+import { createClosedTabHistory } from './closed-tab-history';
 import { disarmOpenInNewTabIntent } from './open-in-tab-intent';
+import { moveItem } from './tab-order';
 import { readPersistedTabs, writePersistedTabs } from './tab-persistence';
 
 export type DesktopTabId = string & { readonly DesktopTabId: unique symbol };
@@ -47,12 +50,26 @@ type StoredLayout =
       activeSplit: SplitId | undefined;
       href: string;
     }
-  | { kind: 'url'; url: string };
+  | { kind: 'url'; url: string; sizes?: PortableLayout['sizes'] };
+
+/** A tab as plain data, which another window or device can open. */
+export type PortableTab = {
+  title: string | undefined;
+  paneCount: number;
+  layout: PortableLayout;
+};
+
+export type PortableTabs = {
+  active: number;
+  tabs: readonly PortableTab[];
+};
 
 export type DesktopTab = {
   readonly id: DesktopTabId;
   /** Frozen at deactivation; the active tab renders live values instead. */
   readonly title: string | undefined;
+  /** The name the user gave the tab; shown instead of `title` while set. */
+  readonly name: string | undefined;
   readonly paneCount: number;
   readonly stored: StoredLayout;
 };
@@ -71,6 +88,7 @@ function newUrlTab(url: string, id: DesktopTabId = newTabId()): DesktopTab {
   return {
     id,
     title: undefined,
+    name: undefined,
     paneCount: 1,
     stored: { kind: 'url', url },
   };
@@ -113,6 +131,7 @@ export function createTabManager(options: TabManagerOptions) {
             ? (INITIAL_LAYER_ID as DesktopTabId)
             : newTabId(),
         title: tab.title,
+        name: tab.name,
         paneCount: tab.paneCount,
         stored: { kind: 'url', url: tab.url },
       }))
@@ -132,6 +151,7 @@ export function createTabManager(options: TabManagerOptions) {
   touch(initialActive.id);
   // Tab operations swap the whole layout; one at a time keeps them coherent.
   let switching = false;
+  const closedTabs = createClosedTabHistory();
 
   const findTab = (id: DesktopTabId) => tabs().find((tab) => tab.id === id);
   const activeIndex = () => tabs().findIndex((tab) => tab.id === activeTabId());
@@ -203,6 +223,24 @@ export function createTabManager(options: TabManagerOptions) {
       )
       .exhaustive();
 
+  const portableLayoutOf = (tab: DesktopTab): PortableLayout => {
+    if (tab.id === activeTabId() && router.panes().length > 0) {
+      return router.portableLayout(router.layoutSnapshot());
+    }
+
+    return match(tab.stored)
+      .with({ kind: 'url' }, (stored) =>
+        router.portableLayout(router.layoutFromHref(stored.url, stored.sizes))
+      )
+      .with({ kind: 'snapshot' }, (stored) =>
+        router.portableLayout(stored.layout)
+      )
+      .with({ kind: 'parked' }, (stored) =>
+        router.portableLayout(router.layoutSnapshot(stored.panes))
+      )
+      .exhaustive();
+  };
+
   /** Mounts a captured layout as `tab`'s panes. */
   const openLayout = (
     tab: DesktopTab,
@@ -233,7 +271,11 @@ export function createTabManager(options: TabManagerOptions) {
         openLayout(tab, stored.layout, showOptions)
       )
       .with({ kind: 'url' }, (stored) =>
-        openLayout(tab, router.layoutFromHref(stored.url), showOptions)
+        openLayout(
+          tab,
+          router.layoutFromHref(stored.url, stored.sizes),
+          showOptions
+        )
       )
       .exhaustive();
 
@@ -319,9 +361,12 @@ export function createTabManager(options: TabManagerOptions) {
       // Showing the neighbor removes this tab's panes, so its leave guards
       // (unsaved changes) decide whether the close happens.
       const closing = untrack(router.panes);
+      const closingTab = untrack(() => findTab(id));
+      const record = closingTab && untrack(() => closedRecord(closingTab));
       const shown = await show(target, { closeOpen: true });
       if (!shown) return;
 
+      if (record) closedTabs.push(record);
       batch(() => {
         setTabs((list) => list.filter((tab) => tab.id !== id));
         setActiveTabId(neighbor);
@@ -334,6 +379,73 @@ export function createTabManager(options: TabManagerOptions) {
       switching = false;
     }
   }
+
+  /**
+   * Closes every tab and opens `next` instead. Only its active tab mounts now.
+   * False when a leave guard of any mounted tab refused, or a switch is running.
+   */
+  async function replaceTabs(next: PortableTabs): Promise<boolean> {
+    const opened = next.tabs.map(
+      ({ title, paneCount, layout }): DesktopTab => ({
+        id: newTabId(),
+        name: undefined,
+        title,
+        paneCount,
+        stored: { kind: 'url', url: layout.href, sizes: layout.sizes },
+      })
+    );
+    const target = opened[next.active] ?? opened[0];
+    if (switching || !target) return false;
+
+    switching = true;
+    const span = Telemetry.span('tabs.replace_all');
+    try {
+      span.setAttr('tabs.count', opened.length);
+      span.setAttr('tabs.target_pane_count', target.paneCount);
+      const closing = untrack(router.panes);
+      // Background tabs stay mounted with their drafts, so they are asked too.
+      const parked = untrack(tabs).flatMap(parkedPanes);
+      const shown = await show(target, {
+        closeOpen: true,
+        closeParked: parked,
+      });
+      span.setAttr('tabs.outcome', shown ? 'committed' : 'cancelled');
+      if (!shown) return false;
+
+      batch(() => {
+        setTabs(opened);
+        setActiveTabId(target.id);
+        dropOwners([...closing, ...parked]);
+      });
+      lastUsed.clear();
+      touch(target.id);
+      focusStoredSplit(target);
+      return true;
+    } finally {
+      switching = false;
+      span.end();
+    }
+  }
+
+  /** The tab's derived title: live for the active tab, frozen otherwise. */
+  const autoTitle = (tab: DesktopTab): string | undefined => {
+    const live = tab.id === activeTabId() ? manager.tabTitle() : undefined;
+    return live ?? tab.title;
+  };
+
+  /** What reopening `tab` needs; the active tab saves its live layout. */
+  const closedRecord = (tab: DesktopTab) => {
+    const isActive = tab.id === activeTabId();
+    const livePanes = router.panes().length;
+    const live = isActive && livePanes > 0;
+    return {
+      url: live ? router.layoutHref(router.layoutSnapshot()) : storedHref(tab),
+      title: autoTitle(tab),
+      name: tab.name,
+      paneCount: live ? livePanes : tab.paneCount,
+      index: tabs().findIndex((other) => other.id === tab.id),
+    };
+  };
 
   const insertTab = (tab: DesktopTab, index: number) => {
     setTabs((list) => {
@@ -404,6 +516,7 @@ export function createTabManager(options: TabManagerOptions) {
         const isActive = tab.id === active;
         return {
           title: isActive ? (activeTitle ?? tab.title) : tab.title,
+          name: tab.name,
           paneCount:
             isActive && livePaneCount > 0 ? livePaneCount : tab.paneCount,
           url: isActive && livePaneCount > 0 ? liveUrl : storedHref(tab),
@@ -427,12 +540,38 @@ export function createTabManager(options: TabManagerOptions) {
       return live === INITIAL_LAYER_ID ? undefined : live;
     },
 
-    /** Live title for the strip: the active tab reads the layout manager.
+    /** Title for the strip: the user's name for the tab when it has one,
+     * else the live title (the active tab reads the layout manager).
      * Undefined when the tab has no title yet; the strip renders the
      * translated placeholder. */
     tabTitle(tab: DesktopTab): string | undefined {
-      const live = tab.id === activeTabId() ? manager.tabTitle() : undefined;
-      return live ?? tab.title;
+      return tab.name ?? autoTitle(tab);
+    },
+
+    /** The title the tab would show without a name of its own. */
+    autoTitle,
+
+    /** Names a tab, or with a blank name, returns it to its automatic title. */
+    renameTab(id: DesktopTabId, name: string | undefined): void {
+      const tab = untrack(() => findTab(id));
+      if (!tab) return;
+      const trimmed = name?.trim() || undefined;
+      if (trimmed === tab.name) return;
+      setTab({ ...tab, name: trimmed });
+    },
+
+    /**
+     * Drag-reorder in the strip: moves the tab to `toIndex`. Only the order
+     * changes; the active tab and its panes stay as they are.
+     */
+    moveTab(id: DesktopTabId, toIndex: number): void {
+      setTabs((list) =>
+        moveItem(
+          list,
+          list.findIndex((tab) => tab.id === id),
+          toIndex
+        )
+      );
     },
 
     /** Live pane count for the strip's split indicator. */
@@ -441,6 +580,20 @@ export function createTabManager(options: TabManagerOptions) {
       const live = router.panes().length;
       return live > 0 ? live : tab.paneCount;
     },
+
+    /** Every tab with its panes and their sizes, as they are now. */
+    portableTabs(): PortableTabs {
+      return untrack(() => ({
+        active: Math.max(0, activeIndex()),
+        tabs: tabs().map((tab) => ({
+          title: this.tabTitle(tab),
+          paneCount: this.tabPaneCount(tab),
+          layout: portableLayoutOf(tab),
+        })),
+      }));
+    },
+
+    replaceTabs,
 
     activateTab(id: DesktopTabId): void {
       fireAndForget(activateTab(id), SURFACE);
@@ -454,6 +607,7 @@ export function createTabManager(options: TabManagerOptions) {
 
       if (id !== untrack(activeTabId)) {
         const panes = parkedPanes(list[index]!);
+        closedTabs.push(untrack(() => closedRecord(list[index]!)));
         batch(() => {
           setTabs((current) => current.filter((tab) => tab.id !== id));
           router.discardPanes(panes);
@@ -488,6 +642,7 @@ export function createTabManager(options: TabManagerOptions) {
         // the strip renders its translated placeholder meanwhile (i18n.md
         // bans deriving display text from English route ids).
         title: undefined,
+        name: undefined,
         paneCount: 1,
         stored: {
           kind: 'snapshot',
@@ -512,6 +667,31 @@ export function createTabManager(options: TabManagerOptions) {
     tabByNumber(number: number): DesktopTab | undefined {
       const list = tabs();
       return number === 9 ? list.at(-1) : list[number - 1];
+    },
+
+    /**
+     * Cmd+Shift+T: reopens the most recently closed tab at its old position
+     * and activates it. Repeating walks back through earlier closes.
+     */
+    reopenClosedTab(): void {
+      if (switching) return;
+      const closed = closedTabs.pop(
+        (tab) => router.layoutFromHref(tab.url).panes.length > 0
+      );
+      const span = Telemetry.span('tabs.reopen');
+      span.setAttr('tabs.restored', closed !== undefined);
+      span.setAttr('tabs.closed_remaining', closedTabs.size());
+      span.end();
+      if (!closed) return;
+
+      const tab: DesktopTab = {
+        ...newUrlTab(closed.url),
+        title: closed.title,
+        name: closed.name,
+        paneCount: closed.paneCount,
+      };
+      insertTab(tab, closed.index);
+      fireAndForget(activateTab(tab.id), SURFACE);
     },
 
     activateNextTab(step: 1 | -1): void {

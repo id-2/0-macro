@@ -18,6 +18,11 @@ filter is applied to that page here. An approval's state, approve and decline
 go through `queries/approval-requests.ts` the same way (`state-routes.ts` is
 the shared caller).
 
+Object access requests (`views/object-access-requests.tsx`) are not channel
+events: the page lists the person's open ones, names the agent, object, task
+and expiry, and keeps a request on screen when answering it fails. Settings
+shows levels, approvals and refusals from `queries/object-access-settings.ts`.
+
 ## Scope
 
 - Not here: the vault, its item form and list, and its GraphQL documents →
@@ -42,4 +47,4 @@ the shared caller).
 
 From `apps/web`:
 
-- `bun run test src/features/agent-requests`
+- `just test src/features/agent-requests`

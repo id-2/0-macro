@@ -73,10 +73,34 @@ impl<R: KbRepository, B, E, X: KbRoutineRunner> KbServiceImpl<R, B, E, X> {
     async fn start_rule_routines(&self, rule: &KbSmartRule) -> (Vec<Uuid>, Vec<Uuid>) {
         let mut started = Vec::new();
         let mut failed = Vec::new();
-        for action in &rule.actions {
-            let KbSmartRuleAction::RunRoutine { routine_id } = action else {
-                continue;
-            };
+        let routine_ids: Vec<Uuid> = rule.routine_ids().collect();
+        if routine_ids.is_empty() {
+            return (started, failed);
+        }
+        // A routine runs as the rule's creator, who may have lost the database since.
+        match self
+            .repo
+            .can_edit_database(&rule.created_by, rule.database_id)
+            .await
+        {
+            Ok(true) => {}
+            Ok(false) => {
+                tracing::info!(
+                    rule_id = %rule.id,
+                    "kb smart rule creator can no longer edit the database; routines not started"
+                );
+                return (started, routine_ids);
+            }
+            Err(error) => {
+                tracing::warn!(
+                    rule_id = %rule.id,
+                    error = %error,
+                    "kb smart rule creator check failed; routines not started"
+                );
+                return (started, routine_ids);
+            }
+        }
+        for routine_id in &routine_ids {
             match self
                 .routine_runner
                 .run_routine(&rule.created_by, *routine_id)
@@ -105,28 +129,49 @@ impl<R: KbRepository, B, E, X: KbRoutineRunner> KbServiceImpl<R, B, E, X> {
     ) -> Result<KbSmartRuleRunResult, KbError> {
         let mut res = self.repo.run_smart_rule(user_id, rule_id).await?;
         if res.matched_count > 0 {
-            (res.started_routine_ids, res.failed_routine_ids) =
-                self.start_rule_routines(&res.rule).await;
+            // Anyone who edits the database may run the rule, but only its creator
+            // may start their own routines by hand.
+            if user_id == res.rule.created_by {
+                (res.started_routine_ids, res.failed_routine_ids) =
+                    self.start_rule_routines(&res.rule).await;
+            } else {
+                res.failed_routine_ids = res.rule.routine_ids().collect();
+            }
         }
         Ok(res)
     }
 
     /// Evaluate `trigger` rules against one record, start the routines of every rule that
     /// matched it, and report whether any action changed the record.
+    ///
+    /// The caller has already saved the record, so a rule that fails is logged: failing the
+    /// request would make the caller save the record again.
     async fn evaluate_trigger(
         &self,
         user_id: &str,
         document_id: &str,
         trigger: KbSmartRuleTrigger,
-    ) -> Result<bool, KbError> {
-        let outcome = self
+    ) -> bool {
+        let outcome = match self
             .repo
             .evaluate_triggered_smart_rules(user_id, document_id, trigger)
-            .await?;
+            .await
+        {
+            Ok(outcome) => outcome,
+            Err(error) => {
+                tracing::error!(
+                    record_id = %document_id,
+                    trigger = trigger.as_str(),
+                    error = ?error,
+                    "kb smart rules failed on a saved record"
+                );
+                return false;
+            }
+        };
         for rule in &outcome.matched_rules {
             self.start_rule_routines(rule).await;
         }
-        Ok(outcome.modified)
+        outcome.modified
     }
 }
 
@@ -447,7 +492,7 @@ where
 
         if self
             .evaluate_trigger(user_id, &summary.id, KbSmartRuleTrigger::OnImport)
-            .await?
+            .await
             && let Ok(refreshed) = self.repo.get_record(user_id, &summary.id).await
         {
             summary = summary_from_detail(refreshed);
@@ -525,14 +570,18 @@ where
         }
 
         let new_embedding = if cmd.name.is_some() || cmd.content.is_some() {
-            let mut parts = Vec::new();
-            if let Some(n) = cmd.name.as_deref() {
-                parts.push(n);
-            }
-            if let Some(c) = cmd.content.as_deref() {
-                parts.push(c);
-            }
-            try_embed(&self.embedder, &parts.join("\n")).await
+            // The embedding covers the name and the text, so an edit of one reads the other.
+            let (name, text) = match (cmd.name.clone(), cmd.content.clone()) {
+                (Some(name), Some(text)) => (name, text),
+                (name, text) => {
+                    let current = self.repo.get_record(user_id, &document_id).await?;
+                    (
+                        name.unwrap_or(current.name),
+                        text.unwrap_or(current.extracted_text),
+                    )
+                }
+            };
+            try_embed(&self.embedder, &format!("{name}\n{text}")).await
         } else {
             None
         };
@@ -578,7 +627,7 @@ where
 
         if self
             .evaluate_trigger(user_id, &document_id, KbSmartRuleTrigger::OnTag)
-            .await?
+            .await
             && let Ok(refreshed) = self.repo.get_record(user_id, &document_id).await
         {
             tags = refreshed.tags;

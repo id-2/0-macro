@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import shlex
+import shutil
 from dataclasses import dataclass, field
 
 
@@ -80,6 +82,19 @@ class Config:
     test_command: str = ""
     extra_privacy_patterns: tuple[str, ...] = field(default_factory=tuple)
 
+    # Review -> merge -> release -> next task; off until the host is accepted
+    review_sequence: bool = False
+    github_reviewers: tuple[str, ...] = ()
+    release_cmd: str = ""
+    release_timeout_seconds: int = 14400
+
+    def __post_init__(self) -> None:
+        if self.review_sequence and not (self.github_reviewers and self.release_cmd):
+            raise ValueError("ROX_REVIEW_SEQUENCE requires GITHUB_REVIEWERS and ROX_RELEASE_CMD")
+        # A mistyped command would otherwise use up the only release attempt of a merge SHA.
+        if self.review_sequence and shutil.which(shlex.split(self.release_cmd)[0]) is None:
+            raise ValueError("ROX_RELEASE_CMD does not start with an executable")
+
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> "Config":
         e = os.environ if env is None else env
@@ -129,4 +144,8 @@ class Config:
             worker_timeout_seconds=max(60, int(e.get("WORKER_TIMEOUT_SECONDS", "1800"))),
             test_command=e.get("ROX_TEST_COMMAND", "").strip(),
             extra_privacy_patterns=_split_csv(e.get("EXTRA_PRIVACY_PATTERNS", "")),
+            review_sequence=_parse_bool(e.get("ROX_REVIEW_SEQUENCE"), default=False),
+            github_reviewers=_split_csv(e.get("GITHUB_REVIEWERS", "")),
+            release_cmd=e.get("ROX_RELEASE_CMD", "").strip(),
+            release_timeout_seconds=max(60, int(e.get("ROX_RELEASE_TIMEOUT_SECONDS", "14400"))),
         )

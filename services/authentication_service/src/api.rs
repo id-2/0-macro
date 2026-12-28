@@ -70,7 +70,11 @@ pub(crate) mod trace_capture;
 /// alongside `/` so the dedicated ALB keeps working during cutover.
 const GATEWAY_PATH_PREFIX: &str = "/auth";
 
-pub(crate) async fn setup_and_serve(state: ApiContext, port: usize) -> anyhow::Result<()> {
+pub(crate) async fn setup_and_serve(
+    state: ApiContext,
+    port: usize,
+    shutdown: impl Future<Output = ()> + Send + 'static,
+) -> anyhow::Result<()> {
     let cors = rox_cors::cors_layer_with_headers(vec![
         HeaderName::from_static(ROX_REFRESH_TOKEN_HEADER),
         HeaderName::from_static(owner::CSRF),
@@ -103,7 +107,7 @@ pub(crate) async fn setup_and_serve(state: ApiContext, port: usize) -> anyhow::R
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),
     )
-    .with_graceful_shutdown(rox_entrypoint::shutdown_signal())
+    .with_graceful_shutdown(shutdown)
     .await
     .context("error starting service")
 }
@@ -290,17 +294,22 @@ fn api_router(state: ApiContext) -> Router {
     });
     let inference_usage_router = inference_usage::router(inference_usage_state);
 
+    let home_layouts_state = home_layouts_inbound::axum_router::HomeLayoutsRouterState::new(
+        state.home_layouts_service.clone(),
+        state.entity_access_service.clone(),
+        state.authorization_state.clone(),
+    );
+
     let app = Router::new()
         .merge(native_app_service_inbound::native_app_router(RouterState {
             inner: state.native_app_service.clone(),
         }))
+        // Outermost on these routes: refuses any caller but an internal
+        // service before a route runs.
         .nest(
             "/internal",
-            internal::router().merge(team_agents_inbound::axum_router::agent_enrollment_router(
-                team_agents_inbound::axum_router::AgentEnrollmentRouterState {
-                    service: state.team_agents_service.clone(),
-                    authorization_state: state.authorization_state.clone(),
-                },
+            internal::router().layer(rox_authorization_inbound::require_internal(
+                state.authorization_state.clone(),
             )),
         )
         .nest("/permissions", permissions::router())
@@ -311,14 +320,24 @@ fn api_router(state: ApiContext) -> Router {
         .nest("/oauth2", oauth2::router())
         .nest(
             "/user",
-            user::router(state.clone()).merge(
-                user_language_inbound::axum_router::user_language_router(
+            user::router(state.clone())
+                .merge(user_language_inbound::axum_router::user_language_router(
                     user_language_inbound::axum_router::UserLanguageRouterState::new(
                         state.user_language_service.clone(),
                         state.authorization_state.clone(),
                     ),
+                ))
+                .merge(home_layouts_inbound::axum_router::personal_home_layout_router(
+                    home_layouts_state.clone(),
+                ))
+                .merge(
+                    workspace_layouts_inbound::axum_router::workspace_layouts_router(
+                        workspace_layouts_inbound::axum_router::WorkspaceLayoutsRouterState::new(
+                            state.workspace_layouts_service.clone(),
+                            state.authorization_state.clone(),
+                        ),
+                    ),
                 ),
-            ),
         )
         .nest("/link", link::router(state.clone()))
         .nest("/cursor-api-key", cursor_api_key::router())
@@ -331,7 +350,10 @@ fn api_router(state: ApiContext) -> Router {
                 service: state.teams_service.clone(),
                 entity_access_service: state.entity_access_service.clone(),
                 authorization_state: state.authorization_state.clone(),
-            }),
+            })
+            .merge(home_layouts_inbound::axum_router::team_home_layout_router(
+                    home_layouts_state,
+                )),
         )
         .merge(team_bot_limits::router::<crate::api::context::AuthorizationService, _>())
         .merge(hosted_runtimes_inbound::axum_router::team_router(
@@ -417,7 +439,6 @@ fn api_router(state: ApiContext) -> Router {
         .merge(ai_billing_inbound::ai_billing_router(
             ai_billing_inbound::AiBillingRouterState {
                 service: state.ai_billing_service.clone(),
-                payments: state.ai_payment_gateway.clone(),
                 pricing: state.ai_billing_service.pricing(),
                 authorization_state: state.authorization_state.clone(),
             },

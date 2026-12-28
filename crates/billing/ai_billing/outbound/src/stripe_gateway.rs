@@ -39,7 +39,7 @@ pub const PAYER_METADATA_KEY: &str = "rox_user_id";
 pub const CHARGE_METADATA_KEY: &str = "rox_charge_id";
 /// Metadata key carrying the `ai_credit_reload` id on reload invoices.
 pub const RELOAD_METADATA_KEY: &str = "rox_reload_id";
-const CREDIT_RELOAD_INVOICE_DESCRIPTION: &str = "Macro AI credits (automatic reload)";
+const CREDIT_RELOAD_INVOICE_DESCRIPTION: &str = "Rox AI credits (automatic reload)";
 const BILLING_SCOPE_METADATA_KEY: &str = "rox_billing_scope";
 const PERSONAL_SCOPE_STAMP: &str = "personal";
 const TEAM_ID_METADATA_KEY: &str = "team_id";
@@ -416,7 +416,7 @@ struct PayInvoice<'a> {
 }
 
 impl PaymentGateway for StripePaymentGateway {
-    #[tracing::instrument(skip(self, request), fields(payer = %request.payer, cents = request.amount_cents), err)]
+    #[tracing::instrument(skip(self, request), fields(cents = request.amount_cents), err)]
     async fn create_credit_checkout(&self, request: CreditCheckoutRequest) -> Result<String> {
         let customer = parse_customer(&request.customer_id)?;
         let metadata: HashMap<String, String> = HashMap::from([
@@ -439,7 +439,7 @@ impl PaymentGateway for StripePaymentGateway {
                     currency: Currency::USD,
                     unit_amount: Some(request.amount_cents),
                     product_data: Some(CreateCheckoutSessionLineItemsPriceDataProductData {
-                        name: format!("Macro AI credits ({})", dollars(request.amount_cents)),
+                        name: format!("Rox AI credits ({})", dollars(request.amount_cents)),
                         description: Some(
                             "Prepaid AI usage, applied after your plan's included AI is used."
                                 .to_string(),
@@ -452,7 +452,7 @@ impl PaymentGateway for StripePaymentGateway {
             }]),
             metadata: Some(metadata.clone()),
             payment_intent_data: Some(CreateCheckoutSessionPaymentIntentData {
-                description: Some("Macro AI credits".to_string()),
+                description: Some("Rox AI credits".to_string()),
                 metadata: Some(metadata),
                 ..Default::default()
             }),
@@ -472,7 +472,7 @@ impl PaymentGateway for StripePaymentGateway {
         Err(BillingError::DirectUsageBillingDisabled)
     }
 
-    #[tracing::instrument(skip(self, request), fields(reload = %request.reload_id, payer = %request.payer, cents = request.amount_cents), err)]
+    #[tracing::instrument(skip(self, request), fields(reload = %request.reload_id, cents = request.amount_cents), err)]
     async fn open_credit_reload_invoice(&self, request: CreditReloadRequest) -> Result<String> {
         let customer = parse_customer(&request.customer_id)?;
         self.open_one_off_invoice(

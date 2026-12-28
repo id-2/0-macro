@@ -4,6 +4,7 @@ use crate::inbound_mail::{
     parse_rox_recipient_handle,
 };
 use crate::outbound::email_api::GmailApi;
+use crate::outbound::inbox_source::inbox_source;
 use crate::outbound::resend_transport::{
     ResendAttachment, ResendEmailPayload, ResendMailTransport,
 };
@@ -12,9 +13,10 @@ use crate::util::gmail::send::{
     generate_email_threading_headers, threading_headers,
 };
 use anyhow::Context;
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use email_api_client_core::models::{EmailApiError, PreparedSendMessage, SendRequest, SentIds};
 use email_core::ports::EmailMessageEnqueuer as _;
+use email_links_core::ports::LinkReads;
 use email_types::service::{
     address::ContactInfo,
     attachment::{AttachmentDraft, AttachmentToSend},
@@ -28,6 +30,10 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashSet};
 use std::time::Instant;
 use uuid::Uuid;
+use {
+    contacts_core::models::messages::ContactConnection, contacts_core::ports::ContactListIngress,
+    contacts_core::ports::ContactsIngress,
+};
 use {
     email_core::events::EmailEventOrigin, email_core::events::EmailMacroEvent,
     email_core::events::MessageDeletedMetadata, email_core::events::MessageSentMetadata,
@@ -69,7 +75,7 @@ use email_core::scheduled_delivery::identity::process_sent_message;
 mod content;
 
 /// Concrete worker adapters, wired by the scheduled worker's composition root.
-pub struct ScheduledDeliveryAdapter {
+pub struct ScheduledDeliveryAdapter<C = crate::composition::ContactsProducer> {
     pub db: sqlx::PgPool,
     pub forwarded_attachments: email_core::forwarded_attachments::ForwardedAttachmentService<
         crate::outbound::forwarded_attachments::PgForwardedAttachmentRepo,
@@ -92,7 +98,12 @@ pub struct ScheduledDeliveryAdapter {
     pub resend_transport: ResendMailTransport,
     /// Local `@rox.one` directory and inbound projection store.
     pub rox_inbound_store: crate::composition::api::PgInboundStore,
+    pub contacts_ingress: std::sync::Arc<C>,
 }
+
+/// How long a repeat of a Resend request is safe. Resend keeps an idempotency
+/// key for 24 hours; the hour less covers the time one delivery takes.
+const RESEND_KEY_LIFETIME: chrono::Duration = chrono::Duration::hours(23);
 
 /// Context obtained only by winning an atomic database claim.
 pub struct ScheduledClaim {
@@ -123,13 +134,18 @@ pub struct SentDelivery {
     rox_sent: Option<RoxSentMetadata>,
 }
 
-impl ScheduledDeliveryRepo for ScheduledDeliveryAdapter {
+impl<C> ScheduledDeliveryRepo for ScheduledDeliveryAdapter<C>
+where
+    C: ContactsIngress + ContactListIngress + 'static,
+{
     type Claim = ScheduledClaim;
     type Sent = SentDelivery;
 
     #[tracing::instrument(skip(self), err)]
     async fn reconcile_deletion(&self, link_id: Uuid, message_id: Uuid) -> anyhow::Result<()> {
-        let Some(link) = email_db_client::links::get::fetch_link_by_id(&self.db, link_id).await?
+        let Some(link) = email_links_outbound::PgEmailLinks::new(self.db.clone())
+            .link_by_id(link_id)
+            .await?
         else {
             return Ok(());
         };
@@ -157,7 +173,9 @@ impl ScheduledDeliveryRepo for ScheduledDeliveryAdapter {
         link_id: Uuid,
         message_id: Uuid,
     ) -> anyhow::Result<Option<ClaimedDelivery<ScheduledClaim>>> {
-        let Some(link) = email_db_client::links::get::fetch_link_by_id(&self.db, link_id).await?
+        let Some(link) = email_links_outbound::PgEmailLinks::new(self.db.clone())
+            .link_by_id(link_id)
+            .await?
         else {
             return Ok(None);
         };
@@ -295,7 +313,7 @@ impl ScheduledDeliveryRepo for ScheduledDeliveryAdapter {
             .await
             .context("Failed to begin transaction")?;
 
-        email_db_client::threads::provider_identity::lock_provider_thread(
+        email_threads_outbound::provider_identity::lock_provider_thread(
             tx.as_mut(),
             link.id,
             message_to_send
@@ -402,6 +420,8 @@ impl ScheduledDeliveryRepo for ScheduledDeliveryAdapter {
                     .await;
                 }
 
+                record_sent_contacts(ctx.contacts_ingress.as_ref(), link, &message_to_send).await;
+
                 // Cleanup attachments in the background after successful send
                 if let (Some(draft_id), Some(attachments)) = (message_to_send.db_id, db_attachments)
                 {
@@ -474,7 +494,10 @@ struct ReplyThreading {
     provider_thread_id: Option<String>,
 }
 
-impl ScheduledMessageSender<ScheduledClaim, SentDelivery> for ScheduledDeliveryAdapter {
+impl<C> ScheduledMessageSender<ScheduledClaim, SentDelivery> for ScheduledDeliveryAdapter<C>
+where
+    C: ContactsIngress + ContactListIngress + 'static,
+{
     type Prepared = PreparedDelivery;
 
     async fn prepare(&self, claim: &ScheduledClaim) -> Result<PreparedDelivery, PreparationError> {
@@ -530,7 +553,7 @@ impl ScheduledMessageSender<ScheduledClaim, SentDelivery> for ScheduledDeliveryA
             }
             None => {
                 if claim.link.provider == UserProvider::Rox {
-                    return Ok(None);
+                    return self.resubmit_rox(claim).await;
                 }
                 let Some(header) = claim.delivery.message_id_header.as_deref() else {
                     return Ok(None);
@@ -545,7 +568,7 @@ impl ScheduledMessageSender<ScheduledClaim, SentDelivery> for ScheduledDeliveryA
                 ids
             }
         };
-        let (mut message, sender) = email_db_client::messages::get::get_message_to_send(
+        let (mut message, sender) = email_messages_outbound::get::get_message_to_send(
             &self.db,
             claim.delivery.schedule.message_id,
             claim.link.id,
@@ -587,7 +610,7 @@ impl ScheduledMessageSender<ScheduledClaim, SentDelivery> for ScheduledDeliveryA
             None
         } else {
             Some(
-                email_db_client::attachments::draft::fetch_draft_attachments_by_draft_id(
+                email_attachments_outbound::draft::fetch_draft_attachments_by_draft_id(
                     &self.db,
                     claim.link.id,
                     claim.delivery.schedule.message_id,
@@ -603,7 +626,10 @@ impl ScheduledMessageSender<ScheduledClaim, SentDelivery> for ScheduledDeliveryA
     }
 }
 
-impl ScheduledDeliveryAdapter {
+impl<C> ScheduledDeliveryAdapter<C>
+where
+    C: ContactsIngress + ContactListIngress + 'static,
+{
     #[tracing::instrument(skip_all, fields(
         link_id = %claim.link.id, message_id = %claim.delivery.schedule.message_id,
         claim_id = %claim.delivery.token.0, phase = "load_content",
@@ -760,6 +786,39 @@ impl ScheduledDeliveryAdapter {
         })))
     }
 
+    /// Submits an unconfirmed `@rox.one` message again. Resend answers a repeat
+    /// of a request it accepted with the first answer and sends nothing, and
+    /// refuses the key for a request that differs; a mailbox at Rox drops a
+    /// Message-ID it already has. Every failure leaves the send unconfirmed,
+    /// because the first submission may have gone out.
+    #[tracing::instrument(skip_all, fields(
+        link_id = %claim.link.id, message_id = %claim.delivery.schedule.message_id,
+        claim_id = %claim.delivery.token.0,
+    ), err)]
+    async fn resubmit_rox(&self, claim: &ScheduledClaim) -> anyhow::Result<Option<SentDelivery>> {
+        if claim.delivery.message_id_header.is_none()
+            || !may_resubmit(claim.delivery.submitted_at, Utc::now())
+        {
+            return Ok(None);
+        }
+        let prepared = match self.prepare(claim).await {
+            Ok(prepared) => prepared,
+            Err(PreparationError::AwaitingParent) => return Ok(None),
+            Err(PreparationError::Retry(error) | PreparationError::Failed(error)) => {
+                return Err(error);
+            }
+        };
+        tracing::info!(
+            event = "email_send.reconciliation_source",
+            source = "resubmitted",
+            "unconfirmed @rox.one send submitted again under its idempotency key"
+        );
+        match self.send_prepared(claim, prepared).await {
+            Ok(sent) => Ok(Some(sent)),
+            Err(SubmissionError::Rejected(error) | SubmissionError::Uncertain(error)) => Err(error),
+        }
+    }
+
     async fn send_prepared_rox(
         &self,
         rox: PreparedRoxSend,
@@ -779,8 +838,9 @@ impl ScheduledDeliveryAdapter {
 
         let mut sent_attachments = Vec::with_capacity(rox.attachments.len());
         let mut resend_attachments = Vec::with_capacity(rox.attachments.len());
-        for attachment in &rox.attachments {
-            let att_uuid = rox_uuid::generate_uuid_v7();
+        for (idx, attachment) in rox.attachments.iter().enumerate() {
+            // A repeated submission writes the same objects again.
+            let att_uuid = Uuid::new_v5(&rox.message_db_id, format!("attachment-{idx}").as_bytes());
             let object_key = format!("rox-att/{}/{}/{}", rox.link_id, rox.message_db_id, att_uuid);
             let sha256 = format!("{:x}", Sha256::digest(&attachment.data));
             let size_bytes = i64::try_from(attachment.data.len()).map_err(|_| {
@@ -949,7 +1009,14 @@ impl ScheduledDeliveryAdapter {
                         headers: headers.clone(),
                         attachments: resend_attachments.clone(),
                     };
-                    let key = format!("rox-send-{}-bcc-{idx}", rox.message_db_id);
+                    // The first request takes the key of a send with outside To or
+                    // Cc: if a mailbox at Rox opened or closed since the first
+                    // submission, Resend refuses the changed request instead of
+                    // delivering the message again.
+                    let key = match idx {
+                        0 => format!("rox-send-{}", rox.message_db_id),
+                        _ => format!("rox-send-{}-bcc-{idx}", rox.message_db_id),
+                    };
                     let id = self
                         .resend_transport
                         .send_with_idempotency_key(&key, &payload)
@@ -1070,7 +1137,7 @@ impl ScheduledDeliveryAdapter {
                 provider_thread_id: message.provider_thread_id.clone(),
             }));
         };
-        let parent = email_db_client::messages::scheduled::delivery::reply_parent(
+        let parent = email_messages_outbound::scheduled::delivery::reply_parent(
             &self.db,
             claim.link.id,
             parent_id,
@@ -1150,6 +1217,11 @@ impl ScheduledDeliveryAdapter {
             provider_thread_id,
         }))
     }
+}
+
+/// Whether Resend still keeps the idempotency key of a send submitted then.
+fn may_resubmit(submitted_at: Option<DateTime<Utc>>, now: DateTime<Utc>) -> bool {
+    submitted_at.is_some_and(|submitted| now - submitted < RESEND_KEY_LIFETIME)
 }
 
 fn classify_preparation_error(error: anyhow::Error) -> PreparationError {
@@ -1393,25 +1465,79 @@ async fn persist_rox_completion(
     }
 
     let message_ids = vec![message_db_id];
-    email_db_client::labels::insert::insert_message_labels_batch(
-        &mut **tx,
+    email_labels_core::state::insert_message_labels_batch(
+        &mut email_labels_outbound::PgLabelState(&mut *tx),
         &message_ids,
         system_labels::SENT,
         link_id,
     )
     .await?;
-    email_db_client::labels::delete::delete_message_labels_batch(
-        &mut **tx,
+    email_labels_core::state::delete_message_labels_batch(
+        &mut email_labels_outbound::PgLabelState(&mut *tx),
         &message_ids,
         system_labels::DRAFT,
         link_id,
     )
     .await?;
 
-    email_db_client::threads::update::recompute_thread_metadata(&mut *tx, thread_db_id, link_id)
+    email_threads_outbound::update::recompute_thread_metadata(&mut *tx, thread_db_id, link_id)
         .await?;
-    email_db_client::threads::update::sync_thread_attachment_flags(&mut *tx, thread_db_id).await?;
+    email_threads_outbound::update::sync_thread_attachment_flags(&mut *tx, thread_db_id).await?;
     Ok(())
+}
+
+async fn record_sent_contacts<I: ContactsIngress + ContactListIngress>(
+    contacts_ingress: &I,
+    link: &Link,
+    message: &MessageToSend,
+) {
+    if cfg!(not(feature = "contacts_sync")) {
+        return;
+    }
+    let recipients = email_core::mailbox::inbox_sync::sent_recipient_contacts(
+        &link.rox_id,
+        link.id,
+        message
+            .to
+            .iter()
+            .flatten()
+            .chain(message.cc.iter().flatten())
+            .chain(message.bcc.iter().flatten())
+            .map(|contact| contact.email.as_str()),
+    );
+    if recipients.is_empty() {
+        return;
+    }
+    let connections = recipients
+        .iter()
+        .map(|contact| ContactConnection::new(link.rox_id.clone(), contact.clone()))
+        .collect();
+    let count = recipients.len();
+    let _ = contacts_ingress
+        .enqueue_contact_connections(connections)
+        .await
+        .inspect_err(|error| {
+            tracing::warn!(
+                error = ?error,
+                link_id = %link.id,
+                count,
+                "failed to enqueue sent-mail contact connections"
+            );
+        });
+    // A first-party Rox mailbox fills no provider contact list.
+    let Some(source) = inbox_source(link) else {
+        return;
+    };
+    let _ = contacts_ingress
+        .record_inbox_contacts(source, recipients)
+        .await
+        .inspect_err(|error| {
+            tracing::warn!(
+                error = ?error,
+                link_id = %link.id,
+                "failed to record sent-mail inbox contacts"
+            );
+        });
 }
 
 #[cfg(test)]

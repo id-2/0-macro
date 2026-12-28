@@ -101,6 +101,8 @@ pub struct InMemoryAgentSessionRepo {
     generated_names: Arc<Mutex<std::collections::HashSet<AgentSessionId>>>,
     /// Session -> whether it is billed, mirroring `agent_session.billing`.
     billings: Arc<Mutex<HashMap<AgentSessionId, crate::model::SessionBilling>>>,
+    /// Sessions pinned to their model, mirroring `processing_pinned`.
+    pinned: Arc<Mutex<std::collections::HashSet<AgentSessionId>>>,
     /// The bots that are somebody's personal ones.
     personal_bots: Arc<Mutex<HashMap<BotId, RoxUserIdStr<'static>>>>,
     /// While set, appends of a `disconnected` event wait here; see
@@ -327,6 +329,7 @@ impl AgentSessionRepo for InMemoryAgentSessionRepo {
             external: None,
             status: SessionStatus::default(),
             runtime_credential_stale: false,
+            parent_session_id: None,
             created_at: now,
             modified_at: now,
             source: params.purpose.source(),
@@ -622,6 +625,27 @@ impl AgentSessionRepo for InMemoryAgentSessionRepo {
         session.model = model.to_owned();
         session.modified_at = chrono::Utc::now();
         Ok(())
+    }
+
+    async fn set_processing_pinned(&self, id: AgentSessionId, pinned: bool) -> Result<()> {
+        let mut sessions = self
+            .pinned
+            .lock()
+            .expect("in-memory session store is not poisoned");
+        if pinned {
+            sessions.insert(id);
+        } else {
+            sessions.remove(&id);
+        }
+        Ok(())
+    }
+
+    async fn processing_pinned(&self, id: AgentSessionId) -> Result<bool> {
+        Ok(self
+            .pinned
+            .lock()
+            .expect("in-memory session store is not poisoned")
+            .contains(&id))
     }
 
     async fn set_origin(
@@ -1354,6 +1378,7 @@ pub fn test_agent_session(id: AgentSessionId) -> AgentSession {
         external: None,
         status: SessionStatus::NoMessages,
         runtime_credential_stale: false,
+        parent_session_id: None,
         created_at: now,
         modified_at: now,
         source: SessionSource::User,

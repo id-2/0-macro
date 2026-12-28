@@ -32,7 +32,8 @@ list, `release.json`, Ed25519 envelopes, trust roots, and the curator CLI (`carg
 
 - A published `(id, version)` never changes. Only the placeholder hash `sha256:000...0` may be filled once.
 - Every document is written through `to_canonical_json`; a hand-edited `release.json` fails `check` with 22.
-- A bot template's source is `extensions/catalog/bots/<id>/rox-extension.json`, and only templates live there; every other package's is under `apps/web/src/extensions`.
+- A bot template's source is `extensions/catalog/bots/<id>/rox-extension.json`, and only templates live there; every other package's is under `apps/web/src/extensions`, except
+  `rox.test-bundle` in `extensions/testdata`, which only `test-catalog` signs, for a local stack.
 - No private key in the repository: `sign` refuses key paths inside it. Tests generate keys in domain `test`.
 - `TrustAnchor::from_roots_file` refuses a `test` key: test keys exist only inside one build.
 - The production key comes from `keygen`; `renew` keeps both documents inside their validity

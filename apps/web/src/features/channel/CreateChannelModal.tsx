@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import { RecipientSelector } from '@core/component/RecipientSelector';
 import { toast } from '@core/component/Toast/Toast';
@@ -91,6 +92,20 @@ export function CreateChannelModal() {
   ]);
   const team = () =>
     currentTeamQuery.isSuccess ? currentTeamQuery.data?.team : undefined;
+  /** Why a team channel can't be created right now. */
+  const teamBlocker = () => {
+    if (visibility() !== 'team' || team()) return undefined;
+    return currentTeamQuery.isSuccess
+      ? t('channelsUi.newChannelNoTeam')
+      : t('channelsUi.newChannelTeamLoading');
+  };
+  /** Why the step's button is disabled, shown beside it. */
+  const blocker = () => {
+    if (step() === 'name' && !channelName())
+      return t('channelsUi.newChannelNameNeeded');
+    if (step() === 'visibility') return teamBlocker();
+    return undefined;
+  };
   let nameInput: HTMLInputElement | undefined;
   let visibilityOptions: HTMLDivElement | undefined;
 
@@ -146,7 +161,7 @@ export function CreateChannelModal() {
     const selectedVisibility = visibility();
     const selectedTeam = team();
     if (selectedVisibility === 'team' && !selectedTeam) {
-      setError('Your team is still loading. Try again in a moment.');
+      setError(teamBlocker());
       return;
     }
 
@@ -179,8 +194,8 @@ export function CreateChannelModal() {
       replaceOrInsertSplit({ type: 'channel', id });
     } catch (cause) {
       console.error('Failed to create channel', cause);
-      setError('Failed to create channel. Try again.');
-      toast.failure('Failed to create channel');
+      setError(t('channelsUi.newChannelFailed'));
+      toast.failure(t('channelsUi.newChannelFailed'));
     }
   }
 
@@ -225,7 +240,7 @@ export function CreateChannelModal() {
       resetAndClose();
     } catch (cause) {
       console.error('Failed to finish channel invitations', cause);
-      setError('Failed to finish setting up this channel. Try again.');
+      setError(t('channelsUi.newChannelInvitesFailed'));
     }
   }
 
@@ -242,7 +257,7 @@ export function CreateChannelModal() {
 
     if (step() === 'name') {
       if (!channelName()) {
-        setError('Enter a channel name');
+        setError(t('channelsUi.newChannelNameError'));
         return;
       }
       setStep('visibility');
@@ -276,7 +291,7 @@ export function CreateChannelModal() {
                 <Dialog.Title class="text-xl font-semibold text-ink">
                   {step() === 'invite' ? (
                     <>
-                      Add people or agents to{' '}
+                      {t('channelsUi.newChannelInviteTitle')}{' '}
                       <span class="inline-flex items-center gap-1.5 align-bottom">
                         <ChannelMark
                           pictureUrl={pictureUrl()}
@@ -287,7 +302,7 @@ export function CreateChannelModal() {
                       </span>
                     </>
                   ) : (
-                    'Create a channel'
+                    t('channelsUi.newChannelTitle')
                   )}
                 </Dialog.Title>
                 <Show when={step() === 'visibility'}>
@@ -302,8 +317,8 @@ export function CreateChannelModal() {
                 </Show>
               </div>
               <Dialog.CloseButton
-                aria-label="Close"
-                tooltip="Close"
+                aria-label={t('common.close')}
+                tooltip={t('common.close')}
                 as={Button}
                 variant="ghost"
                 size="icon-sm"
@@ -326,7 +341,10 @@ export function CreateChannelModal() {
                     for="new-channel-name"
                     class="text-sm font-medium text-ink"
                   >
-                    Name
+                    {t('channelsUi.newChannelNameLabel')}{' '}
+                    <span class="font-normal text-ink-muted">
+                      ({t('channelsUi.newChannelRequired')})
+                    </span>
                   </label>
                   <InputGroup
                     size="xl"
@@ -344,11 +362,12 @@ export function CreateChannelModal() {
                         setName(event.currentTarget.value);
                         setError(undefined);
                       }}
-                      placeholder="e.g. Feature Requests"
+                      placeholder={t('channelsUi.newChannelNamePlaceholder')}
+                      required
                       maxLength={80}
                       autocomplete="off"
                       data-1p-ignore
-                      aria-invalid={error() === 'Enter a channel name'}
+                      aria-invalid={error() !== undefined}
                       aria-describedby="new-channel-name-description"
                     />
                     <InputGroup.Addon align="inline-end">
@@ -361,8 +380,7 @@ export function CreateChannelModal() {
                     id="new-channel-name-description"
                     class="text-sm text-ink-muted"
                   >
-                    Channels are where conversations happen around a topic. Use
-                    a name that is easy to find and understand.
+                    {t('channelsUi.newChannelNameHint')}
                   </p>
                 </div>
                 <ChannelPictureField
@@ -375,7 +393,9 @@ export function CreateChannelModal() {
 
             <Show when={step() === 'visibility'}>
               <div ref={visibilityOptions} class="flex flex-col gap-3">
-                <span class="text-sm font-medium text-ink">Visibility</span>
+                <span class="text-sm font-medium text-ink">
+                  {t('channelsUi.newChannelVisibility')}
+                </span>
                 <RadioGroup
                   variant="cards"
                   value={visibility()}
@@ -384,7 +404,7 @@ export function CreateChannelModal() {
                     setVisibility(value);
                     setError(undefined);
                   }}
-                  aria-label="Visibility"
+                  aria-label={t('channelsUi.newChannelVisibility')}
                   class="grid-cols-1 sm:grid-cols-2"
                 >
                   <RadioGroup.Item value="team">
@@ -394,10 +414,10 @@ export function CreateChannelModal() {
                     />
                     <div class="flex min-w-0 flex-1 flex-col gap-0.5">
                       <RadioGroup.ItemLabel class="text-sm font-medium text-ink">
-                        Team
+                        {t('channelsUi.newChannelTeam')}
                       </RadioGroup.ItemLabel>
                       <RadioGroup.ItemDescription class="text-xs text-ink-muted">
-                        Anyone on your team can find and join it
+                        {t('channelsUi.newChannelTeamHint')}
                       </RadioGroup.ItemDescription>
                     </div>
                     <RadioGroup.ItemControl class="mt-0.5" />
@@ -409,10 +429,10 @@ export function CreateChannelModal() {
                     />
                     <div class="flex min-w-0 flex-1 flex-col gap-0.5">
                       <RadioGroup.ItemLabel class="text-sm font-medium text-ink">
-                        Private
+                        {t('channelsUi.newChannelPrivate')}
                       </RadioGroup.ItemLabel>
                       <RadioGroup.ItemDescription class="text-xs text-ink-muted">
-                        Only people you invite can view or join it
+                        {t('channelsUi.newChannelPrivateHint')}
                       </RadioGroup.ItemDescription>
                     </div>
                     <RadioGroup.ItemControl class="mt-0.5" />
@@ -428,7 +448,7 @@ export function CreateChannelModal() {
                   createSource={useContactRecipientSource}
                   selectedOptions={selectedRecipients()}
                   setSelectedOptions={setSelectedRecipients}
-                  placeholder="Search people, agents, or email addresses"
+                  placeholder={t('channelsUi.newChannelInvitePlaceholder')}
                   focusOnMount
                   inviteExternalEmails
                   class="min-h-12 rounded-full border-edge-frame bg-control px-3 py-2 focus-within:ring-2 focus-within:ring-edge-muted"
@@ -448,10 +468,10 @@ export function CreateChannelModal() {
                     label={
                       <span class="flex min-w-0 flex-col gap-0.5">
                         <span class="text-sm font-medium text-ink">
-                          Automatically add teammates
+                          {t('channelsUi.newChannelAutoJoin')}
                         </span>
                         <span class="text-xs text-ink-muted">
-                          Add current and future teammates to this channel.
+                          {t('channelsUi.newChannelAutoJoinHint')}
                         </span>
                       </span>
                     }
@@ -469,12 +489,18 @@ export function CreateChannelModal() {
             </Show>
 
             <div class="flex items-center justify-between gap-3">
-              <span class="text-sm text-ink-muted">
-                Step{' '}
-                {step() === 'name' ? '1' : step() === 'visibility' ? '2' : '3'}{' '}
-                of 3
-              </span>
-              <div class="flex items-center gap-2">
+              <div class="min-w-0 text-sm text-ink-muted">
+                <p>
+                  {t('channelsUi.newChannelStep', {
+                    step:
+                      step() === 'name' ? 1 : step() === 'visibility' ? 2 : 3,
+                  })}
+                </p>
+                <p id="new-channel-blocker" class="text-xs" aria-live="polite">
+                  {blocker()}
+                </p>
+              </div>
+              <div class="flex shrink-0 items-center gap-2">
                 <Show when={step() === 'visibility'}>
                   <Button
                     type="button"
@@ -482,7 +508,7 @@ export function CreateChannelModal() {
                     disabled={createChannelMutation.isPending}
                     onClick={goBack}
                   >
-                    Back
+                    {t('channelsUi.newChannelBack')}
                   </Button>
                 </Show>
                 <Button
@@ -492,30 +518,30 @@ export function CreateChannelModal() {
                       fireAndForget(finishInvites(), 'create-channel');
                   }}
                   variant="primary"
+                  aria-describedby={
+                    blocker() ? 'new-channel-blocker' : undefined
+                  }
                   disabled={
-                    (step() !== 'invite' && !channelName()) ||
+                    blocker() !== undefined ||
                     createChannelMutation.isPending ||
                     patchChannelMutation.isPending ||
                     addParticipantsMutation.isPending ||
-                    addAgentMutation.isPending ||
-                    (step() === 'visibility' &&
-                      visibility() === 'team' &&
-                      !team())
+                    addAgentMutation.isPending
                   }
                 >
                   {step() === 'name'
-                    ? 'Next'
+                    ? t('channelsUi.newChannelNext')
                     : step() === 'visibility'
                       ? createChannelMutation.isPending
-                        ? 'Creating…'
-                        : 'Create'
+                        ? t('channelsUi.newChannelCreating')
+                        : t('channelsUi.newChannelCreate')
                       : patchChannelMutation.isPending ||
                           addParticipantsMutation.isPending ||
                           addAgentMutation.isPending
-                        ? 'Saving…'
+                        ? t('channelsUi.newChannelSaving')
                         : selectedRecipients().length > 0
-                          ? 'Add'
-                          : 'Skip for now'}
+                          ? t('channelsUi.newChannelAdd')
+                          : t('channelsUi.newChannelSkip')}
                 </Button>
               </div>
             </div>
@@ -533,18 +559,16 @@ export function CreateChannelModal() {
                 fallback={
                   <>
                     <strong class="font-semibold text-ink">
-                      Working with people outside your team?
+                      {t('channelsUi.newChannelOutsideTitle')}
                     </strong>{' '}
-                    Type their email above and press Enter. If they don’t have a
-                    Rox account, clicking Add emails them an invite.
+                    {t('channelsUi.newChannelOutsideHint')}
                   </>
                 }
               >
                 <strong class="font-semibold text-ink">
-                  Team channels are always discoverable.
+                  {t('channelsUi.newChannelDiscoverTitle')}
                 </strong>{' '}
-                Anyone on your team can find and join this channel, even when
-                automatic adding is off.
+                {t('channelsUi.newChannelDiscoverHint')}
               </Show>
             </p>
           </Panel.Footer>
@@ -591,7 +615,9 @@ function ChannelPictureField(props: {
         size="icon-xl"
         tabIndex={-1}
         aria-label={
-          props.pictureUrl ? 'Change channel picture' : 'Add a channel picture'
+          props.pictureUrl
+            ? t('channelsUi.newChannelPictureChange')
+            : t('channelsUi.newChannelPictureAdd')
         }
         onClick={() => props.onChoose()}
       >
@@ -606,9 +632,11 @@ function ChannelPictureField(props: {
         />
       </Button>
       <div class="min-w-0 flex-1">
-        <div class="text-sm font-medium text-ink">Channel picture</div>
+        <div class="text-sm font-medium text-ink">
+          {t('channelsUi.newChannelPicture')}
+        </div>
         <div class="mt-0.5 text-xs text-ink-muted">
-          Helps people spot the channel at a glance. Square images work best.
+          {t('channelsUi.newChannelPictureHint')}
         </div>
       </div>
       {/* The choose button stays mounted as its label changes, so it keeps focus. */}
@@ -623,7 +651,7 @@ function ChannelPictureField(props: {
               props.onRemove();
             }}
           >
-            Remove
+            {t('channelsUi.newChannelPictureRemove')}
           </Button>
         </Show>
         <Button
@@ -636,7 +664,9 @@ function ChannelPictureField(props: {
           <Show when={!props.pictureUrl}>
             <UploadIcon class="size-3 touch:size-6 shrink-0 pointer-events-none" />
           </Show>
-          {props.pictureUrl ? 'Change' : 'Upload'}
+          {props.pictureUrl
+            ? t('channelsUi.newChannelPictureReplace')
+            : t('channelsUi.newChannelPictureUpload')}
         </Button>
       </div>
     </div>

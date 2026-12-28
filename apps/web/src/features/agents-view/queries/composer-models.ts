@@ -1,8 +1,10 @@
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
   type AgentModelTarget,
   useAgentModelsQuery,
 } from '@queries/agents/models';
+import { isPairedRuntime } from '@queries/agents/paired-runtime';
 import { providerCredentialRejectedMessage } from '@queries/agents/probe-errors';
 import { ModelHarnessDto } from '@service-agent-harness/generated/schemas/modelHarnessDto';
 import { type Accessor, createEffect, on } from 'solid-js';
@@ -23,7 +25,11 @@ export function composerModelTarget(
 ): AgentModelTarget | undefined {
   if (!agent) return;
   const requested =
-    agent.harness === 'macro-inmem' ? 'in-memory' : agent.harness;
+    agent.harness === 'macro-inmem'
+      ? 'in-memory'
+      : isPairedRuntime(agent.harness)
+        ? 'macrod'
+        : agent.harness;
   const harness = Object.values(ModelHarnessDto).find(
     (value) => value === requested
   );
@@ -43,7 +49,7 @@ export function composerModelTarget(
  * other runtimes have nothing to say until they are connected.
  */
 function discoverable(agent: RosterAgent): boolean {
-  return agent.runtime.connected || agent.harness === 'macrod';
+  return agent.runtime.connected || isPairedRuntime(agent.harness);
 }
 
 /** Keep discovery scoped to the selected runtime. A personal bot has no
@@ -97,18 +103,18 @@ export function createComposerModels(agent: Accessor<RosterAgent | undefined>) {
     message: () => {
       const selected = agent();
       if (!selected?.runtime.connected && (!target() || query.isError))
-        return 'Connect the machine to load models.';
-      if (!target()) return 'This machine does not provide model discovery.';
+        return t('aiStudio.modelsConnect');
+      if (!target()) return t('aiStudio.modelsUnsupported');
       if (query.isError)
         return (
           providerCredentialRejectedMessage(query.error) ??
-          'Could not load models from this machine.'
+          t('aiStudio.modelsFailed')
         );
-      if (query.isPending) return 'Loading models…';
+      if (query.isPending) return t('aiStudio.modelsLoading');
       if (data()?.status === 'unsupported') {
-        return 'This machine does not provide model discovery.';
+        return t('aiStudio.modelsUnsupported');
       }
-      return 'This machine returned no models.';
+      return t('aiStudio.modelsNone');
     },
   };
 }

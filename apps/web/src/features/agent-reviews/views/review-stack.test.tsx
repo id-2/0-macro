@@ -215,7 +215,7 @@ function createdEvent(id: string, title: string): ToolCalendarEvent {
     attendeeCount: 0,
     organizerEmail: null,
     conferenceUrl: null,
-    macroCallUrl: null,
+    roxCallUrl: null,
     isReadOnly: false,
     calendarId: null,
     calendarName: null,
@@ -345,6 +345,16 @@ function setup(
       )
       .with(
         { kind: 'import' },
+        (review): Review => ({
+          ...review,
+          revision,
+          items: [
+            decided(review.items[0], decision, undefined, options.failedItem),
+          ],
+        })
+      )
+      .with(
+        { kind: 'crm_deletion' },
         (review): Review => ({
           ...review,
           revision,

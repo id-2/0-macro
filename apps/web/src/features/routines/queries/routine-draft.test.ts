@@ -1,5 +1,6 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { ScheduledAction } from '@service-scheduled-action/generated/schemas';
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { ScheduleDraft } from '../core/draft';
 import { type KnobEntity, withKnobValue } from '../core/knobs';
 import {
@@ -29,6 +30,9 @@ import {
   scheduleToDuplicateBody,
 } from './routine-draft';
 import { templateItems } from './templates';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 vi.mock('@core/component/AI/constant', () => ({
   DEFAULT_MODEL: 'claude-sonnet-4-6',
@@ -269,7 +273,8 @@ describe('cron routine payloads', () => {
     const body = draftToCreateBody(draft());
     expect(body).toMatchObject({
       name: 'Summary',
-      enabled: true,
+      // Off unless the draft says otherwise.
+      enabled: false,
       trigger: { type: 'cron', schedule: '0 0 9 * * 2,3,4,5,6' },
       task: { user_prompt: 'Summarize updates' },
     });
@@ -1034,7 +1039,7 @@ describe('routines opened from a template', () => {
       ...draft,
       triggers: draft.triggers?.map((trigger) =>
         trigger.kind === 'schedule'
-          ? { ...trigger, onceAt: '2026-12-10T09:00:00.000Z' }
+          ? { ...trigger, onceAt: '2030-12-10T09:00:00.000Z' }
           : trigger
       ),
     }),

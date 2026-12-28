@@ -83,7 +83,7 @@ describe('buildAgentRoster', () => {
             owner: { type: 'team', team_id: 't1' },
           },
         }),
-        persisted({ harness: 'macrod', harness_id: 'h1' }),
+        persisted({ harness: 'roxd', harness_id: 'h1' }),
         persisted({ harness: 'macrod', harness_id: 'gone' }),
       ],
     });
@@ -95,7 +95,7 @@ describe('buildAgentRoster', () => {
       'coder',
     ]);
     expect(saved[0]?.runtime).toEqual({
-      label: 'Macro Agent',
+      label: 'Rox Agent',
       connected: true,
     });
     expect(saved[0]?.unavailableReason).toBeUndefined();
@@ -112,7 +112,7 @@ describe('buildAgentRoster', () => {
     expect(saved[3]?.runtime.label).toBe('Отключённое устройство');
   });
 
-  it("starts a Macro agent saved on a retired model on that model's replacement", () => {
+  it("starts a Rox agent saved on a retired model on that model's replacement", () => {
     const roster = buildAgentRoster({
       ...EMPTY,
       agents: [
@@ -129,7 +129,7 @@ describe('buildAgentRoster', () => {
     ]);
   });
 
-  it('marks an agent on a turned-off Macro computer powered off, never reconnectable', () => {
+  it('marks an agent on a turned-off Rox computer powered off, never reconnectable', () => {
     const roster = buildAgentRoster({
       ...EMPTY,
       runtimes: [
@@ -190,6 +190,8 @@ describe('buildAgentRoster', () => {
       ],
     });
     expect(resident.at(-1)?.needsRuntimeAccess).toBe(false);
+    // Saved as a chat agent, it is offered in the Chat composer, not Code.
+    expect(resident.at(-1)?.kind).toBe('agent');
 
     const user = buildAgentRoster({
       ...EMPTY,
@@ -197,6 +199,14 @@ describe('buildAgentRoster', () => {
       agents: [persisted({ harness: 'macrod', harness_id: 'h1' })],
     });
     expect(user.at(-1)?.needsRuntimeAccess).toBe(false);
+    expect(user.at(-1)?.kind).toBe('coder');
+
+    // Only a machine has residents: Cursor runs code whatever was saved.
+    const cursor = buildAgentRoster({
+      ...EMPTY,
+      agents: [persisted({ harness: 'cursor', is_coding: false })],
+    });
+    expect(cursor.at(-1)?.kind).toBe('coder');
   });
 });
 
@@ -212,24 +222,24 @@ describe('rosterForAgentPicker and kindForBot', () => {
       persisted({ harness: 'future-runtime' }),
       persisted({
         harness: 'in-memory',
-        bot: { id: ROX_AGENT_BOT_ID, name: 'Macro', handle: 'macro' },
+        bot: { id: ROX_AGENT_BOT_ID, name: 'Rox', handle: 'rox' },
       }),
       persisted({
         harness: 'in-memory',
         bot: {
           id: `bot|${ROX_AGENT_BOT_ID}`,
-          name: 'Macro',
-          handle: 'macro',
+          name: 'Rox',
+          handle: 'rox',
         },
       }),
       persisted({
         harness: 'in-memory',
-        bot: { id: 'saved-macro-name', name: 'Macro', handle: 'my-macro' },
+        bot: { id: 'saved-macro-name', name: 'Rox', handle: 'my-macro' },
       }),
     ],
   });
 
-  it('includes every runtime and excludes only the built-in Macro identity', () => {
+  it('includes every runtime and excludes only the built-in Rox identity', () => {
     expect(rosterForAgentPicker(roster).map((a) => a.id)).toEqual([
       CURSOR_BOT_ID,
       'bot-in-memory',
@@ -266,7 +276,7 @@ describe('rosterAgentForMention', () => {
     agents: [persisted({ harness: 'macrod' })],
   });
 
-  it('finds the agent a bot mention names, and Macro as the default persona', () => {
+  it('finds the agent a bot mention names, and Rox as the default persona', () => {
     expect(rosterAgentForMention(roster, `bot|${CURSOR_BOT_ID}`)?.id).toBe(
       CURSOR_BOT_ID
     );

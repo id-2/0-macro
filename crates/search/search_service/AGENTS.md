@@ -14,7 +14,7 @@ search Postgres (`name_search`); every other type name-searches OpenSearch. Guid
 
 ## Checks
 
-- `cargo test -p search_service_core -p search_service_inbound -p search_service_outbound` (live DB, `SQLX_OFFLINE` unset). OpenSearch tests are
+- `just rust-test -p search_service_core -p search_service_inbound -p search_service_outbound` (live DB). OpenSearch tests are
   ignored: set `SEARCH_TEST_OPENSEARCH_URL` (set up per
   `crates/clients/vendors/opensearch_client/AGENTS.md`) and pass `--ignored`.
 
@@ -24,6 +24,7 @@ search Postgres (`name_search`); every other type name-searches OpenSearch. Guid
   fields go in `simple_unified::unified_search_span`, which a test reads back.
 - Search never returns trashed items: enrichment drops them, so unenriched
   `/search/simple` is not covered.
+- Every endpoint drops hits in `SearchAdapters::withheld_from_agent`.
 - Every term is ANDed, so a term the tokenizer analyzes to nothing empties the search:
   route term handling through `terms::drop_wordless_terms`. Measure before loosening
   the short-term bounds in the query builders.

@@ -203,7 +203,7 @@ const rig = async ({
         },
       }),
     sessions,
-    toolHost: (environment) => startToolHost({ sandbox: [], environment }),
+    toolHost: (environment) => startToolHost({ environment }),
     profile: () => ({
       budgetUsd,
       timeoutMs: 60_000,
@@ -308,7 +308,7 @@ test('the model reasons at the level the wake is given', async () => {
   expect(reasoning).toBe('low');
 });
 
-test("a job's run goes to the deep role once its earlier runs failed, and not before", async () => {
+test("a job's retries stay on the brain role so reasoning effort stays consistent", async () => {
   const job = '0190e3b0-0000-7000-8000-0000000000f2';
   const { agent, faux, sessions, spans } = await rig({ job });
   const seen: { model: string; reasoning?: string }[] = [];
@@ -324,12 +324,12 @@ test("a job's run goes to the deep role once its earlier runs failed, and not be
     },
   ]);
   await agent.wake(wake());
-  expect(seen).toEqual([{ model: 'claude-deep', reasoning: 'high' }]);
+  expect(seen).toEqual([{ model: 'claude-test', reasoning: 'low' }]);
   expect(spans.find(({ name }) => name === 'agent.wake')?.fields).toMatchObject(
     {
-      'agent.role': 'deep',
-      'agent.model': 'anthropic/claude-deep',
-      'agent.thinking': 'high',
+      'agent.role': 'brain',
+      'agent.model': 'anthropic/claude-test',
+      'agent.thinking': 'low',
     }
   );
 });
@@ -1155,7 +1155,7 @@ test("every prompt's system prompt says the time, and a session under way is sen
     preamble: systemPrompt,
     // Pi tags each section with its name, so the model reads <current_time>.
     current_time: expect.stringContaining(
-      "<current_time>\nIt is Thursday, December 3, 2026 at 5:04 PM UTC. Macro doesn't know your owner's time zone"
+      "<current_time>\nIt is Thursday, December 3, 2026 at 5:04 PM UTC. Rox doesn't know your owner's time zone"
     ),
   });
   expect(seen).toEqual([

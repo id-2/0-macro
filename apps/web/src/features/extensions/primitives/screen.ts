@@ -11,7 +11,9 @@ import {
   changeForAction,
   type ExtensionCardModel,
   type PermissionRow,
+  type ProfileComposition,
   permissionRows,
+  profileComposition,
   toCardModel,
 } from '../core/card-model';
 import type { PrimaryAction, SecondaryAction } from '../core/card-state';
@@ -28,6 +30,7 @@ import type {
   ExtensionFailure,
   ExtensionPack,
   ExtensionProfile,
+  LocalizedText,
   SlotHolderEntry,
 } from '../core/types';
 import { type BotStore, createBotStore } from './bots';
@@ -38,6 +41,24 @@ import {
   type ProfileSelection,
 } from './profile-selection';
 import { createRevoke, type RevokeFlow } from './revoke';
+
+export type ChangeVersions = {
+  from: string;
+  to: string;
+  changes?: LocalizedText;
+};
+
+/** A pack with the state of each member in the managed profile. */
+export type PackView = {
+  id: string;
+  name: string;
+  description: string;
+  items: { id: string; name: string; installed: boolean }[];
+  /** False until the profile's extensions are known; nothing is offered before. */
+  known: boolean;
+  /** The member the next install plans; none when all are installed. */
+  next?: { id: string; name: string };
+};
 
 /** Where the surface is: route params and its search namespace, as accessors. */
 export type ExtensionsLocation = {
@@ -56,6 +77,8 @@ export type ExtensionsHost = {
   openConnections(packageId: string): void;
   /** Opens the profile of one of the person's bots. */
   openBot(botId: string, tab?: 'settings'): void;
+  /** Opens the person's own chat with one of their bots. */
+  openBotChat(botId: string): void;
   /** Says that a bot was created, with its tag when it is known. */
   announceBot(name: string, handle: string | undefined): void;
   /** Reloads the client so a pending release activates. */
@@ -86,6 +109,7 @@ export type ExtensionsScreen = {
   profile: ProfileSelection;
   bots: BotStore;
   openBot: ExtensionsHost['openBot'];
+  openBotChat: ExtensionsHost['openBotChat'];
   browse: BrowseState;
   detail: Accessor<DetailView>;
   change: ChangeFlow;
@@ -93,6 +117,8 @@ export type ExtensionsScreen = {
   checking: Accessor<boolean>;
   /** Name of the package the change dialog is about. */
   changeName: Accessor<string>;
+  /** Versions an update or rollback goes between, and what the publisher says changed. */
+  changeVersions: Accessor<ChangeVersions | undefined>;
   selectedProfile: Accessor<ExtensionProfile | undefined>;
   setTab(tab: ExtensionsTab): void;
   setQuery(query: string): void;
@@ -111,7 +137,9 @@ export type ExtensionsScreen = {
   slotHolders: Accessor<SlotHolderEntry[]>;
   busySlotKey: Accessor<string | undefined>;
   setSlotHolder(slotId: string, qualifier: string, choice: string): void;
-  packs: Accessor<ExtensionPack[]>;
+  /** What the managed profile's extensions are doing; unknown while filtered. */
+  composition: Accessor<ProfileComposition | undefined>;
+  packs: Accessor<PackView[]>;
   busyPackId: Accessor<string | undefined>;
   installPack(packId: string): void;
   activeTheme: Accessor<ActiveTheme | null>;
@@ -188,7 +216,7 @@ export function createExtensionsScreen(
     },
     (bot) => {
       host.announceBot(bot.name, bot.handle);
-      host.openBot(bot.id);
+      host.openBotChat(bot.id);
     }
   );
 
@@ -303,6 +331,50 @@ export function createExtensionsScreen(
     );
   });
 
+  const composition = createMemo(() => {
+    const search = location.search();
+    const narrowed =
+      browse.settledQuery() ||
+      search.category ||
+      search.compat ||
+      search.platform ||
+      search.access;
+    const cards = browse.cards();
+    return location.tab() === 'installed' && !narrowed && cards
+      ? profileComposition(cards)
+      : undefined;
+  });
+
+  // Packs need every install of the profile, whatever the catalog is filtered to.
+  const installs = source.catalog(() => {
+    const id = profileId();
+    return id && location.tab() === 'profiles' && packs().length > 0
+      ? { profileId: id, query: '', scope: 'installed' }
+      : undefined;
+  });
+
+  const packViews = createMemo(() => {
+    const installed = installs.data();
+    return packs().map((pack): PackView => {
+      const items = pack.packages.map((id) => {
+        const card = browse.cards()?.find((c) => c.id === id);
+        return {
+          id,
+          name: card?.name ?? pack.names?.[id] ?? id,
+          installed: installed?.some((item) => item.listing.id === id) ?? false,
+        };
+      });
+      return {
+        id: pack.id,
+        name: pack.name,
+        description: pack.description,
+        items,
+        known: installed !== undefined,
+        next: installed && items.find((item) => !item.installed),
+      };
+    });
+  });
+
   async function recheck(packageId: string) {
     const id = profileId();
     if (!id || checking()) return;
@@ -312,17 +384,49 @@ export function createExtensionsScreen(
     setChecking(false);
   }
 
-  // The name in the dialog title: from the open card, else from the catalog.
-  const changeName = createMemo(() => {
+  // The name in the dialog: from the open card, else from the catalog. A
+  // finished update takes its card off the Updates list while the dialog still
+  // reports the result, so the name already found is kept.
+  const changeTarget = createMemo<{ id: string; name: string } | undefined>(
+    (known) => {
+      const phase = change.phase();
+      if (phase.t === 'closed') return undefined;
+      const id = phase.change.packageId;
+      const open = detail();
+      const view = browse.view();
+      const name =
+        open.t === 'ready' && open.card.id === id
+          ? open.card.name
+          : view.t === 'ready'
+            ? view.cards.find((card) => card.id === id)?.name
+            : packs().find((pack) => pack.names?.[id])?.names?.[id];
+      if (name) return { id, name };
+      return known?.id === id ? known : { id, name: id };
+    }
+  );
+  const changeName = () => changeTarget()?.name ?? '';
+
+  const changeVersions = createMemo((): ChangeVersions | undefined => {
     const phase = change.phase();
-    if (phase.t === 'closed') return '';
-    const packageId = phase.change.packageId;
+    if (phase.t === 'closed') return undefined;
+    const { kind, packageId } = phase.change;
+    if (kind !== 'update' && kind !== 'rollback') return undefined;
+    const planned =
+      phase.t === 'review' ? phase.plan.changes[0]?.version : undefined;
     const open = detail();
-    if (open.t === 'ready' && open.card.id === packageId) return open.card.name;
-    const view = browse.view();
-    if (view.t === 'ready')
-      return view.cards.find((c) => c.id === packageId)?.name ?? packageId;
-    return packageId;
+    const opened =
+      open.t === 'ready' && open.card.id === packageId ? open : undefined;
+    const card =
+      opened?.card ?? browse.cards()?.find((c) => c.id === packageId);
+    if (!card) return undefined;
+    const to =
+      planned ??
+      (kind === 'update'
+        ? card.availableVersion
+        : (opened?.details.state?.previousVersion ?? undefined));
+    if (!to) return undefined;
+    const release = opened?.details.releases.find((r) => r.version === to);
+    return { from: card.version, to, changes: release?.changes };
   });
 
   function startChange(
@@ -341,12 +445,14 @@ export function createExtensionsScreen(
     profile,
     bots,
     openBot: host.openBot,
+    openBotChat: host.openBotChat,
     browse,
     detail,
     change,
     revoke,
     checking,
     changeName,
+    changeVersions,
     selectedProfile: profile.selected,
     setTab: (tab) => {
       if (tab !== 'browse') setCollection(undefined);
@@ -415,16 +521,18 @@ export function createExtensionsScreen(
         'extensions'
       );
     },
-    packs,
+    composition,
+    packs: packViews,
     busyPackId,
     installPack(packId) {
-      const target = packs().find((pack) => pack.id === packId);
-      const firstPkg = target?.packages[0];
-      if (!firstPkg) return;
+      // One plan covers one package, so a pack installs member by member,
+      // each with its own consent.
+      const next = packViews().find((pack) => pack.id === packId)?.next;
+      if (!next) return;
       setBusyPackId(packId);
       fireAndForget(
         change
-          .start({ kind: 'install', packageId: firstPkg })
+          .start({ kind: 'install', packageId: next.id })
           .finally(() => setBusyPackId(undefined)),
         'extensions'
       );

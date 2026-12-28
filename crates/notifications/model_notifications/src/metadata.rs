@@ -1,4 +1,5 @@
 mod access_request;
+mod account_manager;
 mod agent_sign_in;
 mod calendar_join_request;
 mod channel_push;
@@ -10,6 +11,7 @@ pub use access_request::{
     ChannelAccessRequestedMetadata, EntityAccessGrantedMetadata, EntityAccessRequestedMetadata,
     RequestedAccessLevel, RuntimeAccessRemovedMetadata, StoppedAgent,
 };
+pub use account_manager::{AccountManagerNoticeMetadata, AccountManagerNoticeStage};
 pub use agent_sign_in::{AgentSignInExpiryMetadata, AgentSignInExpiryStage};
 pub use calendar_join_request::CalendarEventJoinRequestMetadata;
 use chrono::{DateTime, NaiveDate, Utc};
@@ -28,6 +30,7 @@ pub use invite_email::{
 };
 use mention_utils::parse::{ParsedXmlText, PlainTextFormatter, XmlFormatter};
 use model_owner::Owner;
+use model_user::Language;
 pub use notification_core::models::NotificationTitle;
 pub use password_access_request::PasswordAccessRequestedMetadata;
 pub use ping::{PingAgent, PingMessage, PingMetadata};
@@ -678,9 +681,17 @@ const ATTACHMENT_ONLY_PREVIEW: &str = "Sent an attachment";
 
 /// Helper to parse XML message content to plain text. Markup the formatter
 /// drops, such as a reply's quoted target, leaves blank lines behind, so the
-/// text is trimmed.
+/// text is trimmed. A message that is not valid markup, such as one with a
+/// bare `<` ("use <name> here"), keeps its stray `<` runs as text instead of
+/// losing the notification.
 fn parse_message_plain_text(content: &str) -> Result<String, Report> {
-    let parsed = ParsedXmlText::parse(content)?;
+    let parsed = ParsedXmlText::parse(content).unwrap_or_else(|_| {
+        tracing::warn!(
+            content_len = content.len(),
+            "message is not valid markup; previewing it leniently"
+        );
+        ParsedXmlText::parse_lenient(content)
+    });
     Ok(PlainTextFormatter::format_xml_text(parsed)
         .0
         .trim()
@@ -1424,7 +1435,7 @@ impl notification_core::models::NotificationExtEmail for CalendarEventReminderMe
         notification_core::models::queue_message::EmailContent::new(
             format!("Reminder: {}", title.replace(['\r', '\n'], " ")),
             format!(
-                "<p>{}</p><p>{}</p><p>Calendar reminder from Macro.</p>",
+                "<p>{}</p><p>{}</p><p>Calendar reminder from Rox.</p>",
                 html_escape::encode_text(&title),
                 html_escape::encode_text(&when)
             ),
@@ -1671,6 +1682,11 @@ impl NotificationExtIos for AgentSessionSettledMetadata {
         NotifCollapseKey::new(Self::TYPE_NAME).append(&self.session.session_id.to_string())
     }
 
+    fn localized_titles(&self) -> Vec<(Language, String)> {
+        let russian = format!("{} завершил работу", self.session.bot_name);
+        vec![(Language::Russian, russian)]
+    }
+
     fn as_apns<'a>(
         &self,
         sender_id: Option<RoxUserIdStr<'a>>,
@@ -1686,6 +1702,11 @@ impl NotificationExtIos for AgentSessionWaitingForInputMetadata {
 
     fn collapse_key(&self, _entity: &Entity<'_>) -> NotifCollapseKey {
         NotifCollapseKey::new(Self::TYPE_NAME).append(&self.session.session_id.to_string())
+    }
+
+    fn localized_titles(&self) -> Vec<(Language, String)> {
+        let russian = format!("{} ждёт вашего ответа", self.session.bot_name);
+        vec![(Language::Russian, russian)]
     }
 
     fn as_apns<'a>(

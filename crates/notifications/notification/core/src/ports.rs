@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::future::Future;
 use std::sync::Arc;
 
+use model_user::Language;
 use rootcause::Report;
 use rox_user_id::user_id::RoxUserIdStr;
 use serde::Serialize;
@@ -138,6 +139,14 @@ pub trait NotificationRepository: Send + Sync + 'static {
         notification_id: Uuid,
         user_ids: &[RoxUserIdStr<'a>],
     ) -> impl Future<Output = Result<(), Report>> + Send;
+
+    /// The interface language of each of these users: the one they chose, else
+    /// their team's. Users with neither, whose app
+    /// follows the browser, are omitted.
+    fn get_languages<'a>(
+        &self,
+        user_ids: &[RoxUserIdStr<'a>],
+    ) -> impl Future<Output = Result<HashMap<RoxUserIdStr<'static>, Language>, Report>> + Send;
 
     /// Get device endpoints for push notifications.
     fn get_device_endpoints<'a>(

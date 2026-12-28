@@ -7,9 +7,9 @@ use std::{collections::HashMap, marker::PhantomData, sync::Arc};
 use crate::access_inheritance::{
     AccessInheritanceMutationRoot, GraphqlAccessInheritanceState, resolve_access_inheritance,
 };
+use crate::channel_tabs::ChannelTabsMutationRoot;
 use crate::edges::GraphqlAgentSessionLogEntry;
 use crate::realtime::{AgentSessionActivitySubscriptions, AgentSessionLogSubscriptions};
-use crate::channel_tabs::ChannelTabsMutationRoot;
 use crate::rox_feed::RoxFeedMutationRoot;
 use crate::saved_view::{GraphqlSavedView, GraphqlSavedViewPage, SavedViewMutationRoot};
 use agent_session_core::model::AgentSessionId;
@@ -705,8 +705,17 @@ where
         source_type: Option<String>,
         category_slug: Option<String>,
         limit: Option<i32>,
+        filter: Option<crate::rox_feed::FeedItemsFilter>,
     ) -> async_graphql::Result<Vec<crate::rox_feed::GraphqlFeedItem>> {
-        crate::rox_feed::list_feed_items(ctx, source_type, category_slug, limit).await
+        crate::rox_feed::list_feed_items(ctx, source_type, category_slug, limit, filter).await
+    }
+
+    /// Categories Rox Feed posts can be filed under.
+    async fn rox_feed_categories(
+        &self,
+        ctx: &Context<'_>,
+    ) -> async_graphql::Result<Vec<crate::rox_feed::GraphqlFeedCategory>> {
+        crate::rox_feed::list_feed_categories(ctx).await
     }
 
     /// ACL-sanitized comments for a Rox Feed item.
@@ -939,6 +948,16 @@ where
         graphql_databases::DatabaseViewRowsPage<SoupEdges<NR, PR, ER, FR, AR, AcR>>,
     > {
         graphql_databases::resolve_database_view_rows(ctx, database_id, input).await
+    }
+
+    /// Search rows across live databases the viewer can read, by title substring or recent updates.
+    async fn search_database_rows(
+        &self,
+        ctx: &Context<'_>,
+        query: String,
+        limit: Option<i32>,
+    ) -> async_graphql::Result<Vec<graphql_databases::GraphqlDatabaseRowSearchHit>> {
+        graphql_databases::resolve_search_database_rows(ctx, query, limit).await
     }
 
     /// One initiative accessible to the authenticated viewer.

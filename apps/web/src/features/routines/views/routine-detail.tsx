@@ -3,7 +3,6 @@ import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { getDisplayName } from '@core/user/displayName';
 import { tryRoxId } from '@core/user/roxId';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { formatRelativeDate } from '@core/util/time';
 import { formatDateAndTime } from '@entity';
 import ShareIcon from '@icon/share.svg';
 import ArrowUpRightIcon from '@icon/system/regular/arrow-up-right.svg';
@@ -18,6 +17,7 @@ import { RoutineBlockNotice } from '../components/routine-block-notice';
 import { CodeReviewNotice } from '../components/routine-code-review';
 import { RoutineDryRun } from '../components/routine-dry-run';
 import { RoutineEditor } from '../components/routine-editor';
+import { RoutinePlanPanel } from '../components/routine-plan';
 import { RoutineRunButton } from '../components/routine-run-button';
 import { RoutineSponsorshipConsent } from '../components/routine-schedule-settings';
 import { RoutineDetailSkeleton } from '../components/routine-skeletons';
@@ -46,7 +46,10 @@ import {
   summarizeTriggerLabels,
 } from '../core/routine-triggers';
 import { type RunItem, runStartLine } from '../core/run-start';
+import { formatRunTime } from '../core/run-time';
 import { describeHistoryStep, stepsForRun } from '../core/step-history';
+import { hasPlanSteps } from '../core/task-plan';
+import { createPlanConfirmation } from '../primitives/plan-confirmation';
 import {
   createRoutineDetail,
   RoutineConflictError,
@@ -63,12 +66,7 @@ function lastRunTime(records: readonly HistoryRecord[]): string | undefined {
     )
     .sort((a, b) => b.getTime() - a.getTime())[0];
   if (!latest) return undefined;
-  return new Date().toDateString() === latest.toDateString()
-    ? latest.toLocaleTimeString(undefined, {
-        hour: 'numeric',
-        minute: '2-digit',
-      })
-    : formatRelativeDate(latest);
+  return formatRunTime(latest);
 }
 
 /** Whether the routine's edits have reached the server, and if not, why. */
@@ -80,12 +78,12 @@ function SaveState(props: {
 }) {
   const label = () =>
     props.failed
-      ? 'Not saved'
+      ? t('routinesUi.notSaved')
       : props.invalid
-        ? 'Not saved: fix the routine'
+        ? t('routinesUi.notSavedFixTheRoutine')
         : props.saving
-          ? 'Saving…'
-          : 'Saved';
+          ? t('routinesUi.saving')
+          : t('routinesUi.saved');
   return (
     <span
       title={props.invalid}
@@ -147,6 +145,8 @@ export function RoutineDetailView(props: {
   identityIcon?: (icon: JSX.Element) => JSX.Element;
   /** Opens an agent conversation about this routine. */
   onCompose?(): void;
+  /** Opens an agent conversation with this routine attached, to ask about it. */
+  onAskMacro?(): void;
   onOpenTemplate?(templateId: string): void;
   /** Opens another routine: one this routine created, or its creator. */
   onOpenRoutine(id: string): void;
@@ -177,6 +177,31 @@ export function RoutineDetailView(props: {
     onRename: (name) => props.onRename(name),
   });
   const [tab, setTab] = createSignal(props.initialTab ?? 'settings');
+  const plan = createPlanConfirmation({
+    configurationKey: () => schedule()?.configurationKey,
+    history: () => props.source.history(),
+    load: async () => await props.source.loadPlan?.(),
+    confirm: async (confirmation) =>
+      (await props.source.confirmPlan?.(confirmation)) ?? { kind: 'refused' },
+  });
+  /** Only a routine that is off, of the two steps a plan has, is confirmed. */
+  const showsPlan = () =>
+    isOwned() &&
+    !isActive() &&
+    Boolean(props.source.loadPlan) &&
+    hasPlanSteps(schedule()?.draft);
+  let paymentConsent: HTMLElement | undefined;
+  /** Every paid run is refused until its payer agrees. */
+  const paymentMissing = () => {
+    const view = props.source.sponsorship?.();
+    return Boolean(
+      view?.requiresPaidSponsorship && view.status !== 'confirmed'
+    );
+  };
+  const showPayment = () => {
+    paymentConsent?.scrollIntoView({ block: 'center' });
+    paymentConsent?.focus({ preventScroll: true });
+  };
   const back = () => props.onBack();
   const prompt = () => {
     const draft = state();
@@ -192,11 +217,11 @@ export function RoutineDetailView(props: {
   /** Why the Enabled switch can't change right now. */
   const activationHint = () => {
     if (!activationDisabled() || !isOwned()) return undefined;
-    if (isRunning()) return 'Wait for the current run to finish';
-    if (nextRun() === 'No upcoming runs')
-      return 'Update the schedule before turning it on';
+    if (isRunning()) return t('routinesUi.waitForTheCurrentRunToFinish');
+    if (nextRun() === t('routinesUi.noUpcomingRuns'))
+      return t('routinesUi.updateTheScheduleBeforeTurningItOn');
     if (awaitsDryRun(schedule())) return t('routinesList.dryRunFirst');
-    return 'Fix the routine before turning it on';
+    return t('routinesUi.fixTheRoutineBeforeTurningItOn');
   };
   return (
     <Show
@@ -209,9 +234,9 @@ export function RoutineDetailView(props: {
           <div class="flex size-full flex-col items-center justify-center gap-2 p-3 text-center text-sm text-ink-muted">
             <Show
               when={props.source.error()}
-              fallback={<>Routine not found.</>}
+              fallback={t('routinesUi.routineNotFound')}
             >
-              Unable to load routine. Please try again.
+              {t('routinesUi.unableToLoadRoutinePleaseTryAgain')}
             </Show>
           </div>
         </Show>
@@ -235,13 +260,14 @@ export function RoutineDetailView(props: {
             connected: connectedApps,
             runsAs: () =>
               routine().ownerId === props.userId()
-                ? 'You'
-                : getDisplayName(tryRoxId(routine().ownerId)) || 'Owner',
-            runsAsDescription: 'Steps and AI act with the owner’s access.',
+                ? t('routinesUi.you')
+                : getDisplayName(tryRoxId(routine().ownerId)) ||
+                  t('routinesUi.owner'),
+            runsAsDescription: t('routinesUi.stepsAndAiActWithTheOwner'),
             unusableItems: props.source.unusableItems,
             unsupported: (
               <p class="text-sm text-ink-muted">
-                This routine has an unsupported task configuration.
+                {t('routinesUi.thisRoutineHasAnUnsupportedTaskConfiguration')}
               </p>
             ),
           })}
@@ -292,24 +318,32 @@ export function RoutineDetailView(props: {
                 <Dropdown.Trigger
                   variant="ghost"
                   size="icon-sm"
-                  aria-label="Routine actions"
+                  aria-label={t('routinesUi.routineActions')}
                 >
                   <DotsIcon class="size-4" />
                 </Dropdown.Trigger>
                 <Dropdown.Content portalScope="local">
                   <Dropdown.Group>
+                    <Show when={props.onAskMacro}>
+                      {(ask) => (
+                        <Dropdown.Item onSelect={() => ask()()}>
+                          <SparkleIcon class="size-4" />
+                          {t('entityActions.askMacro')}
+                        </Dropdown.Item>
+                      )}
+                    </Show>
                     {props.appearanceMenu}
                     <Dropdown.Item
                       disabled={!state() || props.source.duplicationPending()}
                       onSelect={() => props.source.duplicate()}
                     >
                       <CopyIcon class="size-4" />
-                      Duplicate
+                      {t('routinesUi.duplicate')}
                     </Dropdown.Item>
                     <Show when={props.onShare}>
                       <Dropdown.Item onSelect={props.onShare}>
                         <ShareIcon class="size-4" />
-                        Share
+                        {t('routinesUi.share')}
                       </Dropdown.Item>
                     </Show>
                     <Show when={routine().parent}>
@@ -325,11 +359,11 @@ export function RoutineDetailView(props: {
                   <Dropdown.Separator />
                   <Dropdown.Group>
                     <Dropdown.Item
-                      class="text-failure-ink"
+                      class="text-failure-ink data-highlighted:text-failure-ink"
                       onSelect={props.onDelete}
                     >
                       <TrashIcon class="size-4" />
-                      Delete
+                      {t('routinesUi.delete')}
                     </Dropdown.Item>
                   </Dropdown.Group>
                 </Dropdown.Content>
@@ -347,7 +381,7 @@ export function RoutineDetailView(props: {
                     onClick={() => compose()()}
                   >
                     <SparkleIcon class="size-3.5" />
-                    Compose with agent
+                    {t('routinesUi.composeWithAgent')}
                   </Button>
                 )}
               </Show>
@@ -361,7 +395,7 @@ export function RoutineDetailView(props: {
               >
                 <ToggleSwitch
                   class="flex-row-reverse"
-                  label="Enabled"
+                  label={t('routinesUi.enabled')}
                   labelClass="text-sm font-medium text-ink"
                   checked={isActive()}
                   disabled={activationDisabled()}
@@ -369,11 +403,12 @@ export function RoutineDetailView(props: {
                 />
               </Tooltip>
               <span>
-                Owned by{' '}
+                {t('routinesUi.ownedBy')}{' '}
                 <span class="font-medium text-ink">
                   {routine().ownerId === props.userId()
-                    ? 'You'
-                    : getDisplayName(tryRoxId(routine().ownerId)) || 'Someone'}
+                    ? t('routinesUi.you')
+                    : getDisplayName(tryRoxId(routine().ownerId)) ||
+                      t('routinesUi.someone')}
                 </span>
               </span>
               <Show when={isOwned() && lastRunTime(props.source.history())}>
@@ -382,7 +417,9 @@ export function RoutineDetailView(props: {
                     <span aria-hidden="true" class="text-ink-extra-muted">
                       ·
                     </span>
-                    <span>Last run {at()}</span>
+                    <span>
+                      {t('routinesUi.lastRun')} {at()}
+                    </span>
                   </>
                 )}
               </Show>
@@ -436,7 +473,7 @@ export function RoutineDetailView(props: {
                       size="xs"
                       onClick={() => props.onOpenTemplate?.(templateId())}
                     >
-                      From a template
+                      {t('routinesUi.fromATemplate')}
                       <ArrowUpRightIcon class="size-3" />
                     </Button>
                   </>
@@ -494,6 +531,20 @@ export function RoutineDetailView(props: {
                   </>
                 )}
               </Show>
+              <Show when={showsPlan()}>
+                <RoutinePlanPanel
+                  state={plan.state()}
+                  outdated={plan.outdated()}
+                  run={plan.run()}
+                  disabled={runDisabled()}
+                  onShowPayment={paymentMissing() ? showPayment : undefined}
+                  onReview={plan.review}
+                  onConfirm={plan.confirm}
+                  onClose={plan.close}
+                  onOpenRun={(resource) => props.onOpenRun(resource, false)}
+                  onHistory={() => setTab('history')}
+                />
+              </Show>
               <Show when={isOwned() && mixedAgents().length > 0}>
                 <props.slots.MixedBotNotice agentIds={mixedAgents()} />
               </Show>
@@ -520,6 +571,7 @@ export function RoutineDetailView(props: {
               >
                 {(view) => (
                   <RoutineSponsorshipConsent
+                    ref={paymentConsent}
                     view={view()}
                     pending={props.source.sponsorshipPending?.() ?? false}
                     onConfirm={(body) =>
@@ -545,7 +597,8 @@ export function RoutineDetailView(props: {
             <>
               <Show when={autosave.error()}>
                 <p role="alert" class="text-sm text-failure">
-                  Changes not saved. {getErrorMessage(autosave.error())}
+                  {t('routinesUi.changesNotSaved')}{' '}
+                  {getErrorMessage(autosave.error())}
                   <button
                     type="button"
                     class="ml-2 underline"
@@ -557,8 +610,8 @@ export function RoutineDetailView(props: {
                     }}
                   >
                     {autosave.error() instanceof RoutineConflictError
-                      ? 'Reload latest'
-                      : 'Retry save'}
+                      ? t('routinesUi.reloadLatest')
+                      : t('routinesUi.retrySave')}
                   </button>
                 </p>
               </Show>
@@ -571,7 +624,9 @@ export function RoutineDetailView(props: {
               </Show>
               <Show when={isRunning()}>
                 <p class="text-xs text-ink-muted">
-                  Running. Configuration cannot be changed while running.
+                  {t(
+                    'routinesUi.runningConfigurationCannotBeChangedWhileRunning'
+                  )}
                 </p>
               </Show>
             </>
@@ -580,14 +635,14 @@ export function RoutineDetailView(props: {
             <>
               <Show when={props.source.historyError()}>
                 <p role="alert" class="px-4 py-3 text-sm text-failure">
-                  Could not load run history.{' '}
+                  {t('routinesUi.couldNotLoadRunHistory')}{' '}
                   <button
                     class="underline"
                     onClick={() =>
                       fireAndForget(props.source.refreshHistory(), 'routines')
                     }
                   >
-                    Retry
+                    {t('routinesUi.retry')}
                   </button>
                 </p>
               </Show>

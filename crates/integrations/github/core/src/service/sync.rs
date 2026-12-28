@@ -449,7 +449,7 @@ impl<
             Err(error) if requires_live_metadata => {
                 tracing::warn!(
                     error=?error,
-                    owner=%pr_meta.owner,
+                    repo_owner = pr_meta.owner.as_str(),
                     repo=%pr_meta.repo,
                     pull_number=pr_meta.pull_number,
                     "failed to fetch live PR metadata for check_run event"
@@ -459,7 +459,7 @@ impl<
             Err(error) => {
                 tracing::warn!(
                     error=?error,
-                    owner=%pr_meta.owner,
+                    repo_owner = pr_meta.owner.as_str(),
                     repo=%pr_meta.repo,
                     pull_number=pr_meta.pull_number,
                     "failed to fetch live PR metadata, falling back to webhook payload"
@@ -668,7 +668,7 @@ impl<
                         .and_then(|repository| repository.get("id"))
                         .and_then(|value| value.as_u64()),
                     pull_number = event.pull_number(),
-                    "no Macro team or user is associated with this GitHub App installation, so this event does not store its pull request"
+                    "no Rox team or user is associated with this GitHub App installation, so this event does not store its pull request"
                 );
                 return None;
             }
@@ -915,7 +915,7 @@ impl<
         }
 
         tracing::trace!(
-            owner = %pr_meta.owner,
+            repo_owner = pr_meta.owner.as_str(),
             repo = %pr_meta.repo,
             pull_number = pr_meta.pull_number,
             link_count = task_links.len(),
@@ -1135,7 +1135,7 @@ impl<
         result
     }
 
-    #[tracing::instrument(skip(self), fields(rox_user_id = %rox_user_id), err)]
+    #[tracing::instrument(skip(self, rox_user_id), err)]
     async fn begin_installation_setup(
         &self,
         rox_user_id: &rox_user_id::user_id::RoxUserIdStr<'_>,

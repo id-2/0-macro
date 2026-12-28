@@ -18,6 +18,7 @@ SKIP_DIRS: frozenset[str] = frozenset({
     "vendor",
     "dist",
     "dist-npm",
+    "dist-prerender",
     "__pycache__",
 })
 
@@ -39,9 +40,14 @@ PROTECTED_PATH_PREFIXES: tuple[str, ...] = (
     "postmortems/",
 )
 
-# These deployed JWT wire claims must coexist with their Rox replacements.
+# These deployed identifiers must coexist with their Rox replacements.
 # Keep the compatibility regression names too; crate imports still get renamed.
-PRESERVED_JWT_IDENTIFIERS_BY_PATH: dict[str, frozenset[str]] = {
+PRESERVED_WIRE_IDENTIFIERS_BY_PATH: dict[str, frozenset[str]] = {
+    # The API field `harness` of agent model discovery takes `macrod` on the wire.
+    "apps/web/src/lib/service-clients/service-agent-harness/openapi.json": frozenset({"macrod"}),
+    "packages/sdk/specs/agent-harness.json": frozenset({"macrod"}),
+    # Programs installed before the rename still report themselves as `macrod`.
+    "crates/ai/sessions/agent_harness/core/src/telemetry.rs": frozenset({"macrod"}),
     "crates/platform/auth/rox_auth/src/middleware/decode_jwt.rs": frozenset({
         "macro_user_id", "macro_organization_id", "root_macro_id",
         "test_decode_legacy_macro_user_id_claim_alias",

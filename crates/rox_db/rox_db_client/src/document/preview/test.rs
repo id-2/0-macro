@@ -1,8 +1,12 @@
 use super::*;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::{Pool, Postgres};
 
-#[sqlx::test(fixtures(path = "../../../fixtures", scripts("document_preview")))]
+#[sqlx::test(
+    migrator = "ROX_DB_MIGRATIONS",
+    fixtures(path = "../../../fixtures", scripts("document_preview"))
+)]
 async fn test_batch_get_document_preview_v2(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let document_ids = vec![
         "document-one".to_string(),
@@ -50,7 +54,10 @@ async fn test_batch_get_document_preview_v2(pool: Pool<Postgres>) -> anyhow::Res
     Ok(())
 }
 
-#[sqlx::test(fixtures(path = "../../../fixtures", scripts("document_preview")))]
+#[sqlx::test(
+    migrator = "ROX_DB_MIGRATIONS",
+    fixtures(path = "../../../fixtures", scripts("document_preview"))
+)]
 async fn test_trashed_document_previews_only_for_its_owner(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {

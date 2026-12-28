@@ -1,12 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import { tmpdir } from 'node:os';
 import { addresses } from '../addresses.ts';
-import { shell } from '../index.ts';
-import { output } from '../shell.ts';
 import {
   configured,
   exitCodes,
-  hiding,
   NotConfigured,
   runFiles,
   startFlushLimitMs,
@@ -31,7 +27,6 @@ describe('startup', () => {
           file: '/run/credentials/macro-agent.service/agent.env',
         },
         mcpServers: {},
-        sandbox: [],
         browserEndpoint: 'http://127.0.0.1:9223',
       },
     });
@@ -92,7 +87,7 @@ describe('startup', () => {
     });
   });
 
-  test("a script's process reaches Macro through the agent's relay, with names and no values", () => {
+  test("a script's process reaches Rox through the agent's relay, with names and no values", () => {
     expect(
       startup({
         AGENT_WORKSPACE: '/w',
@@ -186,91 +181,6 @@ describe('startup', () => {
       });
     }
   });
-});
-
-describe('sandbox', () => {
-  const hosted = {
-    AGENT_WORKSPACE: '/w',
-    MUPPET_CREDENTIALS_FILE: '/run/credentials/macro-agent.service/agent.env',
-    CREDENTIALS_DIRECTORY: '/run/credentials/macro-agent.service',
-  };
-
-  test('under systemd credentials, children run in bubblewrap with the credentials hidden', () => {
-    const started = startup(hosted);
-    expect(started.kind === 'configured' && started.value.sandbox).toEqual([
-      'bwrap',
-      '--dev-bind',
-      '/',
-      '/',
-      '--tmpfs',
-      '/run/credentials/macro-agent.service',
-      '--bind',
-      '/w',
-      '/w',
-      '--bind',
-      '/w/.git',
-      '/w/.git',
-      '--ro-bind',
-      '/w/.git/config',
-      '/w/.git/config',
-      '--ro-bind-try',
-      '/w/.git/hooks',
-      '/w/.git/hooks',
-      '--',
-    ]);
-  });
-
-  const bwrap = Bun.which('bwrap');
-  const usable =
-    bwrap !== null &&
-    Bun.spawnSync([bwrap, '--dev-bind', '/', '/', '--', 'true']).exitCode === 0;
-
-  test.skipIf(!usable)(
-    "a child can't write the checkout's git config or hooks, or move its .git aside, and still commits",
-    async () => {
-      const root = (
-        await output(shell, ['mktemp', '-d', `${tmpdir()}/hiding.XXXXXX`])
-      ).trim();
-      try {
-        const workspace = `${root}/workspace`;
-        const credentials = `${root}/credentials`;
-        await output(shell, ['mkdir', '-p', credentials]);
-        await Bun.write(`${credentials}/agent.env`, 'ROX_REPO_TOKEN=t\n');
-        await output(shell, ['git', 'init', '-q', '-b', 'main', workspace]);
-        const identity = {
-          GIT_AUTHOR_NAME: 't',
-          GIT_AUTHOR_EMAIL: 't@t',
-          GIT_COMMITTER_NAME: 't',
-          GIT_COMMITTER_EMAIL: 't@t',
-        };
-        const child = (script: string) =>
-          shell.run([...hiding(credentials, workspace), 'sh', '-c', script], {
-            cwd: workspace,
-            env: identity,
-          });
-        const config = await Bun.file(`${workspace}/.git/config`).text();
-        for (const script of [
-          'echo "[core] fsmonitor = x" >> .git/config',
-          'git config core.fsmonitor x',
-          'echo x > .git/hooks/pre-commit',
-          'mv .git .git-moved',
-          `mv ${workspace} ${workspace}-moved`,
-          `cat ${credentials}/agent.env`,
-        ])
-          expect((await child(script)).code).not.toBe(0);
-        expect(await Bun.file(`${workspace}/.git/config`).text()).toBe(config);
-        expect(
-          (
-            await child(
-              'echo hi > f && git add f && git commit -qm f && git branch b && git branch -D b && git rev-parse HEAD'
-            )
-          ).code
-        ).toBe(0);
-      } finally {
-        await output(shell, ['rm', '-rf', root]);
-      }
-    }
-  );
 });
 
 describe('git remote', () => {
@@ -384,8 +294,7 @@ describe('addresses', () => {
       kind: 'configured',
       value: {
         presence: 'wss://gateway.rox.one/connection-gateway',
-        speech:
-          'https://gateway.rox.one/agent-harness-egress/brain/inference',
+        speech: 'https://gateway.rox.one/agent-harness-egress/brain/inference',
         hosts: {
           storage: 'https://gateway.rox.one/dss',
           connection: 'https://gateway.rox.one/connection-gateway',

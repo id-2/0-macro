@@ -195,7 +195,7 @@ where
             EventAccessCapability::GithubInstallation { .. } => match event.source() {
                 EventSource::Github(delivery) => Ok(EventContent::Github(delivery.clone())),
                 EventSource::Entity { .. } => Err(rootcause::report!(
-                    "an external capability was minted for a Macro event"
+                    "an external capability was minted for a Rox event"
                 )),
             },
         }
@@ -393,7 +393,7 @@ fn content_json(event: &EventReference, content: &EventContent) -> Value {
 fn entity_id(event: &EventReference) -> Result<Uuid, Report> {
     event
         .entity_id()
-        .ok_or_else(|| rootcause::report!("a Macro event without its entity"))
+        .ok_or_else(|| rootcause::report!("a Rox event without its entity"))
 }
 
 fn github_json(delivery: &GithubWebhookReceived) -> Value {

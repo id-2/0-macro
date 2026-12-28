@@ -2,7 +2,7 @@
 //! lets users run coding agents on this machine.
 //!
 //! The desktop app ships the `macrod` binary next to its own executable and
-//! supervises it as a child process in `macrod service` mode. That mode
+//! supervises it as a child process in `roxd service` mode. That mode
 //! reports state changes as one JSON object per line on stdout; this module
 //! folds those lines into a [`MacrodStatus`] snapshot, re-emits every change
 //! to the webview as a `macrod-status` event, and exposes commands to detect
@@ -301,11 +301,7 @@ fn macrod_path_env() -> String {
 /// Locate the macrod binary: an explicit override, the bundled copy next to
 /// this executable, the resource directory, then the development `PATH`.
 fn macrod_binary(app: &AppHandle) -> Option<PathBuf> {
-    let name = if cfg!(windows) {
-        "macrod.exe"
-    } else {
-        "roxd"
-    };
+    let name = if cfg!(windows) { "roxd.exe" } else { "roxd" };
     if let Ok(path) = std::env::var("MACROD_PATH") {
         let path = PathBuf::from(path);
         if path.is_file() {
@@ -398,20 +394,20 @@ pub(crate) fn macrod_support(app: AppHandle) -> MacrodSupport {
         .path()
         .home_dir()
         .ok()
-        .map(|home| home.join("Macro").to_string_lossy().into_owned());
+        .map(|home| home.join("Rox").to_string_lossy().into_owned());
     MacrodSupport {
         supported,
         default_workspace,
     }
 }
 
-/// The ACP agents installed on this machine, from `macrod detect-agents`.
+/// The ACP agents installed on this machine, from `roxd detect-agents`.
 #[tauri::command]
 pub(crate) async fn macrod_detect_agents(app: AppHandle) -> Result<serde_json::Value, String> {
     macrod_query(&app, &["detect-agents"]).await
 }
 
-/// The service config's state, from `macrod inspect`.
+/// The service config's state, from `roxd inspect`.
 #[tauri::command]
 pub(crate) async fn macrod_inspect(app: AppHandle) -> Result<serde_json::Value, String> {
     macrod_query(&app, &["inspect"]).await
@@ -449,7 +445,7 @@ pub(crate) async fn macrod_start(
     Ok(status)
 }
 
-/// Spawn `macrod service` and attach its readers. With `resume`, this is a
+/// Spawn `roxd service` and attach its readers. With `resume`, this is a
 /// supervisor restart after that generation exited: it spawns nothing
 /// (returns `None`) when a start or stop has happened since.
 fn launch(

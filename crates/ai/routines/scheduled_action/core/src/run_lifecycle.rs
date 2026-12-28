@@ -45,6 +45,8 @@ pub enum RunKey {
     Event(EventId),
     /// Its owner, by hand: every start is a run of its own.
     Manual(Uuid),
+    /// Its owner, by confirming a plan of it: one run per confirmation.
+    Confirmed(Uuid),
 }
 
 impl RunKey {
@@ -55,6 +57,13 @@ impl RunKey {
             RoutineRun::Event(run) => Self::Event(run.pending.event.event_id()),
             RoutineRun::Manual { .. } => Self::Manual(run_id),
         }
+    }
+
+    /// Whether a run under this key whose process died before it acted outside
+    /// Rox may be started again. Not a confirmed plan's: its code may have
+    /// changed things in Rox, and its owner can look and confirm again.
+    pub fn may_restart(self) -> bool {
+        !matches!(self, Self::Confirmed(_))
     }
 }
 
@@ -67,6 +76,7 @@ impl std::fmt::Display for RunKey {
             }
             Self::Event(event) => write!(f, "event:{}", event.as_uuid()),
             Self::Manual(run) => write!(f, "manual:{run}"),
+            Self::Confirmed(confirmation) => write!(f, "plan:{confirmation}"),
         }
     }
 }
@@ -142,7 +152,11 @@ impl RunStatus {
         match refusal {
             Some(AiAdmissionError::Denied(_)) => return Self::LimitReached,
             // Its owner is asked for the consent, as for one denied below.
-            Some(AiAdmissionError::RoutineConsent | AiAdmissionError::Unavailable) => {
+            Some(
+                AiAdmissionError::RoutineConsent
+                | AiAdmissionError::ProcessingPinned
+                | AiAdmissionError::Unavailable,
+            ) => {
                 return Self::Cancelled;
             }
             None => {}
@@ -217,7 +231,8 @@ pub enum BeginRun {
     Started,
     /// The attempt that died under its key had taken these actions.
     ActedBefore(Vec<ExternalAction>),
-    /// A run under its key ended: this firing is done.
+    /// A run under its key ended, or began and may not start again: this
+    /// firing is done.
     AlreadyRan,
 }
 
@@ -237,7 +252,8 @@ pub enum RecordActionError {
 pub trait RunLog: Send + Sync + 'static {
     /// Record `run` as running, under the claim its caller holds. The claim
     /// means no other attempt is alive, so one still open under its key is
-    /// taken over, and one open under another key is closed as cancelled.
+    /// taken over ([`RunKey::may_restart`]; else it counts as having run), and
+    /// one open under another key is closed as cancelled.
     async fn begin(&self, run: NewRun) -> Result<BeginRun>;
 
     /// Take back run `run_id`, which began and did nothing: forget it, give its

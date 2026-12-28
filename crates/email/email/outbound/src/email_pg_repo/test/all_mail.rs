@@ -146,7 +146,7 @@ async fn all_mail_keeps_provider_drafts_without_received_or_sent_dates(
     .execute(&pool)
     .await?;
     let mut conn = pool.acquire().await?;
-    email_db_client::threads::update::recompute_thread_metadata(&mut conn, thread, link).await?;
+    email_threads_outbound::update::recompute_thread_metadata(&mut conn, thread, link).await?;
     let timestamp = sqlx::query_scalar!(
         "SELECT latest_non_spam_message_ts FROM email_threads WHERE id = $1",
         thread
@@ -263,8 +263,7 @@ async fn all_mail_excludes_synced_macro_drafts_in_junk_and_trash(
         .execute(&pool)
         .await?;
         let mut conn = pool.acquire().await?;
-        email_db_client::threads::update::recompute_thread_metadata(&mut conn, thread, link)
-            .await?;
+        email_threads_outbound::update::recompute_thread_metadata(&mut conn, thread, link).await?;
         let timestamp = sqlx::query_scalar!(
             "SELECT latest_non_spam_message_ts FROM email_threads WHERE id = $1",
             thread
@@ -277,7 +276,7 @@ async fn all_mail_excludes_synced_macro_drafts_in_junk_and_trash(
             .await?;
         assert!(projections[0].previews.all.is_none());
         let draft = &projections[0].draft_state.as_ref().unwrap().drafts[0];
-        assert!(draft.rox_draft, "synced drafts retain Macro ownership");
+        assert!(draft.rox_draft, "synced drafts retain Rox ownership");
         assert!(draft.facts.latest_non_spam_message_ts.is_none());
 
         let clean = Uuid::now_v7();
@@ -293,8 +292,7 @@ async fn all_mail_excludes_synced_macro_drafts_in_junk_and_trash(
         )
         .execute(&pool)
         .await?;
-        email_db_client::threads::update::recompute_thread_metadata(&mut conn, thread, link)
-            .await?;
+        email_threads_outbound::update::recompute_thread_metadata(&mut conn, thread, link).await?;
         let mixed = repo
             .thread_mail_projections_by_ids(viewer.clone(), &[thread])
             .await?;
@@ -316,6 +314,8 @@ mod historical_import {
     use email_core::mail_import::{ImportBlob, ImportError, ImportRepository, models::*};
     use email_types::service::{address::ContactInfo, attachment::Attachment, message::Message};
     use sha2::{Digest, Sha256};
+
+    mod catch_up;
 
     const RAW: &[u8] = b"Subject: Historical\r\nContent-Type: multipart/mixed; boundary=x\r\n\r\n--x\r\nContent-Type: text/plain\r\n\r\nHistorical body\r\n--x\r\nContent-Type: application/octet-stream\r\nContent-Disposition: attachment; filename=bytes.bin\r\nContent-Transfer-Encoding: base64\r\n\r\nAAH/\r\n--x--\r\n";
 
@@ -340,6 +340,7 @@ mod historical_import {
                 Utc::now().timestamp_micros(),
             )
             .unwrap(),
+            source: None,
         }
     }
     fn message(manifest: &CreateImport, entry: &ImportEntry) -> Message {
@@ -467,8 +468,14 @@ mod historical_import {
         let mut messages = Vec::new();
         for entry in &input.entries {
             let references = blobs(&input, entry);
-            repo.stage(&owner, input.id, &entry.key, &references, ImportReceiptKind::Item)
-                .await?;
+            repo.stage(
+                &owner,
+                input.id,
+                &entry.key,
+                &references,
+                ImportReceiptKind::Item,
+            )
+            .await?;
             let ImportUploadReceipt::Item(receipt) = repo
                 .commit(
                     &owner,
@@ -548,7 +555,10 @@ mod historical_import {
         )
         .fetch_all(&pool)
         .await?;
-        assert!(views[0].inbox_visible, "an Inbox source message is in the inbox");
+        assert!(
+            views[0].inbox_visible,
+            "an Inbox source message is in the inbox"
+        );
         assert_eq!(views[1].labels, ["DRAFT"]);
         // A source draft is filed under Drafts but never becomes sendable.
         assert!(!views[1].is_draft && !views[1].is_sent && !views[1].inbox_visible);

@@ -20,7 +20,7 @@ export function useChannelAskMacroEntity(
     return {
       type: 'channel' as const,
       id: current.id,
-      name: current.name ?? fallbackName?.() ?? 'New Channel',
+      name: current.name ?? fallbackName?.() ?? t('channelView.newChannel'),
       channelType: current.channelType,
     };
   };

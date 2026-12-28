@@ -6,8 +6,10 @@ import {
   uploadNativeStagedFileToPresignedUrl,
 } from '@core/mobile/nativeStagedUpload';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { Telemetry } from '@rox-one/observability';
+import { ThrownResultError } from '@core/util/result';
+import { beginRoxTransfer } from '@core/util/rox-activity';
 import { invalidateUserQuota } from '@queries/auth';
+import { Telemetry } from '@rox-one/observability';
 import { staticFileClient } from '@service-static-files/client';
 import { contentHash } from './hash';
 import { resolveUploadContentType } from './uploadContentType';
@@ -81,17 +83,34 @@ export async function discardStaticUpload(id: string): Promise<void> {
 
 export async function createStaticUploadFile(
   file: UploadFile,
+  signal?: AbortSignal,
+  transferOwner?: 'caller'
+): Promise<string> {
+  signal?.throwIfAborted();
+  if (transferOwner === 'caller') return uploadStaticFile(file, signal);
+  const finish = beginRoxTransfer('upload');
+  try {
+    const id = await uploadStaticFile(file, signal);
+    finish('success');
+    return id;
+  } catch (error) {
+    finish(signal?.aborted ? 'cancel' : 'error');
+    throw error;
+  }
+}
+
+async function uploadStaticFile(
+  file: UploadFile,
   signal?: AbortSignal
 ): Promise<string> {
   const contentType = resolveUploadContentType(file);
-  signal?.throwIfAborted();
   // Let reservation finish so cancellation can delete the returned ID.
   const result = await staticFileClient.makePresignedUrl({
     file_name: file.name,
     content_type: contentType,
   });
   fireAndForget(invalidateUserQuota(), 'file-upload');
-  if (result.isErr()) throw new Error('Failed to upload file');
+  if (result.isErr()) throw new ThrownResultError(result.error);
 
   const { upload_url, id } = result.value;
   try {
@@ -114,7 +133,15 @@ export async function createStaticUploadFile(
         contentType,
         signal,
       });
-      if (!uploadResult.success) throw new Error('Failed to upload file');
+      if (!uploadResult.success) {
+        throw new ThrownResultError([
+          {
+            code: 'SERVER_ERROR',
+            message: 'Failed to upload file',
+            status: uploadResult.status,
+          },
+        ]);
+      }
     }
     signal?.throwIfAborted();
     return id;

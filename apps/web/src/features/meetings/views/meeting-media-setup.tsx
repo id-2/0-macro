@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { MediaBackgroundPicker } from '@core/component/media/media-background-picker';
 import { MediaDevicePicker } from '@core/component/media/media-device-picker';
 import { rememberRecentBackgroundImage } from '@core/component/media/recent-background-images';
@@ -68,7 +69,7 @@ export function MeetingMediaSetup(props: {
     } catch (error) {
       if (!disposed)
         setUploadError(
-          error instanceof Error ? error.message : 'Could not read this image.'
+          error instanceof Error ? error.message : t('meetings.imageFailed')
         );
     } finally {
       if (!disposed) {
@@ -79,14 +80,14 @@ export function MeetingMediaSetup(props: {
   }
   const previewError = () => media.backgroundError() || media.cameraError();
   return (
-    <section aria-label="Audio and video setup" class="min-w-0">
+    <section aria-label={t('meetings.setup')} class="min-w-0">
       <div class="relative aspect-video overflow-hidden rounded-2xl bg-panel text-ink light-mode:bg-ink light-mode:text-page">
         <video
           ref={video}
           autoplay
           muted
           playsinline
-          aria-label="Camera preview"
+          aria-label={t('meetings.cameraPreview')}
           class="absolute inset-0 h-full w-full object-cover -scale-x-100"
           classList={{ hidden: !media.video() }}
         />
@@ -105,8 +106,8 @@ export function MeetingMediaSetup(props: {
                   <Warning class="size-7 shrink-0 text-warning" />
                   <p role="alert" class="max-w-sm text-sm">
                     {media.backgroundError()
-                      ? 'Background unavailable'
-                      : 'Camera unavailable'}
+                      ? t('meetings.backgroundUnavailable')
+                      : t('meetings.cameraUnavailable')}
                   </p>
                 </>
               }
@@ -127,7 +128,7 @@ export function MeetingMediaSetup(props: {
                     {avatar()}
                   </Show>
                 </div>
-                <p class="text-sm">Camera is off</p>
+                <p class="text-sm">{t('meetings.cameraOff')}</p>
               </Show>
             </Show>
           </div>
@@ -138,13 +139,13 @@ export function MeetingMediaSetup(props: {
               variant="ghost"
               aria-label={
                 media.microphoneEnabled()
-                  ? 'Turn off microphone'
-                  : 'Turn on microphone'
+                  ? t('meetings.turnOffMic')
+                  : t('meetings.turnOnMic')
               }
               tooltip={{
                 content: media.microphoneEnabled()
-                  ? 'Turn off microphone'
-                  : 'Turn on microphone',
+                  ? t('meetings.turnOffMic')
+                  : t('meetings.turnOnMic'),
                 placement: 'top',
               }}
               size="icon-lg"
@@ -166,12 +167,14 @@ export function MeetingMediaSetup(props: {
             <Button
               variant="ghost"
               aria-label={
-                media.cameraEnabled() ? 'Turn off camera' : 'Turn on camera'
+                media.cameraEnabled()
+                  ? t('meetings.turnOffCamera')
+                  : t('meetings.turnOnCamera')
               }
               tooltip={{
                 content: media.cameraEnabled()
-                  ? 'Turn off camera'
-                  : 'Turn on camera',
+                  ? t('meetings.turnOffCamera')
+                  : t('meetings.turnOnCamera'),
                 placement: 'top',
               }}
               size="icon-lg"
@@ -192,14 +195,14 @@ export function MeetingMediaSetup(props: {
               variant="ghost"
               aria-label={
                 media.backgroundEffect().type === 'none'
-                  ? 'Turn on background'
-                  : 'Turn off background'
+                  ? t('meetings.turnOnBackground')
+                  : t('meetings.turnOffBackground')
               }
               tooltip={{
                 content:
                   media.backgroundEffect().type === 'none'
-                    ? 'Turn on background'
-                    : 'Turn off background',
+                    ? t('meetings.turnOnBackground')
+                    : t('meetings.turnOffBackground'),
                 placement: 'top',
               }}
               size="icon-lg"
@@ -225,7 +228,7 @@ export function MeetingMediaSetup(props: {
       />
       <div class="mt-4 grid grid-cols-2 gap-2 xl:grid-cols-4">
         <MediaDevicePicker
-          label="Microphone"
+          label={t('meetings.microphone')}
           icon={<Microphone class="size-4 shrink-0" />}
           devices={media
             .availableDevices()
@@ -235,7 +238,7 @@ export function MeetingMediaSetup(props: {
           onSelect={(id) => media.selectDevice('microphone', id)}
         />
         <MediaDevicePicker
-          label="Speaker"
+          label={t('meetings.speaker')}
           icon={<Speaker class="size-4 shrink-0" />}
           devices={media
             .availableDevices()
@@ -246,7 +249,7 @@ export function MeetingMediaSetup(props: {
           onSelect={(id) => media.selectDevice('speaker', id)}
         />
         <MediaDevicePicker
-          label="Camera"
+          label={t('meetings.camera')}
           icon={<VideoCamera class="size-4 shrink-0" />}
           devices={media
             .availableDevices()

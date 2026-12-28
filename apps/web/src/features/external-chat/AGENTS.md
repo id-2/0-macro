@@ -14,6 +14,8 @@ External shell (`features/external-view`).
   `providers/<name>/`.
 - `primitives/conversation.ts`: optimistic sends, idempotency keys, quiet
   retries, uploads, and read state.
+- Copy lives in the `externalConversation` i18n namespace; pass the provider's
+  name as `{{provider}}`.
 - `external-chat-entry.tsx`: the `enable-whatsapp-linked` route gate.
 
 ## Gotchas
@@ -41,8 +43,8 @@ External shell (`features/external-view`).
 
 From `apps/web`:
 
-- `bunx vitest run --project app src/features/external-chat src/features/whatsapp-linked src/features/external-view`
-- `bunx vitest run src/features/channel` (shared rows and composer)
-- `bun run test:functional -- 'whatsapp-linked.spec.ts$'`
+- `just test --project app src/features/external-chat src/features/whatsapp-linked src/features/external-view`
+- `just test src/features/channel` (shared rows and composer)
+- `just test-functional 'whatsapp-linked.spec.ts$'`
 
 Docs: `docs/architecture/external-chats.md`, `docs/agent-guide/external.md`.

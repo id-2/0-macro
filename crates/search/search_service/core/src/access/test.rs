@@ -82,6 +82,17 @@ impl EmailSearchSource for NoThreads {
         unreachable!()
     }
 
+    async fn set_window(
+        &self,
+        _: &[Uuid],
+        _: crate::set_windows::WindowedSet,
+        _: Option<chrono::DateTime<chrono::Utc>>,
+        _: Option<usize>,
+        _: usize,
+    ) -> Result<crate::email_search::SetWindowRead, Report> {
+        unreachable!("the scope reads no window")
+    }
+
     async fn threads_in_set(
         &self,
         _: &[Uuid],
@@ -113,6 +124,43 @@ impl EmailSearchSource for NoThreads {
     }
 
     async fn inbox_labels(&self, _: &[Uuid]) -> Result<Vec<String>, Report> {
+        unreachable!()
+    }
+
+    async fn received_from(
+        &self,
+        _: &crate::sender_narrowing::SenderSearch,
+        _: Option<chrono::DateTime<chrono::Utc>>,
+        _: usize,
+    ) -> Result<crate::email_search::ReceivedMail, Report> {
+        unreachable!("no sender's mail is narrowed")
+    }
+
+    async fn own_mail_threads(
+        &self,
+        _: &crate::sender_narrowing::SenderSearch,
+        _: chrono::DateTime<chrono::Utc>,
+        _: Option<chrono::DateTime<chrono::Utc>>,
+        _: usize,
+    ) -> Result<Option<Vec<Uuid>>, Report> {
+        unreachable!("no sender's mail is narrowed")
+    }
+
+    async fn thread_senders(
+        &self,
+        _: &[Uuid],
+    ) -> Result<email_contacts_core::reads::ThreadContactsMap, Report> {
+        unreachable!()
+    }
+
+    async fn message_senders(
+        &self,
+        _: &[Uuid],
+        _: &[Uuid],
+    ) -> Result<
+        std::collections::HashMap<Uuid, email_types::service::message::MessageSenderInfo>,
+        Report,
+    > {
         unreachable!()
     }
 }
@@ -248,6 +296,24 @@ async fn the_email_attachment_filter_reaches_the_document_search() {
         assert!(!args.documents.ids_only);
         assert_eq!(args.documents.is_email_attachment, expected);
     }
+}
+
+#[test]
+fn the_callers_domains_are_those_of_every_inbox_they_search() {
+    let inbox = |address: &str| SearchInbox {
+        link_id: Uuid::nil(),
+        address: address.to_string(),
+        deleting: false,
+    };
+    assert_eq!(
+        own_domains(&[
+            inbox("ana@Example.com"),
+            inbox("team@example.com"),
+            inbox("ana@example.org"),
+            inbox("not an address"),
+        ]),
+        ["example.com", "example.org"]
+    );
 }
 
 #[test]

@@ -381,11 +381,11 @@ describe('rendersOwnView', () => {
     ]);
   });
 
-  it('is true for a Macro displayResults call', () => {
+  it('is true for a Rox displayResults call', () => {
     expect(rendersOwnView(displayResults())).toBe(true);
   });
 
-  it('recognizes a Macro displayResults call with an MCP namespace', () => {
+  it('recognizes a Rox displayResults call with an MCP namespace', () => {
     const part = displayResults();
     expect(
       rendersOwnView({
@@ -404,7 +404,7 @@ describe('rendersOwnView', () => {
   // A harness tool that happens to share the name is not Macro's: the fold
   // decides whose shape a call is in, and only a `macro` detail carries the
   // tool's own arguments.
-  it('is false for a same-named call the fold did not read as a Macro tool', () => {
+  it('is false for a same-named call the fold did not read as a Rox tool', () => {
     expect(
       rendersOwnView({
         kind: 'tool_use',
@@ -502,6 +502,46 @@ it('folds code executions into the run around them, so one turn segment is one g
   ]);
 });
 
+it('keeps agent-permissions cards out of the run: a blocked program and the permission tools', () => {
+  const internal = (name: string, result: unknown) =>
+    tool({
+      name: { kind: 'mcp', server: 'rox_internal', tool: name },
+      detail: {
+        kind: 'other',
+        input: null,
+        output: null,
+        result,
+        error: null,
+        acpKind: 'other',
+      },
+    });
+  const blocked = internal('ExecuteCode', {
+    executionId: '0b8f3c0e-8a0b-4c6e-9d2f-1a2b3c4d5e6f',
+    status: 'failed',
+    permission: { status: 'blocked', methods: [] },
+  });
+  const declined = internal('ExecuteCode', {
+    executionId: '0b8f3c0e-8a0b-4c6e-9d2f-1a2b3c4d5e6f',
+    status: 'failed',
+    permission: { status: 'declined', reason: 'denied', methods: [] },
+  });
+  const show = internal('ShowPermissions', null);
+  expect(segmentParts([tool(), blocked, tool()])).toEqual([
+    { kind: 'tools', start: 0, end: 1 },
+    { kind: 'part', start: 1, end: 2 },
+    { kind: 'tools', start: 2, end: 3 },
+  ]);
+  expect(segmentParts([tool(), show, tool()])).toEqual([
+    { kind: 'tools', start: 0, end: 1 },
+    { kind: 'part', start: 1, end: 2 },
+    { kind: 'tools', start: 2, end: 3 },
+  ]);
+  // A declined program is one quiet row, so it folds like any other.
+  expect(segmentParts([tool(), declined, tool()])).toEqual([
+    { kind: 'tools', start: 0, end: 3 },
+  ]);
+});
+
 it('hides how the agent looks up its tools', () => {
   for (const name of [
     'SearchTools',
@@ -545,9 +585,9 @@ describe('persistent review presentation', () => {
     ]);
   });
   it('does not turn the native invocation receipt or an external tool into another card', () => {
-    expect(
-      rendersOwnView(presentation('rox_internal', 'ordinary-call'))
-    ).toBe(false);
+    expect(rendersOwnView(presentation('rox_internal', 'ordinary-call'))).toBe(
+      false
+    );
     expect(rendersOwnView(presentation('untrusted'))).toBe(false);
   });
 });

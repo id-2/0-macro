@@ -1,14 +1,23 @@
+import { formatLocale, t } from '@app/lib/i18n';
 import type { AiDenyCode } from '@service-auth/ai-billing-types';
 import { Button, Dialog, InputGroup, Surface, Tabs, TextField } from '@ui';
 import { type JSX, Match, Show, Switch } from 'solid-js';
+import { match } from 'ts-pattern';
 import { formatCreditBalance } from '../../usage/core/usage';
 
-const TITLES: Record<AiDenyCode, string> = {
-  ai_allowance_exhausted: "You've used this month's included AI",
-  ai_free_allowance_exhausted: "You've used this month's free AI",
-  ai_overage_limit_reached: "You've hit your AI spending limit",
-  ai_overage_payment_failed: 'Your last AI usage charge failed',
-};
+function title(code: AiDenyCode): string {
+  return match(code)
+    .with('ai_allowance_exhausted', () => t('settingsPaywall.exhausted'))
+    .with('ai_free_allowance_exhausted', () =>
+      t('settingsPaywall.freeExhausted')
+    )
+    .with('ai_overage_limit_reached', () => t('settingsPaywall.overage'))
+    .with('ai_overage_payment_failed', () => t('settingsPaywall.paymentFailed'))
+    .with('ai_agent_account_not_included', () =>
+      t('settingsPaywall.agentNotIncluded')
+    )
+    .exhaustive();
+}
 
 export type PurchaseMode = 'credits' | 'auto-reload';
 
@@ -61,7 +70,10 @@ export type AiUsageLimitDialogProps = {
 function resetLabel(resetsAt: string | undefined) {
   const date = resetsAt ? new Date(resetsAt) : undefined;
   return date && !Number.isNaN(date.getTime())
-    ? date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+    ? date.toLocaleDateString(formatLocale(), {
+        month: 'short',
+        day: 'numeric',
+      })
     : undefined;
 }
 
@@ -77,18 +89,24 @@ function DetailRow(props: { label: string; children: JSX.Element }) {
 }
 
 export function AiUsageLimitDialogView(props: AiUsageLimitDialogProps) {
+  // Nothing an agent account buys gives it Macro AI, so it gets no offers.
+  const agentAccount = () => props.code === 'ai_agent_account_not_included';
+  const shownOffer = () => (agentAccount() ? undefined : props.offer);
   const description = () => {
+    if (agentAccount()) return t('settingsPaywall.agentNotIncludedHint');
     const reset = resetLabel(props.resetsAt);
-    if (props.freePlan) return 'Subscribe to a paid plan to keep going.';
-    const keepGoing = props.offer
-      ? 'Add credits to keep going now.'
-      : 'Check your plan and usage options to keep going.';
-    return reset ? `Your included AI resets ${reset}. ${keepGoing}` : keepGoing;
+    if (props.freePlan) return t('settingsPaywall.subscribe');
+    const keepGoing = shownOffer()
+      ? t('settingsPaywall.addToContinue')
+      : t('settingsPaywall.checkOptions');
+    return reset
+      ? `${t('settingsPaywall.includedResets', { date: reset })} ${keepGoing}`
+      : keepGoing;
   };
   const autoReloadMode = () =>
-    props.offer?.mode === 'auto-reload' ? props.offer.autoReload : undefined;
+    shownOffer()?.mode === 'auto-reload' ? shownOffer()?.autoReload : undefined;
   const creditsMode = () =>
-    props.offer?.mode === 'credits' ? props.offer : undefined;
+    shownOffer()?.mode === 'credits' ? shownOffer() : undefined;
   /** No pack fits in what is left of the monthly credit limit. */
   const limitReached = () => {
     const offer = creditsMode();
@@ -101,39 +119,51 @@ export function AiUsageLimitDialogView(props: AiUsageLimitDialogProps) {
   };
   /** A declined one-time charge the payer can fix with a new card. */
   const fixCard = () =>
-    !!creditsMode()?.creditsDeclined && !props.offer?.teamCard;
+    !!creditsMode()?.creditsDeclined && !shownOffer()?.teamCard;
   const error = () => {
-    const offer = props.offer;
+    const offer = shownOffer();
     if (offer?.error) return offer.error;
-    if (autoReloadMode()?.paymentFailed)
-      return "We couldn't charge your card. Add a payment method, then try again.";
+    if (autoReloadMode()?.paymentFailed) return t('settingsPaywall.cantCharge');
     if (creditsMode()?.creditsDeclined)
       return offer?.teamCard
-        ? "Your team's card was declined. Ask your team owner to update it."
-        : 'Your card was declined. Add a payment method, then try again.';
+        ? t('settingsPaywall.teamDeclined')
+        : t('settingsPaywall.declined');
     if (limitReached() && offer?.limit) {
       const limit = formatCreditBalance(offer.limit.limitCents);
       const reset = resetLabel(props.resetsAt);
-      return offer.teamCard
-        ? `Your team has used its ${limit} monthly credit limit${reset ? `. It resets ${reset}` : ''}. Ask your team owner to raise it.`
-        : `You've used your ${limit} monthly credit limit. Raise it in usage settings.`;
+      if (!offer.teamCard) return t('settingsPaywall.ownLimit', { limit });
+      return reset
+        ? t('settingsPaywall.teamLimitReset', { limit, date: reset })
+        : t('settingsPaywall.teamLimit', { limit });
     }
   };
   const primaryLabel = () => {
-    const offer = props.offer;
-    if (!offer) return props.freePlan ? 'View plans' : 'Open usage settings';
+    const offer = shownOffer();
+    if (!offer)
+      return props.freePlan
+        ? t('settingsPaywall.viewPlans')
+        : t('settingsPaywall.openUsage');
     if (offer.mode === 'credits') {
-      if (fixCard()) return offer.pending ? 'Opening…' : 'Add payment method';
+      if (fixCard())
+        return offer.pending
+          ? t('settingsPaywall.opening')
+          : t('settingsPaywall.addPayment');
       return offer.pending
-        ? 'Charging…'
-        : `Buy ${formatCreditBalance(offer.packCents)} in credits`;
+        ? t('settingsPaywall.charging')
+        : t('settingsPaywall.buy', {
+            amount: formatCreditBalance(offer.packCents),
+          });
     }
     if (offer.autoReload?.paymentFailed)
-      return offer.pending ? 'Opening…' : 'Add payment method';
-    return offer.pending ? 'Turning on…' : 'Turn on auto-reload';
+      return offer.pending
+        ? t('settingsPaywall.opening')
+        : t('settingsPaywall.addPayment');
+    return offer.pending
+      ? t('settingsPaywall.turningOn')
+      : t('settingsPaywall.turnOn');
   };
   const onPrimary = () => {
-    const offer = props.offer;
+    const offer = shownOffer();
     if (!offer) return props.onOpenSettings();
     if (offer.mode === 'credits')
       return fixCard() ? props.onAddPaymentMethod?.() : props.onBuyCredits?.();
@@ -152,7 +182,7 @@ export function AiUsageLimitDialogView(props: AiUsageLimitDialogProps) {
         <section class="flex flex-col font-sans">
           <header class="flex flex-col gap-1.5 p-6 pb-5">
             <Dialog.Title class="text-lg font-semibold text-ink">
-              {TITLES[props.code ?? 'ai_allowance_exhausted']}
+              {title(props.code ?? 'ai_allowance_exhausted')}
             </Dialog.Title>
             <Dialog.Description class="text-sm text-ink-muted">
               {description()}
@@ -164,17 +194,20 @@ export function AiUsageLimitDialogView(props: AiUsageLimitDialogProps) {
             </Show>
           </header>
 
-          <Show when={props.offer}>
+          <Show when={shownOffer()}>
             {(offer) => (
               <div class="flex flex-col gap-3 px-6 pb-6">
                 <Show when={offer().autoReload}>
                   <Tabs
-                    aria-label="How to add credits"
+                    aria-label={t('settingsPaywall.howToAdd')}
                     size="sm"
                     fullWidth
                     options={[
-                      { value: 'credits', label: 'One-time' },
-                      { value: 'auto-reload', label: 'Auto-reload' },
+                      { value: 'credits', label: t('settingsPaywall.oneTime') },
+                      {
+                        value: 'auto-reload',
+                        label: t('settingsPaywall.auto'),
+                      },
                     ]}
                     value={offer().mode}
                     onChange={(mode) => props.onMode?.(mode)}
@@ -185,12 +218,17 @@ export function AiUsageLimitDialogView(props: AiUsageLimitDialogProps) {
                     <Match when={autoReloadMode()}>
                       {(reload) => (
                         <>
-                          <DetailRow label="Reload">
-                            {formatCreditBalance(reload().targetBalanceCents)}{' '}
-                            when below{' '}
-                            {formatCreditBalance(reload().minimumBalanceCents)}
+                          <DetailRow label={t('settingsPaywall.reload')}>
+                            {t('settingsPaywall.reloadRule', {
+                              target: formatCreditBalance(
+                                reload().targetBalanceCents
+                              ),
+                              minimum: formatCreditBalance(
+                                reload().minimumBalanceCents
+                              ),
+                            })}
                           </DetailRow>
-                          <DetailRow label="Monthly limit">
+                          <DetailRow label={t('settingsPaywall.monthlyLimit')}>
                             <TextField
                               value={reload().monthlyLimit}
                               onChange={(value) =>
@@ -198,14 +236,14 @@ export function AiUsageLimitDialogView(props: AiUsageLimitDialogProps) {
                               }
                             >
                               <TextField.Label class="sr-only">
-                                Monthly spend limit
+                                {t('settingsPaywall.monthlySpendLimit')}
                               </TextField.Label>
                               <InputGroup size="md" class="w-28">
                                 <TextField.Input
                                   as={InputGroup.Input}
                                   inputMode="decimal"
                                   class="text-right text-sm"
-                                  placeholder="None"
+                                  placeholder={t('settingsPaywall.none')}
                                 />
                                 <InputGroup.Addon aria-hidden="true">
                                   $
@@ -213,14 +251,16 @@ export function AiUsageLimitDialogView(props: AiUsageLimitDialogProps) {
                               </InputGroup>
                             </TextField>
                           </DetailRow>
-                          <DetailRow label="Payment">Card on file</DetailRow>
+                          <DetailRow label={t('settingsPaywall.payment')}>
+                            {t('settingsPaywall.cardOnFile')}
+                          </DetailRow>
                         </>
                       )}
                     </Match>
                     <Match when={offer().mode === 'credits'}>
-                      <DetailRow label="Amount">
+                      <DetailRow label={t('settingsPaywall.amount')}>
                         <Tabs
-                          aria-label="Credit amount"
+                          aria-label={t('settingsPaywall.creditAmount')}
                           size="sm"
                           options={offer().packsCents.map((cents) => ({
                             value: String(cents),
@@ -238,29 +278,31 @@ export function AiUsageLimitDialogView(props: AiUsageLimitDialogProps) {
                           <DetailRow
                             label={
                               offer().teamCard
-                                ? 'Team monthly limit'
-                                : 'Monthly limit'
+                                ? t('settingsPaywall.teamMonthlyLimit')
+                                : t('settingsPaywall.monthlyLimit')
                             }
                           >
-                            {formatCreditBalance(limit().remainingCents)} of{' '}
-                            {formatCreditBalance(limit().limitCents)} left
+                            {t('settingsPaywall.left', {
+                              left: formatCreditBalance(limit().remainingCents),
+                              limit: formatCreditBalance(limit().limitCents),
+                            })}
                           </DetailRow>
                         )}
                       </Show>
-                      <DetailRow label="Payment">
+                      <DetailRow label={t('settingsPaywall.payment')}>
                         {offer().teamCard
-                          ? "Team owner's card"
-                          : 'Card on file'}
+                          ? t('settingsPaywall.ownerCard')
+                          : t('settingsPaywall.cardOnFile')}
                       </DetailRow>
                     </Match>
                   </Switch>
                 </dl>
                 <p class="text-xs text-ink-extra-muted">
                   {autoReloadMode()
-                    ? 'Leave the limit blank for no limit. Change or turn off auto-reload anytime in usage settings.'
+                    ? t('settingsPaywall.autoHint')
                     : offer().teamCard
-                      ? 'Credits are shared with your team and charged to its card right away.'
-                      : 'Charged to your card right away. Credits are added immediately.'}
+                      ? t('settingsPaywall.teamHint')
+                      : t('settingsPaywall.ownHint')}
                 </p>
                 <Show when={error()}>
                   {(message) => (
@@ -275,7 +317,7 @@ export function AiUsageLimitDialogView(props: AiUsageLimitDialogProps) {
 
           <footer class="flex flex-col-reverse gap-2 border-t border-edge-muted px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
             <Show
-              when={props.offer}
+              when={shownOffer()}
               fallback={<span class="hidden sm:block" />}
             >
               <Button
@@ -283,23 +325,32 @@ export function AiUsageLimitDialogView(props: AiUsageLimitDialogProps) {
                 class="sm:-ml-3"
                 onClick={props.onOpenSettings}
               >
-                Usage settings
+                {t('settingsPaywall.usageSettings')}
               </Button>
             </Show>
-            <div class="flex flex-col-reverse gap-2 sm:flex-row">
-              <Button variant="ghost" onClick={props.onClose}>
-                Dismiss
-              </Button>
-              <Button
-                variant="primary"
-                disabled={
-                  props.offer?.pending || (limitReached() && !fixCard())
-                }
-                onClick={onPrimary}
-              >
-                {primaryLabel()}
-              </Button>
-            </div>
+            <Show
+              when={!agentAccount()}
+              fallback={
+                <Button variant="primary" onClick={props.onClose}>
+                  {t('settingsPaywall.gotIt')}
+                </Button>
+              }
+            >
+              <div class="flex flex-col-reverse gap-2 sm:flex-row">
+                <Button variant="ghost" onClick={props.onClose}>
+                  {t('settingsPaywall.dismiss')}
+                </Button>
+                <Button
+                  variant="primary"
+                  disabled={
+                    shownOffer()?.pending || (limitReached() && !fixCard())
+                  }
+                  onClick={onPrimary}
+                >
+                  {primaryLabel()}
+                </Button>
+              </div>
+            </Show>
           </footer>
         </section>
       </Surface>

@@ -47,10 +47,13 @@ import PhoneIcon from '@icon/system/regular/phone.svg?component-solid';
 import QuestionIcon from '@icon/system/regular/question.svg?component-solid';
 import SmileyIcon from '@icon/system/regular/smiley.svg?component-solid';
 import AgentIcon from '@icon/system/regular/sparkle.svg?component-solid';
+import UserGearIcon from '@icon/system/regular/user-gear.svg?component-solid';
 import UserPlusIcon from '@icon/system/regular/user-plus.svg?component-solid';
 import { formatCalendarReminderTime } from '@notifications';
 import { channelPlace } from '@notifications/channel-place';
 import {
+  accountManagerNoticeAction,
+  getNotificationContent,
   pingedBy,
   pingPlace,
   reactionText,
@@ -60,7 +63,7 @@ import {
   getNotificationAgentSender,
   getNotificationSenderFallbackName,
   getNotificationUserSenderId,
-  UNKNOWN_SENDER_NAME,
+  unknownSenderName,
 } from '@notifications/notification-sender';
 import {
   PropertiesProvider,
@@ -299,6 +302,9 @@ const tagBubbleIcon = (tag: NotificationTag) =>
     ))
     .with('routine_run_finished', () => () => (
       <ClockIcon class={AVATAR_GLYPH_CLASS} />
+    ))
+    .with('account_manager_notice', () => () => (
+      <UserGearIcon class={AVATAR_GLYPH_CLASS} />
     ))
     .with('agent_sign_in_expiry', 'computer_setup', () => () => (
       <HardDrivesIcon class={AVATAR_GLYPH_CLASS} />
@@ -1694,7 +1700,7 @@ export function ReactionCardLayout(props: InboxCardLayoutProps) {
       icon={<InboxAvatar senderId={senderId()} />}
       // A name still loading is blank; only a reaction with no sender is
       // from someone unnamed.
-      title={senderName() ?? (senderId() ? '' : UNKNOWN_SENDER_NAME)}
+      title={senderName() ?? (senderId() ? '' : unknownSenderName())}
     >
       <Show when={reaction()}>
         {(content) => (
@@ -1756,6 +1762,51 @@ export function PingCardLayout(props: InboxCardLayoutProps) {
   );
 }
 
+/**
+ * An agent got, claimed or first used access to the viewer's account: the
+ * agent's own avatar, what it did, and where to review it.
+ */
+export function AccountManagerNoticeCardLayout(props: InboxCardLayoutProps) {
+  const notice = () => {
+    const metadata = props.item.notification?.notification_metadata;
+    return metadata?.tag === 'account_manager_notice'
+      ? metadata.content
+      : undefined;
+  };
+  const agentId = () => props.item.notification?.sender_id ?? undefined;
+  const agentName = createSenderDisplayName(
+    agentId,
+    () => notice()?.managerName ?? undefined
+  );
+  const title = () => {
+    const content = notice();
+    if (!content) return undefined;
+    const name = agentName() ?? unknownSenderName();
+    return `${name} ${accountManagerNoticeAction(content.stage)}`;
+  };
+
+  return (
+    <BaseCard
+      {...props}
+      icon={
+        <InboxAvatar
+          senderId={agentId()}
+          fallbackName={notice()?.managerName ?? undefined}
+        />
+      }
+      title={title()}
+    >
+      <CardMarkdownLine
+        text={
+          props.item.notification
+            ? getNotificationContent(props.item.notification)
+            : undefined
+        }
+      />
+    </BaseCard>
+  );
+}
+
 export function GenericCardLayout(props: InboxCardLayoutProps) {
   const text = createMemo(() => ({
     title: props.item.entity.name
@@ -1809,6 +1860,9 @@ export function InboxCardLayout(props: InboxCardLayoutProps) {
     <Switch>
       <Match when={notificationTag() === 'ping'}>
         <PingCardLayout {...props} />
+      </Match>
+      <Match when={notificationTag() === 'account_manager_notice'}>
+        <AccountManagerNoticeCardLayout {...props} />
       </Match>
       <Match when={notificationTag() === 'channel_message_reaction'}>
         <ReactionCardLayout {...props} />

@@ -39,7 +39,7 @@ describe('scheduling form validation', () => {
     );
     expect(validateEvent(event, [])).toBeUndefined();
   });
-  it('defaults a new link to a Macro call', () => {
+  it('defaults a new link to a Rox call', () => {
     const event = newEventType('schedule', ['host'], false);
     expect(event.roxCall).toBe(true);
     expect(event.googleMeet).toBe(false);

@@ -276,6 +276,10 @@ pub struct ConfirmSponsorshipRequest {
     /// Optional expiration timestamp; must be in the future if present.
     #[serde(default)]
     pub ends_at: Option<DateTime<Utc>>,
+    /// The `scopeDigest` of the view the person is agreeing to. The routine may have changed
+    /// since they opened it; then the confirmation is refused. Absent from older clients.
+    #[serde(default)]
+    pub scope_digest: Option<String>,
 }
 
 /// Optional reason metadata when revoking sponsorship consent.
@@ -1146,11 +1150,15 @@ pub trait SponsorshipRepository: Send + Sync + 'static {
         task: &'a Value,
     ) -> BoxFuture<'a, Result<bool>>;
 
-    /// Pause paid runs for `action_id` with `reason`: marks any active consent as
-    /// `paused` with `pause_reason` AND disables the schedule (`enabled = false`).
+    /// Pause paid runs for `action_id` with `reason`: marks the consent to
+    /// `judged_terms` as `paused` with `pause_reason` AND disables the schedule
+    /// (`enabled = false`). `judged_terms` is the terms version the decision was
+    /// made on, `None` when there was no consent. Does nothing once the owner has
+    /// confirmed newer terms, as the decision was not about those.
     fn pause_paid_runs<'a>(
         &'a self,
         action_id: Uuid,
+        judged_terms: Option<i64>,
         reason: SponsorshipPauseReason,
     ) -> BoxFuture<'a, Result<()>>;
 
@@ -1212,6 +1220,7 @@ impl<R: SponsorshipRepository> RepositorySponsorshipGate<R> {
         // persisted action row (detecting in-flight scope changes made after
         // queuing under the same job ID).
         let live_action = persisted_action.as_ref().unwrap_or(passed_action);
+        let judged_terms = latest.as_ref().map(|record| record.terms_version);
         let live_scope_digest = compute_scope_digest(live_action);
         if live_scope_digest != compute_scope_digest(passed_action) {
             if requires_paid_sponsorship(live_action) || requires_paid_sponsorship(passed_action) {
@@ -1221,7 +1230,11 @@ impl<R: SponsorshipRepository> RepositorySponsorshipGate<R> {
                         || r.status != SponsorshipStatus::Confirmed
                 }) {
                     self.repo
-                        .pause_paid_runs(action_id, SponsorshipPauseReason::ScopeChanged)
+                        .pause_paid_runs(
+                            action_id,
+                            judged_terms,
+                            SponsorshipPauseReason::ScopeChanged,
+                        )
                         .await?;
                 }
                 return Err(SponsorshipDenied::from(SponsorshipPauseReason::ScopeChanged).into());
@@ -1247,7 +1260,11 @@ impl<R: SponsorshipRepository> RepositorySponsorshipGate<R> {
                 {
                     if prev.terms_version == grant.terms_version {
                         self.repo
-                            .pause_paid_runs(action_id, SponsorshipPauseReason::ScopeChanged)
+                            .pause_paid_runs(
+                                action_id,
+                                judged_terms,
+                                SponsorshipPauseReason::ScopeChanged,
+                            )
                             .await?;
                     }
                     return Err(
@@ -1261,7 +1278,9 @@ impl<R: SponsorshipRepository> RepositorySponsorshipGate<R> {
                 // Keep consent_revoked status if already revoked, while ensuring schedule
                 // paid runs are paused.
                 if reason != SponsorshipPauseReason::ConsentRevoked {
-                    self.repo.pause_paid_runs(action_id, reason).await?;
+                    self.repo
+                        .pause_paid_runs(action_id, judged_terms, reason)
+                        .await?;
                 }
                 Err(SponsorshipDenied::from(reason).into())
             }
@@ -1321,7 +1340,10 @@ impl<R: SponsorshipRepository> ScheduledSponsorshipGate for RepositorySponsorshi
                 && self.repo.record_task(&action, &task).await?
                 && reason != SponsorshipPauseReason::ConsentRevoked
             {
-                self.repo.pause_paid_runs(action_id, reason).await?;
+                let judged_terms = latest.as_ref().map(|record| record.terms_version);
+                self.repo
+                    .pause_paid_runs(action_id, judged_terms, reason)
+                    .await?;
             }
             Err(SponsorshipDenied::from(reason).into())
         })
@@ -1408,6 +1430,13 @@ impl<R: SponsorshipRepository> ScheduledSponsorshipGate for RepositorySponsorshi
             let (actions_snapshot, _) = summarize_actions(&current.task);
             let trigger_snapshot = summarize_trigger(&current.trigger);
             let scope_digest = compute_scope_digest(current);
+            if request
+                .scope_digest
+                .as_ref()
+                .is_some_and(|viewed| *viewed != scope_digest)
+            {
+                return Err(ActionPolicyError::UpdateConflict.into());
+            }
             let term = SponsorshipTerm {
                 starts_at: now,
                 ends_at: request.ends_at,
@@ -1519,7 +1548,11 @@ impl<R: SponsorshipRepository> ScheduledSponsorshipGate for RepositorySponsorshi
                 }
                 SponsorshipReserveOutcome::CeilingReached => {
                     self.repo
-                        .pause_paid_runs(grant.job_id, SponsorshipPauseReason::CeilingReached)
+                        .pause_paid_runs(
+                            grant.job_id,
+                            Some(grant.terms_version),
+                            SponsorshipPauseReason::CeilingReached,
+                        )
                         .await?;
                     Err(SponsorshipDenied::from(SponsorshipPauseReason::CeilingReached).into())
                 }
@@ -1550,14 +1583,18 @@ impl<R: SponsorshipRepository> ScheduledSponsorshipGate for RepositorySponsorshi
                 // Legacy/unconfirmed schedule changed before confirmation; if paid, ensure paused.
                 if requires_paid && action.enabled {
                     self.repo
-                        .pause_paid_runs(action_id, SponsorshipPauseReason::MissingConsent)
+                        .pause_paid_runs(action_id, None, SponsorshipPauseReason::MissingConsent)
                         .await?;
                 }
                 return Ok(());
             };
             if !consent_covers(&record.scope_digest, action) && requires_paid {
                 self.repo
-                    .pause_paid_runs(action_id, SponsorshipPauseReason::ScopeChanged)
+                    .pause_paid_runs(
+                        action_id,
+                        Some(record.terms_version),
+                        SponsorshipPauseReason::ScopeChanged,
+                    )
                     .await?;
             }
             Ok(())

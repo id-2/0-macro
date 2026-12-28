@@ -23,6 +23,8 @@ import type {
 
 type MdData = {
   outlineOpen?: boolean;
+  /** The saved view a link asked the plan to open; a new object per request. */
+  requestedView?: { name: string };
   editor?: LexicalEditor;
   /** Durable nodeId <-> nodeKey mapping for the main editor (from the nodeId plugin). */
   mapping?: NodeIdMappings;

@@ -748,7 +748,7 @@ export const elsewhere = {
       surface: 'SX-26',
       fn: ['F-165'],
       state:
-        'Emails section empty: "No signal emails with this contact yet." / "… in your inbox"; "Email sync is disabled for this company."',
+        'Emails section empty: "No signal emails with this person yet." / "… in your inbox"; "Email sync is disabled for this company."',
       trigger: 'no matching threads / company email sync off',
       source: [
         'src/features/crm/views/contact-emails-section.tsx',
@@ -801,7 +801,7 @@ export const elsewhere = {
       surface: 'SX-31',
       fn: ['F-183'],
       state:
-        'Tour steps "Find the signal in your inbox" and "Move faster with shortcuts", with the Macro Mail video',
+        'Tour steps "Find the signal in your inbox" and "Move faster with shortcuts", with the Rox Mail video',
       trigger: 'start the Email tour',
       source: ['src/features/email-view/tour.ts'],
     },

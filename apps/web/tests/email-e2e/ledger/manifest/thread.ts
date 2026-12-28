@@ -141,7 +141,7 @@ export const thread = {
       surface: 'SL-28',
       fn: ['F-198'],
       action: 'Open the inline Rewrite instruction row under the current draft',
-      trigger: 'Rewrite in the Drafted by Macro bar',
+      trigger: 'Rewrite in the Drafted by Rox bar',
       source: ['src/features/email-thread/views/thread-reply-input.tsx'],
       flag: 'enable-email-draft-reply',
       note: 'Desktop and phone interaction coverage runs in tests/functional/email-draft-reply.spec.ts; this ledger measures service-backed generation separately.',
@@ -832,7 +832,7 @@ export const thread = {
       surface: 'SL-44',
       fn: ['F-120', 'F-136', 'F-140'],
       action:
-        'resolve draft/message operation (Keep Macro version, Use mailbox version, Check again, Retry send, Keep original copy and continue), confirming where asked',
+        'resolve draft/message operation (Keep Rox version, Use mailbox version, Check again, Retry send, Keep original copy and continue), confirming where asked',
       trigger: 'notice buttons, then the confirmation checkbox and button',
       source: [
         RECOVERY,
@@ -1319,7 +1319,7 @@ export const thread = {
       surface: 'SL-40',
       fn: ['F-153'],
       state:
-        'status texts: "On your calendar." / "Not on your calendar." / "Connect a calendar to add this event." / "Connect a calendar to respond from Macro." / "This invitation matches multiple accounts. Open your calendar to choose." / "Checking your connected calendar…" / "Saved invitation." / "Shared event."',
+        'status texts: "On your calendar." / "Not on your calendar." / "Connect a calendar to add this event." / "Connect a calendar to respond from Rox." / "This invitation matches multiple accounts. Open your calendar to choose." / "Checking your connected calendar…" / "Saved invitation." / "Shared event."',
       trigger: 'calendar state per invitation',
       source: [CARD],
     },
@@ -1495,7 +1495,7 @@ export const thread = {
       surface: 'SL-44',
       fn: ['F-120', 'F-136', 'F-140'],
       state:
-        'recovery buttons: Keep Macro version / Use mailbox version / Check again / Retry send / Keep original copy and continue; "Working…" while pending',
+        'recovery buttons: Keep Rox version / Use mailbox version / Check again / Retry send / Keep original copy and continue; "Working…" while pending',
       trigger: 'draft/send operation needs attention',
       source: [RECOVERY],
     },
@@ -1577,6 +1577,19 @@ export const thread = {
         'src/features/email-message/views/email-message-body.tsx',
         'src/features/email-message/rendering-adapter.ts',
       ],
+    },
+    {
+      id: 'STL-1002',
+      surface: 'SL-34',
+      fn: ['F-056'],
+      state:
+        'a formatted message wider than the phone (fixed-width tables, a table signature) fits its width and scrolls only down',
+      trigger: 'expand a formatted message on a phone',
+      source: [
+        'src/features/email-message/primitives/email-message-body.ts',
+        'src/features/email-message/rendering-adapter.ts',
+      ],
+      viewports: ['phone'],
     },
     {
       id: 'STL-928',

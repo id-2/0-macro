@@ -12,6 +12,7 @@ import { fireAndForget } from '@core/util/fireAndForget';
 import { thrownResultErrorHasCode } from '@core/util/result';
 import CaretDown from '@icon/system/regular/caret-down.svg';
 import CaretRight from '@icon/system/regular/caret-right.svg';
+import { queryReadyGate } from '@queries/gate';
 import { useMessageLink } from '@queries/messages/document-messages';
 import {
   newMessageId,
@@ -25,6 +26,7 @@ import type {
   MessageTimelinePage,
   PostMessage,
 } from '@service-storage/messages';
+import { Skeleton } from '@ui/components/Skeleton';
 import {
   type Accessor,
   createMemo,
@@ -33,6 +35,7 @@ import {
   type JSX,
   Show,
 } from 'solid-js';
+import { createConversationTimelineWindow } from './comment-link';
 import { MessageLoadError } from './MessageLoadError';
 import { MessageThread } from './MessageThread';
 import type { MessageData } from './types';
@@ -147,16 +150,13 @@ function conversationRoots(pages: MessageTimelinePage[] | undefined) {
 }
 export function EntityConversation(props: EntityConversationProps) {
   const [expanded, setExpanded] = createSignal(true);
-  const target = useMessageLink(
-    () => props.parent,
-    () => props.targetId
-  );
   // A copied link may name a reply or an anchored root; the window is a root window.
-  const query = useMessageTimelineQuery(
-    () => props.parent,
-    target.rootId,
-    target.resolved
-  );
+  const { target, query } = createConversationTimelineWindow({
+    parent: () => props.parent,
+    targetId: () => props.targetId,
+    useLink: useMessageLink,
+    useTimeline: useMessageTimelineQuery,
+  });
   const unavailable = () =>
     ['UNAUTHORIZED', 'FORBIDDEN', 'NOT_FOUND'].some(
       (code) =>
@@ -167,8 +167,8 @@ export function EntityConversation(props: EntityConversationProps) {
     thrownResultErrorHasCode(query.error, 'NOT_FOUND');
   // Until the link resolves, the shared latest page would flash before the window jumps.
   const messages = () =>
-    target.resolved() && !query.isPending && !unavailable()
-      ? conversationRoots(query.data?.pages)
+    target.resolved() && queryReadyGate(query) && !unavailable()
+      ? conversationRoots(query.data.pages)
       : [];
   const messagesById = createMemo(
     () => new Map(messages().map((message) => [message.id, message]))
@@ -176,7 +176,12 @@ export function EntityConversation(props: EntityConversationProps) {
   const content = () => (
     <StaticMarkdownContext>
       <Show when={!target.resolved() || query.isPending}>
-        <p class="text-xs text-ink-muted">{t('common.loadingConversation')}</p>
+        <Skeleton.List
+          variant="message"
+          count={2}
+          class="-mx-4"
+          label={t('common.loadingConversation')}
+        />
       </Show>
       <Show when={query.isError || unavailable()}>
         <MessageLoadError

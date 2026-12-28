@@ -1,5 +1,9 @@
 import { URL_PARAMS as MD_URL_PARAMS } from '@block-md/constants';
-import { ChannelInput } from '@channel/Input';
+import {
+  AssignAgentsMenu,
+  ChannelInput,
+  type ChannelInputHandle,
+} from '@channel/Input';
 import { buildPostMessageSendPayload } from '@channel/Input/message-payload';
 import { CollapseLongContentProvider } from '@channel/Message/context';
 import { StaticMarkdownContext } from '@core/component/LexicalMarkdown/component/core/StaticMarkdown';
@@ -10,14 +14,15 @@ import { buildSimpleEntityUrl } from '@core/util/url';
 import ArrowCounterClockwise from '@icon/system/regular/arrow-counter-clockwise.svg';
 import Check from '@icon/system/regular/check.svg';
 import CheckCircle from '@icon/system/regular/check-circle.svg';
-import { markdownToPlainText } from '@rox-one/lexical-core';
 import { usePatchThreadMutation } from '@queries/messages/mutations';
+import { markdownToPlainText } from '@rox-one/lexical-core';
 import { Button, Layer } from '@ui';
 import type { EditorThemeClasses } from 'lexical';
 import {
   type Accessor,
   createContext,
   createMemo,
+  createSignal,
   onCleanup,
   onMount,
   Show,
@@ -112,6 +117,7 @@ export function ThreadBody(props: ThreadBodyProps) {
     const highlighted = context.highlightedCommentId();
     return typeof highlighted === 'string' ? highlighted : null;
   };
+  const [draftInput, setDraftInput] = createSignal<ChannelInputHandle>();
   const patchThread = usePatchThreadMutation();
   const resolved = () => !!props.comment.resolved;
   const setResolved = (value: boolean) =>
@@ -129,24 +135,34 @@ export function ThreadBody(props: ThreadBodyProps) {
       <Show
         when={!props.comment.isNew}
         fallback={
-          <ChannelInput
-            parent={parent()}
-            flat={props.flatComposer}
-            input={{ mode: 'reply', placeholder: 'Leave a comment...' }}
-            onClose={() => context.setActiveThread(null)}
-            onEscape={() => context.setActiveThread(null)}
-            onSend={async (snapshot) => {
-              const { thread_id: _threadId, ...message } =
-                buildPostMessageSendPayload({ snapshot }).message;
-              const created = await context.messageOperations.createComment({
-                ...message,
-                threadId: DRAFT_THREAD_ID,
-              });
-              // Throw on failure so the draft composer is not cleared and the
-              // comment can be retried (createComment resolves null, not rejects).
-              if (!created) throw new Error('Failed to post comment');
-            }}
-          />
+          <>
+            <ChannelInput
+              parent={parent()}
+              flat={props.flatComposer}
+              onReady={setDraftInput}
+              input={{ mode: 'reply', placeholder: 'Leave a comment...' }}
+              onClose={() => context.setActiveThread(null)}
+              onEscape={() => context.setActiveThread(null)}
+              onSend={async (snapshot) => {
+                const { thread_id: _threadId, ...message } =
+                  buildPostMessageSendPayload({ snapshot }).message;
+                const created = await context.messageOperations.createComment({
+                  ...message,
+                  threadId: DRAFT_THREAD_ID,
+                });
+                // Throw on failure so the draft composer is not cleared and the
+                // comment can be retried (createComment resolves null, not rejects).
+                if (!created) throw new Error('Failed to post comment');
+              }}
+            />
+            <Show when={draftInput()}>
+              {(input) => (
+                <div class="mt-1 flex">
+                  <AssignAgentsMenu parent={parent()} input={input()} />
+                </div>
+              )}
+            </Show>
+          </>
         }
       >
         <Show
@@ -255,6 +271,14 @@ export function Thread(props: {
   isActive: boolean;
   theme?: EditorThemeClasses;
   handleMouseDown?: (e: MouseEvent) => void;
+  /** Ties the card to its anchored text; see `ThreadCard`. */
+  highlight?: ThreadCardHighlight;
+  /**
+   * Nudge the active card toward its text (default). Turn it off where the
+   * gap between text and margin is narrower than the nudge, or the active
+   * card would cover the text beside it.
+   */
+  shiftWhenActive?: boolean;
 }) {
   let measureContainerRef!: HTMLDivElement;
 
@@ -281,11 +305,18 @@ export function Thread(props: {
         comment={props.comment}
         isActive={props.isActive}
         theme={props.theme}
-        shifted={props.isActive}
+        shifted={props.isActive && props.shiftWhenActive !== false}
+        highlight={props.highlight}
       />
     </MeasureContainer>
   );
 }
+
+/**
+ * How a card shows its tie to the anchored text: `active` draws the comment
+ * color, `hovered` a neutral edge one step stronger than rest.
+ */
+export type ThreadCardHighlight = 'active' | 'hovered';
 
 /** The floating card around a thread, placed by the margin or by a popover. */
 export function ThreadCard(props: {
@@ -295,18 +326,25 @@ export function ThreadCard(props: {
   width?: number;
   /** Nudge the active card toward the text it annotates. */
   shifted?: boolean;
+  highlight?: ThreadCardHighlight;
 }) {
   const context = useContext(CommentsContext);
   return (
     <Layer depth={2}>
       <div
         data-comment-thread={String(props.comment.threadId)}
+        data-highlight={props.highlight}
         // note: pdf-pointer-event-reset is a strange one-off class that mostly normalizes
         // pointer-events: none vs. all inside the .pdfOverlayInner div.
-        class="shrink-0 border border-edge bg-surface p-2 shadow-md rounded-xl shadow-drop-shadow portal-scope pointer-events-auto pdf-pointer-event-reset"
+        class="shrink-0 border bg-surface p-2 shadow-md rounded-xl shadow-drop-shadow portal-scope pointer-events-auto pdf-pointer-event-reset"
         classList={{
-          'transition-transform duration-100': true,
+          'transition-[translate,border-color] duration-100': true,
           '-translate-x-8': props.shifted,
+          'border-edge': !props.highlight,
+          'border-comment/50': props.highlight === 'active',
+          // On white the dark theme's 15% edge is barely a step past rest.
+          'border-ink/15 light-mode:border-ink/30':
+            props.highlight === 'hovered',
         }}
         style={{
           width: props.width ? `${props.width}px` : 'auto',

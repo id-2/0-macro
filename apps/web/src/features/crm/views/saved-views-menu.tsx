@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { fireAndForget } from '@core/util/fireAndForget';
 import FloppyDiskIcon from '@icon/system/regular/floppy-disk.svg';
@@ -47,8 +48,16 @@ const SavedViewRow = (props: {
     <Show when={props.onSetDefault}>
       {(onSetDefault) => (
         <Button
-          aria-label={props.isDefault ? 'Remove default' : 'Set as default'}
-          tooltip={props.isDefault ? 'Remove default' : 'Set as default'}
+          aria-label={
+            props.isDefault
+              ? t('crmExtra.removeDefault')
+              : t('crmExtra.setDefault')
+          }
+          tooltip={
+            props.isDefault
+              ? t('crmExtra.removeDefault')
+              : t('crmExtra.setDefault')
+          }
           variant="ghost"
           size="icon-sm"
           class={cn(
@@ -63,8 +72,8 @@ const SavedViewRow = (props: {
       )}
     </Show>
     <Button
-      aria-label="Copy link"
-      tooltip="Copy link"
+      aria-label={t('crmExtra.copyLink')}
+      tooltip={t('crmExtra.copyLink')}
       variant="ghost"
       size="icon-sm"
       class="size-6 shrink-0 p-1 text-ink-muted opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
@@ -75,8 +84,8 @@ const SavedViewRow = (props: {
     <Show when={props.onDelete}>
       {(onDelete) => (
         <Button
-          aria-label="Delete view"
-          tooltip="Delete view"
+          aria-label={t('crmExtra.deleteView')}
+          tooltip={t('crmExtra.deleteView')}
           variant="ghost"
           size="icon-sm"
           class="size-6 shrink-0 p-1 text-ink-muted opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
@@ -125,7 +134,7 @@ export function CompanyViewsMenu(
       or: [...soup.predicates.orIds()],
     },
     searchText: searchText(),
-    sort: soup.sort.active().map((s) => s.id),
+    sort: soup.sort.serialize(),
     activeTab: activeTab(),
   });
 
@@ -157,7 +166,7 @@ export function CompanyViewsMenu(
     setSaveName('');
     setOpen(false);
     // The menu that lists the new view closes with the save.
-    toast.success('View saved');
+    toast.success(t('crmExtra.viewSaved'));
   };
 
   const canDeleteTeamView = (createdBy: string | undefined) =>
@@ -179,31 +188,35 @@ export function CompanyViewsMenu(
   return (
     <Dropdown open={open()} onOpenChange={handleOpenChange}>
       <Dropdown.Trigger
-        tooltip={props.hideLabel ? 'Views' : undefined}
+        tooltip={props.hideLabel ? t('crmExtra.views') : undefined}
         as={props.grouped ? ButtonGroup.Button : Button}
         variant="ghost"
         size={triggerSize()}
-        aria-label={props.hideLabel ? 'Views' : undefined}
+        aria-label={props.hideLabel ? t('crmExtra.views') : undefined}
       >
         <StackIcon class="size-4 touch:size-6 shrink-0 pointer-events-none" />
         <Show when={!props.hideLabel}>
-          <span>Views</span>
+          <span>{t('crmExtra.views')}</span>
         </Show>
       </Dropdown.Trigger>
 
       <Dropdown.Content class="w-64">
         <Dropdown.Group>
-          <Dropdown.GroupLabel>My views</Dropdown.GroupLabel>
+          <Dropdown.GroupLabel>{t('crmExtra.myViews')}</Dropdown.GroupLabel>
           <For
             each={personal.views()}
             fallback={
               <Show
                 when={!personal.isLoading()}
                 fallback={
-                  <CrmListSkeleton label="Loading views" count={2} panel />
+                  <CrmListSkeleton
+                    label={t('crmExtra.loadingViews')}
+                    count={2}
+                    panel
+                  />
                 }
               >
-                <EmptyViewsHint>No saved views</EmptyViewsHint>
+                <EmptyViewsHint>{t('crmExtra.noSavedViews')}</EmptyViewsHint>
               </Show>
             }
           >
@@ -225,17 +238,21 @@ export function CompanyViewsMenu(
         </Dropdown.Group>
 
         <Dropdown.Group>
-          <Dropdown.GroupLabel>Team views</Dropdown.GroupLabel>
+          <Dropdown.GroupLabel>{t('crmExtra.teamViews')}</Dropdown.GroupLabel>
           <For
             each={team.views()}
             fallback={
               <Show
                 when={!team.isLoading()}
                 fallback={
-                  <CrmListSkeleton label="Loading views" count={2} panel />
+                  <CrmListSkeleton
+                    label={t('crmExtra.loadingViews')}
+                    count={2}
+                    panel
+                  />
                 }
               >
-                <EmptyViewsHint>No team views</EmptyViewsHint>
+                <EmptyViewsHint>{t('crmExtra.noTeamViews')}</EmptyViewsHint>
               </Show>
             }
           >
@@ -272,7 +289,9 @@ export function CompanyViewsMenu(
                 onSelect={() => setSaveFormOpen(true)}
               >
                 <FloppyDiskIcon class="size-3.5 shrink-0 text-ink-muted" />
-                <span class="flex-1 truncate">Save current view…</span>
+                <span class="flex-1 truncate">
+                  {t('crmExtra.saveCurrentView')}
+                </span>
               </Dropdown.Item>
             }
           >
@@ -288,7 +307,7 @@ export function CompanyViewsMenu(
                   e.stopPropagation();
                   if (e.key === 'Enter') saveCurrentView();
                 }}
-                placeholder="View name"
+                placeholder={t('crmExtra.viewName')}
                 class={cn(
                   'w-full rounded-md border border-edge-muted bg-transparent px-2 py-1 text-sm',
                   'outline-none focus:border-accent placeholder:text-ink-placeholder'
@@ -298,12 +317,12 @@ export function CompanyViewsMenu(
                 <Tabs
                   touch="segmented"
                   size="sm"
-                  aria-label="View visibility"
+                  aria-label={t('crmExtra.viewVisibility')}
                   value={saveScope()}
                   onChange={(value) => setSaveScope(value)}
                   options={[
-                    { value: 'personal', label: 'Personal' },
-                    { value: 'team', label: 'Team' },
+                    { value: 'personal', label: t('crmExtra.personal') },
+                    { value: 'team', label: t('crmExtra.team') },
                   ]}
                 />
                 <Button
@@ -312,7 +331,7 @@ export function CompanyViewsMenu(
                   disabled={!saveName().trim()}
                   onClick={saveCurrentView}
                 >
-                  Save
+                  {t('crmExtra.save')}
                 </Button>
               </div>
             </div>
@@ -321,7 +340,7 @@ export function CompanyViewsMenu(
             icon={<LinkIcon class="size-4" />}
             onCopy={() => copyShareLink(captureCurrentView())}
           >
-            <span class="flex-1 truncate">Copy link to current view</span>
+            <span class="flex-1 truncate">{t('crmExtra.copyViewLink')}</span>
           </Dropdown.CopyItem>
         </Dropdown.Group>
       </Dropdown.Content>

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { EventInput } from '@fullcalendar/core';
 import type { CalendarAttendee } from '@service-storage/generated/schemas/calendarAttendee';
 import type { CalendarEventSourceContent } from '@service-storage/generated/schemas/calendarEventSourceContent';
@@ -8,6 +9,7 @@ import type { EventType } from '@service-storage/generated/schemas/eventType';
 import type { EventVisibility } from '@service-storage/generated/schemas/eventVisibility';
 import type { GuestPolicy } from '@service-storage/generated/schemas/guestPolicy';
 import type { ViewerCapabilities } from '@service-storage/generated/schemas/viewerCapabilities';
+import { googleEventColor } from './core/calendar-color';
 import {
   isTimedPointEvent,
   multiDayTimedDisplayRange,
@@ -168,6 +170,11 @@ export interface CalendarEvent {
   /** Calendar of the copy this chip shows. */
   calendar: CalendarSource;
   /**
+   * Color picked for this event itself in Google Calendar, resolved to a CSS
+   * hex color. Wins over `calendar.color` when coloring the event.
+   */
+  color?: string;
+  /**
    * Every shown calendar the event is on, the displayed copy's first. A chip
    * draws one color bar per entry, so an event synced to several calendars
    * reads as one event that belongs to each of them.
@@ -202,7 +209,9 @@ export const NO_VIEWER_CAPABILITIES: ViewerCapabilities = {
 /** Shared presentation source until calendar/account metadata is exposed. */
 export const DEFAULT_CALENDAR_SOURCE: CalendarSource = {
   id: 'calendar',
-  name: 'Calendar',
+  get name() {
+    return t('calendarExtra.viewTitle');
+  },
   color: 'var(--color-accent)',
 };
 
@@ -325,9 +334,11 @@ export function mapCalendarOccurrence(
     (calendarId ? options.sourceById?.get(calendarId) : undefined) ??
     DEFAULT_CALENDAR_SOURCE;
   const visibleCalendars = shown.map(({ calendar }) => calendar);
+  const color = googleEventColor(content.colorId);
 
   return {
     ...range,
+    ...(color ? { color } : {}),
     id: JSON.stringify([event.id, occurrence.occurrenceKey]),
     eventId: event.id,
     occurrenceKey: occurrence.occurrenceKey,
@@ -366,18 +377,23 @@ export function mapCalendarOccurrence(
 
 /** Maps calendar event data into FullCalendar's rendering contract. */
 export function mapCalendarEventToFullCalendar(
-  event: CalendarEvent
+  event: CalendarEvent,
+  timeZone?: string
 ): EventInput {
   const allDayRange = event.allDay
     ? undefined
-    : multiDayTimedDisplayRange(new Date(event.start), new Date(event.end));
+    : multiDayTimedDisplayRange(
+        new Date(event.start),
+        new Date(event.end),
+        timeZone
+      );
   const isRenderedAllDay = event.allDay || allDayRange !== undefined;
   // FullCalendar reports interactions from the all-day row as true all-day
   // ranges, so projected timed events stay fixed (`calendarEventTimeLock`):
   // their timestamps must not be replaced with date-only API values.
   const interactionEditable =
     canEditCalendarEventTime(event) &&
-    calendarEventTimeLock(event) === undefined;
+    calendarEventTimeLock(event, timeZone) === undefined;
   // FullCalendar replaces an equal end with its default one-hour duration.
   // Give an instant a minimal rendering footprint without changing the model.
   // Point events cannot be dragged/resized, so this display end is never saved.

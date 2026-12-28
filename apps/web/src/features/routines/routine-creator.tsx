@@ -1,9 +1,11 @@
 import { openAgentsPage } from '@app/features/agents-view/primitives/open-page';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { t } from '@app/lib/i18n';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
 import { useHasPaidAccess } from '@core/auth/license';
 import { defaultModelForPlan } from '@core/component/AI/constant';
+import { toast } from '@core/component/Toast/Toast';
 import {
   enableRoutineBackgroundDrafts,
   enableRoutineStarterTemplates,
@@ -11,11 +13,16 @@ import {
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { type JSX, Show } from 'solid-js';
 import { useRoutineSuggestionsEnabled } from '../routine-suggestions/queries/routine-suggestions';
+import { TaskPlanPreview } from './components/task-plan';
 import type { ScheduleDraft } from './core/draft';
 import { clampDescription } from './core/routine-draft';
 import { availableTemplates, newRoutineDraft } from './core/routine-templates';
+import { hasPlanSteps, planDraftRequest } from './core/task-plan';
+import { createTaskPlan } from './primitives/task-plan';
 import { useRoutineCatalog } from './queries/catalog';
-import { RoutineAiComposer } from './routine-ai-composer';
+import { composeRoutine } from './queries/compose-routine';
+import { previewTaskPlan } from './queries/task-plan';
+import { RoutineAiComposer, useComposerContext } from './routine-ai-composer';
 import { RoutineBackgroundDrafts } from './routine-background-drafts';
 import { startRoutineDraft } from './routine-draft-start';
 import { routineContent, routineListSearch } from './routine-navigation';
@@ -58,6 +65,46 @@ export function RoutineCreator(
     start(asked ? { ...draft, description: asked } : draft);
   };
 
+  const composerContext = useComposerContext({
+    defaultModel,
+    decisionsEnabled: () => true,
+  });
+  const taskPlan = createTaskPlan({
+    preview: previewTaskPlan,
+    draft: async (task, plan, left) => {
+      const request = planDraftRequest(task, plan);
+      return request
+        ? await composeRoutine(request, composerContext(), left)
+        : t('taskPlan.tooLongToDraft');
+    },
+    // A plan is confirmed and run while its routine is off.
+    onDrafted: (draft, task) => {
+      apply({ ...draft, enabled: false }, task);
+      if (!hasPlanSteps(draft))
+        toast.alert(t('taskPlan.otherSteps'), {
+          subtext: t('taskPlan.otherStepsWhy'),
+        });
+    },
+  });
+  const planOnScreen = () => {
+    const state = taskPlan.state();
+    return state.t === 'idle' ? undefined : state;
+  };
+  /** A plan takes the describe box's place, as a draft under way does. */
+  const drafting = (slots: CreatorSlots) => (
+    <Show when={planOnScreen()} fallback={slots.drafting}>
+      {(state) => (
+        <TaskPlanPreview
+          state={state()}
+          onAnswer={taskPlan.answer}
+          onRetry={taskPlan.retry}
+          onCreate={taskPlan.draft}
+          onBack={taskPlan.leave}
+        />
+      )}
+    </Show>
+  );
+
   // Discover is where the whole template library is.
   const browseDiscover = () => {
     panel.handle.close();
@@ -78,7 +125,7 @@ export function RoutineCreator(
               : []
           }
           describe={slots.describe()}
-          drafting={slots.drafting}
+          drafting={drafting(slots)}
           onBrowseDiscover={suggestionsEnabled() ? browseDiscover : undefined}
           onStartFresh={startFresh}
           onTemplate={(template) => start(newRoutineDraft(template, context()))}
@@ -88,7 +135,7 @@ export function RoutineCreator(
     >
       <MobileRoutineCreatorView
         describe={slots.describe()}
-        drafting={slots.drafting}
+        drafting={drafting(slots)}
       />
     </Show>
   );
@@ -101,6 +148,7 @@ export function RoutineCreator(
           <RoutineAiComposer
             apply={apply}
             current={blank}
+            taskPlan={taskPlan}
             defaultModel={defaultModel()}
             decisionsEnabled
           />
@@ -111,6 +159,7 @@ export function RoutineCreator(
         defaultModel={defaultModel()}
         decisionsEnabled
         open={open}
+        taskPlan={taskPlan}
       >
         {view}
       </RoutineBackgroundDrafts>

@@ -16,7 +16,7 @@ test.describe('what the recipient gets', () => {
   // Gmail's copy of the conversation. When this fails the composer takes
   // that copy for the reply's own text and appends the conversation again,
   // so the recipient reads it twice.
-  test('a reply drafted in Gmail and sent from Macro quotes the thread once', async ({
+  test('a reply drafted in Gmail and sent from Rox quotes the thread once', async ({
     page,
     mailbox,
   }) => {
@@ -51,7 +51,7 @@ test.describe('what the recipient gets', () => {
           (await threadMessages(mailbox, thread.id)).some(
             (message) => message.is_draft
           ),
-        { message: 'Macro never synced the draft', timeout: 60_000 }
+        { message: 'Rox never synced the draft', timeout: 60_000 }
       )
       .toBe(true);
     confirmed('F-021');
@@ -133,7 +133,7 @@ test.describe('what the recipient gets', () => {
 
     const html = htmlBody(await onlySentRaw(mailbox));
     expect(html).toMatch(
-      /<a\s[^>]*href="https:\/\/macro\.com\/app\/book\/ada\/intro"[^>]*>intro<\/a>/
+      /<a\s[^>]*href="https:\/\/rox\.one\/app\/book\/ada\/intro"[^>]*>intro<\/a>/
     );
     confirmed('F-104');
     confirmed('F-132');

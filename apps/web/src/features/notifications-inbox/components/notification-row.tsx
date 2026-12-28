@@ -6,9 +6,9 @@ import {
 } from '@core/component/LexicalMarkdown/theme';
 import { isMobile } from '@core/mobile/isMobile';
 import CaretDownIcon from '@icon/system/regular/caret-down.svg';
-import CheckIcon from '@icon/system/regular/check.svg';
 import { Button, cn } from '@ui';
 import { type JSX, Show } from 'solid-js';
+import { RowDoneButton } from './row-done-button';
 
 export type NotificationRowProps = {
   /** The row's element id, for `aria-activedescendant`. */
@@ -35,7 +35,6 @@ export type NotificationRowProps = {
   /** Buttons that act on the notification, below its text. */
   actions?: JSX.Element;
   onClick: (event: MouseEvent) => void;
-  onHover: () => void;
   onDone: () => void;
   onToggleStack: () => void;
 };
@@ -51,8 +50,8 @@ export type NotificationRowProps = {
  * notifications list below it, indented to its text.
  * An unread row has a dot in the gutter left of its avatar, as in Messages; a
  * read row leaves the gutter empty, so avatars stay in line.
- * With a pointer, Mark done takes the time's place on hover, so nothing moves.
- * Touch marks done by swiping the row. A phone shows larger
+ * Mark done takes the time's place on the hovered or highlighted row; touch
+ * shows it beside the time, and marks done by a swipe too. A phone shows larger
  * text, and a read row fades its avatar, so unread ones stand out at a glance.
  */
 export function NotificationRow(props: NotificationRowProps) {
@@ -76,7 +75,7 @@ export function NotificationRow(props: NotificationRowProps) {
       // Paints its own pressed grey below, so the avatar's cutout matches it.
       data-press-surface="self"
       class={cn(
-        'group/notification relative w-full min-w-0 flex-1',
+        'group/done-row relative w-full min-w-0 flex-1',
         // The list's hover and active tints laid over the panel, opaque so the
         // avatar's badge can cut itself out in the same color.
         'bg-(--inbox-row-surface) [--inbox-row-surface:var(--color-panel)]',
@@ -89,7 +88,6 @@ export function NotificationRow(props: NotificationRowProps) {
         // tint twice over the panel, as one opaque color.
         '[&.touch-highlight]:[--inbox-row-surface:color-mix(in_srgb,color-mix(in_srgb,var(--color-panel),var(--color-content-0)_3%),var(--color-content-0)_3%)]'
       )}
-      onMouseMove={() => props.onHover()}
       onClick={(event) => props.onClick(event)}
     >
       <div
@@ -134,24 +132,11 @@ export function NotificationRow(props: NotificationRowProps) {
                   : 'text-ink-extra-muted/80'
               )}
             >
-              <span class="block not-touch:group-hover/notification:invisible">
-                {props.time}
-              </span>
-              {/* Touch marks done by swiping the row instead. */}
-              <span class="absolute top-1/2 -right-1.5 hidden -translate-y-1/2 not-touch:group-hover/notification:block">
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label={t('notificationsInbox.markDone')}
-                  tooltip={t('notificationsInbox.markDone')}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    props.onDone();
-                  }}
-                >
-                  <CheckIcon class="size-4" />
-                </Button>
-              </span>
+              <RowDoneButton
+                time={props.time}
+                highlighted={props.highlighted}
+                onDone={props.onDone}
+              />
             </span>
             <Show when={isStack() && caretOnTop()}>
               <Button

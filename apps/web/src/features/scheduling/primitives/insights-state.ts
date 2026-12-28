@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { createSignal, onCleanup } from 'solid-js';
 import type { SchedulingSource } from '../context/scheduling-context';
 import { insightPresetRange, insightsQueryRange } from '../core/insights';
@@ -27,7 +28,7 @@ export function createInsightsState(
     } catch (e) {
       if (request === id)
         setError(
-          e instanceof Error ? e.message : 'Could not load insights. Try again.'
+          e instanceof Error ? e.message : t('schedulingExtra.insightsFailed')
         );
     } finally {
       if (request === id) setLoading(false);

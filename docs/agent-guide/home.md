@@ -1,5 +1,34 @@
 # Home
 
+## Home dashboard — `/app/home`, desktop
+
+With `enable-rox-overhaul-home-bento` (on by default) desktop Home without an open item
+shows widgets. **Feed** (off at first) can also be switched in Settings › Team › feed. Each widget's title has an info button: hover or focus it for
+what the widget shows, its scope and when it was updated. Lists tell loading,
+empty (with an action) and failed (with **Retry**) apart. **My tasks** uses the
+same filter as Tasks → My tasks and opens it; **Drive: pinned** opens Drive's
+Pinned tab, the same favorites.
+
+- **ROXD** shows the connection in words, a pulsing dot and the time of a round
+  trip to the Rox server in ms (not the delay to the machine). Press it for each
+  machine's status and where it runs.
+- **Ask Rox** starts an agent chat in the right panel with the text as its
+  first message. If starting fails, the text returns to the field.
+- **Customize** opens layout editing. A banner offers **Done**, **Cancel** and
+  **Restore default**; nothing is saved before Done. Move a widget by dragging it or with
+  its arrow buttons, choose a labelled width, or hide it; a live region reads out
+  the new place. The layout is saved to the account. The banner says whose layout
+  is on screen: the person's own, the team's, the shared one or the standard one,
+  the first that exists in that order. A default never changes a saved own layout;
+  saving a layout equal to the default goes back to following it. Team admins and
+  the owner also see **Make this the team layout** and **Remove team layout**.
+- **Disk** counts uploads of the person's own files, the trash included. "At
+  least" means files from before counting began are not in the number yet
+  ([recount](../runbooks/storage-usage-recount.md)).
+
+Run `tests/functional/home-dashboard.spec.ts` for the dashboard and
+`tests/functional/app-navigation.spec.ts` for the rail.
+
 ## Home — `/app/home`
 
 On touch devices an explicit `/app/home` link renders the Inbox as a floating
