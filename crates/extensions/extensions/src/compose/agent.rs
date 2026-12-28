@@ -296,6 +296,14 @@ impl ExtensionManagement for AgentManagement {
         } else {
             None
         };
+        let agent_tools = wants(ReadSection::AgentTools).then(|| {
+            let version = install
+                .as_ref()
+                .map_or(&facts.version, |install| &install.active_version);
+            self.platform
+                .catalog()
+                .agent_tool_declarations_of(&package, version)
+        });
         let id = package.as_str();
         Ok(PackageDetails {
             package_id: id.to_owned(),
@@ -318,6 +326,7 @@ impl ExtensionManagement for AgentManagement {
                     .collect(),
             }),
             permissions,
+            agent_tools,
             readme: None,
             untrusted: true,
         })

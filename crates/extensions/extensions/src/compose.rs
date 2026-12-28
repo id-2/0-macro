@@ -41,7 +41,9 @@ use crate::domain::models::{ErrorCode, InstallId, PackageId, ReleaseFacts, Setti
 use crate::domain::ports::{Activation, Catalog, Clock, PortError, ReleaseHost, SystemClock};
 use crate::domain::service::ExtensionLifecycle;
 use crate::domain::slot_holders::SlotClaim;
-use crate::inbound::agent_tools::ports::{ExtensionManagement, HostToolDecision};
+use crate::inbound::agent_tools::ports::{
+    DeclaredAgentTools, ExtensionManagement, HostToolDecision,
+};
 use crate::inbound::http::router::ExtensionRouterState;
 use crate::outbound::authority_pg::PgAuthority;
 use crate::outbound::postgres::PgLifecycleStore;
@@ -265,6 +267,39 @@ impl BuiltinCatalog {
             .and_then(|meta| meta.bot_templates.get(version))
     }
 
+    /// Agent tool declarations of a release, distinguishing unknown metadata from no tools.
+    #[must_use]
+    fn known_tool_entries_of(
+        &self,
+        package_id: &PackageId,
+        version: &Version,
+    ) -> Option<&[dispatch::ToolEntry]> {
+        self.metadata
+            .get(package_id)
+            .and_then(|meta| meta.tool_entries.get(version))
+            .map(Vec::as_slice)
+    }
+
+    /// Documentation of one release, without registration or grant information.
+    #[must_use]
+    pub fn agent_tool_declarations_of(
+        &self,
+        package_id: &PackageId,
+        version: &Version,
+    ) -> DeclaredAgentTools {
+        DeclaredAgentTools {
+            version: version.as_str().to_owned(),
+            tools: self
+                .known_tool_entries_of(package_id, version)
+                .map(|entries| {
+                    entries
+                        .iter()
+                        .map(dispatch::ToolEntry::declaration)
+                        .collect()
+                }),
+        }
+    }
+
     /// Declared `agentTool` entries of `(package_id, version)` from its manifest.
     #[must_use]
     pub fn tool_entries_of(
@@ -272,10 +307,8 @@ impl BuiltinCatalog {
         package_id: &PackageId,
         version: &Version,
     ) -> &[dispatch::ToolEntry] {
-        self.metadata
-            .get(package_id)
-            .and_then(|meta| meta.tool_entries.get(version))
-            .map_or(&[], Vec::as_slice)
+        self.known_tool_entries_of(package_id, version)
+            .unwrap_or(&[])
     }
 
     /// Every `agentTool` entry declared across current releases in this catalog.
