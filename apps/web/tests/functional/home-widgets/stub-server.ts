@@ -256,7 +256,7 @@ export async function stubServer(
       return;
     }
     if (!BACKEND_PATH.test(url.pathname)) {
-      await route.fulfill({ response: await route.fetch() });
+      await route.continue();
       return;
     }
     const { pathname } = url;
