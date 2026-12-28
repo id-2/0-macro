@@ -38,6 +38,9 @@ export const [htmlColor, setHtmlColor] = makePersisted(
     ink?: string;
     muted?: string;
     input?: string;
+    /** CSS colors of the theme's backdrop gradient, when it has one. */
+    backdropTop?: string;
+    backdropBottom?: string;
   }>({ color: '' }),
   { name: 'html-color-theme' }
 );

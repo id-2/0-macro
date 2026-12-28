@@ -60,3 +60,29 @@ describe.each(backgrounds)('Rox Sky on the %s', (_, background) => {
     ).toBeGreaterThanOrEqual(3);
   });
 });
+
+// The darkest places on the backdrop: its top, and a banner tinted 8% there.
+const backdrop: [string, Color][] = [
+  ['backdrop', srgb(tokens['backdrop-top'])],
+  ['banner on it', tinted(tokens.accent, 0.08, tokens['backdrop-top'])],
+];
+
+describe.each(backdrop)('Rox Sky on the %s', (_, background) => {
+  it.each(['content-0', 'content-1'] as const)('keeps %s readable', (token) => {
+    expect(
+      srgb(tokens[token]).contrast(background, 'WCAG21')
+    ).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+it('keeps small secondary text readable on the backdrop', () => {
+  expect(
+    srgb(tokens['content-2']).contrast(srgb(tokens['backdrop-top']), 'WCAG21')
+  ).toBeGreaterThanOrEqual(4.5);
+});
+
+it('keeps the primary button label readable', () => {
+  expect(
+    srgb(tokens['button-primary']).contrast(srgb('white'), 'WCAG21')
+  ).toBeGreaterThanOrEqual(4.5);
+});

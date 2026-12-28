@@ -268,6 +268,8 @@ function syncCommittedColors(): void {
     ink: formatOklch(colors.ink),
     muted: formatOklch(colors['ink-muted']),
     input: formatOklch(colors.input),
+    backdropTop: themeColorTokens()['backdrop-top'],
+    backdropBottom: themeColorTokens()['backdrop-bottom'],
   });
   setCommittedThemeAccent(formatOklch(colors.accent));
 }

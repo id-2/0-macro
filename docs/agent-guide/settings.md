@@ -775,10 +775,13 @@ switches light mode to Rox Sky. The choice is stored per browser, so an
 existing account starts in Rox Sky on a new device. To see the first visit
 again, clear the site's local storage.
 
-Rox Sky uses `#EAF5FE` outside `#F6FBFF` content panels, white cards and
-controls, `#C9DCEB` frame borders, and a darker blue accent
-(`oklch(0.5 0.13 245deg)`), so links and secondary text keep a 4.5:1 contrast on
-every surface, including selected rows.
+Rox Sky draws a gradient from `#89B9DF` to `#EAF5FE` behind the desktop frame and
+Home (on phones, behind Home only). Pages sit on `#F6FBFF` panels with white
+cards and controls, `#C9DCEB` frame borders, white pills in the rail, and a blue
+primary button (`#2277BF`, white text). The accent for links and text is darker
+(`oklch(0.49 0.13 245deg)`), so links and secondary text keep a 4.5:1 contrast on
+every panel, including selected rows. Text drawn on the gradient itself may use
+only the first three content colors. Other themes set no gradient.
 
 The default Macro Dark theme uses a neutral `#0E0E0E` outer background and
 `#121212` inset content panels. The app rail follows the outer background;

@@ -1,9 +1,10 @@
 import type { ThemeV3 } from '../types/themeTypes';
 
 /**
- * Light-blue surfaces from the boot and sign-in screens (`#EAF5FE`), with white
- * controls. Text and accent keep 4.5:1 and status hues 3:1 on the page, panel,
- * and selected-row colors.
+ * A sky gradient behind the app frame and Home, near-white panels, white cards,
+ * and a blue primary button. Text and accent keep 4.5:1 and status hues 3:1 on
+ * the page, panel, and selected-row colors; `content-0` to `content-2`, the only
+ * text drawn on the gradient itself, keep 4.5:1 on its darkest end.
  */
 export const roxSkyTheme = {
   id: 'Rox Sky',
@@ -17,15 +18,19 @@ export const roxSkyTheme = {
     'surface-3': '#ffffff',
     'surface-4': '#ffffff',
     'content-0': '#0d1824',
-    'content-1': '#3e4c5b',
-    'content-2': '#495866',
-    'content-3': '#516070',
-    'content-4': '#566574',
+    'content-1': '#2b3948',
+    'content-2': '#394755',
+    'content-3': '#4f5e6d',
+    'content-4': '#536271',
     edge: '#c9dceb',
     'edge-muted': '#dbe9f5',
     'edge-frame': 'var(--color-edge)',
     'edge-button': 'var(--color-edge-muted)',
-    accent: 'oklch(0.5 0.13 245deg)',
+    accent: 'oklch(0.49 0.13 245deg)',
+    'backdrop-top': '#89b9df',
+    'backdrop-bottom': '#eaf5fe',
+    card: 'var(--color-surface-2)',
+    'button-primary': '#2277bf',
     red: 'oklch(55% 0.21 26)',
     orange: 'oklch(60% 0.17 47.604)',
     amber: 'oklch(60.5% 0.13 70.08)',
@@ -65,5 +70,11 @@ export const roxSkyTheme = {
     failure: 'var(--color-red)',
     chrome:
       'color-mix(in oklch, var(--color-surface-3) 98%, var(--color-content-0))',
+    'rail-hover': 'color-mix(in oklch, var(--color-surface-2) 40%, transparent)',
+    'rail-pressed':
+      'color-mix(in oklch, var(--color-surface-2) 60%, transparent)',
+    'rail-active':
+      'color-mix(in oklch, var(--color-surface-2) 80%, transparent)',
+    'rail-create-bg': 'var(--color-surface-2)',
   },
 } satisfies ThemeV3;
