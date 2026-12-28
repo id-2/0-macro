@@ -1,5 +1,5 @@
-import { formatDate } from '@core/util/date';
 import { t } from '@app/lib/i18n';
+import { formatDate } from '@core/util/date';
 import ArrowUpRightIcon from '@icon/system/regular/arrow-up-right.svg';
 import { For, Index, type JSX, Show } from 'solid-js';
 import type {
@@ -8,11 +8,16 @@ import type {
   ImportUploadProgress,
 } from '../context/contracts';
 import {
+  conversationStatusLabel,
+  formatBytes,
+  jobStatusLabel,
+  reasonLabel,
+  searchStatusLabel,
+} from './import-labels';
+import {
   ConversationKindIcon,
   conversationTone,
   DialogSectionTitle,
-  formatBytes,
-  humanize,
   jobTone,
   StatusBadge,
   type StatusDisplay,
@@ -79,36 +84,43 @@ function ConversationProgress(
           </Show>
           <StatusBadge
             tone={conversationTone(conversation().status)}
-            label={humanize(conversation().status)}
+            label={conversationStatusLabel(conversation().status)}
           />
         </div>
       </div>
       <p class="text-xs text-ink-muted">
-        {conversation().verifiedParts} / {conversation().partCount ?? '?'} parts
-        verified · {counters().processed} processed · {counters().imported}{' '}
-        imported · {counters().duplicates} duplicates · {counters().skipped}{' '}
-        skipped · {counters().reactions} reactions
+        {t('connectorImport.conversationCounters', {
+          verified: conversation().verifiedParts,
+          parts: conversation().partCount ?? '?',
+          processed: counters().processed,
+          imported: counters().imported,
+          duplicates: counters().duplicates,
+          skipped: counters().skipped,
+          reactions: counters().reactions,
+        })}
       </p>
       <Show when={conversation().searchStatus !== 'not_needed'}>
         <p class="text-xs text-ink-extra-muted">
-          Search indexing: {humanize(conversation().searchStatus)}
+          {t('connectorImport.searchIndexing', {
+            status: searchStatusLabel(conversation().searchStatus),
+          })}
         </p>
       </Show>
       <Show when={conversation().error}>
         {(error) => (
           <p role="alert" class="text-xs text-failure-ink">
-            {humanize(error())}
+            {reasonLabel(error())}
           </p>
         )}
       </Show>
       <For each={conversation().warnings}>
         {(warning) => (
-          <p class="text-xs text-warning-ink">{humanize(warning)}</p>
+          <p class="text-xs text-warning-ink">{reasonLabel(warning)}</p>
         )}
       </For>
       <Show when={skippedWithoutReason()}>
         <p class="text-xs text-ink-muted">
-          Skipped by the server without a reason.
+          {t('connectorImport.skippedWithoutReason')}
         </p>
       </Show>
     </li>
@@ -127,8 +139,10 @@ function UploadProgress(props: { upload: ImportUploadProgress }): JSX.Element {
     <div class="flex flex-col gap-1.5">
       <div class="flex items-center justify-between gap-3 text-xs text-ink-muted">
         <label for="slack-upload-progress">
-          Upload: {formatBytes(props.upload.loaded)} of{' '}
-          {formatBytes(props.upload.total)} prepared
+          {t('connectorImport.uploadPrepared', {
+            loaded: formatBytes(props.upload.loaded),
+            total: formatBytes(props.upload.total),
+          })}
         </label>
         <Show when={!props.upload.indeterminate}>
           <span class="tabular-nums">{percent()}%</span>
@@ -141,8 +155,7 @@ function UploadProgress(props: { upload: ImportUploadProgress }): JSX.Element {
         value={props.upload.indeterminate ? undefined : props.upload.loaded}
       />
       <p class="text-xs text-ink-extra-muted">
-        The total grows as history is read. Files and attachments are never
-        uploaded.
+        {t('connectorImport.uploadTotalHint')}
       </p>
     </div>
   );
@@ -152,8 +165,11 @@ export function ImportProgress(props: Props): JSX.Element {
   const status = () => props.job?.status;
   const badge = (): StatusDisplay => {
     const current = status();
-    if (current) return { tone: jobTone(current), label: humanize(current) };
-    return props.phase ?? { tone: 'neutral', label: 'Idle' };
+    if (current)
+      return { tone: jobTone(current), label: jobStatusLabel(current) };
+    return (
+      props.phase ?? { tone: 'neutral', label: t('connectorImport.phaseIdle') }
+    );
   };
   const source = () =>
     props.job?.source.kind === 'known'
@@ -170,9 +186,7 @@ export function ImportProgress(props: Props): JSX.Element {
       aria-label={t('connectorImport.importProgress')}
     >
       <div class="flex items-center justify-between gap-3">
-        <DialogSectionTitle>
-          {t('connectorImport.progress')}
-        </DialogSectionTitle>
+        <DialogSectionTitle>{t('connectorImport.progress')}</DialogSectionTitle>
         <StatusBadge role="status" tone={badge().tone} label={badge().label} />
       </div>
       <Show when={props.upload}>
@@ -182,16 +196,19 @@ export function ImportProgress(props: Props): JSX.Element {
         {(job) => (
           <>
             <p class="text-xs text-ink-muted">
-              {job().conversations.length} selected ·{' '}
+              {t('connectorImport.selected', {
+                count: job().conversations.length,
+              })}{' '}
+              ·{' '}
               {job().includeMessageHistory
-                ? 'With message history'
-                : 'Without message history'}{' '}
+                ? t('connectorImport.withHistory')
+                : t('connectorImport.withoutHistory')}{' '}
               · {source()}
               <Show when={job().createdAt}>
                 {(createdAt) => (
                   <>
                     {' '}
-                    · Started{' '}
+                    · {t('connectorImport.startedAt')}{' '}
                     <time dateTime={createdAt()}>
                       {formatDate(createdAt(), { showTime: true })}
                     </time>
@@ -201,9 +218,7 @@ export function ImportProgress(props: Props): JSX.Element {
             </p>
             <Show when={cancelled()}>
               <p class="text-xs text-warning-ink">
-                Cancellation is not rollback. Committed messages and channels
-                remain; running conversations may finish before cancellation
-                settles.
+                {t('connectorImport.cancelledKeepsImported')}
               </p>
             </Show>
             <ul class="divide-y divide-edge-divider overflow-hidden rounded-lg border border-edge-muted">
@@ -218,8 +233,7 @@ export function ImportProgress(props: Props): JSX.Element {
             </ul>
             <Show when={active()}>
               <p class="text-xs text-ink-extra-muted">
-                Cancelling stops future work only. Running conversations may
-                finish, and imported channels and messages are kept.
+                {t('connectorImport.cancelStopsFutureOnly')}
               </p>
             </Show>
           </>

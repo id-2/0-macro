@@ -1,5 +1,5 @@
-import { fireAndForget } from '@core/util/fireAndForget';
 import { t } from '@app/lib/i18n';
+import { fireAndForget } from '@core/util/fireAndForget';
 import { type Accessor, createMemo, createSignal, onCleanup } from 'solid-js';
 import type {
   ArchiveSource,
@@ -383,8 +383,7 @@ export function createImportController(
     try {
       await options.onFinalized?.(result);
     } catch {
-      if (!disposed)
-        setWarning('Import saved; the display could not be refreshed.');
+      if (!disposed) setWarning(t('connectorImport.importSavedDisplayStale'));
     }
   }
 
@@ -441,9 +440,7 @@ export function createImportController(
       await finalize();
     } catch {
       if (!disposed && stage() !== 'cancelling') {
-        setError(
-          'Import interrupted. Recover the job if necessary, then explicitly finalize with skips or cancel.'
-        );
+        setError(t('connectorImport.importInterrupted'));
         setStage('interrupted');
       }
     } finally {
@@ -476,9 +473,7 @@ export function createImportController(
     error,
     warning: () =>
       warning() ??
-      (source.error()
-        ? 'Progress could not be refreshed. The server import may still be running.'
-        : undefined),
+      (source.error() ? t('connectorImport.progressRefreshFailed') : undefined),
     skips: () => {
       const found = discovery();
       const skips = new Map<string, ImportSkip>();
@@ -597,9 +592,7 @@ export function createImportController(
         await ensureJob();
       } catch {
         if (!disposed)
-          setError(
-            t('connectorImport.importReceiptRecoveryFailed')
-          );
+          setError(t('connectorImport.importReceiptRecoveryFailed'));
       } finally {
         commandBusy = false;
       }
@@ -614,7 +607,7 @@ export function createImportController(
       } catch {
         if (!disposed) {
           setStage('interrupted');
-          setError(t('connectorImport.finalizationNotConfirmed'))
+          setError(t('connectorImport.finalizationNotConfirmed'));
         }
       } finally {
         commandBusy = false;
@@ -640,7 +633,7 @@ export function createImportController(
       } catch {
         if (!disposed) {
           setStage('interrupted');
-          setError(t('connectorImport.cancellationNotConfirmed'))
+          setError(t('connectorImport.cancellationNotConfirmed'));
         }
       } finally {
         commandBusy = false;
@@ -651,10 +644,7 @@ export function createImportController(
       try {
         await source.refresh();
       } catch {
-        if (!disposed)
-          setWarning(
-            t('connectorImport.progressRefreshFailed')
-          );
+        if (!disposed) setWarning(t('connectorImport.progressRefreshFailed'));
       }
     },
     dispose,
