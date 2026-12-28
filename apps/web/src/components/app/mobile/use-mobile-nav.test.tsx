@@ -1,6 +1,6 @@
 import { createRoot } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useMobileNavNavigate } from './use-mobile-nav';
+import { useActiveDockView, useMobileNavNavigate } from './use-mobile-nav';
 
 const mocks = vi.hoisted(() => ({
   shown: 'mail',
@@ -71,5 +71,27 @@ describe('useMobileNavNavigate', () => {
     tap('tasks');
     expect(mocks.returnToList).not.toHaveBeenCalled();
     expect(mocks.openWithSplit).toHaveBeenCalledOnce();
+  });
+});
+
+describe('useActiveDockView', () => {
+  const activeOn = (shown: string) => {
+    mocks.shown = shown;
+    const active = createRoot((dispose) => {
+      const view = useActiveDockView()();
+      dispose();
+      return view;
+    });
+    mocks.shown = 'mail';
+    return active;
+  };
+
+  it('selects the bell on Notifications and nothing on the Home page', () => {
+    expect(activeOn('notifications')).toBe('home');
+    expect(activeOn('home')).toBeUndefined();
+  });
+
+  it('selects Tasks while a project is open', () => {
+    expect(activeOn('tasks-projects')).toBe('tasks');
   });
 });

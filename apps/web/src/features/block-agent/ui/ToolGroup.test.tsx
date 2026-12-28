@@ -1,10 +1,22 @@
 /** @vitest-environment jsdom */
 
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, render } from '@solidjs/testing-library';
 import { createSignal, Index } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type { ActivityLineStep } from './ActivityLine';
 import { ToolGroup } from './ToolGroup';
+
+// These assert the English copy.
+beforeAll(() => setInterfaceLanguage('en'));
 
 vi.mock('@icon/system/regular/caret-right.svg', () => ({
   default: () => <svg data-testid="caret" />,

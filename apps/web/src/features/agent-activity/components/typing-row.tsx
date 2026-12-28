@@ -1,4 +1,5 @@
 import { ActivityLine } from '@app/features/block-agent/ui';
+import { t } from '@app/lib/i18n';
 import { Button } from '@ui';
 import { type JSX, type ParentProps, Show } from 'solid-js';
 import type { ActivityRowView } from './activity-rows';
@@ -39,7 +40,7 @@ export function TypingRow(
                 disabled={props.stopping}
                 onClick={() => stop()()}
               >
-                Stop
+                {t('common.agentStop')}
               </Button>
             )}
           </Show>

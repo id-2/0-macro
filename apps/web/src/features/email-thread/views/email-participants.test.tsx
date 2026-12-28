@@ -1,12 +1,15 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { render } from '@solidjs/testing-library';
 import { createSignal, type ParentProps } from 'solid-js';
-import { expect, it, vi } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
 import { createComposeContext } from '../../email-compose/tests/capabilities';
 import { EmailThreadStateProvider } from '../context/email-thread-state-context';
 import { EmailThreadViewProvider } from '../context/email-thread-view-context';
 import { createEmailThreadState } from '../primitives/email-thread-state';
 import { createThreadContext, message, thread } from '../tests/fixtures';
 import { EmailParticipants } from './email-participants';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 vi.mock('@core/component/UserIcon', () => ({ UserIcon: () => <span /> }));
 vi.mock('@app/features/email-message/components/email-user-tooltip', () => ({

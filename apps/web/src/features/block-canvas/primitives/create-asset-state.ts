@@ -18,6 +18,9 @@ const STARTER_ARTIFACT_HTML = `<style>
 </style>
 <h1>New artifact</h1>`;
 
+/** A document's preview card, before anyone resizes it. */
+export const DOCUMENT_CARD_SIZE = { width: 340, height: 136 };
+
 export function createAssetState(
   state: CanvasState,
   source: CanvasAssetSource
@@ -164,8 +167,8 @@ export function createAssetState(
       display: 'preview' | 'embed' = 'preview'
     ) => {
       if (display === 'embed' && !canEmbedDocument(asset.fileType)) return;
-      const width = display === 'embed' ? 640 : 340;
-      const height = display === 'embed' ? 480 : 136;
+      const { width, height } =
+        display === 'embed' ? { width: 640, height: 480 } : DOCUMENT_CARD_SIZE;
       state.chooseTool('select');
       state.editor.execute(insertShapesCommand, [
         {

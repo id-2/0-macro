@@ -2,13 +2,17 @@
  * @vitest-environment jsdom
  */
 
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { MessagePart } from '@service-agent-fold/generated/types';
 import type { ExecutionRecord } from '@service-agent-harness/generated/schemas';
 import { render } from '@solidjs/testing-library';
 import { createSignal, type JSX } from 'solid-js';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ToolCallContext } from './shared';
 import { ToolCallPart } from './ToolCallPart';
+
+// These assert the English copy.
+beforeAll(() => setInterfaceLanguage('en'));
 
 const codeQuery = vi.hoisted(() => ({
   record: undefined as ExecutionRecord | undefined,

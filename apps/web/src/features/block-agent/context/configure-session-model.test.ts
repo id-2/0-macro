@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { SessionFoldSnapshot } from '@core/agent-fold/client';
 import type {
   AgentSession,
@@ -6,8 +7,11 @@ import type {
 import type { SessionConfigOption } from '@service-agent-fold/generated/types';
 import type { AgentAction } from '@service-agent-harness/generated/schemas';
 import { ok } from 'neverthrow';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { configureSessionModel } from './configure-session-model';
+
+// These assert the English copy.
+beforeAll(() => setInterfaceLanguage('en'));
 
 function fixture() {
   let listener: AgentSessionListener = () => {};

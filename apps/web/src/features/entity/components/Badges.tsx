@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { formatTimeZoneAbbreviation } from '@core/util/date';
 import ClockIcon from '@icon/system/regular/clock.svg';
 import HashIcon from '@icon/system/regular/hash.svg';
@@ -138,17 +139,17 @@ function getCallStatusBadgeConfig(status: CallStatus): CallStatusBadgeConfig {
     case 'ATTENDED':
       return {
         class: 'text-ink-extra-muted border-transparent bg-ink/5 px-2',
-        label: 'attended',
+        label: t('callsView.badgeAttended'),
       };
     case 'MISSED':
       return {
         class: 'text-warning border-transparent bg-warning/10 px-2',
-        label: 'missed',
+        label: t('callsView.badgeMissed'),
       };
     case 'UNATTENDED':
       return {
         class: 'text-ink-extra-muted/70 border-transparent bg-ink/5 px-2',
-        label: 'unattended',
+        label: t('callsView.badgeUnattended'),
       };
   }
 }

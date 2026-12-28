@@ -530,6 +530,7 @@ fn a_channel_reply_carries_its_thread_through_the_message() {
                     created_at: at(1),
                     updated_at: at(5),
                     deleted_at: None,
+                    detached_text: None,
                 },
                 root: Message {
                     kind: messages_core::models::MessageKind::Message,

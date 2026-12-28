@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { connectFailureMessage } from '@core/connectors/connect-failure';
 import type { ConnectOutcome } from '@queries/connectors';
 import { appConnectorKey } from '@queries/connectors';
@@ -37,9 +38,7 @@ export function createConnectorContinuation(deps: {
       if (disposed) return;
       if (outcome !== 'connected') return;
       if (deps.disabled() || deps.busy() || revision !== deps.revision()) {
-        deps.notify(
-          `${app.name} connected. Send a message when you are ready to continue.`
-        );
+        deps.notify(t('agentSession.connectorReady', { app: app.name }));
         return;
       }
       await deps.resume(app);
@@ -48,7 +47,7 @@ export function createConnectorContinuation(deps: {
         deps.notify(
           connectFailureMessage(
             { error, key: appConnectorKey(app.appSlug), name: app.name },
-            `Could not connect ${app.name} and continue. Please try again.`
+            t('agentSession.connectorFailed', { app: app.name })
           )
         );
     } finally {

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import {
   Button,
   CommandMenuEmptyState,
@@ -54,14 +55,14 @@ export function EmailReminderForm(
       <CommandMenuShell>
         <CommandMenuShell.Header>
           <CommandMenuSearchInput
-            aria-label="Remind me when"
+            aria-label={t('emailReminder.when')}
             role="combobox"
             aria-expanded="true"
             aria-controls={`${id}-options`}
             aria-activedescendant={
               props.times.length ? `${id}-${list.selectedIndex()}` : undefined
             }
-            placeholder="Type a time, like tomorrow 9am"
+            placeholder={t('emailReminder.placeholder')}
             value={props.query}
             disabled={props.pending}
             onInput={(event) => {
@@ -84,13 +85,17 @@ export function EmailReminderForm(
             }}
           />
         </CommandMenuShell.Header>
-        <Dialog.Title class="sr-only">Remind me</Dialog.Title>
+        <Dialog.Title class="sr-only">
+          {t('emailReminder.remindMe')}
+        </Dialog.Title>
         <Dialog.Description class="sr-only">{props.subject}</Dialog.Description>
         <Show when={props.initialTime}>
           {(time) => (
             <CommandMenuShell.Toolbar class="px-5 py-2">
               <p class="text-xs text-ink-muted">
-                Scheduled for {formatReminderInstant(new Date(time()))}
+                {t('emailReminder.scheduledFor', {
+                  date: formatReminderInstant(new Date(time())),
+                })}
               </p>
             </CommandMenuShell.Toolbar>
           )}
@@ -119,8 +124,7 @@ export function EmailReminderForm(
           </CommandMenuList>
           <Show when={!props.times.length}>
             <CommandMenuEmptyState>
-              {props.reason ??
-                'Enter a future time, like in 2 hours or tomorrow 9am.'}
+              {props.reason ?? t('emailReminder.enterFuture')}
             </CommandMenuEmptyState>
           </Show>
           <Show when={props.error}>
@@ -139,11 +143,11 @@ export function EmailReminderForm(
               disabled={props.pending}
               onClick={() => props.onOpenChange(false)}
             >
-              Cancel
+              {t('emailReminder.cancel')}
             </Button>
             <Show when={props.onRetry}>
               <Button variant="ghost" onClick={() => props.onRetry?.()}>
-                Retry
+                {t('emailReminder.retry')}
               </Button>
             </Show>
             <Show when={props.onRemove}>
@@ -152,7 +156,7 @@ export function EmailReminderForm(
                 disabled={props.pending || props.ready === false}
                 onClick={() => props.onRemove?.()}
               >
-                Remove reminder
+                {t('emailReminder.remove')}
               </Button>
             </Show>
           </div>
@@ -160,29 +164,27 @@ export function EmailReminderForm(
             <Show
               when={props.pending}
               fallback={
-                <span class="touch:hidden">
-                  ↑ ↓ to choose · Enter to snooze
-                </span>
+                <span class="touch:hidden">{t('emailReminder.keys')}</span>
               }
             >
-              Saving…
+              {t('emailReminder.saving')}
             </Show>
           </span>
           <Tabs<EmailReminderCondition>
             touch="segmented"
-            aria-label="Reminder condition"
+            aria-label={t('emailReminder.condition')}
             class="justify-self-end whitespace-nowrap touch:ml-auto"
             value={props.condition}
             onChange={props.onConditionChange}
             options={[
               {
                 value: 'if_no_reply',
-                label: 'If no reply',
+                label: t('emailReminder.ifNoReply'),
                 disabled: props.pending,
               },
               {
                 value: 'regardless',
-                label: 'Regardless',
+                label: t('emailReminder.regardless'),
                 disabled: props.pending,
               },
             ]}

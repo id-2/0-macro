@@ -12,6 +12,7 @@ import { SERVER_HOSTS, staticFileIdEndpoint } from '@core/constant/servers';
 import { useHotkeyDOMScope } from '@core/hotkey/hotkeys';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { fetchDocumentMetadata } from '@queries/storage/document-metadata';
 import type { GraphicsEditor, TextMeasurer } from '@rox-one/graphics';
 import {
   createGraphicsEditor,
@@ -23,7 +24,6 @@ import {
   createLoroGraphicsBackendFromDoc,
   type GraphicsPresence,
 } from '@rox-one/graphics/loro';
-import { fetchDocumentMetadata } from '@queries/storage/document-metadata';
 import { until } from '@solid-primitives/promise';
 import type { LoroDoc } from 'loro-crdt';
 import { createSignal, Match, onCleanup, Show, Switch } from 'solid-js';
@@ -49,6 +49,7 @@ import {
 import { createAssetState } from './primitives/create-asset-state';
 import { createCanvasPresence } from './primitives/create-canvas-presence';
 import { createCanvasState } from './primitives/create-canvas-state';
+import { createCardReceiver } from './primitives/create-card-receiver';
 import { createCanvasInsertState } from './primitives/create-insert-state';
 import { observeObjectSnapping } from './primitives/observe-object-snapping';
 import { importTextClipboard } from './primitives/text-lexical';
@@ -313,11 +314,11 @@ function EditableCanvasNext(props: {
   const insert = createCanvasInsertState(editor.getCamera);
   const { openWithSplit } = useSplitLayout();
   const resolveAppLink = useMacroMentionLinkResolver();
-  let viewport: HTMLElement | undefined;
+  const [viewport, setViewport] = createSignal<HTMLElement>();
   const center = () =>
     screenToWorld(editor.getCamera(), {
-      x: (viewport?.clientWidth ?? 800) / 2,
-      y: (viewport?.clientHeight ?? 600) / 2,
+      x: (viewport()?.clientWidth ?? 800) / 2,
+      y: (viewport()?.clientHeight ?? 600) / 2,
     });
   const clipboard = createCanvasClipboard(
     editor,
@@ -347,6 +348,14 @@ function EditableCanvasNext(props: {
     props.decks === false
       ? 'canvas'
       : (chosen() ?? openingMode(opensOnSlides, props.decks));
+  createCardReceiver({
+    boardId: props.documentId,
+    state,
+    assets,
+    viewport,
+    center,
+    showBoard: () => setMode('canvas'),
+  });
   let disposed = false;
   let cancelDecksWait: (() => void) | undefined;
   onCleanup(() => {
@@ -426,9 +435,7 @@ function EditableCanvasNext(props: {
     embedView: CanvasBlockEmbed,
     assets,
     insert,
-    onViewport: (element) => {
-      viewport = element;
-    },
+    onViewport: setViewport,
     onOpenDocument: async (item) => {
       try {
         const fileType =

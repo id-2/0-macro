@@ -242,6 +242,12 @@ where
             )
             .await
             .map_err(|error| CalendarMutationError::PersistFailed(format!("{error:?}")))?;
+        self.provider.change_stored(
+            target.token_identity.provider,
+            target.calendar_id,
+            target.master_provider_event_id(),
+            None,
+        );
         self.announce_retirements(
             &target.owner_id,
             target.email_link_id,

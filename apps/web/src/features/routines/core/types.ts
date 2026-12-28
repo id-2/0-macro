@@ -25,6 +25,8 @@ export type RoutineRow = {
   group: 'activity' | 'schedule';
   /** Its latest run in a line, when it has run. */
   lastRun?: {
+    /** When it started, as the server recorded it; `at` is the same in words. */
+    startedAt: string;
     at: string;
     outcome: RunOutcome;
     summary: string;

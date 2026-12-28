@@ -94,6 +94,7 @@ fn thread(root: Uuid, replies: Vec<Message>, anchor: Option<ThreadAnchor>) -> Me
             created_at: at(),
             updated_at: at(),
             deleted_at: None,
+            detached_text: None,
         },
         root: message(root, None, user_sender()),
         replies,
@@ -364,6 +365,7 @@ impl MessageCommands for FakeMessages {
             created_at: at(),
             updated_at: at(),
             deleted_at: None,
+            detached_text: None,
         };
         self.thread_patches
             .lock()

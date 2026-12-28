@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import {
   cleanup,
   fireEvent,
@@ -7,7 +8,15 @@ import {
 } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { createSignal, onMount } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { CellMentionEditor } from '../../../components/cell-text-editor/CellMentionEditor';
 import { installTimeInputResizeObserver } from '../../../components/date-time-range/test-support';
 import type {
@@ -21,6 +30,8 @@ import type {
 } from '../core/database-view';
 import type { GridCellControl } from '../core/grid-cell-editor';
 import { GridCell } from './grid-cell';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 // JSDOM has no intersection observer to drive the date selector's focus.
 vi.mock('@property/utils/focus', () => ({

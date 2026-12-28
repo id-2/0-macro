@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { Button } from '@ui';
 import { createSignal, For, Show } from 'solid-js';
@@ -10,11 +11,21 @@ import {
 } from '../core/message-operation';
 
 const labels: Record<MessageResolutionAction, string> = {
-  keep_local: 'Keep Rox version',
-  use_provider: 'Use mailbox version',
-  recheck: 'Check again',
-  retry_send: 'Retry send',
-  keep_original: 'Keep original copy and continue',
+  get keep_local() {
+    return t('emailMessage.keepLocal');
+  },
+  get use_provider() {
+    return t('emailMessage.useProvider');
+  },
+  get recheck() {
+    return t('emailMessage.recheck');
+  },
+  get retry_send() {
+    return t('emailMessage.retrySend');
+  },
+  get keep_original() {
+    return t('emailMessage.keepOriginal');
+  },
 };
 
 export function MessageOperationRecovery(props: {
@@ -41,9 +52,7 @@ export function MessageOperationRecovery(props: {
       setDecision(undefined);
       setAccepted(false);
     } catch {
-      setError(
-        'The operation could not be completed. Refresh this draft and try again.'
-      );
+      setError(t('emailMessage.operationFailed'));
     } finally {
       setPending(false);
     }
@@ -80,17 +89,14 @@ export function MessageOperationRecovery(props: {
             )}
           </Show>
           <Show when={reloadReady(operation())}>
-            <p>
-              The mailbox version is ready. Reload the draft to continue
-              editing.
-            </p>
+            <p>{t('emailMessage.versionReady')}</p>
             <Show when={props.onReloadDraft}>
               <Button
                 size="sm"
                 variant="secondary"
                 onClick={props.onReloadDraft}
               >
-                Reload draft
+                {t('emailMessage.reloadDraft')}
               </Button>
             </Show>
           </Show>
@@ -107,12 +113,12 @@ export function MessageOperationRecovery(props: {
               <div class="mt-2 flex flex-col gap-2">
                 <p>
                   {decision()?.action === 'keep_original'
-                    ? 'Keep the original copy in its mailbox and enable sending this copy? Review the original and Sent mail before continuing.'
+                    ? t('emailMessage.confirmKeepOriginal')
                     : decision()?.action === 'retry_send'
-                      ? 'Send this email again? The earlier attempt may already have reached its recipients.'
+                      ? t('emailMessage.confirmRetry')
                       : decision()?.action === 'use_provider'
-                        ? 'Replace the saved Rox draft with the mailbox version?'
-                        : 'Replace the mailbox draft with the saved Rox version?'}
+                        ? t('emailMessage.confirmProvider')
+                        : t('emailMessage.confirmLocal')}
                 </p>
                 <Show
                   when={
@@ -129,8 +135,8 @@ export function MessageOperationRecovery(props: {
                       }
                     />
                     {decision()?.action === 'keep_original'
-                      ? 'I have reviewed the original copy and understand that sending either copy may deliver a duplicate.'
-                      : 'I understand this may send a duplicate email.'}
+                      ? t('emailMessage.acceptOriginal')
+                      : t('emailMessage.acceptDuplicate')}
                   </label>
                 </Show>
                 <div class="flex gap-2">
@@ -150,7 +156,7 @@ export function MessageOperationRecovery(props: {
                       )
                     }
                   >
-                    Confirm
+                    {t('emailMessage.confirm')}
                   </Button>
                   <Button
                     size="sm"
@@ -161,7 +167,7 @@ export function MessageOperationRecovery(props: {
                       setAccepted(false);
                     }}
                   >
-                    Cancel
+                    {t('emailMessage.cancel')}
                   </Button>
                 </div>
               </div>
@@ -187,7 +193,7 @@ export function MessageOperationRecovery(props: {
                       else setDecision({ action, operation: operation() });
                     }}
                   >
-                    {pending() ? 'Working…' : labels[action]}
+                    {pending() ? t('emailMessage.working') : labels[action]}
                   </Button>
                 )}
               </For>

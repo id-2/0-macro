@@ -1,3 +1,4 @@
+import { thrownResultErrorHasCode } from '@core/util/result';
 import type { TraceContext } from '@rox-one/observability';
 import type { ThreadState } from '@service-storage/generated/schemas/threadState';
 import {
@@ -56,6 +57,54 @@ export async function fetchDiscussionsOn(
   return found;
 }
 
+async function placeDiscussion(
+  { rootId, place }: PlacedDiscussion,
+  documentId: string,
+  toDocumentId: string,
+  span: TraceContext
+): Promise<void> {
+  const from = documentParent(documentId);
+  const move = () =>
+    span.run(() =>
+      entityMessagesClient.moveThread(from, rootId, {
+        document_id: toDocumentId,
+        ...('blockId' in place
+          ? { block_id: place.blockId }
+          : { mark_id: place.markId, marked_text: place.markedText }),
+      })
+    );
+  // Repeating a move is safe, and its answer may have been lost.
+  let state: ThreadState;
+  try {
+    state = await move();
+  } catch {
+    state = await move();
+  }
+  applyThreadState(
+    from,
+    documentId === toDocumentId
+      ? state
+      : { ...state, deleted_at: state.updated_at }
+  );
+}
+
+/**
+ * Put a discussion back on its mark in the document it is in. `gone` when that
+ * document no longer has it: it was deleted, or moved away with its text.
+ */
+export async function returnDiscussionToMark(
+  discussion: PlacedDiscussion,
+  documentId: string,
+  span: TraceContext
+): Promise<'placed' | 'gone' | 'failed'> {
+  try {
+    await placeDiscussion(discussion, documentId, documentId, span);
+    return 'placed';
+  } catch (error) {
+    return thrownResultErrorHasCode(error, 'NOT_FOUND') ? 'gone' : 'failed';
+  }
+}
+
 /**
  * Put discussions on their place in another document, or back on it in the
  * same one: taking marked text out of a document detaches its discussion.
@@ -67,35 +116,12 @@ export async function placeDiscussions(
   toDocumentId: string,
   span: TraceContext
 ): Promise<boolean> {
-  const from = documentParent(documentId);
-  const to = documentParent(toDocumentId);
-  const move = ({ rootId, place }: PlacedDiscussion) =>
-    span.run(() =>
-      entityMessagesClient.moveThread(from, rootId, {
-        document_id: toDocumentId,
-        ...('blockId' in place
-          ? { block_id: place.blockId }
-          : { mark_id: place.markId, marked_text: place.markedText }),
-      })
-    );
   const results = await Promise.allSettled(
-    discussions.map(async (discussion) => {
-      // Repeating a move is safe, and its answer may have been lost.
-      let state: ThreadState;
-      try {
-        state = await move(discussion);
-      } catch {
-        state = await move(discussion);
-      }
-      applyThreadState(
-        from,
-        documentId === toDocumentId
-          ? state
-          : { ...state, deleted_at: state.updated_at }
-      );
-    })
+    discussions.map((discussion) =>
+      placeDiscussion(discussion, documentId, toDocumentId, span)
+    )
   );
   if (documentId !== toDocumentId && discussions.length > 0)
-    await invalidateMessageTimeline(to);
+    await invalidateMessageTimeline(documentParent(toDocumentId));
   return results.every((result) => result.status === 'fulfilled');
 }

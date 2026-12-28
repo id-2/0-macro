@@ -8,6 +8,8 @@ it('limits media to images/videos and allows document references', () => {
   expect(canInsertAsset('image', 'image')).toBe(true);
   expect(canInsertAsset('image', 'video')).toBe(false);
   expect(canInsertAsset('reference', 'pdf')).toBe(true);
+  expect(canInsertAsset('board', 'canvas')).toBe(true);
+  expect(canInsertAsset('board', 'md')).toBe(false);
 });
 
 it('divides a full turn into equal slices and keeps the center neutral', () => {

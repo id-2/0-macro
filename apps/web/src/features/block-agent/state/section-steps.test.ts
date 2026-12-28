@@ -1,9 +1,13 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type {
   ActivityRow,
   MessagePart,
 } from '@service-agent-fold/generated/types';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { sectionSteps } from './section-steps';
+
+// These assert the English copy.
+beforeAll(() => setInterfaceLanguage('en'));
 
 type ToolUsePart = Extract<MessagePart, { kind: 'tool_use' }>;
 const call = (id: string, overrides?: Partial<ToolUsePart>): ToolUsePart => ({

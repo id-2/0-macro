@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import ArrowUpRightIcon from '@icon/system/regular/arrow-up-right.svg';
 import ArrowsClockwiseIcon from '@icon/system/regular/arrows-clockwise.svg';
@@ -93,7 +94,7 @@ export function LocalPortsPopover(props: LocalPortsPopoverProps) {
       setEntries([...result].sort((a, b) => a.port - b.port));
       setLoadState('ready');
     } catch {
-      setError('Unable to read local listening ports.');
+      setError(t('agentSession.portsReadFailed'));
       setLoadState('error');
     }
   };
@@ -109,7 +110,7 @@ export function LocalPortsPopover(props: LocalPortsPopoverProps) {
       await navigator.clipboard.writeText(url);
       return true;
     } catch {
-      setError(`Unable to copy URL for port ${entry.port}.`);
+      setError(t('agentSession.portCopyFailed', { port: String(entry.port) }));
       return false;
     }
   };
@@ -142,7 +143,7 @@ export function LocalPortsPopover(props: LocalPortsPopoverProps) {
       );
       setKillTarget(undefined);
     } catch {
-      setError(`Unable to stop process on port ${target.port}.`);
+      setError(t('agentSession.portStopFailed', { port: String(target.port) }));
       setKillTarget(undefined);
     } finally {
       setKilling(false);
@@ -172,11 +173,11 @@ export function LocalPortsPopover(props: LocalPortsPopoverProps) {
           type="button"
           variant="ghost"
           size="sm"
-          aria-label="Local ports"
+          aria-label={t('agentSession.localPorts')}
           data-local-ports-trigger
         >
           <PlugsConnectedIcon class="size-3.5" />
-          <span>{props.label ?? 'Ports'}</span>
+          <span>{props.label ?? t('agentSession.ports')}</span>
           <Show when={entries().length > 0}>
             <Badge variant="secondary" size="xs">
               {entries().length}
@@ -192,7 +193,7 @@ export function LocalPortsPopover(props: LocalPortsPopoverProps) {
             >
               <div class="flex items-center justify-between gap-2">
                 <Popover.Title class="text-sm font-medium text-ink">
-                  Local dev ports
+                  {t('agentSession.localDevPorts')}
                 </Popover.Title>
                 <div class="flex items-center gap-1">
                   <Show when={props.source}>
@@ -200,7 +201,7 @@ export function LocalPortsPopover(props: LocalPortsPopoverProps) {
                       type="button"
                       variant="ghost"
                       size="icon-xs"
-                      aria-label="Refresh ports"
+                      aria-label={t('agentSession.refreshPorts')}
                       disabled={loadState() === 'loading'}
                       onClick={() =>
                         fireAndForget(refresh(), 'local-ports-refresh')
@@ -214,7 +215,7 @@ export function LocalPortsPopover(props: LocalPortsPopoverProps) {
                     type="button"
                     variant="ghost"
                     size="icon-xs"
-                    aria-label="Close local ports"
+                    aria-label={t('agentSession.closePorts')}
                   >
                     <XIcon class="size-3.5" />
                   </Popover.CloseButton>
@@ -234,12 +235,12 @@ export function LocalPortsPopover(props: LocalPortsPopoverProps) {
                     class="text-xs text-ink-muted"
                     data-local-ports-unavailable
                   >
-                    Local port discovery is not connected on this host.
+                    {t('agentSession.portsUnavailable')}
                   </p>
                 </Match>
                 <Match when={loadState() === 'loading'}>
                   <p role="status" class="text-xs text-ink-muted">
-                    Checking listening ports...
+                    {t('agentSession.checkingPorts')}
                   </p>
                 </Match>
                 <Match when={loadState() === 'ready' && entries().length === 0}>
@@ -248,13 +249,13 @@ export function LocalPortsPopover(props: LocalPortsPopoverProps) {
                     class="text-xs text-ink-muted"
                     data-local-ports-empty
                   >
-                    No listening dev ports found.
+                    {t('agentSession.noPorts')}
                   </p>
                 </Match>
                 <Match when={entries().length > 0}>
                   <ul
                     class="flex max-h-64 flex-col gap-1 overflow-y-auto"
-                    aria-label="Listening local ports"
+                    aria-label={t('agentSession.listeningPorts')}
                   >
                     <For each={entries()}>
                       {(entry) => {
@@ -284,7 +285,9 @@ export function LocalPortsPopover(props: LocalPortsPopoverProps) {
                                 type="button"
                                 variant="ghost"
                                 size="icon-xs"
-                                aria-label={`Copy URL for port ${entry.port}`}
+                                aria-label={t('agentSession.portCopy', {
+                                  port: String(entry.port),
+                                })}
                                 icon={<CopyIcon class="size-3.5" />}
                                 disabled={!portUrl()}
                                 onClick={() => copyUrl(entry)}
@@ -293,7 +296,9 @@ export function LocalPortsPopover(props: LocalPortsPopoverProps) {
                                 type="button"
                                 variant="ghost"
                                 size="icon-xs"
-                                aria-label={`Open port ${entry.port}`}
+                                aria-label={t('agentSession.portOpen', {
+                                  port: String(entry.port),
+                                })}
                                 disabled={!portUrl()}
                                 onClick={() => openUrl(entry)}
                               >
@@ -304,7 +309,9 @@ export function LocalPortsPopover(props: LocalPortsPopoverProps) {
                                   type="button"
                                   variant="danger-ghost"
                                   size="icon-xs"
-                                  aria-label={`Stop process on port ${entry.port}`}
+                                  aria-label={t('agentSession.portStop', {
+                                    port: String(entry.port),
+                                  })}
                                   onClick={() => setKillTarget(entry)}
                                 >
                                   <StopIcon class="size-3.5" />
@@ -330,16 +337,21 @@ export function LocalPortsPopover(props: LocalPortsPopoverProps) {
         }}
         title={
           killTarget()
-            ? `Stop process on port ${killTarget()!.port}?`
-            : 'Stop process?'
+            ? t('agentSession.portStopQuestion', {
+                port: String(killTarget()!.port),
+              })
+            : t('agentSession.stopProcessQuestion')
         }
         body={
           killTarget()
-            ? `This stops ${killTarget()!.process}${killTarget()!.pid !== undefined ? ` (PID ${killTarget()!.pid})` : ''} listening on port ${killTarget()!.port}.`
+            ? t('agentSession.portStopBody', {
+                process: `${killTarget()!.process}${killTarget()!.pid !== undefined ? ` (PID ${killTarget()!.pid})` : ''}`,
+                port: String(killTarget()!.port),
+              })
             : undefined
         }
-        confirmLabel="Stop process"
-        cancelLabel="Cancel"
+        confirmLabel={t('agentSession.stopProcess')}
+        cancelLabel={t('common.cancel')}
         tone="danger"
         pending={killing()}
         onConfirm={() => fireAndForget(confirmKill(), 'local-ports-kill')}
