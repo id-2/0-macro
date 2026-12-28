@@ -46,7 +46,10 @@ before and after a key replacement.
 
 ## Prevention
 
-`a_refused_session_cookie_does_not_block_a_passkey_step` fails without the fix;
+`a_refused_session_cookie_does_not_block_a_passkey_step` fails if the caller
+check refuses the cookie again, and
+`both_registration_steps_read_the_caller_through_passkey_caller` stops compiling
+if a step goes back to the shared extractor.
 `refused_explicit_credentials_still_block_a_passkey_step` keeps it to cookies.
 A key replacement is checked with a browser that was signed in before it.
 
