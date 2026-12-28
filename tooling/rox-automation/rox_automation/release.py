@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
@@ -166,7 +167,8 @@ def selected_assets(root: Path, files: dict) -> dict[str, set[str]]:
     return result
 
 
-def verify(target: ReleaseTarget, source: Path, sha: str, origin: str) -> dict:
+def verify(target: ReleaseTarget, source: Path, sha: str, origin: str, *,
+           additional_checks: Callable[[], None] | None = None) -> dict:
     """Verify public release identity, not authenticated product acceptance."""
     started = time.monotonic()
     require(validate_origin(origin) == target.origin, "Verification origin differs from target")
@@ -208,6 +210,10 @@ def verify(target: ReleaseTarget, source: Path, sha: str, origin: str) -> dict:
                 )
                 require(actual["sha"] == files[name]["sha"], f"Public bytes differ for {name}")
                 checked[name] = {**actual, "durationMs": round((time.monotonic() - phase_started) * 1000)}
+            # Hold the same release lock while the independent QA controller
+            # observes its routes. The static receipt retains its original scope.
+            if additional_checks is not None and phase == "published":
+                additional_checks()
             require(digest(target.live / "index.html") == expected_index, "Index changed during verification")
             require(time.monotonic() < deadline, "Public verification deadline exceeded")
         except (ReleaseError, OSError, ValueError, KeyError) as exc:

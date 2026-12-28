@@ -2728,5 +2728,282 @@ class FrontendBuildTests(unittest.TestCase):
                                 pass
 
 
+class ReleaseQACostTests(unittest.TestCase):
+    def setUp(self):
+        from rox_automation.qa_cost import assess_cost
+
+        self.assess = assess_cost
+        # Same priced family as work_cost/test.rs B18-T1. The cache read and
+        # child session already contribute to the $5.10 family total.
+        usage = {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0}
+        call = {
+            "sessionId": "S", "stepIndex": 1, "model": "metered",
+            "unpriced": False, "unpricedReason": None, "cacheReadUsd": 0, "cacheWriteUsd": 0,
+        }
+        self.report = {
+            "sessionId": "S", "pricingVersion": 7, "currency": "USD",
+            "displayCurrency": "USD", "exchangeRate": 1.0,
+            "budget": {"capUsd": 6.0, "spentUsd": 5.1, "ratio": 0.85, "alert": "near"},
+            "cacheSplit": {"readUsd": 0.1, "writeUsd": 0.0},
+            "familyTotalUsd": 5.1, "familyTotalDisplay": 5.1, "sessionTotalUsd": 3.1,
+            "partial": False,
+            "calls": [
+                {**call, "callId": "u1", "costUsd": 3.0,
+                 "tokens": {**usage, "input": 1_000_000, "output": 100_000}},
+                {**call, "callId": "u2", "costUsd": 0.1, "stepIndex": 2, "cacheReadUsd": 0.1,
+                 "tokens": {**usage, "cacheRead": 500_000}},
+                {**call, "callId": "u3", "costUsd": 2.0, "sessionId": "C",
+                 "tokens": {**usage, "output": 200_000}},
+            ],
+            "steps": [
+                {"stepIndex": 1, "costUsd": 3.0, "unpricedCalls": 0},
+                {"stepIndex": 2, "costUsd": 0.1, "unpricedCalls": 0},
+            ],
+            "children": [{"sessionId": "C", "costUsd": 2.0, "unpricedCalls": 0}],
+        }
+        self.cost = {
+            "work_cost": self.report, "compute_micros": 10, "browser_micros": 1,
+            "other_micros": 20, "human_minutes": 3, "micros_per_minute": 1_000,
+        }
+
+    def test_complete_family_uses_unique_calls_and_direct_resources_once(self):
+        self.assertEqual(self.assess(self.cost, "S"), {
+            "complete": True, "known_micros": 5_103_031, "total_micros": 5_103_031,
+            "call_ids": ["u1", "u2", "u3"], "reasons": [],
+        })
+        self.report["calls"].append(self.report["calls"][0])
+        result = self.assess(self.cost, "S")
+        self.assertIn("duplicate_call", result["reasons"])
+        self.assertEqual(result["known_micros"], 5_103_031)
+        self.assertIsNone(result["total_micros"])
+
+    def test_partial_child_preserves_known_charges_even_if_partial_is_false(self):
+        self.report.update(familyTotalUsd=3.1, familyTotalDisplay=3.1, partial=True, budget=None)
+        self.report["calls"][2].update(costUsd=None, unpriced=True, unpricedReason="private detail")
+        self.report["children"][0].update(costUsd=0, unpricedCalls=1)
+        for partial in (True, False):
+            self.report["partial"] = partial
+            result = self.assess(self.cost, "S")
+            self.assertIn("unpriced_call", result["reasons"])
+            self.assertNotIn("work_cost_mismatch", result["reasons"])
+            self.assertNotIn("private detail", json.dumps(result))
+            self.assertEqual(result["known_micros"], 3_103_031)
+            self.assertIsNone(result["total_micros"])
+
+    def test_inconsistent_or_invalid_metering_never_authorizes_spending(self):
+        for field, bad in (
+            ("pricingVersion", True), ("currency", "EUR"), ("sessionId", "elsewhere"),
+            ("partial", 0), ("steps", self.report["steps"][:1]), ("calls", []),
+            ("children", [{"sessionId": "C", "costUsd": 2, "unpricedCalls": 1}]),
+            ("sessionTotalUsd", 5.1), ("familyTotalUsd", 5.1000001), ("unexpected", 0),
+        ):
+            with self.subTest(field=field):
+                cost = {**self.cost, "work_cost": {**self.report, field: bad}}
+                self.assertIsNone(self.assess(cost, "S")["total_micros"])
+
+        call = self.report["calls"][0]
+        for field, bad in (
+            ("costUsd", float("inf")), ("costUsd", float("nan")), ("costUsd", True),
+            ("costUsd", -1), ("stepIndex", False), ("callId", []), ("cacheReadUsd", 0.01),
+        ):
+            with self.subTest(field=field, bad=bad):
+                self.report["calls"][0] = {**call, field: bad}
+                self.assertIsNone(self.assess(self.cost, "S")["total_micros"])
+
+    def test_one_micro_is_not_lost_when_aggregating_retries_on_the_same_step(self):
+        self.report["calls"].append({**self.report["calls"][0], "callId": "retry", "costUsd": 0.000001})
+        self.report["calls"][-1]["tokens"] = {"input": 0, "output": 1, "cacheRead": 0, "cacheWrite": 0}
+        self.report["steps"][0]["costUsd"] = 3.000001
+        self.report.update(sessionTotalUsd=3.100001, familyTotalUsd=5.100001, familyTotalDisplay=5.100001, budget=None)
+        self.assertEqual(self.assess(self.cost, "S")["total_micros"], 5_103_032)
+
+    def test_model_free_is_explicit_and_resource_costs_are_bounded(self):
+        self.assertFalse(self.assess(self.cost, "model-free")["complete"])
+        free = {**self.cost, "work_cost": None}
+        self.assertEqual(self.assess(free, "model-free")["total_micros"], 3031)
+        self.assertIsNone(self.assess(free, "S")["total_micros"])
+        for bad in (None, [], {}, {**free, "unexpected": 0}, {**free, "compute_micros": -1},
+                    {**free, "other_micros": True}, {**free, "browser_micros": None},
+                    {**free, "human_minutes": 2**53 - 1}, {**free, "other_micros": 2**53 - 1}):
+            with self.subTest(bad=bad):
+                result = self.assess(bad, "model-free")
+                self.assertFalse(result["complete"])
+                self.assertIsNone(result["total_micros"])
+                self.assertTrue(result["reasons"])
+
+
+class ReleaseQAFlowTests(unittest.TestCase):
+    setUpRelease = FrontendReleaseTests.setUp
+    git = FrontendReleaseTests.git
+    fetch_artifact = FrontendReleaseCliTests.fetch_artifact
+    config_path = FrontendReleaseCliTests.config_path
+
+    def setUp(self):
+        from rox_automation import release_qa
+
+        self.qa = release_qa
+        self.setUpRelease()
+        frontend_release.publish(self.target, self.source, self.sha, self.expected_index)
+        self.control = self.root / "qa"
+        self.control.mkdir(mode=0o700)
+        self.policy = {"tenant": "team", "evaluator_uid": os.geteuid(),
+                       "worker_uid": os.geteuid()+1, "max_open": 1, "max_running": 1}
+        self.save("policy", self.policy)
+        self.save("release", json.loads(self.config_path().read_text()))
+        self.hash = hashlib.sha256(b"article").hexdigest()
+        self.job = {
+            "attempt": "first", "revision": 1, "order": "order", "owner": "qa",
+            "tenant": "team", "session_id": "model-free", "release_id": "r1",
+            "sha": self.sha, "deadline": int(time.time()) + 1800,
+            "scenarios": [{"id": f"s{i}", "url": f"https://docs.example.com/{i}",
+                           "target": "https://app.example.com/news", "sha256": self.hash}
+                          for i in range(5)],
+        }
+        self.cost = {"compute_micros": 11, "browser_micros": 7, "other_micros": 2,
+                     "human_minutes": 3, "micros_per_minute": 1000, "work_cost": None}
+        self.save("job-first", self.job)
+        fetcher = patch.object(release, "fetch_digest", side_effect=self.fetch_artifact)
+        fetcher.start()
+        self.addCleanup(fetcher.stop)
+
+    def save(self, name, value):
+        path = self.control / (name + ".json")
+        path.write_text(json.dumps(value))
+        path.chmod(0o600)
+
+    def invoke(self, *args, code=0):
+        from contextlib import redirect_stderr
+
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with redirect_stdout(stdout), redirect_stderr(stderr):
+            status = self.qa.main(["--control", str(self.control), *args])
+        self.assertEqual(status, code, stderr.getvalue() + stdout.getvalue())
+        return json.loads((stderr if code == 2 else stdout).getvalue())
+
+    def get(self, url, trace):
+        if url.endswith("/news"):
+            return 200, None, self.hash
+        return 308, "https://app.example.com/news", None
+
+    def test_five_checks_price_replay_and_immutable_receipt(self):
+        with patch.object(self.qa.qa_probe, "_get", side_effect=self.get) as get:
+            result = self.invoke("run", "first")
+            self.assertEqual(result, self.invoke("run", "first", code=3))
+            self.assertEqual(get.call_count, 10)
+        first = result["attempts"][0]
+        receipt = first["receipt"]
+        self.assertEqual(receipt["release"], "PASS")
+        self.assertTrue(receipt["accepted"])
+        self.assertEqual({r["traceId"] for r in receipt["checks"]}, {receipt["trace"]})
+        self.assertNotIn("example.com", json.dumps(receipt))
+        self.assertFalse(result["economics_ready"])
+        self.assertIsNone(result["total_micros"])
+        self.save("cost-first", {"receipt_digest": "a"*64, "cost": self.cost})
+        self.invoke("price", "first", code=2)
+        self.save("cost-first", {"receipt_digest": first["digest"], "cost": {**self.cost, "other_micros": None}})
+        partial = self.invoke("price", "first", code=4)
+        self.assertEqual(partial["known_micros"], 3018)
+        self.assertIsNone(partial["total_micros"])
+        self.save("cost-first", {"receipt_digest": first["digest"], "cost": self.cost})
+        priced = self.invoke("price", "first")
+        self.assertTrue(priced["economics_ready"])
+        self.assertEqual(priced["total_micros"], 3020)
+        self.assertEqual(priced, self.invoke("price", "first"))
+        self.save("cost-first", {"receipt_digest": first["digest"], "cost": {**self.cost, "human_minutes": 0}})
+        self.invoke("price", "first", code=2)
+        self.save("job-first", {**self.job, "sha": "b"*40})
+        self.invoke("run", "first", code=2)
+        self.assertEqual(priced, self.invoke("report", "first"))
+
+    def test_bad_target_retest_backpressure_and_reopening(self):
+        def gone(url, trace):
+            return (404, None, None) if url.endswith("/news") else self.get(url, trace)
+
+        with patch.object(self.qa.qa_probe, "_get", side_effect=gone):
+            first = self.invoke("run", "first", code=1)["attempts"][0]
+            self.assertTrue(first["receipt"]["accepted"])
+            self.assertEqual(first["receipt"]["release"], "FAIL")
+            self.assertEqual(len(first["receipt"]["incidents"]), 1)
+            self.save("job-next", {**self.job, "attempt": "next", "order": "next"})
+            self.invoke("run", "next", code=3)
+            status = self.invoke("status")
+            self.assertFalse(status["admitting"])
+            self.assertEqual(status["queue"][0]["id"], "next")
+            issue, = status["open"]
+            self.save("job-retry", {**self.job, "attempt": "retry", "revision": 2, "scenarios": self.job["scenarios"][:1]})
+            self.invoke("run", "retry", code=2)
+            self.save("job-retry", {**self.job, "attempt": "retry", "revision": 2})
+            updated = self.invoke("run", "retry", code=1)
+            self.assertEqual(len(updated["attempts"]), 2)
+            self.invoke("resolve", issue["key"], "1", code=2)
+            self.assertEqual(self.invoke("status")["open"][0]["occurrences"], 2)
+            self.invoke("resolve", issue["key"], "2")
+            self.invoke("resolve", issue["key"], "2")
+            self.invoke("run", "next", code=1)
+            self.assertEqual(self.invoke("status")["open"][0]["occurrences"], 3)
+        for i, item in enumerate(updated["attempts"]):
+            self.save("cost-" + item["id"], {"receipt_digest": item["digest"], "cost": self.cost})
+            report = self.invoke("price", item["id"], code=4 if i == 0 else 0)
+        self.assertEqual(report["total_micros"], 6040)
+        self.save("job-third", {**self.job, "attempt": "third", "revision": 2})
+        self.invoke("run", "third", code=2)
+
+    def test_unavailable_or_wrong_build_never_accepted(self):
+        with patch.object(self.qa.qa_probe, "_get", side_effect=TimeoutError()):
+            first = self.invoke("run", "first", code=1)["attempts"][0]
+        self.assertFalse(first["receipt"]["accepted"])
+        self.save("job-retry", {**self.job, "attempt": "retry", "revision": 2, "sha": "e"*40})
+        with patch.object(self.qa.qa_probe, "_get") as get:
+            last = self.invoke("run", "retry", code=1)["attempts"][-1]
+            get.assert_not_called()
+        self.assertIsNone(last["receipt"]["verification"])
+        self.assertFalse(last["receipt"]["accepted"])
+
+    def test_evaluator_identity_tenant_and_injected_pass_rejected(self):
+        for field, value in (("worker_uid", os.geteuid()), ("evaluator_uid", os.geteuid()+1)):
+            self.save("policy", {**self.policy, field: value})
+            self.invoke("run", "first", code=2)
+        self.save("policy", self.policy)
+        for field, value in (("accepted", True), ("tenant", "other"), ("scenarios", []), ("revision", 2)):
+            self.save("job-first", {**self.job, field: value})
+            self.invoke("run", "first", code=2)
+        self.save("policy", {**self.policy, "tenant": "other"})
+        self.invoke("status", code=2)
+        self.save("policy", self.policy)
+        (self.control / "policy.json").chmod(0o644)
+        self.invoke("status", code=2)
+
+    def test_expired_job_blocks_without_network(self):
+        self.save("job-first", {**self.job, "deadline": 1})
+        with patch.object(release, "verify") as verify:
+            result = self.invoke("run", "first", code=1)
+            verify.assert_not_called()
+        self.assertFalse(result["attempts"][0]["receipt"]["accepted"])
+        self.assertEqual(self.invoke("status")["open"][0]["reason"], "deadline")
+
+    def test_two_controllers_one_slot_and_late_completion(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from contextlib import closing
+        from rox_automation.qa_ledger import LEASE_SECONDS, Ledger
+
+        db = self.control / "outcomes.sqlite3"
+        ready = threading.Barrier(2)
+
+        def claim(key):
+            with closing(Ledger(db, self.policy)) as ledger:
+                ready.wait(timeout=10)
+                return ledger.claim({**self.job, "attempt": key, "order": key}, "same")
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            winners = list(pool.map(claim, ["a", "b"]))
+        self.assertEqual(sum(winners), 1)
+        winner = "a" if winners[0] else "b"
+        with closing(Ledger(db, self.policy)) as ledger:
+            with patch("time.time", return_value=time.time()+LEASE_SECONDS+1):
+                self.assertFalse(ledger.finish(winner, {"release": "PASS"}, []))
+            self.assertEqual(ledger.status()["open"][0]["reason"], "lease_expired")
+            self.assertEqual(ledger.report(winner)["attempts"][0]["receipt"]["release"], "BLOCKED")
+
+
 if __name__ == "__main__":
     unittest.main()
