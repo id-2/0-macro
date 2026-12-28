@@ -50,6 +50,7 @@ const trial = receipt.extend({
   ]),
   startedAt: z.string(),
   finishedAt: z.string().nullish(),
+  claimExpired: z.boolean().optional(),
   drafts: z.array(z.object({ summary: z.string() })),
 });
 const usage = z.array(

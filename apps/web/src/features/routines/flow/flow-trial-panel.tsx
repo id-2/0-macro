@@ -34,7 +34,10 @@ export function FlowTrialPanel(props: {
           <>
             <span>
               {t('routinesUi.flowStart')} ·{' '}
-              {t(`routinesUi.flowTrial_${run().status}`)} ·{' '}
+              {run().status === 'running' && run().claimExpired
+                ? t('routinesUi.flowTrialUnconfirmed')
+                : t(`routinesUi.flowTrial_${run().status}`)}{' '}
+              ·{' '}
               {t('routinesUi.flowRev')} {run().revision}
             </span>
             <code title={run().runId}>{run().runId.slice(0, 8)}</code>

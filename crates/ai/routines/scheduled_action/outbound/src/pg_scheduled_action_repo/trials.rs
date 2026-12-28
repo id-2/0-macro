@@ -154,6 +154,7 @@ pub(super) async fn find(pool: &PgPool, id: Uuid, run: Option<Uuid>) -> Result<O
                 status: t.status.parse().context("unknown trial run status")?,
                 started_at: t.started_at,
                 finished_at: t.finished_at,
+                claim_expired: false,
                 drafts: Vec::new(),
             })
         })

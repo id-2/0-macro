@@ -113,3 +113,43 @@ it('does not carry price or retries across a newer trial', async () => {
   expect(trial.mock.lastCall?.[1]).toBe('two');
   expect(usage).toHaveBeenCalledOnce();
 });
+
+it('stops polling an unconfirmed outcome and accepts a late result on refresh', async () => {
+  const { flow, trial, usage, start, stop, refreshHistory } = setup();
+  await vi.waitFor(() => expect(flow.ready()).toBe(true));
+  vi.useFakeTimers();
+  trial.mockResolvedValueOnce(running).mockResolvedValueOnce({
+    ...running,
+    claimExpired: true,
+  });
+  usage.mockResolvedValue(undefined);
+  await flow.act('start');
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(flow.running()).toBe(false);
+  expect(flow.trial()?.status).toBe('running');
+  expect(flow.trial()?.claimExpired).toBe(true);
+  await flow.act('stop');
+  expect(stop).not.toHaveBeenCalled();
+  const reads = trial.mock.calls.length;
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(trial).toHaveBeenCalledTimes(reads);
+  expect(usage).toHaveBeenCalledOnce();
+  trial.mockResolvedValueOnce({ ...running, status: 'completed' });
+  usage.mockResolvedValueOnce({ partial: false, micros: 18 });
+  await flow.refresh();
+  expect(flow.trial()?.status).toBe('completed');
+  expect(refreshHistory).toHaveBeenCalledTimes(2);
+  expect(flow.usage()?.micros).toBe(18);
+  expect(start).toHaveBeenCalledOnce();
+});
+
+it('keeps a trial awaiting its owner pinned to its run', async () => {
+  const { flow, trial } = setup();
+  await vi.waitFor(() => expect(flow.ready()).toBe(true));
+  vi.useFakeTimers();
+  trial.mockResolvedValue({ ...running, status: 'waiting_for_owner' });
+  await flow.act('start');
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(flow.running()).toBe(true);
+  expect(trial.mock.lastCall?.[1]).toBe('one');
+});

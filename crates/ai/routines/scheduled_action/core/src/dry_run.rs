@@ -120,7 +120,19 @@ pub struct TrialView {
     pub status: RunStatus,
     pub started_at: DateTime<Utc>,
     pub finished_at: Option<DateTime<Utc>>,
+    /// The execution window and claim elapsed without a recorded outcome.
+    /// This is a read-time hint. The run log remains authoritative.
+    pub claim_expired: bool,
     pub drafts: Vec<TrialDraft>,
+}
+
+impl TrialView {
+    pub(crate) fn check_claim(&mut self, expires: Option<DateTime<Utc>>, now: DateTime<Utc>) {
+        self.claim_expired = self.status == RunStatus::Running
+            && self.finished_at.is_none()
+            && self.started_at + crate::models::MAX_ACTION_TIME < now
+            && expires.is_none_or(|deadline| deadline < now);
+    }
 }
 
 /// The board shows one line per action. Its projection never contains the

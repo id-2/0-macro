@@ -423,3 +423,43 @@ async fn a_lost_receipt_can_be_recovered_after_the_daily_limit_is_spent() {
     assert!(service.executor.trials.lock().unwrap().is_empty());
     assert!(trials.allowed.lock().unwrap().is_empty());
 }
+
+#[test]
+fn a_stale_trial_is_an_unknown_outcome_and_never_an_expired_approval() {
+    use crate::dry_run::{TrialMode, TrialReceipt, TrialView};
+    use crate::models::MAX_ACTION_TIME;
+
+    let now = Utc::now();
+    let mut view = TrialView {
+        receipt: TrialReceipt {
+            run_id: RUN,
+            revision: 1,
+            mode: TrialMode::DryRun,
+        },
+        status: RunStatus::Running,
+        started_at: now,
+        finished_at: None,
+        claim_expired: false,
+        drafts: Vec::new(),
+    };
+    view.check_claim(None, now);
+    assert!(!view.claim_expired);
+    view.started_at = now - MAX_ACTION_TIME - chrono::Duration::seconds(1);
+    view.check_claim(Some(now), now);
+    assert!(!view.claim_expired);
+    view.check_claim(Some(view.started_at + MAX_ACTION_TIME), now);
+    assert!(view.claim_expired);
+    assert_eq!(view.status, RunStatus::Running);
+    assert!(view.finished_at.is_none());
+    let json = serde_json::to_value(&view).unwrap();
+    assert_eq!(json["claimExpired"], true);
+    view.check_claim(None, now);
+    assert!(view.claim_expired);
+    view.status = RunStatus::WaitingForOwner;
+    view.check_claim(None, now);
+    assert!(!view.claim_expired);
+    view.status = RunStatus::Completed;
+    view.finished_at = Some(now);
+    view.check_claim(None, now);
+    assert!(!view.claim_expired);
+}

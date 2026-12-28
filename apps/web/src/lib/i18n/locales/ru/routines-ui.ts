@@ -35,6 +35,8 @@ export default {
   flowUpdate: 'Обновить',
   flowTrialError:
     'Не удалось подтвердить состояние пробы. Обновите данные перед новым запуском.',
+  flowTrialUnconfirmed:
+    'Время выполнения истекло, результат неизвестен. Обновите статус перед новым запуском.',
   flowTrial_running: 'Выполняется',
   flowTrial_waiting_for_owner: 'Ждёт решения владельца',
   flowTrial_completed: 'Завершена',

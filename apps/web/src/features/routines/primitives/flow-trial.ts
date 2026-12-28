@@ -22,7 +22,8 @@ export function createFlowTrial(
   const [ready, setReady] = createSignal(false);
   const [retry, setRetry] = createSignal(false);
   const running = () =>
-    trial()?.status === 'running' || trial()?.status === 'waiting_for_owner';
+    (trial()?.status === 'running' && !trial()?.claimExpired) ||
+    trial()?.status === 'waiting_for_owner';
   let timer: ReturnType<typeof setTimeout> | undefined;
   let requestKey: string | undefined;
   let pinned: string | undefined;
@@ -51,7 +52,7 @@ export function createFlowTrial(
     if (cost) setUsage(cost);
     // Execution history can commit just after the terminal run status.
     // Retry only the read, never the paid operation.
-    if ((!cost || cost.partial) && attempt < 2) {
+    if ((!cost || cost.partial) && attempt < 2 && !trial()?.claimExpired) {
       timer = setTimeout(() => {
         if (signal.aborted) return;
         updateHistory();
@@ -79,7 +80,11 @@ export function createFlowTrial(
         timer = setTimeout(() => fireAndForget(poll(), 'routines'), 2000);
         return;
       }
-      if (wasRunning || previous?.runId !== latest.runId) {
+      if (
+        wasRunning ||
+        previous?.runId !== latest.runId ||
+        previous.status !== latest.status
+      ) {
         api.invalidateTrial(id);
         updateHistory();
       }

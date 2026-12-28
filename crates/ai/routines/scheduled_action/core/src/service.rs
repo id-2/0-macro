@@ -2066,6 +2066,7 @@ where
         let Some(dry_runs) = &self.dry_runs else {
             bail!("trial drafts unavailable");
         };
+        trial.check_claim(action.claim_expires_at(), Utc::now());
         trial.drafts = dry_runs
             .permissions
             .drafts(trial.receipt.run_id)

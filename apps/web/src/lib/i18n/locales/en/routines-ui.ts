@@ -34,6 +34,8 @@ export default {
   flowUpdate: 'Refresh',
   flowTrialError:
     'Could not confirm the trial. Refresh before starting another.',
+  flowTrialUnconfirmed:
+    'Execution timed out without a result. Refresh before starting again.',
   flowTrial_running: 'Running',
   flowTrial_waiting_for_owner: 'Waiting for owner',
   flowTrial_completed: 'Completed',
