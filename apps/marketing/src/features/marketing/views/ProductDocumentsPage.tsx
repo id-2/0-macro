@@ -9,14 +9,14 @@ import { featureScreens, phoneScreens } from '../core/feature-screens';
 
 const documentsFaq = [
   {
-    q: 'What can I write in Macro?',
+    q: 'What can I write in Rox?',
     a: 'Create notes, briefs, proposals, and handbooks with headings, checklists, tables, images, and code. Link relevant emails, tasks, and files directly in your document.',
   },
   {
     q: 'Can I import and export my documents?',
     a: (
       <>
-        Import Notion pages or upload files. Export native Macro documents as
+        Import Notion pages or upload files. Export native Rox documents as
         Markdown. See <a href="/docs/switch-to-macro">migration options</a> for
         your current tools.
       </>
@@ -28,7 +28,7 @@ const documentsFaq = [
       <>
         Yes. People and agents can edit the same document in real time and
         teammates can comment on specific text. Ask an agent to update the
-        document while you keep writing. See <a href="/agents">Macro Agents</a>.
+        document while you keep writing. See <a href="/agents">Rox Agents</a>.
       </>
     ),
   },
@@ -49,10 +49,10 @@ const documentsFaq = [
     a: 'You can keep editing an open document if your connection drops. Changes save on your device and sync when you reconnect.',
   },
   {
-    q: 'Can I try Macro for free?',
+    q: 'Can I try Rox for free?',
     a: (
       <>
-        Yes. Macro has a free plan with usage limits. See{' '}
+        Yes. Rox has a free plan with usage limits. See{' '}
         <a href="/pricing">plans and limits</a> for details.
       </>
     ),
@@ -61,7 +61,7 @@ const documentsFaq = [
 
 export function RouteDocuments() {
   setPageSeo({
-    title: 'Macro Docs | Write With Your Team and Your Agents',
+    title: 'Rox Docs | Write With Your Team and Your Agents',
     description:
       'The local-first simplicity of Markdown with mentioning and live collaboration with agents. Edit offline and sync your changes when you reconnect.',
     path: '/documents',
@@ -78,14 +78,14 @@ export function RouteDocuments() {
         />
         <FeaturePageSection
           id="document-agents"
-          title="Macro Agents get a live cursor in the doc."
-          description="Macro Agents edit right beside you with a live cursor instead of making you review markdown diffs. If you go offline, CRDT sync merges everyone’s edits automatically when you reconnect."
+          title="Rox Agents get a live cursor in the doc."
+          description="Rox Agents edit right beside you with a live cursor instead of making you review markdown diffs. If you go offline, CRDT sync merges everyone’s edits automatically when you reconnect."
           screen={featureScreens['document-agents']}
         />
         <FeaturePageSection
           id="document-links"
           title="@mention anything in your workspace."
-          description="Type @ to mention Macro Mail, Macro Tasks, Macro Calls, or another doc. Click any pill and it opens side by side in split screen."
+          description="Type @ to mention Rox Mail, Rox Tasks, Rox Calls, or another doc. Click any pill and it opens side by side in split screen."
           screen={featureScreens['document-links']}
         />
         <FeaturePageSection
@@ -104,10 +104,7 @@ export function RouteDocuments() {
           screens={phoneScreens['documents']}
           product="Docs"
         />
-        <section
-          id="documents-comparison"
-          aria-label="Compare Macro and Notion"
-        >
+        <section id="documents-comparison" aria-label="Compare Rox and Notion">
           <FeatureComparisons
             title="Compare Workspaces"
             comparisons={documentComparisons}
@@ -115,9 +112,9 @@ export function RouteDocuments() {
         </section>
         <div>
           <FeaturePageFaq
-            guide={{ href: '/documents#guide', label: 'documents' }}
+            guide={{ href: '/docs/product/docs', label: 'documents' }}
             id="documents-faq-title"
-            title="Questions about Macro Docs"
+            title="Questions about Rox Docs"
             items={documentsFaq}
           />
         </div>

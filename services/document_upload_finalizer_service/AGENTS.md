@@ -24,3 +24,5 @@ into `app::ObjectCreated` and call `DocumentUploadFinalizer` (`src/app.rs`, port
 - An uploaded version's size is recorded before anything else is decided, so a
   document that fails to finalize still counts. Objects this Lambda writes itself
   (upgraded Office files) do not count; Word files are counted by `docx_unzip_handler`.
+- Only the SQS worker relays a finalized upload to search (`outbound/content_upload_relay.rs`):
+  on AWS the `search_upload_handler` Lambda does, and a relay here would repeat it.

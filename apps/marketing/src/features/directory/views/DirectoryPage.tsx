@@ -12,6 +12,7 @@ export default function DirectoryPage() {
       description:
         'Rox Directory поможет выбрать ИИ по данным: разобрать запуск, сравнить результаты, проверить идею и научиться на практике.',
       path: '/directory',
+      lang: 'ru',
       // Until the first of the products launches.
       noindex: true,
     })

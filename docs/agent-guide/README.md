@@ -31,8 +31,9 @@ verified live against a local stack (`just run_local`, which needs no terminal: 
 | [pull-requests.md](pull-requests.md) | Pull request review |
 | [activity.md](activity.md) | Activity |
 | [feed.md](feed.md) | News feed: page, side panel, home widget, and where its posts are edited |
+| [examples.md](examples.md) | Example projects: the catalog, categories, and what a card opens |
 | [notifications.md](notifications.md) | Notifications |
-| [external.md](external.md) | External tab: linking WhatsApp by QR, adding and sharing external chats, mocking `/whatsapp` and `/external-chats` |
+| [external.md](external.md) | External tab: linking WhatsApp by QR, connecting messenger bots by token, adding and sharing external chats, mocking `/whatsapp`, `/messenger-bots` and `/external-chats` |
 | [settings.md](settings.md) | Settings sections, including Slack import and team membership |
 | [onboarding.md](onboarding.md) | Onboarding resume links, bypass, and setup plan |
 | [setup-cards.md](setup-cards.md) | Sidebar import and setup cards, the connector import dialog, and permanent dismissal |
@@ -94,33 +95,33 @@ and Home navigation preserves the sidebar.
 
 ## Public website documentation
 
-For the public website preview, open `/docs` to read the integrated guides. Navigate Home → Chat → Home and use browser Back/Forward: the desktop sidebar must stay mounted and visible without a document reload.
-Desktop navigation is always open with a search icon at the left of the pinned search field. Command/Control+K or Command/Control+F focuses search (and opens the drawer on phones). Search matches titles and content across feature pages, setup guides, comparisons, and customer stories, with at most eight results. Check that changelogs, Tool Reference, engineering posts, legal pages, and company pages are excluded, and each feature appears only once. Check a typo such as `calednar`, a blog such as `Linear`, and a guide such as `Add Macro MCP`; results show an icon, title, and location. Use arrow keys and Enter to open a result. The clear button or Escape clears the query; a second Escape closes the mobile drawer and restores focus. Use Top features and More features to open a product page. Open Agents under Top features. Agent setup has two links, BYO agent and Add Macro MCP. Open BYO agent to find the Cursor, Claude, ChatGPT, and Hermes setup links. The current guide is highlighted. The desktop sidebar stays at a fixed 241px width with no collapse or resize controls. On phones, use the top-left menu button and close the full-screen drawer before reading. Escape closes the mobile drawer. Content is authored in `apps/docs`; rendering and navigation belong to `apps/marketing/src/features/documentation`.
+For the public website preview, open `/docs`: the start page shows a search field and the nine sections. Open a guide at `/docs/<slug>`: the section menu is on the left with the open section unfolded and the current guide highlighted, the article is in the middle, and its outline is on the right when the window is wide. Below 900px the menu is the All sections button above the article. Menu names and headings are in Russian; the guide text is in English. Previous and next links follow the menu order. A link to a guide section must open at its heading, below the header.
 
-Feature links in the public website sidebar open the visual product overviews.
-Use the labeled documentation sections for standalone reference, or open Setup and reference
-below a feature page’s FAQ. Product guide URLs redirect to their feature page.
+Command/Control+K opens the site search from any page. It matches titles and content across product pages, guides and comparisons, with at most eight results. Check a typo such as `calednar`, a Russian question, and a guide such as `MCP`. Arrow keys and Enter open a result. Escape clears the query; a second Escape closes the dialog and returns focus to where it was. Changelogs, the tool reference, legal pages and company pages are excluded. Content is authored in `apps/docs`; rendering and navigation belong to `apps/marketing/src/features/documentation`.
 
 For the docs-domain migration, build the website and run the marketing
 `check:docs-redirects` command (optionally with a static preview `--origin`).
-Verify `/docs/product/databases` redirects to `/databases`, then check its expandable
-reference and a legacy heading link. Verify a standalone guide as well. Only after an authorized website deploy should the redirect records
+Check a retired guide address and a heading link such as `/docs/product/email#snooze`.
+Only after an authorized website deploy should the redirect records
 in `apps/docs/docs.json` be published to Mintlify; check real old-host 308s then.
 
-## Public website feature navigation
+## Public website header and product pages
 
-The website sidebar lists product overviews under Features, including
-`/spreadsheets`, `/databases`, `/canvas`, `/snippets`, `/calendar`, `/booking-links`,
-`/drive`, `/routines`, and `/skills`. Matching product guides are not
-repeated below: open a feature page and use its Read guide link, or search the
-sidebar for the detailed guide. Folders is covered by Drive and Reviews by GitHub;
-all original `/docs` URLs remain available.
+The header is the same on every website page: Product and Resources open menus with
+a mouse, a tap or the keyboard, and close on Escape, on a click outside, and when focus
+leaves the header. Below 1080px they become one full-screen menu. A planned page
+is shown as text marked Soon, without a link. Its links live in
+`apps/marketing/src/features/marketing/core/site-links.ts`.
 
-Projects are part of Tasks: `/projects` and the former Projects guide redirect to `/tasks`. Project setup, sharing, and agent assignment are in the Tasks reference.
+A product page such as `/databases` or `/calendar` links to its guide and does not repeat it;
+the guide links back to the product page. Former addresses such as `/projects` redirect:
+see `apps/marketing/seo/page-redirects.json`.
+
+The website is light until the visitor picks the dark theme in the footer. Check pages at 390px and on desktop, in both themes.
 
 On `/email`, verify both provider buttons hand off to the shared signup flow. On phones, the visible labels shorten to Google and Microsoft while their accessible names stay intact. In the sharing demo, check that the email and contact mentions appear in the sent message, the acknowledgment stays in view, and autoplay does not change the frame height. Reduced motion shows the finished exchange.
 
-Main benefits starts with Replace 27+ apps (`/replace-apps`), followed by Company graph, AI tagging, Automatic permissions, Workspace events, and Unified search. The replacement page reuses the pricing savings calculator below a compact wall of app logos; check seat changes, tool toggles, and plan selection on desktop and mobile. The other benefit routes render centered feature-style overviews and annotated graphics on black with faint localized glow, without colored poster frames. Check all five on desktop and mobile, and confirm playing a demo replaces the diagram with a visible video. The original MDX remains available under Setup and reference. Verify the overview, expand the guide, and test a legacy heading fragment. Existing guide URLs remain valid; the event overview is at `/docs/concepts/event-system` and links to the routine trigger reference.
+`/replace-apps` reuses the pricing savings calculator below a compact wall of app logos; check seat changes, tool toggles, and plan selection on desktop and mobile.
 
 On `/pricing`, verify Free ($0), Pro ($40), and Max ($200) prices, signup links, the expandable plan comparison, and shared FAQ keyboard toggles. Test calculator seats and tool selection on desktop and mobile. The customer story uses a native video with an accessible play button.
 

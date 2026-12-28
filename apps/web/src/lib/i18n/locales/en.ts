@@ -63,6 +63,7 @@ import create from './en/create';
 import crm from './en/crm';
 import crmExtra from './en/crm-extra';
 import crmRecord from './en/crm-record';
+import dailyBrief from './en/daily-brief';
 import databaseAnswers from './en/database-answers';
 import databaseView from './en/database-view';
 import dictation from './en/dictation';
@@ -78,6 +79,7 @@ import emailThread from './en/email-thread';
 import emailViews from './en/email-views';
 import entityActions from './en/entity-actions';
 import entityIcons from './en/entity-icons';
+import examples from './en/examples';
 import extControlPackage from './en/ext-control-package';
 import extInteractiveAnswers from './en/ext-interactive-answers';
 import extTeamTasks from './en/ext-team-tasks';
@@ -197,6 +199,7 @@ import markdownEditor from './en/markdown-editor';
 import markdownImage from './en/markdown-image';
 import meetings from './en/meetings';
 import messageActions from './en/message-actions';
+import messengerBots from './en/messenger-bots';
 import mobile from './en/mobile';
 import modelPicker from './en/model-picker';
 import myBots from './en/my-bots';
@@ -254,6 +257,7 @@ import settingsTags from './en/settings-tags';
 import settingsTasks from './en/settings-tasks';
 import settingsTeam from './en/settings-team';
 import settingsUsage from './en/settings-usage';
+import signIn from './en/sign-in';
 import skills from './en/skills';
 import slashMenu from './en/slash-menu';
 import splitMenu from './en/split-menu';
@@ -269,6 +273,7 @@ import tasksProjects from './en/tasks-projects';
 import tasksView from './en/tasks-view';
 import teamAgents from './en/team-agents';
 import teamBotLimits from './en/team-bot-limits';
+import teamConsumption from './en/team-consumption';
 import teamJoin from './en/team-join';
 import teamMembers from './en/team-members';
 import teammatePeople from './en/teammate-people';
@@ -300,6 +305,7 @@ export default {
   channelsUi,
   externalChat,
   externalConversation,
+  messengerBots,
   feed,
   feedCategories,
   changesView,
@@ -360,6 +366,7 @@ export default {
   supportDesk,
   crm,
   crmRecord,
+  dailyBrief,
   databaseAnswers,
   dictation,
   documentLoading,
@@ -372,6 +379,7 @@ export default {
   emailThread,
   emailViews,
   entityActions,
+  examples,
   entityIcons,
   extActionReview,
   extActivityBoard,
@@ -493,6 +501,7 @@ export default {
   settingsNativeApp,
   settingsNav,
   settingsTasks,
+  signIn,
   skills,
   splitMenu,
   subRoutines,
@@ -505,6 +514,7 @@ export default {
   tasksView,
   teamAgents,
   teamBotLimits,
+  teamConsumption,
   teamJoin,
   teamMembers,
   teammatePeople,

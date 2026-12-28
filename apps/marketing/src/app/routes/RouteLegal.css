@@ -28,7 +28,7 @@
 .legal-doc h1 {
   margin: 0 0 24px;
   color: var(--color-ink);
-  font-family: 'Roboto Slab Variable', display, serif;
+  font-family: var(--site-heading-font);
   font-size: 40px;
   font-weight: 320;
   line-height: 1.15;
@@ -54,7 +54,7 @@
   padding-top: 32px;
   border-top: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent);
   color: var(--color-ink);
-  font-family: 'Roboto Slab Variable', display, serif;
+  font-family: var(--site-heading-font);
   font-size: 28px;
   font-weight: 320;
   line-height: 1.3;

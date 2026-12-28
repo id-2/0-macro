@@ -584,6 +584,88 @@ export type ComputerUsage = {
 };
 
 /**
+ * A model account of a person's own that Rox can use.
+ */
+export type ConnectedModel = 'claude' | 'codex' | 'cursor';
+
+/**
+ * What a consumption was spent on.
+ */
+export type ConsumedResource = {
+    /**
+     * The part of Rox that used it, such as `chat`.
+     */
+    feature: string;
+    /**
+     * The model or service.
+     */
+    model: string;
+};
+
+/**
+ * Amounts that add up. Money is in billionths of a dollar, so that days and
+ * resources sum to exactly the same total.
+ */
+export type Consumption = {
+    /**
+     * Audio that was transcribed, in milliseconds.
+     */
+    audioMs: number;
+    /**
+     * The part of `costNanoUsd` that is running time of browsers for bots.
+     */
+    browserCostNanoUsd: number;
+    /**
+     * Tokens read from or written to a model's cache.
+     */
+    cachedTokens: number;
+    /**
+     * Requests to AI models and AI services.
+     */
+    calls: number;
+    /**
+     * Everything with a known price, at model prices. Not a bill. Calls paid
+     * by a key of the person's own are left out.
+     */
+    costNanoUsd: number;
+    /**
+     * Tokens sent to models, without those read from or written to a cache.
+     */
+    inputTokens: number;
+    /**
+     * Tokens models answered with.
+     */
+    outputTokens: number;
+    /**
+     * Calls paid by an API key an agent brought, not by the team.
+     */
+    ownKeyCalls: number;
+    /**
+     * Calls whose price is unknown, so `costNanoUsd` misses them.
+     */
+    unpricedCalls: number;
+};
+
+/**
+ * The same consumption three ways: `days` and `resources` each add up to
+ * `total`.
+ */
+export type ConsumptionBreakdown = {
+    /**
+     * By day, oldest first, without days nothing was used on.
+     */
+    days: Array<DayConsumption>;
+    /**
+     * By resource, the most expensive first.
+     */
+    resources: Array<ResourceConsumption>;
+    /**
+     * The whole period.
+     */
+    total: Consumption;
+};
+
+/**
  * The currency of every amount.
  */
 export type CostCurrency = 'usd';
@@ -921,6 +1003,73 @@ export type CursorModelsResponse = {
      * The offered models, in the order Cursor returned them.
      */
     models: Array<CursorModelOption>;
+};
+
+/**
+ * What a person chose for their daily brief.
+ */
+export type DailyBriefSettings = {
+    /**
+     * Whether the brief opens by itself once a day.
+     */
+    enabled: boolean;
+    /**
+     * The web app's ids of the sources the brief leaves out.
+     */
+    hiddenSources: Array<string>;
+    /**
+     * The earliest time it opens, in minutes after midnight where the person
+     * is.
+     */
+    showAt: number;
+};
+
+/**
+ * The day a client wants to open the brief on.
+ */
+export type DailyBriefShownRequest = {
+    /**
+     * Today's date where the person is.
+     */
+    day: string;
+};
+
+/**
+ * Whether the client opens the brief.
+ */
+export type DailyBriefShownResponse = {
+    /**
+     * True for the one client that opens it that day.
+     */
+    claimed: boolean;
+};
+
+/**
+ * A person's settings and the last day the brief opened by itself.
+ */
+export type DailyBriefState = {
+    /**
+     * The last day it opened, in the person's time zone then.
+     */
+    lastShownOn?: string | null;
+    /**
+     * What the person chose, or the defaults.
+     */
+    settings: DailyBriefSettings;
+};
+
+/**
+ * One day's consumption.
+ */
+export type DayConsumption = {
+    /**
+     * The day, in UTC.
+     */
+    day: string;
+    /**
+     * What was used on it.
+     */
+    used: Consumption;
 };
 
 /**
@@ -1625,6 +1774,34 @@ export type GithubPullRequestUser = {
     login?: string | null;
 };
 
+/**
+ * The part of the owner's settings the app itself applies. Plugins and skills
+ * are applied by the servers that own them, Home by its own layouts.
+ */
+export type GlobalDefaults = {
+    /**
+     * Model, or release channel, new chats with Rox start on for people
+     * without a default of their own.
+     */
+    chatModel?: string | null;
+    /**
+     * Theme of dark mode for people who have not picked one.
+     */
+    darkTheme?: string | null;
+    /**
+     * Navigation ids left out of the menu.
+     */
+    hiddenSpaces: Array<string>;
+    /**
+     * Theme of light mode for people who have not picked one.
+     */
+    lightTheme?: string | null;
+    /**
+     * Themes the picker leaves out.
+     */
+    unavailableThemes: Array<string>;
+};
+
 export type GmailLinkStatusResponse = {
     /**
      * Whether the user must reauthenticate their Gmail link.
@@ -1903,6 +2080,100 @@ export type LookupRequest = {
 };
 
 /**
+ * One person's consumption on the team.
+ */
+export type MemberConsumption = {
+    /**
+     * Whether this is an agent teammate. What its creator pays for is counted
+     * with the creator.
+     */
+    agent: boolean;
+    /**
+     * Since when their usage is counted here: when they are known to have
+     * joined. Nothing means it is not recorded, so nothing is counted.
+     */
+    countedSince?: string | null;
+    disk?: null | MemberDisk;
+    /**
+     * Whether they still are on the team.
+     */
+    seat: MemberSeat;
+    /**
+     * What they used.
+     */
+    used: ConsumptionBreakdown;
+    /**
+     * Who.
+     */
+    userId: string;
+};
+
+/**
+ * The disk space of a person's own files.
+ */
+export type MemberDisk = {
+    /**
+     * Whether `usedBytes` covers every file. When not, they use at least that.
+     */
+    complete: boolean;
+    /**
+     * Bytes set aside for them.
+     */
+    quotaBytes: number;
+    /**
+     * Bytes counted so far.
+     */
+    usedBytes: number;
+};
+
+/**
+ * Whether someone is still on the team.
+ */
+export type MemberSeat = 'current' | 'former';
+
+/**
+ * What one person has used. AI figures cover the report's period; the rest is
+ * as of now.
+ */
+export type MemberUsage = {
+    /**
+     * Agent sessions that called a model.
+     */
+    agentSessions: number;
+    /**
+     * Tokens read from or written to a model's cache.
+     */
+    cachedTokens: number;
+    /**
+     * Model accounts of their own that are connected now.
+     */
+    connectedModels: Array<ConnectedModel>;
+    /**
+     * Since when their AI usage is counted here: when they are known to have
+     * joined the team. Nothing means it is not recorded, so nothing is
+     * counted.
+     */
+    countedSince?: string | null;
+    disk?: null | MemberDisk;
+    /**
+     * Tokens sent to models, without those read from or written to a cache.
+     */
+    inputTokens: number;
+    /**
+     * Tokens models answered with.
+     */
+    outputTokens: number;
+    /**
+     * Routine runs that called a model.
+     */
+    routineRuns: number;
+    /**
+     * The person.
+     */
+    userId: string;
+};
+
+/**
  * A request to merge one pull request on the user's behalf.
  */
 export type MergeGithubPullRequestRequest = {
@@ -1954,6 +2225,11 @@ export type PasswordlessRequest = {
      */
     email: string;
     /**
+     * Email a code only if this address already has an account, and never
+     * create one. The answer is the same whether or not it has one.
+     */
+    existing_account_only?: boolean;
+    /**
      * Required when this address creates a new account; ignored for an
      * existing account, whose username remains unchanged until it claims one.
      */
@@ -1972,11 +2248,6 @@ export type PasswordlessRequest = {
      * The referral code
      */
     referral_code?: string | null;
-    /**
-     * Email a code only if this address already has an account, and never
-     * create one. The answer is the same whether or not it has one.
-     */
-    existing_account_only?: boolean;
 };
 
 export type PasswordlessStartedResponse = {
@@ -2147,10 +2418,23 @@ export type PlanCatalogEntry = {
      */
     auto_reload_default_monthly_limit_cents?: number | null;
     /**
+     * The owner's list of what the plan gives, replacing the client's own.
+     * Absent until set.
+     */
+    benefits?: Array<string> | null;
+    /**
+     * The owner's description of the plan. Absent until set.
+     */
+    description?: string | null;
+    /**
      * Included AI per seat per period, in cents at provider cost. For the
      * free plan this is its monthly hard cap.
      */
     included_ai_cents_per_seat: number;
+    /**
+     * How many routines a person on this plan may keep active at once.
+     */
+    max_active_routines: number;
     /**
      * Month-to-month subscription price per seat, cents.
      */
@@ -2159,6 +2443,10 @@ export type PlanCatalogEntry = {
      * Whether a new purchase or plan move may pick this plan today.
      */
     purchasable: boolean;
+    /**
+     * Personal storage of the plan, bytes. Absent until the owner sets it.
+     */
+    storage_quota_bytes?: number | null;
     /**
      * The tier.
      */
@@ -2479,6 +2767,20 @@ export type ResolvedTimeZone = {
      * The IANA zone.
      */
     timeZone: string;
+};
+
+/**
+ * One resource's consumption.
+ */
+export type ResourceConsumption = {
+    /**
+     * What was used.
+     */
+    resource: ConsumedResource;
+    /**
+     * How much of it.
+     */
+    used: Consumption;
 };
 
 export type RoxApiTokenResponse = {
@@ -3478,6 +3780,37 @@ export type TeamBotLimits = {
 };
 
 /**
+ * A team's consumption over a period, for its owner.
+ */
+export type TeamConsumption = {
+    /**
+     * The first day, in UTC.
+     */
+    from: string;
+    /**
+     * Everyone who was on the team in the period, the most expensive first.
+     */
+    members: Array<MemberConsumption>;
+    /**
+     * When this was read. Later usage isn't in it.
+     */
+    readAt: string;
+    /**
+     * Since when it is recorded who is on the team. Usage before that can't
+     * be told apart from people's own and isn't counted.
+     */
+    recordedSince?: string | null;
+    /**
+     * The whole team.
+     */
+    team: ConsumptionBreakdown;
+    /**
+     * The last day, in UTC.
+     */
+    to: string;
+};
+
+/**
  * Detailed information about a team invite
  */
 export type TeamInviteDetails = {
@@ -3630,6 +3963,29 @@ export type TeamPlan = 'idea' | 'pre_seed' | 'seed' | 'series_a' | 'growth';
  * Ordered from least to most access top -> bottom
  */
 export type TeamRole = 'member' | 'admin' | 'owner';
+
+/**
+ * A team's usage, as far as the caller may see it.
+ */
+export type TeamUsage = {
+    /**
+     * People and what they used, without agents and closed accounts.
+     */
+    members: Array<MemberUsage>;
+    /**
+     * Start of the period AI usage is counted from.
+     */
+    since: string;
+    /**
+     * When this was read, and the period's end. A whole team's usage can be
+     * a few minutes old.
+     */
+    until: string;
+    /**
+     * Whether `members` is the whole team. Otherwise it is the caller alone.
+     */
+    wholeTeam: boolean;
+};
 
 /**
  * A team with its members
@@ -4343,6 +4699,15 @@ export type GetAiBillingPlansData = {
     url: '/ai-billing/plans';
 };
 
+export type GetAiBillingPlansErrors = {
+    /**
+     * Internal server error
+     */
+    500: AiBillingErrorBody;
+};
+
+export type GetAiBillingPlansError = GetAiBillingPlansErrors[keyof GetAiBillingPlansErrors];
+
 export type GetAiBillingPlansResponses = {
     /**
      * Plan catalog
@@ -4908,6 +5273,30 @@ export type SetGithubPullRequestStateResponses = {
 };
 
 export type SetGithubPullRequestStateResponse2 = SetGithubPullRequestStateResponses[keyof SetGithubPullRequestStateResponses];
+
+export type GetGlobalDefaultsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/global-defaults';
+};
+
+export type GetGlobalDefaultsErrors = {
+    /**
+     * Not signed in
+     */
+    401: unknown;
+    /**
+     * The settings couldn't be read
+     */
+    500: unknown;
+};
+
+export type GetGlobalDefaultsResponses = {
+    200: GlobalDefaults;
+};
+
+export type GetGlobalDefaultsResponse = GetGlobalDefaultsResponses[keyof GetGlobalDefaultsResponses];
 
 export type ListGtmInviteLinksData = {
     body?: never;
@@ -6277,6 +6666,41 @@ export type CompleteTeamComputerSetupResponses = {
 
 export type CompleteTeamComputerSetupResponse = CompleteTeamComputerSetupResponses[keyof CompleteTeamComputerSetupResponses];
 
+export type GetTeamConsumptionData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * The first day, such as `2026-12-01`.
+         */
+        from: string;
+        /**
+         * The last day, such as `2026-12-31`.
+         */
+        to: string;
+    };
+    url: '/team/consumption';
+};
+
+export type GetTeamConsumptionErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    403: ErrorResponse;
+    500: ErrorResponse;
+    /**
+     * The period is too long to add up in time
+     */
+    503: ErrorResponse;
+};
+
+export type GetTeamConsumptionError = GetTeamConsumptionErrors[keyof GetTeamConsumptionErrors];
+
+export type GetTeamConsumptionResponses = {
+    200: TeamConsumption;
+};
+
+export type GetTeamConsumptionResponse = GetTeamConsumptionResponses[keyof GetTeamConsumptionResponses];
+
 export type PatchTeamCrmSettingsData = {
     body: PatchTeamCrmSettingsRequest;
     path?: never;
@@ -6776,6 +7200,27 @@ export type SetTeamRuntimePresetsResponses = {
 };
 
 export type SetTeamRuntimePresetsResponse = SetTeamRuntimePresetsResponses[keyof SetTeamRuntimePresetsResponses];
+
+export type GetTeamUsageData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/team/usage';
+};
+
+export type GetTeamUsageErrors = {
+    401: ErrorResponse;
+    403: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type GetTeamUsageError = GetTeamUsageErrors[keyof GetTeamUsageErrors];
+
+export type GetTeamUsageResponses = {
+    200: TeamUsage;
+};
+
+export type GetTeamUsageResponse = GetTeamUsageResponses[keyof GetTeamUsageResponses];
 
 export type GetUserTeamsData = {
     body?: never;
@@ -7359,6 +7804,68 @@ export type AgentSetupResponses = {
 };
 
 export type AgentSetupResponse2 = AgentSetupResponses[keyof AgentSetupResponses];
+
+export type GetDailyBriefData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/user/daily-brief';
+};
+
+export type GetDailyBriefErrors = {
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type GetDailyBriefError = GetDailyBriefErrors[keyof GetDailyBriefErrors];
+
+export type GetDailyBriefResponses = {
+    200: DailyBriefState;
+};
+
+export type GetDailyBriefResponse = GetDailyBriefResponses[keyof GetDailyBriefResponses];
+
+export type PutDailyBriefData = {
+    body: DailyBriefSettings;
+    path?: never;
+    query?: never;
+    url: '/user/daily-brief';
+};
+
+export type PutDailyBriefErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type PutDailyBriefError = PutDailyBriefErrors[keyof PutDailyBriefErrors];
+
+export type PutDailyBriefResponses = {
+    200: DailyBriefSettings;
+};
+
+export type PutDailyBriefResponse = PutDailyBriefResponses[keyof PutDailyBriefResponses];
+
+export type PostDailyBriefShownData = {
+    body: DailyBriefShownRequest;
+    path?: never;
+    query?: never;
+    url: '/user/daily-brief/shown';
+};
+
+export type PostDailyBriefShownErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type PostDailyBriefShownError = PostDailyBriefShownErrors[keyof PostDailyBriefShownErrors];
+
+export type PostDailyBriefShownResponses = {
+    200: DailyBriefShownResponse;
+};
+
+export type PostDailyBriefShownResponse = PostDailyBriefShownResponses[keyof PostDailyBriefShownResponses];
 
 export type GetUserNamesData = {
     body: PostGetNamesRequestBody;

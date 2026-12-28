@@ -178,7 +178,6 @@ The link is `rox:///open?v=1&to=<screen>&s=<salt>&a=<fingerprint>`.
 | Finding | Where | Consequence |
 | --- | --- | --- |
 | Documents open without a network only in the mobile apps | `offline-context-runtime.ts` | The desktop app has no offline documents |
-| The desktop app returns from browser sign-in through `macro:///login`, but registers only the `rox` scheme | `native-auth.ts`; `tauri.conf.json` of both desktop builds | The sign-in code does not reach the app |
 | RoxD stores no workspace data and has no mode | `crates/ai/roxd` | The local store is new work |
 
 Two earlier findings are fixed: unsent edits were dropped after 7 days, and
@@ -191,10 +190,8 @@ Each step can be released alone and leaves today's behaviour in place.
 
 1. Done: unsent edits are no longer dropped by age, and are stored under the
    account. Signing out leaves them on the device for that account's next visit.
-2. Let the authentication service accept `rox` as a return scheme beside `macro`
-   (`services/authentication_service/src/api/login/sso.rs` accepts only `macro`
-   today) and release it. Then switch the app to `rox:///login`, and add the open
-   link.
+2. Partly done: the desktop app returns from sign-in through `rox:///login`. Left:
+   the open link.
 3. Add the mode record, read only by settings. Everyone is "not chosen".
 4. Offline documents on the desktop, under cloud mode.
 5. The local store and the single send check, with nothing sent from it.

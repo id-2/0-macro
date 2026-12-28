@@ -40,6 +40,8 @@
 	<array>
 		<string>rox</string>
 	</array>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Rox uses the camera for video calls and for photos and videos you attach.</string>
 	<key>NSMicrophoneUsageDescription</key>

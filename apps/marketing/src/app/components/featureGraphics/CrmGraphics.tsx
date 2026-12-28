@@ -24,7 +24,7 @@ import { createVisible } from '../../utils/utilVisible';
 import { PhoneFrame, PhoneScreenContent } from '../utils/UtilPhoneFrame';
 
 const _HERO_DEMO_VIDEO_ID = 'tnsxkywzTvY';
-const _MACRO_REPO_URL = 'https://github.com/macro-inc/macro';
+const _MACRO_REPO_URL = 'https://github.com/rox-one/rox';
 
 // ---------------------------------------------------------------------------
 // Shared style fragments (matching the homepage / email / channels bento
@@ -3924,7 +3924,7 @@ function _FaqSection() {
             color: 'var(--c1)',
             'font-family': 'display',
             'font-size': mobile() ? '32px' : breakpoint() ? '38px' : '44px',
-            'font-weight': 'calc(315 + var(--cream-slab-weight-increase, 0))',
+            'font-weight': 'var(--site-heading-weight)',
             'letter-spacing': '-0.015em',
             'line-height': 1.1,
             margin: 0,

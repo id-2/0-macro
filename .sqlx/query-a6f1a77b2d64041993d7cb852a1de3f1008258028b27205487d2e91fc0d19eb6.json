@@ -1,0 +1,97 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH seat AS MATERIALIZED (\n                SELECT history.user_profile_id as user_id,\n                       unnest(range_agg(tstzrange(history.valid_from, history.valid_until)))\n                           as during\n                FROM owner_team_membership_history history\n                WHERE history.team_id = $1 AND history.user_profile_id IS NOT NULL\n                  AND history.valid_from < $3\n                  AND (history.valid_until IS NULL OR history.valid_until > $2)\n                GROUP BY history.user_profile_id\n            ), call AS (\n                SELECT usage.user_id, usage.feature, usage.model,\n                       (usage.created_at AT TIME ZONE 'UTC')::date as day,\n                       usage.input_tokens, usage.output_tokens,\n                       usage.cache_read_input_tokens + usage.cache_write_input_tokens\n                           as cached_tokens,\n                       ROUND(usage.audio_seconds * 1000)::bigint as audio_ms,\n                       usage.model = $4 as browser,\n                       usage.agent_api_key_id IS NOT NULL as own_key,\n                       ROUND(usage.total::float8 * 1000000000)::bigint as nano_usd\n                FROM seat\n                JOIN ai_usage usage\n                  ON usage.user_id = seat.user_id\n                 AND usage.created_at >= GREATEST($2, lower(seat.during))\n                 AND usage.created_at < LEAST($3, upper(seat.during))\n            )\n            SELECT\n                call.user_id as \"user_id!\",\n                call.day as \"day?\",\n                call.feature as \"feature?\",\n                call.model as \"model?\",\n                COUNT(*) FILTER (WHERE NOT browser) as \"calls!\",\n                SUM(input_tokens)::bigint as \"input_tokens!\",\n                SUM(output_tokens)::bigint as \"output_tokens!\",\n                SUM(cached_tokens)::bigint as \"cached_tokens!\",\n                COALESCE(SUM(audio_ms), 0)::bigint as \"audio_ms!\",\n                COALESCE(SUM(nano_usd) FILTER (WHERE NOT own_key), 0)::bigint as \"nano_usd!\",\n                COALESCE(SUM(nano_usd) FILTER (WHERE NOT own_key AND browser), 0)::bigint\n                    as \"browser_nano_usd!\",\n                COUNT(*) FILTER (WHERE NOT own_key AND nano_usd IS NULL) as \"unpriced_calls!\",\n                COUNT(*) FILTER (WHERE own_key) as \"own_key_calls!\"\n            FROM call\n            GROUP BY GROUPING SETS (\n                (call.user_id, call.day),\n                (call.user_id, call.feature, call.model)\n            )\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "day?",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 2,
+        "name": "feature?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "model?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "calls!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "input_tokens!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "output_tokens!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "cached_tokens!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "audio_ms!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 9,
+        "name": "nano_usd!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 10,
+        "name": "browser_nano_usd!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 11,
+        "name": "unpriced_calls!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 12,
+        "name": "own_key_calls!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      false,
+      false,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "a6f1a77b2d64041993d7cb852a1de3f1008258028b27205487d2e91fc0d19eb6"
+}

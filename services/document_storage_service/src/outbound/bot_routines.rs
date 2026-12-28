@@ -114,7 +114,8 @@ where
     .with_routine_plans(EntitlementRoutinePlans::new(pg_entitlement_source(
         db.clone(),
         TeamRepositoryImpl::new(db.clone()),
-    )))
+    ))
+    .with_terms(Arc::new(ai_billing_outbound::PgPlanTerms::new(db.clone()))))
     // Saving a condition is what the harness decides; one that is stored may
     // be switched on.
     .with_conditions_enabled(true)

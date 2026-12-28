@@ -67,6 +67,7 @@ function Modal() {
         showReviews: true,
         showActivity: true,
         showExternal: true,
+        isHiddenForAll: () => false,
         get prefs() {
           return prefs();
         },
@@ -200,7 +201,7 @@ describe('sidebar customization drag sorting', () => {
     ).toBe(true);
     const stored = JSON.parse(localStorage.getItem('macro:sidebar:prefs')!);
     expect(stored.order).toEqual(['tasks', 'mail']);
-    expect(stored.hidden).toEqual(['reviews', 'activity']);
+    expect(stored.hidden).toEqual(['reviews', 'activity', 'examples']);
   });
 
   it('keeps Activity hidden for version 1 preferences until explicitly enabled', async () => {
@@ -232,6 +233,6 @@ describe('sidebar customization drag sorting', () => {
     ).toBe(true);
     expect(
       JSON.parse(localStorage.getItem('macro:sidebar:prefs')!).hidden
-    ).toEqual(['reviews']);
+    ).toEqual(['reviews', 'examples']);
   });
 });

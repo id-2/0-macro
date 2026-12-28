@@ -1,4 +1,5 @@
 import { Button } from '@ui/components/Button';
+import { OptionSelect } from '@ui/components/OptionSelect';
 import { createSignal, createUniqueId, For, Show } from 'solid-js';
 import {
   CHART_TYPES,
@@ -48,36 +49,31 @@ function ChartForm(props: {
       <div class="grid grid-cols-2 gap-3 text-xs">
         <label class="block">
           <span class="mb-1.5 block">Type</span>
-          <select
-            class={FIELD}
+          <OptionSelect<ChartTypeId | ''>
+            label="Type"
+            size="row"
+            options={[
+              ...(settings().type
+                ? []
+                : [{ value: '' as const, label: 'Keep the current type' }]),
+              ...CHART_TYPES.map((type) => ({
+                value: type.id,
+                label: type.label,
+              })),
+            ]}
             value={settings().type ?? ''}
-            onChange={(event) =>
-              change({ type: event.currentTarget.value as ChartTypeId })
-            }
-          >
-            <Show when={!settings().type}>
-              <option value="">Keep the current type</option>
-            </Show>
-            <For each={CHART_TYPES}>
-              {(type) => <option value={type.id}>{type.label}</option>}
-            </For>
-          </select>
+            onChange={(type) => type && change({ type })}
+          />
         </label>
         <label class="block">
           <span class="mb-1.5 block">Legend</span>
-          <select
-            class={FIELD}
+          <OptionSelect
+            label="Legend"
+            size="row"
+            options={LEGENDS}
             value={settings().legend}
-            onChange={(event) =>
-              change({
-                legend: event.currentTarget.value as ChartSettings['legend'],
-              })
-            }
-          >
-            <For each={LEGENDS}>
-              {(legend) => <option value={legend.value}>{legend.label}</option>}
-            </For>
-          </select>
+            onChange={(legend) => change({ legend })}
+          />
         </label>
         <label class="col-span-2 block">
           <span class="mb-1.5 block">Title</span>

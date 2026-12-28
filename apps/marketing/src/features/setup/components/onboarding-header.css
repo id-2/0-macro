@@ -1,0 +1,36 @@
+.onboarding-header {
+  position: fixed;
+  z-index: 80;
+  top: 20px;
+  left: 40px;
+}
+.onboarding-back {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  margin-inline: -10px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-ink);
+}
+.onboarding-back:hover {
+  background: color-mix(in srgb, var(--color-ink) 8%, transparent);
+}
+.onboarding-back:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 3px;
+}
+@media (max-width: 600px) {
+  .onboarding-header {
+    top: 14px;
+    left: 16px;
+  }
+  .onboarding-back {
+    width: 54px;
+    height: 54px;
+    margin-inline: -5px;
+  }
+}

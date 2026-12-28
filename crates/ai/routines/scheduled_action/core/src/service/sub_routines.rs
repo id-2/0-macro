@@ -326,7 +326,14 @@ where
                 .is_some_and(|link| link.created_by_run_id != run.run_id);
         let revision = existing.configuration_revision;
         let mut updated = self
-            .replace_one(existing, input, paused_by_parent, spawning, actor, consent)
+            .replace_one(
+                existing,
+                input,
+                paused_by_parent,
+                Replacement::Standard(spawning),
+                actor,
+                consent,
+            )
             .await?;
         if spawned_before
             && updated.configuration_revision == revision
@@ -404,7 +411,14 @@ where
                 };
                 let child_id = child.id;
                 let followed = self
-                    .replace_one(child, input, true, None, actor, Consent::Needed)
+                    .replace_one(
+                        child,
+                        input,
+                        true,
+                        Replacement::Standard(None),
+                        actor,
+                        Consent::Needed,
+                    )
                     .await;
                 match followed {
                     Ok(_) => changed += 1,

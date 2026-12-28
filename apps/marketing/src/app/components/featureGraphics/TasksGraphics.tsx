@@ -30,9 +30,9 @@ import {
 } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import IconGithub from '../../../assets/icons/icon-github.svg';
-import avatarGabriel from '../../../assets/people/gabriel.webp';
-import avatarJacob from '../../../assets/people/jacob.webp';
-import avatarJulia from '../../../assets/people/julia.webp';
+import avatarGabriel from '../../../assets/people/gabriel-initials.svg?url';
+import avatarJacob from '../../../assets/people/jacob-initials.svg?url';
+import avatarJulia from '../../../assets/people/julia-initials.svg?url';
 import { breakpoint, isMobileViewport } from '../../utils/utilBreakpoint';
 import { TabsInset } from '../graphics/MockupChrome';
 import { PreviewWindow } from '../graphics/PreviewWindow';
@@ -1021,8 +1021,8 @@ function TaskManagementPanel() {
               'white-space': 'nowrap',
             }}
           >
-            <span style={{ color: 'var(--c2)' }}>Macro</span> added the
-            migration checklist
+            <span style={{ color: 'var(--c2)' }}>Rox</span> added the migration
+            checklist
           </span>
           <span
             style={{
@@ -2946,7 +2946,7 @@ export function KeyboardGraphic(props: { columns?: number } = {}) {
 
 type Cell = boolean | 'partial' | string;
 
-const comparisonColumns = ['Macro', 'Linear', 'Asana', 'Jira', 'ClickUp'];
+const comparisonColumns = ['Rox', 'Linear', 'Asana', 'Jira', 'ClickUp'];
 
 const comparisonRows: {
   feature: string;
@@ -3235,13 +3235,13 @@ function _ComparisonTable() {
 
 const faqItems: { q: string; a: JSX.Element }[] = [
   {
-    q: 'How is Macro Tasks different from Linear?',
+    q: 'How is Rox Tasks different from Linear?',
     a: (
       <>
-        In building Macro Tasks we were heavily inspired by Linear: status,
+        In building Rox Tasks we were heavily inspired by Linear: status,
         priority, assignee, keyboard-first, and a GitHub integration that moves
         a task to "In Review" and "Done" as you open a PR and merge it. The
-        difference is that Macro Tasks live in the same app as your email,
+        difference is that Rox Tasks live in the same app as your email,
         channels, and docs. You can turn a message into a task in one click, and
         non-engineers see the work without needing a separate seat in a separate
         tool.
@@ -3269,7 +3269,7 @@ const faqItems: { q: string; a: JSX.Element }[] = [
         you open the PR, and <strong>Done</strong> when it merges. The task
         records which pull request is associated with it, so status updates
         itself instead of waiting on standup. See the{' '}
-        <a href="/github#guide" target="_blank" rel="noreferrer">
+        <a href="/docs/integrations/github" target="_blank" rel="noreferrer">
           GitHub integration
         </a>{' '}
         docs.
@@ -3312,11 +3312,11 @@ const faqItems: { q: string; a: JSX.Element }[] = [
     ),
   },
   {
-    q: 'Is Macro open source?',
+    q: 'Is Rox open source?',
     a: (
       <>
         Yes, fully open source under the AGPLv3 (as of May 31 2026), not "open
-        core." To build on Macro under a different license, contact{' '}
+        core." To build on Rox under a different license, contact{' '}
         <a href="mailto:licensing@rox.one">licensing@rox.one</a>.
       </>
     ),
@@ -3381,7 +3381,7 @@ function _FaqSection() {
             color: 'var(--c1)',
             'font-family': 'display',
             'font-size': mobile() ? '32px' : breakpoint() ? '38px' : '44px',
-            'font-weight': 'calc(315 + var(--cream-slab-weight-increase, 0))',
+            'font-weight': 'var(--site-heading-weight)',
             'letter-spacing': '-0.015em',
             'line-height': 1.1,
             margin: 0,
@@ -4022,7 +4022,7 @@ export function TaskLifecycleGraphic() {
 
   return (
     <div
-      aria-label="How a task moves through Macro"
+      aria-label="How a task moves through Rox"
       class="tasks-gfx-lc-root"
       style={{
         'box-sizing': 'border-box',
@@ -4966,7 +4966,7 @@ export function AgentHandoffGraphic() {
             time="9:41 AM"
             compact={compact()}
           >
-            <PersonMentionInline label="Macro" /> can you take{' '}
+            <PersonMentionInline label="Rox" /> can you take{' '}
             <TaskMentionInline
               label="Fix pricing-step drop-off"
               status="not-started"
@@ -5011,7 +5011,7 @@ export function AgentHandoffGraphic() {
                   'font-weight': '500',
                 }}
               >
-                Macro
+                Rox
               </span>
               <span
                 style={{

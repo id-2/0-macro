@@ -29,6 +29,7 @@ rox_uuid = { workspace = true }
 mcp_toolset = { workspace = true }
 model_owner = { workspace = true }
 non_empty = { workspace = true }
+rootcause = { workspace = true }
 rmcp = { workspace = true, features = ["client", "transport-streamable-http-client"] }
 serde_json = { workspace = true }
 sqlx = { workspace = true }
@@ -52,7 +53,6 @@ agent_session_core = { workspace = true, features = ["test-utils"] }
 cognition_core = { workspace = true }
 jev_classifier_core = { workspace = true }
 jev_classifier_outbound = { workspace = true, default-features = false }
-rootcause = { workspace = true }
 skills_core = { workspace = true, default-features = true }
 agent_inmem_core = { workspace = true, features = ["test-utils"] }
 bot_id = { workspace = true, features = ["test-utils"] }

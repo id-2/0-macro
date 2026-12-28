@@ -1,6 +1,7 @@
 import { useCustomersEntry } from '@app/features/crm/customers-entry';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
+import { isSpaceHidden } from '@app/signal/global-defaults';
 import { getIconConfig } from '@core/component/EntityIcon';
 import {
   enableTasksReviews,
@@ -28,8 +29,10 @@ import GitPullRequestIcon from '@icon/system/regular/git-pull-request.svg';
 import LockIcon from '@icon/system/regular/lock.svg';
 import PlugIcon from '@icon/system/regular/plug.svg';
 import PuzzlePieceIcon from '@icon/system/regular/puzzle-piece.svg';
+import ShapesIcon from '@icon/system/regular/shapes.svg';
 import BlueprintFillIcon from '@phosphor-fill/blueprint-fill.svg';
 import PuzzlePieceFillIcon from '@phosphor-fill/puzzle-piece-fill.svg';
+import ShapesFillIcon from '@phosphor-fill/shapes-fill.svg';
 import { createMemo } from 'solid-js';
 import type { MobileDockIcon } from './MobileDockButton';
 import type { MobileNavViewId } from './mobile-nav-views';
@@ -167,6 +170,14 @@ export const MOBILE_DOCK_VIEWS: readonly MobileDockView[] = [
     icon: getIconConfig('skill').icon,
     iconActive: BlueprintFillIcon,
   },
+  {
+    id: 'examples',
+    get label() {
+      return t('examples.navLabel');
+    },
+    icon: ShapesIcon,
+    iconActive: ShapesFillIcon,
+  },
 ];
 
 /**
@@ -183,5 +194,6 @@ export function useMobileDockViews() {
     )
       .filter((view) => view.id !== 'companies' || customers())
       .filter((view) => view.id !== 'external' || external().enabled)
+      .filter((view) => !isSpaceHidden(view.id))
   );
 }

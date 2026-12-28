@@ -1,3 +1,4 @@
+import '@app/lib/i18n/vitest.setup';
 import { errAsync, okAsync, ResultAsync } from 'neverthrow';
 import { createRoot, createSignal } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';

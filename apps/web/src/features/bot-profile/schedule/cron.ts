@@ -16,8 +16,12 @@ export type Cron = {
   years?: Set<number>;
 };
 
-const MONTHS = 'JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC'.split(' ');
-const WEEKDAYS = 'SUN MON TUE WED THU FRI SAT'.split(' ');
+const MONTHS =
+  'JANUARY FEBRUARY MARCH APRIL MAY JUNE JULY AUGUST SEPTEMBER OCTOBER NOVEMBER DECEMBER'.split(
+    ' '
+  );
+const WEEKDAYS =
+  'SUNDAY MONDAY TUESDAY WEDNESDAY THURSDAY FRIDAY SATURDAY'.split(' ');
 
 /** The values one field matches, or undefined when it can't be read. */
 function readField(
@@ -27,7 +31,10 @@ function readField(
   names: readonly string[] = []
 ): number[] | undefined {
   const value = (text: string) => {
-    const named = names.indexOf(text.slice(0, 3).toUpperCase());
+    const word = text.toUpperCase();
+    const named = names.findIndex(
+      (name) => word === name || word === name.slice(0, 3)
+    );
     if (named >= 0) return named + 1;
     const number = /^\d+$/.test(text) ? Number(text) : Number.NaN;
     return number >= least && number <= most ? number : undefined;
@@ -35,6 +42,7 @@ function readField(
 
   const values = new Set<number>();
   for (const part of field.split(',')) {
+    if (!/^[^/-]+(?:-[^/-]+)?(?:\/\d+)?$/.test(part)) return undefined;
     const [range = '', stepText] = part.split('/');
     const step = stepText === undefined ? 1 : Number(stepText);
     if (!Number.isInteger(step) || step < 1) return undefined;

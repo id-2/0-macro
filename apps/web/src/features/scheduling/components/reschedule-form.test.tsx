@@ -64,9 +64,9 @@ it('loads the selected local date and zone and submits the returned instant', as
   await user.click(screen.getByRole('button', { name: 'Date' }));
   await user.click(screen.getByRole('gridcell', { name: '20' }));
   expect(load).toHaveBeenCalledWith('2026-10-20', 'Asia/Tokyo');
-  expect(
-    screen.getByRole('button', { name: /^Time Time / }).textContent
-  ).toMatch(/1:00\sAM/);
+  expect(screen.getByRole('button', { name: /^Time / }).textContent).toMatch(
+    /1:00\sAM/
+  );
   await user.click(screen.getByRole('button', { name: 'Confirm new time' }));
   expect(submit).toHaveBeenCalledWith('2026-10-19T16:00:00Z');
 });
@@ -109,7 +109,7 @@ it.each(['success', 'error'])(
     expect(
       container.querySelector<HTMLInputElement>('input[type="date"]')?.value
     ).toBe('');
-    expect(screen.queryByRole('button', { name: /^Time Time / })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Time / })).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     const confirm = screen.getByRole<HTMLButtonElement>('button', {
       name: 'Confirm new time',
@@ -169,7 +169,7 @@ it('reads the times again, choosing none, when the new time was taken', async ()
   await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(2));
   expect(load.mock.calls[1]).toEqual(load.mock.calls[0]);
   const time = await screen.findByRole('button', { name: /^Time/ });
-  expect(time.textContent?.trim()).toBe('');
+  expect(time.textContent?.trim()).toBe('—');
   expect(screen.getByRole('alert').textContent).toMatch(/no longer available/);
   expect(confirm.disabled).toBe(true);
   expect(screen.queryByText(/stays at its original time/)).toBeNull();

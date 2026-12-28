@@ -79,6 +79,14 @@ view shows **Loading access requests…** until its own request-state read lands
 never a request row or **Could not load access requests** left over from before
 the change, and a document deleted while it is open shows the not-found view.
 
+Edits made offline stay in the browser under the account that made them, for every
+collaborative file type. In the same browser another account neither sees nor sends
+them; they go out when their author opens the document again. Edits stored before
+this was so have no known author: an editor who opens the document sees **Unsent
+edits on this device**. **They're mine, add them** adds and sends them as that
+account's; **Leave them here** keeps them unsent, and the question returns after a
+reload.
+
 In **People with access**, a non-owner can use **Request access** beneath the
 owner to request a supported upgrade (**Comment** or **Edit**). PDFs offer
 Comment; view-only email sharing has no upgrade. Requests can be sent or changed
@@ -1962,7 +1970,8 @@ Layout and test hooks:
   Effect Options (`pptx-animation-options`) holds directions
   (`pptx-animation-option-<value>`) and, for text, Sequence As One Object /
   By Paragraph (`pptx-animation-sequence-object|paragraph`). Timing: Start
-  (`pptx-animation-start` select: onClick, withPrevious, afterPrevious),
+  (`pptx-animation-start`, a button that opens a list: On Click, With
+  Previous, After Previous),
   Duration and Delay in seconds (`pptx-animation-duration`,
   `pptx-animation-delay`), Move Earlier/Later (`pptx-animation-earlier|later`).
   Preview (`pptx-animation-preview`) plays the slide in place. The Animation
@@ -1982,7 +1991,8 @@ Layout and test hooks:
   from the center, with the selection shaded as `pptx-ruler-span`), Gridlines
   (`pptx-view-gridlines`, drawn as `pptx-gridlines`), and Grid settings
   (`pptx-view-grid-settings`: Snap objects to grid `pptx-view-snap-grid`,
-  spacing `pptx-view-grid-spacing` in points, and smart guides
+  spacing `pptx-view-grid-spacing`, a list in inches such as `1/2"`, and smart
+  guides
   `pptx-view-smart-guides`, and Display drawing guides
   `pptx-view-drawing-guides`). Snapping moves the dragged box's top-left corner
   to the grid where no smart guide is within reach; Alt-drag snaps to

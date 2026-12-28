@@ -96,7 +96,7 @@ describe('local runtime invitation', () => {
     await waitFor(() =>
       expect(
         screen.getAllByRole('button', { name: /Run agents on this computer/ })
-      ).toHaveLength(4)
+      ).toHaveLength(2)
     );
 
     fireEvent.click(screen.getAllByText('Set up')[0]);
@@ -110,7 +110,7 @@ describe('local runtime invitation', () => {
 
     fireEvent.click(
       screen.getAllByRole('button', {
-        name: 'Dismiss Run agents on this computer',
+        name: 'Hide this suggestion',
       })[0]
     );
     // Both mounted invitations go away together.
@@ -129,7 +129,7 @@ describe('local runtime invitation', () => {
     await screen.findByText('Run agents on this computer');
     fireEvent.click(
       screen.getByRole('button', {
-        name: 'Dismiss Run agents on this computer',
+        name: 'Hide this suggestion',
       })
     );
     expect(screen.queryByText('Run agents on this computer')).toBeNull();

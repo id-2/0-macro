@@ -33,6 +33,7 @@ const defaultPrefs = (overrides: Partial<SidebarPrefs> = {}): SidebarPrefs => ({
 });
 
 const defaultGates = (overrides: Partial<NavItemGates> = {}): NavItemGates => ({
+  isHiddenForAll: () => false,
   showCustomers: true,
   showForYou: false,
   showCalls: true,
@@ -67,6 +68,7 @@ describe('sidebar visibility preferences', () => {
       'reviews',
       'activity',
       'booking-links',
+      'examples',
     ]);
   });
 
@@ -426,5 +428,24 @@ describe('railExtensionZone', () => {
     expect(RAIL_EXTENSION_LIMIT).toBe(4);
     expect(zone.rail.map((r) => r.key)).toEqual(keys.slice(0, 4));
     expect(zone.overflow.map((r) => r.key)).toEqual(keys.slice(4));
+  });
+});
+
+describe('spaces the platform owner hid', () => {
+  it('leave every menu, also for a person who pinned them', () => {
+    const gates = defaultGates({
+      isHiddenForAll: (id) => id === 'tasks',
+      prefs: defaultPrefs({ order: ['tasks', 'home'] }),
+    });
+    for (const items of [
+      customizableNavItems(gates),
+      visibleNavItems(gates),
+      moreMenuItems(gates),
+    ]) {
+      expect(items.some((item) => item.id === 'tasks')).toBe(false);
+    }
+    expect(visibleNavItems(gates).some((item) => item.id === 'home')).toBe(
+      true
+    );
   });
 });

@@ -1,4 +1,5 @@
 import { formatLocale, interfaceLanguage, t } from '@app/lib/i18n';
+import { match } from 'ts-pattern';
 import { PROPERTY_OPTION_IDS, SYSTEM_PROPERTY_IDS } from '../identifiers';
 
 const SYSTEM_OPTIONS: Record<string, { name: string; label: () => string }> = {
@@ -180,4 +181,15 @@ export function propertyNameInSentence(property: NamedProperty): string {
   return interfaceLanguage() === 'de'
     ? name
     : name.toLocaleLowerCase(formatLocale());
+}
+
+/** What a property without a value says, such as "No priority". */
+export function emptyPropertyLabel(propertyDefinitionId: string): string {
+  return match(propertyDefinitionId)
+    .with(SYSTEM_PROPERTY_IDS.ASSIGNEES, () => t('viewMenus.unassigned'))
+    .with(SYSTEM_PROPERTY_IDS.STATUS, () => t('tasksView.noStatus'))
+    .with(SYSTEM_PROPERTY_IDS.PRIORITY, () => t('tasksView.noPriority'))
+    .with(SYSTEM_PROPERTY_IDS.DUE_DATE, () => t('tasksView.noDueDate'))
+    .with(SYSTEM_PROPERTY_IDS.PROJECT, () => t('taskProperties.noProject'))
+    .otherwise(() => t('tasksView.notSet'));
 }

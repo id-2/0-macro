@@ -128,7 +128,7 @@ Inside any configured session, run `/macro-rc` (in Codex, `/prompts:macro-rc`
 or `$macro-rc`) or ask in natural language (*"hook this up to macrod"*). The
 agent calls `rox_remote_connect`, adopts the live session in `macrod`'s
 in-process ACP multiplexer (`adopted:<uuid>`), and replies with a clickable
-Macro session URL (`https://rox.one/app/agent/<id>`). If a paired daemon is
+Macro session URL (`https://app.rox.one/app/agent/<id>`). If a paired daemon is
 stopped, `roxd mcp` starts `roxd service --ignore-stdin-eof` automatically
 unless `[mcp] auto_start = false` or `MACROD_NO_AUTO_START=1` is set.
 

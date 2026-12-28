@@ -24,10 +24,10 @@ const faqItems = [
     q: 'Which email accounts can I connect?',
     a: (
       <>
-        Macro supports Google (Gmail and Google Workspace) and Microsoft
-        (Outlook and Microsoft 365). Connect an account in Settings and keep
-        using Gmail, Outlook, or Superhuman alongside Macro. See the{' '}
-        <a href="/email#guide">email setup guide</a>.
+        Rox supports Google (Gmail and Google Workspace) and Microsoft (Outlook
+        and Microsoft 365). Connect an account in Settings and keep using Gmail,
+        Outlook, or Superhuman alongside Rox. See the{' '}
+        <a href="/docs/product/email">email setup guide</a>.
       </>
     ),
   },
@@ -47,7 +47,7 @@ const faqItems = [
       <>
         Yes. Ask an agent to draft a reply using the thread, your docs, or a
         call transcript. Edit the draft before sending. Learn more about{' '}
-        <a href="/agents">Macro Agents</a>.
+        <a href="/agents">Rox Agents</a>.
       </>
     ),
   },
@@ -67,11 +67,11 @@ const faqItems = [
   },
   {
     q: 'What happens when I mention a document in an email?',
-    a: 'Macro inserts a link and makes the document viewable by anyone with that link. Check the document before including it in an external email.',
+    a: 'Rox inserts a link and makes the document viewable by anyone with that link. Check the document before including it in an external email.',
   },
   {
-    q: 'Does Macro get my Google password?',
-    a: 'No. You authorize the connection on Google and Macro receives access tokens rather than your password.',
+    q: 'Does Rox get my Google password?',
+    a: 'No. You authorize the connection on Google and Rox receives access tokens rather than your password.',
   },
   {
     q: 'Is my email used to train AI?',
@@ -87,17 +87,17 @@ const faqItems = [
     q: 'How do I disconnect an account?',
     a: (
       <>
-        Disconnect in Macro’s Settings or revoke access from your Google
-        account. Disconnecting does not delete data already stored in Macro. See
-        the <a href="/privacy">Privacy Policy</a> for deletion details.
+        Disconnect in Rox’s Settings or revoke access from your Google account.
+        Disconnecting does not delete data already stored in Rox. See the{' '}
+        <a href="/privacy">Privacy Policy</a> for deletion details.
       </>
     ),
   },
   {
-    q: 'Can I try Macro for free?',
+    q: 'Can I try Rox for free?',
     a: (
       <>
-        Yes. Macro has a free plan with usage limits. See{' '}
+        Yes. Rox has a free plan with usage limits. See{' '}
         <a href="/pricing">plans and limits</a> for details.
       </>
     ),
@@ -106,9 +106,9 @@ const faqItems = [
 
 export function RouteEmail() {
   setPageSeo({
-    title: 'Macro Mail — Brilliantly fast email',
+    title: 'Rox Mail — Brilliantly fast email',
     description:
-      'Macro brings all of your email accounts into one inbox with unified search. Share emails with internal channels and draft and send emails from the agent.',
+      'Rox brings all of your email accounts into one inbox with unified search. Share emails with internal channels and draft and send emails from the agent.',
     path: '/email',
   });
 
@@ -165,51 +165,51 @@ export function RouteEmail() {
       <FeaturePageSection
         id="signal-noise"
         title="Signal vs. Noise."
-        description="Signal is your important email. Noise is the newsletters, receipts, and inbound you don’t need to see first. Macro separates them for you so you can focus on what matters."
+        description="Signal is your important email. Noise is the newsletters, receipts, and inbound you don’t need to see first. Rox separates them for you so you can focus on what matters."
         screen={featureScreens['signal-noise']}
       />
       <FeaturePageSection
         id="email-sharing"
-        title="Share email in Macro Chat without screenshots."
+        title="Share email in Rox Chat without screenshots."
         description="Share an email in a channel without taking a screenshot of Gmail and pasting it in Slack. Your team sees the full thread including future replies so they’re not asking what happened after your screenshot."
         screen={featureScreens['email-sharing']}
       />
       <FeaturePageSection
         id="agentic-editing"
-        title="Draft and send with Macro Agents."
-        description="Macro Agents search past threads, Macro Docs, and Macro Calls before drafting a reply. Iterate in the same window and hit send without switching tabs."
+        title="Draft and send with Rox Agents."
+        description="Rox Agents search past threads, Rox Docs, and Rox Calls before drafting a reply. Iterate in the same window and hit send without switching tabs."
         screen={featureScreens['agentic-editing']}
       />
       <FeaturePageSection
         id="email-to-task"
-        title="Turn emails into Macro Tasks."
+        title="Turn emails into Rox Tasks."
         description="Create a task from the thread and assign it without leaving your inbox. The email stays linked as the source so the original conversation is one click away and you can see when it’s resolved."
         screen={featureScreens['email-to-task']}
       />
       <FeaturePageSection
         id="email-crm"
-        title="Your Macro CRM one click from any email."
-        description="Open any Macro CRM company or contact record right beside an email to see every thread and call your team has had with them."
+        title="Your Rox CRM one click from any email."
+        description="Open any Rox CRM company or contact record right beside an email to see every thread and call your team has had with them."
         screen={featureScreens['email-crm']}
       />
       <FeaturePageSection
         id="auto-tags"
-        title="Unified Macro Tags across your workspace."
-        description="Tag incoming mail by customer, project, or urgency with Jev or frontier models. The same Macro Tags organize emails, Macro Docs, and Macro Tasks."
+        title="Unified Rox Tags across your workspace."
+        description="Tag incoming mail by customer, project, or urgency with Jev or frontier models. The same Rox Tags organize emails, Rox Docs, and Rox Tasks."
         screen={featureScreens['auto-tags']}
       />
       <FeaturePageSection
         id="email-routines"
-        title="Kick off Macro Routines from any email."
-        description="Trigger Macro Routines whenever an email arrives to notify a Macro Chat channel, create Macro Tasks, or send yourself a push alert for VIP customers."
+        title="Kick off Rox Routines from any email."
+        description="Trigger Rox Routines whenever an email arrives to notify a Rox Chat channel, create Rox Tasks, or send yourself a push alert for VIP customers."
         screen={featureScreens['email-routines']}
       />
       <FeaturePhoneScreens screens={phoneScreens['email']} product="Mail" />
       <EmailComparison />
       <FeaturePageFaq
-        guide={{ href: '/email#guide', label: 'email' }}
+        guide={{ href: '/docs/product/email', label: 'email' }}
         id="email-faq-title"
-        title="Questions about Macro Mail"
+        title="Questions about Rox Mail"
         items={faqItems}
       />
       <HomepageClosing />

@@ -12,6 +12,7 @@ import {
   DesktopTabsController,
   NO_SPLITS_TAB_HOST,
 } from '@components/app/tab-layout/DesktopTabsController';
+import { useHiddenTitleBarControls } from '@components/app/title-bar-context';
 import { useIsAuthenticated } from '@core/auth';
 import { useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -31,6 +32,7 @@ function useDismissBootShell() {
 /** Sign-in, onboarding, invite, and handoff pages: the page alone. */
 export function AuthShell(): JSX.Element {
   useDismissBootShell();
+  useHiddenTitleBarControls();
   onMount(() =>
     fireAndForget(releaseNotificationCover(), 'notification-launch')
   );

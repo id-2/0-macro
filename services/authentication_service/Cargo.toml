@@ -208,6 +208,8 @@ github_pull_requests_outbound = {workspace = true, features = ["service"], defau
 rox_authorization_core = {workspace = true, default-features = false}
 rox_authorization_inbound = {workspace = true, default-features = false}
 rox_authorization_outbound = {workspace = true, features = ["postgres"], default-features = true}
+folder_core = {workspace = true, default-features = false}
+model_owner = { workspace = true }
 rox_event_broker_core = {workspace = true, default-features = false}
 rox_event_broker_outbound = {workspace = true,  default-features = true}
 native_app_service_core = {workspace = true, default-features = false}
@@ -235,9 +237,17 @@ teams_outbound = {workspace = true, features = ["ai_billing"], default-features 
 user_language_core = {workspace = true, features = ["postgres"], default-features = false}
 user_language_inbound = {workspace = true, features = ["postgres"], default-features = false}
 user_language_outbound = {workspace = true, features = ["postgres"], default-features = false}
+team_usage_core = {workspace = true, default-features = false}
+team_usage_inbound = {workspace = true, default-features = false}
+team_usage_outbound = {workspace = true, features = ["postgres"], default-features = false}
+daily_briefs_core = {workspace = true, default-features = false}
+daily_briefs_inbound = {workspace = true, default-features = false}
+daily_briefs_outbound = {workspace = true, features = ["postgres"], default-features = false}
 home_layouts_core = {workspace = true, default-features = false}
 home_layouts_inbound = {workspace = true, default-features = false}
 home_layouts_outbound = {workspace = true, features = ["postgres"], default-features = false}
+skills_registry_core = {workspace = true}
+skills_registry_outbound = {workspace = true, features = ["postgres"], default-features = false}
 workspace_layouts_core = {workspace = true, default-features = false}
 workspace_layouts_inbound = {workspace = true, default-features = false}
 workspace_layouts_outbound = {workspace = true, features = ["postgres"], default-features = false}

@@ -315,9 +315,13 @@ impl PgAuthority {
     ) -> Result<Option<TeamPolicy>, AuthorityError> {
         let user_text: &str = user.as_ref();
         let rows = sqlx::query!(
-            r#"SELECT effect, permission_ceiling FROM extension_team_policies
+            r#"SELECT effect AS "effect!", permission_ceiling FROM extension_team_policies
                WHERE package_id = $1
-                 AND (team_id IN (SELECT team_id FROM team_user WHERE user_id = $2) OR team_id = $3)"#,
+                 AND (team_id IN (SELECT team_id FROM team_user WHERE user_id = $2) OR team_id = $3)
+               UNION ALL
+               -- What the platform owner took away for everyone.
+               SELECT 'deny', NULL FROM owner_global_defaults
+               WHERE area = 'plugins' AND value -> 'unavailable' ? $1"#,
             package.as_str(),
             user_text,
             profile_team.map(|team| team.0)

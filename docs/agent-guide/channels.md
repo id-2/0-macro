@@ -371,12 +371,23 @@ menu, chips and earlier messages follow, on desktop and at phone width.
 
 ## My bots in Chat
 
-The viewer's [own bots](ai-chat.md#my-bots) are circles above the chat lists, on
-desktop and touch; the row scrolls sideways. On touch each circle has the bot's
-name under it, on desktop a tooltip has it. A paused bot reads **<name>,
-paused**. The bot whose chat is on screen has a ring. A circle opens the bot's
-chat, creating it the first time. While the first bot is made the row reads
-**Creating your bot…**; someone who deleted every bot has no row.
+The viewer's [own bots](ai-chat.md#my-bots) are at the top of Chats. Signup
+gives a new viewer a personal assistant. Opening Chats finishes any missing
+setup, including for someone who already has personal bots. While the first bot
+is made the row reads **Creating your bot…**. A deleted assistant stays deleted.
+
+On desktop the first assistant has a name below its circle. On touch, the
+first favorited personal conversation leads the pins, with the default bot
+first if present. A bot already there has no second circle above it. Other
+personal bots keep their shortcuts, even when favorites are full or the
+viewer has removed a favorite. A paused bot reads **<name>, paused**. The
+bot whose chat is on screen has a ring. A tap opens its conversation,
+creating it if necessary.
+
+In your own bot's direct chat, use the row above the composer to open its
+activity, schedule, memory, browser and connections, spend or settings.
+If browsing is unavailable, **Check again** reads the server's status.
+It never opens a browser or grants a site permission.
 
 In a channel only its owner summons a bot by its tag: a mention by anyone else
 starts nothing. The owner chooses the channels under the profile's
@@ -2134,7 +2145,7 @@ heading.
 With sections disabled, every touch width shows the Recent conversation feed, with channel
 and DM message previews. Rows use Home's touch row: the unread dot in the left
 rail, a 44px avatar, and a divider inset to the text column. The first six
-favorited channels (favorite order) are pinned in a three-across grid above the
+favorited channels (first personal bot first, then favorite order) are pinned in a three-across grid above the
 feed, iMessage style, and leave the feed below; tapping a pin opens it and a
 hold opens its action menu, where Unfavorite unpins it. There are no view tabs or reserved tab-header space;
 older saved tab selections and mobile-tab links cannot change the list. It loads

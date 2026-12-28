@@ -61,7 +61,7 @@ it('combines account, tab and search filters and preserves them after opening a 
   fireEvent.click(accounts.getByRole('button', { name: 'All inboxes' }));
   fireEvent.click(tabs.getByRole('button', { name: 'All' }));
   fireEvent.input(view.getByLabelText('Search sample email'), {
-    target: { value: 'Austin Barron' },
+    target: { value: 'Austin Baker' },
   });
   expect(view.getAllByRole('button', { name: /^Read / })).toHaveLength(2);
   fireEvent.click(
@@ -166,7 +166,7 @@ it('holds the live reply for reading before replay and keeps it available after 
   expect(view.queryByText(/2 messages|Open full thread/)).toBeNull();
   expect(
     view.queryByText(
-      'Austin Barron replied. Your whole team is already up to date.'
+      'Austin Baker replied. Your whole team is already up to date.'
     )
   ).toBeNull();
   vi.advanceTimersByTime(3000);
@@ -262,7 +262,7 @@ it('keeps existing channel messages mounted while the email walkthrough advances
   const view = render(() => <EmailSharingDemo />);
   const question = () =>
     view
-      .getByText('What does Austin Barron need before Thursday?')
+      .getByText('What does Austin Baker need before Thursday?')
       .closest('li');
   const original = question();
   const composer = view.getByRole('textbox', { name: 'Message #launch' });
@@ -353,7 +353,7 @@ it('keeps the same pointer while opening Share, choosing a channel, and typing t
   ).toBeNull();
 });
 
-it('leaves two seconds between Austin Barron’s reply and Julia’s response', () => {
+it('leaves two seconds between Austin Baker’s reply and Julia’s response', () => {
   const view = render(() => <EmailSharingDemo />);
   setVisible(true);
   advanceTo(

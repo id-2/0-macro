@@ -99,7 +99,7 @@ export const TopNavBar = () => {
       data-icon-set={iconSet()}
       style={{ height: `${topSpec().height}px` }}
       class={cn(
-        'relative flex w-full shrink-0 items-center justify-between gap-2 overflow-hidden bg-[var(--color-rail-bg)] px-3'
+        'relative flex w-full shrink-0 items-center justify-between gap-2 overflow-hidden bg-[var(--color-rail-bg)] theme-backdrop px-3'
       )}
     >
       {/* Left: Create & Search */}

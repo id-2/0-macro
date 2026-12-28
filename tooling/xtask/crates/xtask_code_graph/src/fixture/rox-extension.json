@@ -1,0 +1,21 @@
+{
+  "id": "rox.notes",
+  "version": "1.0.0",
+  "locales": { "namespace": "extNotes" },
+  "contributions": [
+    {
+      "kind": "tool",
+      "id": "tidy",
+      "handler": "tidy",
+      "titleKey": "tool.tidy",
+      "hint": "readonly",
+      "requires": ["documents.write"]
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "documents.write",
+      "reasonKey": "reason.write"
+    }
+  ]
+}

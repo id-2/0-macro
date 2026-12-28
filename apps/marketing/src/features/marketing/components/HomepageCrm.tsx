@@ -44,7 +44,7 @@ function DemoCard(props: { company: Company }) {
         <img
           class="ml-auto size-5 rounded-full"
           src={homepagePeople.austin.photo}
-          alt="Austin Barron"
+          alt="Austin Baker"
         />
       }
       domain={<span class="truncate">{props.company.domain}</span>}

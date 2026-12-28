@@ -25,14 +25,14 @@ function MiniChannel() {
   const rows: { who: string; text: string; unread?: boolean; time: string }[] =
     [
       {
-        who: 'Gabriel Birman',
+        who: 'Gabriel Bauer',
         text: 'does anyone know why our posthog flags are broken?',
         unread: true,
         time: '4:20 PM',
       },
       { who: 'Rahul', text: 'which ones', time: '4:20 PM' },
       {
-        who: 'Gabriel Birman',
+        who: 'Gabriel Bauer',
         text: 'all of them, flags just return false',
         unread: true,
         time: '4:21 PM',

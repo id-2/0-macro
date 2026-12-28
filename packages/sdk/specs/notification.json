@@ -2890,7 +2890,7 @@
       "ExternalChatProvider": {
         "type": "string",
         "description": "The messaging service an external chat lives in.",
-        "enum": ["whatsapp"]
+        "enum": ["whatsapp", "telegram", "max", "vk_teams", "bitrix24", "lark"]
       },
       "GetAllUserNotificationsResponse": {
         "type": "object",

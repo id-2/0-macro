@@ -20,6 +20,9 @@ members = [
   "crates/accounts/account_manager/core",
   "crates/accounts/account_manager/inbound",
   "crates/accounts/account_manager/outbound",
+  "crates/accounts/daily_briefs/core",
+  "crates/accounts/daily_briefs/inbound",
+  "crates/accounts/daily_briefs/outbound",
   "crates/accounts/enterprise",
   "crates/accounts/gtm_invite/core",
   "crates/accounts/gtm_invite/inbound",
@@ -39,6 +42,9 @@ members = [
   "crates/accounts/system_status/core",
   "crates/accounts/system_status/inbound",
   "crates/accounts/system_status/outbound",
+  "crates/accounts/team_usage/core",
+  "crates/accounts/team_usage/inbound",
+  "crates/accounts/team_usage/outbound",
   "crates/accounts/teams/core",
   "crates/accounts/teams/inbound",
   "crates/accounts/teams/outbound",
@@ -93,6 +99,8 @@ members = [
   "crates/ai/folds/agent_fold_wasm",
   "crates/ai/folds/claude_fold",
   "crates/ai/folds/codex_fold",
+  "crates/ai/local_services/core",
+  "crates/ai/local_services/outbound",
   "crates/ai/primitives/agent_loop",
   "crates/ai/primitives/cognition/core",
   "crates/ai/primitives/cognition/inbound",
@@ -274,6 +282,9 @@ members = [
   "crates/comms/messages/core",
   "crates/comms/messages/inbound",
   "crates/comms/messages/outbound",
+  "crates/comms/messenger_bot/core",
+  "crates/comms/messenger_bot/inbound",
+  "crates/comms/messenger_bot/outbound",
   "crates/comms/slack_integration/core",
   "crates/comms/slack_integration/inbound",
   "crates/comms/slack_integration/outbound",
@@ -1032,6 +1043,10 @@ tracing-opentelemetry = "0.33.0"
 tracing-subscriber = { version = "0.3.22", features = ["env-filter", "json"] }
 tracing-tree = "0.4.0"
 tui-input = { version = "0.14.0", default-features = false }
+# Parsers of `cargo x code-graph`. They read source text; nothing is compiled.
+tree-sitter = "0.26.13"
+tree-sitter-rust = "0.24.2"
+tree-sitter-typescript = "0.23.2"
 # Pin the official upstream revision used by the browser cache. Cache writes use
 # deferred transactions so browser WASM does not initialize Turso's temp database.
 turso_core = { git = "https://github.com/tursodatabase/turso", rev = "79163249538197d01dec5ea7f65519454ed792e2", default-features = false }
@@ -1106,6 +1121,7 @@ ammonia = "4.1.9"
 html-escape = "0.2"
 subtle = "2.6.1"
 zstd = "0.14.3"
+mobile_welcome_email_db_client = { path = "crates/accounts/mobile_welcome_email_db_client" }
 
 # Workspace crates other members depend on, kept by `cargo x deps` at their
 # current paths. Depend on them with `name = { workspace = true }`.
@@ -1290,6 +1306,9 @@ cursor_api_key = { path = "crates/ai/cloud_agents/cursor_api_key" }
 cursor_cloud_agents_core = { path = "crates/ai/cloud_agents/cursor_cloud_agents/core", default-features = false }
 cursor_cloud_agents_inbound = { path = "crates/ai/cloud_agents/cursor_cloud_agents/inbound", default-features = false }
 cursor_cloud_agents_outbound = { path = "crates/ai/cloud_agents/cursor_cloud_agents/outbound", default-features = false }
+daily_briefs_core = { path = "crates/accounts/daily_briefs/core", default-features = false }
+daily_briefs_inbound = { path = "crates/accounts/daily_briefs/inbound", default-features = false }
+daily_briefs_outbound = { path = "crates/accounts/daily_briefs/outbound", default-features = false }
 database_id = { path = "crates/types/ids/database_id" }
 database_sql_engine = { path = "crates/databases/database_sql/database_sql_engine" }
 database_sql_runner_core = { path = "crates/databases/database_sql/database_sql_runner/core", default-features = false }
@@ -1514,6 +1533,8 @@ last_online_tracker_outbound = { path = "crates/accounts/last_online_tracker/out
 lexical_client = { path = "crates/clients/services/lexical_client" }
 lexical_mention_extractor = { path = "crates/documents/lexical_mention_extractor" }
 local_e2e_test_support = { path = "crates/testing/local_e2e_test_support" }
+local_services_core = { path = "crates/ai/local_services/core" }
+local_services_outbound = { path = "crates/ai/local_services/outbound" }
 local_telemetry_config = { path = "tooling/local_telemetry_config" }
 loops_client = { path = "crates/clients/vendors/loops_client" }
 macrod_core = { path = "crates/ai/roxd/core" }
@@ -1533,6 +1554,9 @@ message_translation_outbound = { path = "crates/ai/primitives/message_translatio
 messages_core = { path = "crates/comms/messages/core", default-features = false }
 messages_inbound = { path = "crates/comms/messages/inbound", default-features = false }
 messages_outbound = { path = "crates/comms/messages/outbound", default-features = false }
+messenger_bot_core = { path = "crates/comms/messenger_bot/core", default-features = false }
+messenger_bot_inbound = { path = "crates/comms/messenger_bot/inbound", default-features = false }
+messenger_bot_outbound = { path = "crates/comms/messenger_bot/outbound", default-features = false }
 model_error_response = { path = "crates/types/primitives/model_error_response" }
 model_file_type = { path = "crates/types/models/model_file_type" }
 model_notifications = { path = "crates/notifications/model_notifications" }
@@ -1740,6 +1764,9 @@ team_agents_inbound = { path = "crates/ai/teammates/team_agents/inbound", defaul
 team_agents_outbound = { path = "crates/ai/teammates/team_agents/outbound", default-features = false }
 team_id = { path = "crates/types/ids/team_id" }
 team_types = { path = "crates/types/models/team_types" }
+team_usage_core = { path = "crates/accounts/team_usage/core", default-features = false }
+team_usage_inbound = { path = "crates/accounts/team_usage/inbound", default-features = false }
+team_usage_outbound = { path = "crates/accounts/team_usage/outbound", default-features = false }
 teammate_billing_core = { path = "crates/billing/teammate_billing/core", default-features = false }
 teammate_billing_outbound = { path = "crates/billing/teammate_billing/outbound", default-features = false }
 teammate_events_core = { path = "crates/ai/teammates/teammate_events/core" }
@@ -1815,6 +1842,19 @@ sqlx-postgres = { path = "vendor/sqlx-postgres" }
 # Prevents PoolInner::num_idle underflow that wedges the maintenance task in a
 # CPU spin; see vendor/sqlx-core/README-MACRO.md.
 sqlx-core = { path = "vendor/sqlx-core" }
+
+# `cargo x code-graph` parses the whole repository; at -O0 that takes minutes.
+[profile.dev.package.tree-sitter]
+opt-level = 3
+
+[profile.dev.package.tree-sitter-rust]
+opt-level = 3
+
+[profile.dev.package.tree-sitter-typescript]
+opt-level = 3
+
+[profile.dev.package.xtask_code_graph]
+opt-level = 2
 
 # cache-turso's storage tests load thousands of rows into the embedded SQL engine
 # to assert VM step budgets. Unoptimized, the engine made them the slowest tests

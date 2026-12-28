@@ -1214,7 +1214,7 @@ test('a browser hands WhatsApp’s passkey step to Rox desktop by pairing id', a
   await expect(dialog.getByText('Confirm on your desktop')).toBeVisible();
   await expect(
     dialog.getByRole('link', { name: 'Continue in Rox desktop' })
-  ).toHaveAttribute('href', 'macro:///external?whatsappPairing=pairing-1');
+  ).toHaveAttribute('href', 'rox:///external?whatsappPairing=pairing-1');
   expect(state.passkeyAnswers).toEqual([]);
 });
 
@@ -1742,9 +1742,7 @@ test('a refused send leaves the conversation, says why and restores the draft', 
   const unexpected = await mount(page, state, `?chat=${CHAT_ID}`);
   await typeInComposer(page, 'Not allowed here');
   await page.getByRole('button', { name: 'Send message' }).click();
-  await expect(
-    page.getByText("Your WhatsApp can't send to this chat.")
-  ).toBeVisible();
+  await expect(page.getByText("You can't send to this chat.")).toBeVisible();
   await expect(
     page.locator('[role="log"]').getByText('Not allowed here')
   ).toHaveCount(0);

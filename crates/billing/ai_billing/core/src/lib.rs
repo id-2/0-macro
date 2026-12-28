@@ -58,6 +58,7 @@ pub mod ledger;
 pub mod models;
 pub mod period;
 pub mod plan_change;
+pub mod plan_terms;
 pub mod policy;
 pub mod ports;
 pub mod pricing;
@@ -89,6 +90,7 @@ pub use models::{
     PeriodLedger, PlanTier, Result, SeatAllowance, SeatGeneration, SeatUsage, SubscriptionScope,
     UsagePolicy, UsageSnapshot, UserPlan,
 };
+pub use plan_terms::{BuiltInPlanTerms, PlanTerms, PlanTermsByTier, PlanTermsSource};
 pub use ports::{
     BillingRepo, BillingService, CreditCheckoutRequest, CreditReloadRequest, DailyUsageCostReader,
     EntitlementSource, InvoicePayment, InvoiceVoid, OverageChargeRequest, PaymentGateway,

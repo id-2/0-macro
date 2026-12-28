@@ -146,6 +146,8 @@ export function CollabProvider(props: CollabProviderProps) {
   // forever. Comment marks are published from a separate peer instead.
   const readOnly = () => !props.canEdit();
 
+  // One account per session, on purpose: an engine must not start writing to
+  // someone else's copy. Changing accounts reloads the page.
   const copy = useAccountCopy({
     documentId: syncSource()!.documentId,
     account: userId(),

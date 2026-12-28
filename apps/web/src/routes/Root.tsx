@@ -40,13 +40,14 @@ import { EntityProvider } from '@entity';
 import { MaybeTauriProvider } from '@macro/tauri';
 import { useNotificationCoverTimeout } from '@macro/tauri/notification-launch';
 import { TauriRouteListener } from '@macro/tauri/TauriProvider';
-import { Telemetry } from '@rox-one/observability';
 import {
   invalidateUserInfo,
   prefetchUserInfo,
   useUserInfoQuery,
 } from '@queries/auth/user-info';
 import { createAppChannelDirectory } from '@queries/channel/directory';
+import { useSyncGlobalDefaults } from '@queries/global-defaults/sync';
+import { Telemetry } from '@rox-one/observability';
 import { MetaProvider, Title } from '@solidjs/meta';
 import {
   HashRouter,
@@ -57,7 +58,7 @@ import {
   type RouterProps,
   type RouteSectionProps,
 } from '@solidjs/router';
-import { DEFAULT_DARK_THEME, DEFAULT_LIGHT_THEME } from '@theme/constants';
+import { DEFAULT_DARK_THEME, NEUTRAL_LIGHT_THEME } from '@theme/constants';
 import {
   applyTheme,
   ensureMinimalThemeContrast,
@@ -135,7 +136,7 @@ const ROUTES: RouteDefinition[] = [
 
 function embeddedSiteTheme() {
   const scheme = document.documentElement.dataset.siteColorScheme;
-  if (scheme === 'light') return DEFAULT_LIGHT_THEME;
+  if (scheme === 'light') return NEUTRAL_LIGHT_THEME;
   if (scheme === 'dark') return DEFAULT_DARK_THEME;
 }
 
@@ -155,6 +156,7 @@ function useUserInfoSideEffects() {
 
   // Keep the active theme following the OS color scheme when auto-detect is on.
   if (!embeddedSiteTheme()) systemThemeEffect();
+  useSyncGlobalDefaults();
 
   let identified = false;
   let syncedPlanKey: string | undefined;
