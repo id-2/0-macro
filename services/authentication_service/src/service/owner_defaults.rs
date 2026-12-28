@@ -17,6 +17,7 @@ use skills_registry_core::models::{
     MAX_SKILL_DESCRIPTION_CHARS, MAX_SKILL_MARKDOWN_BYTES, MAX_SKILL_TAGS, MAX_SKILL_TITLE_CHARS,
     compute_markdown_sha256, extract_frontmatter_json, normalize_skill_slug,
 };
+use skills_registry_outbound::shared_skills::{SharedSkill, write_shared_skill};
 use sqlx::{PgConnection, Row};
 use uuid::Uuid;
 
@@ -437,7 +438,23 @@ impl Prepared {
                 None
             }
             Action::Publish(draft) => {
-                result["skill_id"] = json!(write_skill(conn, *draft).await?);
+                result["skill_id"] = json!(
+                    write_shared_skill(
+                        &mut *conn,
+                        draft.existing,
+                        SharedSkill {
+                            slug: &draft.slug,
+                            title: &draft.title,
+                            description: &draft.description,
+                            tags: &draft.tags,
+                            frontmatter: &extract_frontmatter_json(&draft.markdown_body),
+                            markdown_body: &draft.markdown_body,
+                            sha256: &draft.sha256,
+                            created_by: OWNER_AUTHOR,
+                        },
+                    )
+                    .await?
+                );
                 None
             }
         };
@@ -458,50 +475,6 @@ impl Prepared {
         }
         Ok(result)
     }
-}
-
-/// Adds the skill with its first revision, or the next revision of a known one.
-async fn write_skill(conn: &mut PgConnection, draft: SkillDraft) -> Result<Uuid, ChangeError> {
-    let skill_id = draft.existing.unwrap_or_else(Uuid::now_v7);
-    let revision_id = Uuid::now_v7();
-    if draft.existing.is_none() {
-        sqlx::query(
-            "INSERT INTO skills (id, slug, scope_kind, title) VALUES ($1, $2, 'system', $3)",
-        )
-        .bind(skill_id)
-        .bind(&draft.slug)
-        .bind(&draft.title)
-        .execute(&mut *conn)
-        .await?;
-    }
-    sqlx::query(
-        "INSERT INTO skill_revisions
-           (id, skill_id, revision_number, content_sha256, markdown_body, frontmatter_json,
-            created_by)
-         SELECT $1, $2, COALESCE(max(revision_number), 0) + 1, $3, $4, $5, $6
-         FROM skill_revisions WHERE skill_id = $2",
-    )
-    .bind(revision_id)
-    .bind(skill_id)
-    .bind(&draft.sha256)
-    .bind(&draft.markdown_body)
-    .bind(extract_frontmatter_json(&draft.markdown_body))
-    .bind(OWNER_AUTHOR)
-    .execute(&mut *conn)
-    .await?;
-    sqlx::query(
-        "UPDATE skills SET latest_revision_id = $2, title = $3, description = $4, tags = $5,
-                           updated_at = now()
-         WHERE id = $1",
-    )
-    .bind(skill_id)
-    .bind(revision_id)
-    .bind(&draft.title)
-    .bind(&draft.description)
-    .bind(&draft.tags)
-    .execute(conn)
-    .await?;
-    Ok(skill_id)
 }
 
 #[derive(Deserialize)]

@@ -241,6 +241,7 @@ home_layouts_core = {workspace = true, default-features = false}
 home_layouts_inbound = {workspace = true, default-features = false}
 home_layouts_outbound = {workspace = true, features = ["postgres"], default-features = false}
 skills_registry_core = {workspace = true}
+skills_registry_outbound = {workspace = true, features = ["postgres"], default-features = false}
 workspace_layouts_core = {workspace = true, default-features = false}
 workspace_layouts_inbound = {workspace = true, default-features = false}
 workspace_layouts_outbound = {workspace = true, features = ["postgres"], default-features = false}
