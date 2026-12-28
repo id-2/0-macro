@@ -51,6 +51,8 @@ export type CollabSurfaceSession = {
    * minted and the socket created — gate the collab provider on it.
    */
   syncSource: Accessor<LiveSyncSource | undefined>;
+  /** Whose edits `syncSource` sends. */
+  account: string | undefined;
   /** Set when the session could not connect (e.g. token minting failed). */
   connectionError: Accessor<string | undefined>;
   /** Close the websocket. Call from `onCleanup`. */
@@ -189,6 +191,7 @@ export function createCollabSurfaceSession(
     surfaceId,
     loroManager,
     syncSource,
+    account: opts.account,
     connectionError,
     dispose: () => {
       disposed = true;

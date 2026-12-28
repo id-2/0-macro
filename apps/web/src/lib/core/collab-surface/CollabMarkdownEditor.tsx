@@ -278,6 +278,7 @@ export function CollabMarkdownEditor(props: CollabMarkdownEditorProps) {
               setEditorError={setEditorError}
               loroManager={session.loroManager}
               syncSource={session.syncSource}
+              account={session.account}
               sourceReady={() => true}
               canEdit={canEdit}
               editorError={editorError}

@@ -25,7 +25,7 @@ export function accountScope(
   documentId: string
 ): string {
   return JSON.stringify(
-    account ? [account, documentId] : [null, documentId, PAGE]
+    account ? [account.toLowerCase(), documentId] : [null, documentId, PAGE]
   );
 }
 

@@ -366,6 +366,8 @@ interface BlockComponentLoadData extends Record<BlockName, ObjectLike> {
     DssFileData & {
       syncSource: LiveSyncSource;
       doInitialSync: () => ResultAsync<InitialSync, SyncError>;
+      /** Whose edits `syncSource` sends. */
+      account: string | undefined;
     };
   code: DocumentBlockData;
   project: ProjectBlockData;

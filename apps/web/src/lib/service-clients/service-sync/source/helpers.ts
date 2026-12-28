@@ -195,19 +195,21 @@ function attachToRouter(
 }
 
 /**
- * Live sync source for a document. Without `authorization`, which refuses every
- * other session, a caller that connects later than it opened its local copy
- * passes the copy's `account`.
+ * Live sync source for a document, and the `account` whose edits it sends. A
+ * caller that opened its local copy first passes the copy's account; any other
+ * opens the copy of the account returned here. A page still loading its user
+ * takes the account its token names.
  */
 export const createSyncServiceSource = (
   documentId: string,
   token: string | undefined,
   authorization?: DocumentSyncAuthorization,
   parentSpan?: Span,
-  account = cachedUserId()
+  account = cachedUserId() ?? (token ? tokenAccount(token) : undefined)
 ): {
   source: LiveSyncSource;
   doInitialSync: () => ResultAsync<InitialSync, SyncError>;
+  account: string | undefined;
 } => {
   // Pick a transport for this source's lifetime. Later flag changes apply to
   // newly created sources without interrupting an editor's active sync session.
@@ -224,9 +226,10 @@ export const createSyncServiceSource = (
   const source = new SyncServiceSource(ws, documentId, {
     status: () => mapToSyncStatus(state()),
   });
-  return authorization
+  const guarded = authorization
     ? guardDocumentSyncSource(source, source.doInitialSync, authorization)
     : { source, doInitialSync: source.doInitialSync };
+  return { ...guarded, account };
 };
 
 /**

@@ -72,6 +72,7 @@ export function createProjectDescriptionSession<Access>(
   return {
     loroManager,
     syncSource,
+    account,
     connectionError,
     loaded,
     dispose: () => {

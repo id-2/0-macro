@@ -42,6 +42,10 @@ export function MarkdownCollabProvider(props: MarkdownCollabProviderProps) {
     const source = documentSource();
     return source.type === 'sync' ? source.source : undefined;
   };
+  const account = () => {
+    const source = documentSource();
+    return source.type === 'sync' ? source.account : undefined;
+  };
 
   return (
     <CollabProvider
@@ -55,6 +59,7 @@ export function MarkdownCollabProvider(props: MarkdownCollabProviderProps) {
       setEditorError={props.setEditorError}
       loroManager={props.loroManager}
       syncSource={syncSource}
+      account={account()}
       sourceReady={() => documentSource().type === 'sync'}
       canEdit={permissions.canEdit}
       editorError={state.editor.error}

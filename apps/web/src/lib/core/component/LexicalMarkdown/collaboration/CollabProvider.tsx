@@ -91,6 +91,8 @@ export type CollabProviderProps = {
    * with `<Show when={syncSource()}>` (or equivalent) in the caller.
    */
   syncSource: Accessor<LiveSyncSource | undefined>;
+  /** Whose edits `syncSource` sends; the editor keeps unsent ones as theirs. */
+  account: string | undefined;
   /**
    * Whether the content source has resolved to a live sync-service session.
    * The md block passes `isSourceSyncService(blockSource)`; standalone collab
@@ -146,11 +148,11 @@ export function CollabProvider(props: CollabProviderProps) {
   // forever. Comment marks are published from a separate peer instead.
   const readOnly = () => !props.canEdit();
 
-  // One account for the session, even if another signs in meanwhile: what this
-  // editor holds is the first one's, and its connection refuses the other.
+  // The connection's account, not whoever is signed in by now: a remounted
+  // editor can still hold the connection of the person before.
   const copy = useAccountCopy({
     documentId: syncSource()!.documentId,
-    account: userId(),
+    account: props.account,
     canEdit: () => props.canEdit() === true,
   });
   const walSyncer = createWALSyncSource(syncSource()!, copy.wal);

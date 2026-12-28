@@ -247,6 +247,8 @@ export function MarkdownDocument(props: ParentProps<MarkdownDocumentProps>) {
 }
 
 type MarkdownSnapshotIngestOptions = {
+  /** Whose saved copy to read: the account of the document's connection. */
+  account: string | undefined;
   doInitialSync?: () => ResultAsync<InitialSync, SyncError>;
   optimisticSnapshot?: Uint8Array<ArrayBufferLike>;
   loadCachedSnapshot?: () => Promise<Uint8Array | undefined>;
@@ -260,7 +262,6 @@ function useMarkdownSnapshotIngest(
   const { documentId: getDocumentId } = useMarkdownDocument();
   const documentId = getDocumentId();
   const flow = useFlow();
-  const userId = useUserId();
 
   createEffect(
     on(
@@ -285,7 +286,7 @@ function useMarkdownSnapshotIngest(
         startSnapshotIngest(span, 'local', loroManager, () =>
           ingestLocalSnapshot(
             loroManager,
-            openAccountCopy(documentId, userId())
+            openAccountCopy(documentId, options.account)
           )
         );
         startSnapshotIngest(span, 's3', loroManager, () =>

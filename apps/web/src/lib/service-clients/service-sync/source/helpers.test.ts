@@ -193,6 +193,24 @@ describe('a connection sends the edits of one account', () => {
   });
 });
 
+describe('a document source names the account it sends for', () => {
+  const accountOf = (token: string | undefined) =>
+    createRoot((dispose) => {
+      const { account } = createSyncServiceSource('doc', token);
+      dispose();
+      return account;
+    });
+
+  it('is the signed-in account, even with a token kept from the one before', () => {
+    signIn('me@example.com');
+    expect(accountOf(tokenFor('before@example.com'))).toBe('me@example.com');
+  });
+
+  it('is the account the token names while the page is loading its user', () => {
+    expect(accountOf(tokenFor('me@example.com'))).toBe('me@example.com');
+  });
+});
+
 it('gives each account its own gateway route to a document', () => {
   mocks.viaGateway = true;
   const open = (account: string) =>

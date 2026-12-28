@@ -54,6 +54,21 @@ paths:
   - "apps/web/src/features/block-pptx/queries/presentation-sync.ts"
   - "apps/web/src/features/block-write/DocxBlock.tsx"
   - "apps/web/src/features/block-write/queries/docx-document.ts"
+  - "apps/web/src/features/block-md/component/Block.tsx"
+  - "apps/web/src/features/block-md/component/MarkdownCollabProvider.tsx"
+  - "apps/web/src/features/block-md/component/MarkdownDocument.guide.test.tsx"
+  - "apps/web/src/features/block-md/component/TitleEditor.test.tsx"
+  - "apps/web/src/features/block-md/definition.ts"
+  - "apps/web/src/features/block-md/types.ts"
+  - "apps/web/src/features/block-spreadsheet/SpreadsheetBlock.tsx"
+  - "apps/web/src/features/block-spreadsheet/definition.ts"
+  - "apps/web/src/features/block-write/queries/docx-session.test.ts"
+  - "apps/web/src/features/drive-view/views/MarkdownDetail.tsx"
+  - "apps/web/src/lib/core/block.ts"
+  - "apps/web/src/lib/core/collab-surface/CollabMarkdownEditor.tsx"
+  - "apps/web/src/lib/core/collab-surface/types.ts"
+  - "apps/web/src/lib/core/component/LexicalMarkdown/component/decorator/SourceDocument.tsx"
+  - "apps/web/src/lib/core/component/LexicalMarkdown/component/decorator/SyncedBlockPicker.tsx"
 severity: user-facing
 source: written
 ---
@@ -95,7 +110,8 @@ Opening a document with unsent entries logs their number and the age of the olde
 
 `openAccountCopy` keys the snapshot, the log and the tab channel by account and
 document. The engine no longer opens a channel on its own. A connection takes only
-tokens of the account whose edits it sends, and each account has its own gateway
+tokens of the account whose edits it sends, an editor opens the copy of its
+connection's account rather than of whoever is signed in by then, and each account has its own gateway
 transport, whose routes callers of one document share. A tab left open stays
 disconnected, with its edits stored, until its own account is back. A page that
 does not know its account settles on the first one a token names, and its unsent

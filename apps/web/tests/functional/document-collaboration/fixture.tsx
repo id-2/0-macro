@@ -122,6 +122,7 @@ function createSession() {
   return {
     loroManager,
     syncSource: () => source,
+    account: undefined,
     connectionError: () => undefined,
     savedLocally: async () => ({
       snapshot: (await copy.snapshots.load()) !== null,
