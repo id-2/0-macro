@@ -264,6 +264,9 @@ to check the frame packs. Only aggregate counts from the signed-in main
 window cross the activity bridge. They cover sessions observed by that client.
 Hiding the window keeps the status active. Reloading or signing out clears
 the counts until the next report.
+A failure uses an exclamation mark so it stays distinct from the X at
+launch even in the monochrome menu bar. Waiting, success and error move
+once on arrival. Reduced motion selects the resting pose.
 
 Linux uses one frame per state because AppIndicator writes each frame to
 disk. The AppImage bundles Ayatana. If neither supported indicator library

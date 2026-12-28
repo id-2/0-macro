@@ -5,10 +5,13 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import {
+	errorInk,
 	frame,
 	initial,
 	introMs,
 	pen,
+	thinkingMs,
+	transferMs,
 } from "../../apps/web/src/lib/core/identity/motion";
 
 const web = new URL("../../apps/web/", import.meta.url);
@@ -18,7 +21,6 @@ const check = process.argv.includes("--check");
 const dockSize = 256;
 const traySize = 36;
 const inset = Math.round(dockSize * 0.1);
-const waiting = "M36 25.1V74.9M64 25.1V74.9";
 if (
 	!master.includes(`stroke-width="${pen}"`) ||
 	master.match(/<path /g)?.length !== 1
@@ -48,20 +50,39 @@ function track(
 
 // Sampling includes the first pose so the same tracks serve reduced motion.
 track("idle", 1, 1, () => initial);
-track("intro", introMs, 32, (ms) => frame("intro", ms));
-track("running", 3730, 38, (ms) => frame("thinking", ms));
-track("waiting", 1, 1, () => waiting);
+track("intro", introMs, 42, (ms) => frame("intro", ms));
+track("running", thinkingMs, 56, (ms) => frame("thinking", ms));
 for (const direction of ["upload", "download"] as const) {
-	track(direction, 1100, 11, (ms) => frame(direction, ms));
+	track(direction, transferMs, 16, (ms) => frame(direction, ms));
 }
-track("success", 1, 1, () => frame("success", 0));
-track("error", 1, 1, () => frame("error", 0));
+
+// One accent on arrival. Only move the centreline, never scale the pen.
+// Each signal reads correctly on the first frame and lands back there.
+function pulse(t: number) {
+	return Math.sin(Math.PI * Math.min(1, Math.max(0, t))) ** 2;
+}
+track("waiting", 560, 12, (ms) => {
+	const left = 8 * pulse(ms / 390);
+	const right = 8 * pulse((ms - 140) / 390);
+	return `M36 ${25.1 + left}V${74.9 - left}M64 ${25.1 + right}V${74.9 - right}`;
+});
+track("success", 450, 10, (ms) => {
+	if (ms === 0) return frame("success", 0);
+	const lift = 6 * pulse(ms / 450);
+	const tip = 5 * pulse((ms - 60) / 360);
+	return `M25.1 ${51 - lift}L42 ${68 - lift}L${74.9 + tip / 2} ${34 - tip}`;
+});
+track("error", 360, 8, (ms) => {
+	if (ms === 0) return frame("error", 0);
+	const dip = 5 * pulse(ms / 360);
+	return `M50 ${25.1 + dip}V${54 + dip / 2}M50 74V74.9`;
+});
 
 function tile({ d, error }: Sample) {
 	// Keep the resting pose pixel-identical to the macOS launcher.
 	const svg =
 		d === initial ? master : master.replace(/ d="[^"]+"/, ` d="${d}"`);
-	return Buffer.from(error ? svg.replace("url(#mint)", "#FF91A6") : svg);
+	return Buffer.from(error ? svg.replace("url(#mint)", errorInk) : svg);
 }
 
 const dock: Buffer[] = [];

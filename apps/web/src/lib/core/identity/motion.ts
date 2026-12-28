@@ -10,6 +10,10 @@ export type MarkState =
   | 'success'
   | 'error';
 export const ink = '#52F2D2';
+export const errorInk = '#FF91A6';
+export function inkFor(state: MarkState) {
+  return state === 'error' ? errorInk : ink;
+}
 export const tile = '#141419';
 export const pen = 10.2;
 export const initial = contour('r', 'r', 0, 21);
@@ -30,10 +34,10 @@ const signature: Beat[] = [
 const tracks: Record<'loading' | 'thinking' | 'sync', Beat[]> = {
   loading: signature,
   thinking: [
-    ['play', 'triangle', 30, 200, 740],
-    ['triangle', 'r', 24, 160, 640],
-    ['r', 'oval', 28, 250, 780],
-    ['oval', 'play', 32, 160, 800],
+    ['play', 'triangle', 21, 200, 740],
+    ['triangle', 'r', 21, 160, 640],
+    ['r', 'oval', 21, 250, 780],
+    ['oval', 'play', 21, 160, 800],
   ],
   sync: [
     ['o', 'square', 27, 120, 660],
@@ -43,6 +47,11 @@ const tracks: Record<'loading' | 'thinking' | 'sync', Beat[]> = {
   ],
 };
 export const introMs = 1740;
+export const transferMs = 1100;
+const duration = (track: Beat[]) =>
+  track.reduce((sum, step) => sum + step[3] + step[4], 0);
+const signatureMs = duration(signature);
+export const thinkingMs = duration(tracks.thinking);
 
 export function still(state: MarkState) {
   switch (state) {
@@ -53,7 +62,9 @@ export function still(state: MarkState) {
     case 'success':
       return check;
     case 'error':
-      return contour('x', 'x', 0, 22);
+      // Keep a clear gap above the dot at tab and menu-bar sizes. An X
+      // would be identical to the launch pose in a monochrome template.
+      return 'M50 25.1V54M50 74V74.9';
     case 'sync':
       return contour('o', 'o', 0, 27);
     case 'thinking':
@@ -62,22 +73,41 @@ export function still(state: MarkState) {
       return initial;
   }
 }
-function play(track: Beat[], elapsed: number) {
-  let t = elapsed % track.reduce((sum, step) => sum + step[3] + step[4], 0);
-  for (const [from, to, effect, hold, move] of track) {
-    if (t < hold + move) return contour(from, to, (t - hold) / move, effect);
+function beatAt(track: Beat[], elapsed: number) {
+  let t = elapsed % duration(track);
+  for (const beat of track) {
+    const [, , , hold, move] = beat;
+    if (t < hold + move) return { beat, t };
     t -= hold + move;
   }
-  return initial;
+}
+/** Wall time until the first moving contour, including the compressed intro. */
+export function holdMs(state: MarkState, ms: number): number {
+  const intro = state === 'intro';
+  if (intro && ms >= introMs) return 0;
+  if (!intro && state !== 'loading' && state !== 'thinking' && state !== 'sync')
+    return 0;
+  const rate = intro ? signatureMs / introMs : 1;
+  const slot = beatAt(intro ? signature : tracks[state], ms * rate);
+  return slot ? Math.max(0, slot.beat[3] - slot.t) / rate : 0;
+}
+function play(track: Beat[], elapsed: number) {
+  const slot = beatAt(track, elapsed);
+  if (!slot) return initial;
+  const [from, to, effect, hold, move] = slot.beat;
+  return contour(from, to, (slot.t - hold) / move, effect);
 }
 export function frame(state: MarkState, ms: number) {
   if (state === 'intro')
-    return ms >= introMs ? initial : play(signature, (ms * 5080) / introMs);
+    return ms >= introMs
+      ? initial
+      : play(signature, (ms * signatureMs) / introMs);
   if (state === 'loading' || state === 'thinking' || state === 'sync')
     return play(tracks[state], ms);
   if (state === 'download' || state === 'upload') {
     const offset =
-      4 * Math.sin((ms * Math.PI) / 550) * (state === 'download' ? 1 : -1);
+      (Math.round(4000 * Math.sin((ms * 2 * Math.PI) / transferMs)) / 1000) *
+      (state === 'download' ? 1 : -1);
     return state === 'download'
       ? `M50 ${25 + offset}V${75 + offset}M27 ${52 + offset}l23 23 23-23`
       : `M50 ${75 + offset}V${25 + offset}M27 ${48 + offset}l23-23 23 23`;
