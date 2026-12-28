@@ -168,6 +168,7 @@ import tasksProjects from './ru/tasks-projects';
 import tasksView from './ru/tasks-view';
 import teamAgents from './ru/team-agents';
 import teamBotLimits from './ru/team-bot-limits';
+import teamConsumption from './ru/team-consumption';
 import teamJoin from './ru/team-join';
 import teamMembers from './ru/team-members';
 import teammatePeople from './ru/teammate-people';
@@ -339,6 +340,7 @@ export default {
   taskDates,
   teamAgents,
   teamBotLimits,
+  teamConsumption,
   teamJoin,
   teammatePeople,
   teammateSidebar,
