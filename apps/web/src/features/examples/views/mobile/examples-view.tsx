@@ -38,7 +38,7 @@ export function MobileExamplesView(props: { screen: ExamplesScreen }) {
               <Button
                 variant="secondary"
                 size="md"
-                class="self-center touch:h-11"
+                class="h-11 self-center"
                 onClick={() => props.screen.openCatalog()}
               >
                 {t('examples.allExamples')}

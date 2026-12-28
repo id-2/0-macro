@@ -53,6 +53,21 @@ function defaultPrefs(): SidebarPrefs {
   };
 }
 
+/** The saved hidden items, plus those added since that version that start in More. */
+function savedHidden(saved: StoredPrefs): string[] {
+  const hidden = new Set(saved.hidden ?? []);
+  const version = saved.version ?? 0;
+
+  // Scheduling was previously More-only, before it became customizable.
+  if (saved.version === undefined) hidden.add('booking-links');
+  // Activity joined the rail after version 1.
+  if (version < 2) hidden.add('activity');
+  // Examples came with version 4.
+  if (version < 4) hidden.add('examples');
+
+  return [...hidden];
+}
+
 /**
  * The saved preferences, read from this device's storage. The app reads them
  * outside the sidebar too, to find the default page.
@@ -62,21 +77,8 @@ export function loadSidebarPrefs(): SidebarPrefs {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored) {
       const parsed = JSON.parse(stored) as StoredPrefs;
-      const hidden = [...(parsed.hidden ?? [])];
-      // Scheduling was previously More-only, before it became customizable.
-      if (parsed.version === undefined && !hidden.includes('booking-links')) {
-        hidden.push('booking-links');
-      }
-      // Activity joined the rail after version 1; start it in More.
-      if ((parsed.version ?? 0) < 2 && !hidden.includes('activity')) {
-        hidden.push('activity');
-      }
-      // Examples came with version 4; it starts in More too.
-      if ((parsed.version ?? 0) < 4 && !hidden.includes('examples')) {
-        hidden.push('examples');
-      }
       return {
-        hidden: new Set(hidden),
+        hidden: new Set(savedHidden(parsed)),
         order: Array.isArray(parsed.order) ? parsed.order : [],
         position:
           parsed.position && VALID_POSITIONS.has(parsed.position)
