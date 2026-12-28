@@ -12,7 +12,6 @@ import { formatDate, formatTime } from '@core/util/date';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { isPlatform } from '@core/util/platform';
 import { getWebOrigin } from '@core/util/webOrigin';
-import { Telemetry } from '@rox-one/observability';
 import { useInitGmailLink } from '@queries/auth';
 import {
   currentQueryAccount,
@@ -26,6 +25,7 @@ import {
 import { invalidateUserInfo } from '@queries/auth/user-info';
 import { invalidateEmailLinks, useEmailLinksQuery } from '@queries/email/link';
 import { queryReadyGate } from '@queries/gate';
+import { Telemetry } from '@rox-one/observability';
 import type { ConsentScopes } from '@service-auth/client';
 import { findTooManyPendingLinks } from '@service-auth/pending-links-refusal';
 import {
@@ -320,7 +320,7 @@ type AddInboxOptions = {
  * rendered by the globally mounted dialog.
  *
  * Desktop opens consent in the system browser, which ends on a Macro page that
- * hands a macro:/// deep link to the app; web navigates the page. Both stash the current layout against the
+ * hands a rox:/// deep link to the app; web navigates the page. Both stash the current layout against the
  * new link id so the callback restores it. Native mobile needs no stash: its
  * layout never unmounts.
  *

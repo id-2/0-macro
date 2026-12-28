@@ -180,7 +180,6 @@ The link is `rox:///open?v=1&to=<screen>&s=<salt>&a=<fingerprint>`.
 | Unsent document edits are dropped after 7 days, while the saved snapshot still shows them. Later edits depend on the dropped ones, so the server cannot apply them | `WAL_TTL_MS` in `packages/collaboration/src/collab/wal.ts`; shallow snapshot in `engine.ts` | Silent loss in every mode; blocks hybrid |
 | Snapshots and unsent edits are stored under the document id only, and signing out does not clear them | `wal.ts`, `snapshot-store.ts`; `apps/web/src/lib/core/auth/logout.ts` | On a shared computer the next account can find them |
 | Documents open without a network only in the mobile apps | `offline-context-runtime.ts` | The desktop app has no offline documents |
-| The desktop app returns from browser sign-in through `macro:///login`, but registers only the `rox` scheme | `native-auth.ts`; `tauri.conf.json` of both desktop builds | The sign-in code does not reach the app |
 | RoxD stores no workspace data and has no mode | `crates/ai/roxd` | The local store is new work |
 
 ## Order of work

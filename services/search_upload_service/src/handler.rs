@@ -7,19 +7,6 @@ use lambda_runtime::{
 };
 use s3_key::DocumentKey;
 
-/// Whether an object stored under this key is a document's content.
-/// An upgraded legacy Office file is an intermediate: its copy into a
-/// versioned key relays the content upload. A kept Word original has no
-/// content to index.
-fn is_content_upload(document_key: &DocumentKey) -> bool {
-    !(document_key.is_temp()
-        || document_key.is_bom_part()
-        || document_key.is_sync_service_snapshot()
-        || document_key.is_office_asset()
-        || document_key.is_upgraded_office()
-        || document_key.is_original_docx())
-}
-
 /// Handles the Eventbridge event
 #[tracing::instrument(skip(dss_client), err)]
 pub async fn handler(
@@ -45,7 +32,7 @@ pub async fn handler(
         }
     };
 
-    if !is_content_upload(&document_key) {
+    if !document_key.is_content() {
         tracing::trace!("skipping non-document key");
         return Ok(());
     }
@@ -77,6 +64,3 @@ pub async fn handler(
 
     Ok(())
 }
-
-#[cfg(test)]
-mod test;

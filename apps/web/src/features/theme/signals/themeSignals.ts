@@ -180,11 +180,9 @@ export const [themeMode, setThemeMode] = makePersisted(
   { name: 'macro-theme-mode' }
 );
 
-// A new person starts in the light-blue theme whatever the OS prefers. Stored at
-// once, because the next visit no longer counts as the first.
+// Stored at once, because the next visit no longer counts as the first.
 if (firstVisit) {
   setBuiltInLightTheme(DEFAULT_LIGHT_THEME);
-  setThemeMode('light');
 }
 
 const supportsMatchMedia =

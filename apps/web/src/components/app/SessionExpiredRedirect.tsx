@@ -1,13 +1,14 @@
-import { ROUTER_BASE } from '@app/constants/routerBase';
+import { ROUTER_BASE, toBaseRelative } from '@app/constants/routerBase';
 import { reloadApp } from '@app/observability/reload';
 import { clearLocalAuthSession } from '@core/auth/logout';
+import { currentPage, signInPath } from '@core/auth/sign-in-path';
 import { isNativeMobilePlatform } from '@core/mobile/isNativeMobilePlatform';
 import { confirmSessionExpired } from '@core/util/fetchWithToken';
 import { isTauri } from '@core/util/platform';
 import { thrownResultErrorHasCode } from '@core/util/result';
 import { authKeys, invalidateUserInfo } from '@queries/auth/user-info';
 import { queryClient } from '@queries/client';
-import { Navigate, useLocation, useNavigate } from '@solidjs/router';
+import { Navigate, useNavigate } from '@solidjs/router';
 import { createResource, Show } from 'solid-js';
 
 export function getCurrentQueryString(routerSearch: string) {
@@ -18,14 +19,18 @@ export function getCurrentQueryString(routerSearch: string) {
 }
 
 /**
- * Sends a session the server rejected to a newly loaded /welcome, after
+ * Sends a session the server rejected to a newly loaded sign-in, after
  * confirming it with a fresh refresh; the base path and the app chrome render
- * it on a stale login.
+ * it on a stale login. The base path goes to /welcome; any other page goes to
+ * /login, which comes back to it, so a pairing or shared link survives.
  */
 export function SessionExpiredRedirect() {
-  const location = useLocation();
   const navigate = useNavigate();
-  const welcome = () => `/welcome${getCurrentQueryString(location.search)}`;
+  const signIn = () => {
+    const from = currentPage();
+    const entry = toBaseRelative(from.pathname) === '/' ? '/welcome' : '/login';
+    return signInPath(entry, from);
+  };
   // The UNAUTHORIZED that got us here can come from a latched refresh failure
   // without the server ever being consulted, so confirm with a fresh refresh
   // before destroying local session state. If the session turns out to be
@@ -39,7 +44,7 @@ export function SessionExpiredRedirect() {
       );
       if (!stillUnauthorized) return false;
     }
-    const destination = welcome();
+    const destination = signIn();
     await clearLocalAuthSession('session-expired').catch((error) => {
       console.error('Failed to clear local auth session', error);
     });
@@ -58,7 +63,7 @@ export function SessionExpiredRedirect() {
 
   return (
     <Show when={expired()}>
-      <Navigate href={welcome()} />
+      <Navigate href={signIn()} />
     </Show>
   );
 }
