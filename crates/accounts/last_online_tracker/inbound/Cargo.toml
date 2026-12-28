@@ -6,7 +6,15 @@ version = "0.1.0"
 
 [dependencies]
 workspace-hack = { version = "0.1", path = "../../../workspace_hack" }
+axum = { workspace = true }
+entity_access_core = { workspace = true, default-features = false }
+entity_access_inbound = { workspace = true, default-features = false }
 last_online_tracker_core = { workspace = true, default-features = false }
+model_error_response = { workspace = true }
+rox_authorization_core = { workspace = true, default-features = false }
+rox_authorization_inbound = { workspace = true, default-features = false }
 rox_user_id = { workspace = true }
+thiserror = { workspace = true }
 tokio = { workspace = true, features = ["sync"] }
 tracing = { workspace = true }
+utoipa = { workspace = true }

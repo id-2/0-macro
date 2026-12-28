@@ -152,4 +152,11 @@ export default {
   videosTitle: 'Video lessons',
   videosHint: 'Short videos about Home, agents and databases.',
   videosTouch: 'Video lessons can be watched on a computer.',
+  teamOnlineTitle: 'Team online',
+  teamOnlineHint:
+    'People on your team with Rox open now, out of everyone on it. Someone stays online for up to two and a half minutes after closing Rox. Next to the others is how long ago they were last seen. Agents are not counted.',
+  teamOnlineNow: 'Online',
+  teamOnlineAction: 'Members',
+  teamOnlineEmpty: 'You are not on a team yet',
+  teamOnlineEmptyAction: 'Set up a team',
 };

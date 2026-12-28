@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import {
   DATABASE_QUERY_CHART_MODES,
   type DatabaseQueryDisplayMode,
@@ -28,8 +29,8 @@ export function ToolQueryResults(props: {
       (value): DisplayOption => ({
         value,
         label: match(value)
-          .with('scalar', () => 'Answer')
-          .with('table', () => 'Table')
+          .with('scalar', () => t('databaseAnswers.answer'))
+          .with('table', () => t('databaseAnswers.table'))
           .with(P.union(...DATABASE_QUERY_CHART_MODES), chartModeLabel)
           .exhaustive(),
       })
@@ -51,7 +52,7 @@ export function ToolQueryResults(props: {
         >
           <Select.Trigger
             as={SelectFieldTrigger}
-            aria-label="Display database results"
+            aria-label={t('databaseAnswers.displayResults')}
             class="h-7 rounded px-2 text-xs text-ink outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ink/20"
           >
             <Select.Value<DisplayOption>>
@@ -64,7 +65,7 @@ export function ToolQueryResults(props: {
           </Select.Content>
         </Select>
         <span class="text-xs text-ink-muted">
-          {rowCount()} {rowCount() === 1 ? 'row' : 'rows'}
+          {t('databaseAnswers.rowCount', { count: rowCount() })}
         </span>
       </div>
       <QueryResults
@@ -76,7 +77,7 @@ export function ToolQueryResults(props: {
       />
       <Show when={props.showSql}>
         <details class="text-xs text-ink-muted">
-          <summary>View SQL</summary>
+          <summary>{t('databaseAnswers.viewSql')}</summary>
           <pre class="mt-2 max-h-40 overflow-auto whitespace-pre-wrap rounded bg-hover p-2">
             {props.sql}
           </pre>
