@@ -63,6 +63,7 @@ fn series() -> CalendarEvent {
         visibility: Default::default(),
         transparency: Default::default(),
         event_type: Default::default(),
+        color_id: None,
         time: timed(10),
         recurrence_lines: vec!["RRULE:FREQ=DAILY;COUNT=5".to_string()],
         organizer_email: Some(ORGANIZER.to_string()),
@@ -103,6 +104,7 @@ fn exception(day: u32, status: EventStatus, guests: &[&str]) -> CalendarEventOve
         status: Some(status),
         visibility: None,
         transparency: None,
+        color_id: None,
         attendees: (!guests.is_empty()).then(|| guests.iter().copied().map(attendee).collect()),
     }
 }
