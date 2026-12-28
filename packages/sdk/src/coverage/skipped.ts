@@ -585,6 +585,12 @@ export const storageExcluded = [
   'meetingLeave',
   'meetingParticipants',
   'mentionPreviews',
+  // A messenger bot is connected with its token in the owner's own session,
+  // so a program never holds or replaces it.
+  'messengerBotChats',
+  'messengerBotConnect',
+  'messengerBotDisconnect',
+  'messengerBots',
   // An agent's approval request card: a person in the channel reads and
   // answers it with a normal session in the app. Agent SDK credentials cannot.
   'agentApprovalsApprove',

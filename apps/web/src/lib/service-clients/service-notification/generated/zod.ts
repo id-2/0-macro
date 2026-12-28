@@ -1759,7 +1759,14 @@ export const listTypedNotificationsResponse = zod
                               'Stable message id; retries use it as their notification id.'
                             ),
                           provider: zod
-                            .enum(['whatsapp'])
+                            .enum([
+                              'whatsapp',
+                              'telegram',
+                              'max',
+                              'vk_teams',
+                              'bitrix24',
+                              'lark',
+                            ])
                             .describe(
                               'The messaging service an external chat lives in.'
                             ),
@@ -4254,7 +4261,14 @@ export const bulkGetTypedNotificationsByEventItemIdsResponse = zod
                               'Stable message id; retries use it as their notification id.'
                             ),
                           provider: zod
-                            .enum(['whatsapp'])
+                            .enum([
+                              'whatsapp',
+                              'telegram',
+                              'max',
+                              'vk_teams',
+                              'bitrix24',
+                              'lark',
+                            ])
                             .describe(
                               'The messaging service an external chat lives in.'
                             ),
@@ -6699,7 +6713,14 @@ export const getTypedNotificationsByEventItemIdResponse = zod
                               'Stable message id; retries use it as their notification id.'
                             ),
                           provider: zod
-                            .enum(['whatsapp'])
+                            .enum([
+                              'whatsapp',
+                              'telegram',
+                              'max',
+                              'vk_teams',
+                              'bitrix24',
+                              'lark',
+                            ])
                             .describe(
                               'The messaging service an external chat lives in.'
                             ),
@@ -9152,7 +9173,14 @@ export const getTypedNotificationByIdResponse = zod
                       'Stable message id; retries use it as their notification id.'
                     ),
                   provider: zod
-                    .enum(['whatsapp'])
+                    .enum([
+                      'whatsapp',
+                      'telegram',
+                      'max',
+                      'vk_teams',
+                      'bitrix24',
+                      'lark',
+                    ])
                     .describe(
                       'The messaging service an external chat lives in.'
                     ),

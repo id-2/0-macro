@@ -14,4 +14,9 @@ export type ExternalChatProvider =
 // eslint-disable-next-line @typescript-eslint/no-redeclare
 export const ExternalChatProvider = {
   whatsapp: 'whatsapp',
+  telegram: 'telegram',
+  max: 'max',
+  vk_teams: 'vk_teams',
+  bitrix24: 'bitrix24',
+  lark: 'lark',
 } as const;

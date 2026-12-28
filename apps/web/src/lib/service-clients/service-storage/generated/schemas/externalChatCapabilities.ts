@@ -4,6 +4,8 @@
  * document_storage_service
  * OpenAPI spec version: 0.1.0
  */
+import type { ExternalChatCapabilitiesCaptionLimitChars } from './externalChatCapabilitiesCaptionLimitChars';
+import type { ExternalChatCapabilitiesTextLimitChars } from './externalChatCapabilitiesTextLimitChars';
 import type { ExternalChatMutation } from './externalChatMutation';
 
 /**
@@ -17,6 +19,12 @@ export interface ExternalChatCapabilities {
   attachmentLimitBytes: number;
   /** Supported attachment MIME types. */
   attachmentTypes: string[];
+  /**
+   * Maximum characters under a file, counted the same way; `null` when the
+text limits apply.
+   * @minimum 0
+   */
+  captionLimitChars?: ExternalChatCapabilitiesCaptionLimitChars;
   /**
    * Attachments per send.
    * @minimum 0
@@ -34,4 +42,10 @@ export interface ExternalChatCapabilities {
    * @minimum 0
    */
   textLimitBytes: number;
+  /**
+   * Maximum characters per text send, in UTF-16 code units, for a provider
+that counts characters; `null` when only the byte limit applies.
+   * @minimum 0
+   */
+  textLimitChars?: ExternalChatCapabilitiesTextLimitChars;
 }

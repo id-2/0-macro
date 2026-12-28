@@ -31458,9 +31458,7 @@
     },
     "/messages/{parent_type}/{parent_id}/threads/{id}/move": {
       "post": {
-        "tags": [
-          "messages::inbound::axum_router"
-        ],
+        "tags": ["messages::inbound::axum_router"],
         "summary": "Move a document discussion to the document its marked text moved to.",
         "operationId": "entity_message_move_thread",
         "parameters": [
@@ -31588,6 +31586,128 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/TypingInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        }
+      }
+    },
+    "/messenger-bots": {
+      "get": {
+        "tags": ["messenger_bot_inbound::router"],
+        "summary": "The messengers that are on, what each allows, and the caller's bots.",
+        "operationId": "messenger_bots",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessengerBots"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/messenger-bots/{provider}/chats": {
+      "get": {
+        "tags": ["messenger_bot_inbound::router"],
+        "summary": "The chats the caller's connected bot is in.",
+        "operationId": "messenger_bot_chats",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ExternalChatProvider"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MessengerBotChat"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/messenger-bots/{provider}/connect": {
+      "post": {
+        "tags": ["messenger_bot_inbound::router"],
+        "summary": "Check the caller's bot with its messenger and connect it.",
+        "operationId": "messenger_bot_connect",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ExternalChatProvider"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessengerBotConnect"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessengerBotAccount"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/messenger-bots/{provider}/disconnect": {
+      "post": {
+        "tags": ["messenger_bot_inbound::router"],
+        "summary": "Forget the bot's token and stop reading. Added chats and their messages\nstay; the token itself is revoked at the messenger.",
+        "operationId": "messenger_bot_disconnect",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ExternalChatProvider"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessengerBotDisconnect"
               }
             }
           },
@@ -64172,6 +64292,12 @@
             },
             "description": "Supported attachment MIME types."
           },
+          "captionLimitChars": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "Maximum characters under a file, counted the same way; `null` when the\ntext limits apply.",
+            "minimum": 0
+          },
           "maxAttachments": {
             "type": "integer",
             "format": "int32",
@@ -64195,6 +64321,12 @@
             "type": "integer",
             "format": "int32",
             "description": "Maximum UTF-8 bytes per text send.",
+            "minimum": 0
+          },
+          "textLimitChars": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "Maximum characters per text send, in UTF-16 code units, for a provider\nthat counts characters; `null` when only the byte limit applies.",
             "minimum": 0
           }
         }
@@ -64709,7 +64841,7 @@
       "ExternalChatProvider": {
         "type": "string",
         "description": "The messaging service an external chat lives in.",
-        "enum": ["whatsapp"]
+        "enum": ["whatsapp", "telegram", "max", "vk_teams", "bitrix24", "lark"]
       },
       "ExternalChatReaction": {
         "type": "object",
@@ -74133,6 +74265,234 @@
           }
         ],
         "description": "Lifecycle events for the common message service, one per committed fact.\nTyping never reaches the topic."
+      },
+      "MessengerBotAccount": {
+        "type": "object",
+        "description": "A bot a person connected.",
+        "required": [
+          "id",
+          "userId",
+          "provider",
+          "server",
+          "botId",
+          "name",
+          "state",
+          "generation",
+          "connectedAt"
+        ],
+        "properties": {
+          "botId": {
+            "type": "string",
+            "description": "The bot's id at the messenger."
+          },
+          "connectedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was last connected."
+          },
+          "generation": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Changes with every connect and disconnect; a disconnect names it."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Account id."
+          },
+          "lastError": {
+            "type": ["string", "null"],
+            "description": "Why reading does not work now: a stable code, `null` while it works."
+          },
+          "lastSyncedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "The last time its events were read; `null` before the first read."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ExternalChatProvider",
+            "description": "The messenger."
+          },
+          "readsAllMessages": {
+            "type": ["boolean", "null"],
+            "description": "It receives every message of its groups; `null` when the messenger\ndoes not say."
+          },
+          "server": {
+            "type": "string",
+            "description": "Address of the messenger's server the bot belongs to."
+          },
+          "state": {
+            "$ref": "#/components/schemas/MessengerBotState",
+            "description": "Current state."
+          },
+          "userId": {
+            "type": "string",
+            "description": "The person who connected it, the only one who sends with it."
+          },
+          "username": {
+            "type": ["string", "null"],
+            "description": "Its public handle, without `@`."
+          }
+        }
+      },
+      "MessengerBotChat": {
+        "type": "object",
+        "description": "A chat the caller's bot is or was in.",
+        "required": [
+          "remoteId",
+          "kind",
+          "name",
+          "member",
+          "canPost",
+          "lastActivityAt"
+        ],
+        "properties": {
+          "canPost": {
+            "type": "boolean",
+            "description": "The bot may write in it."
+          },
+          "chatId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "The external chat, once added."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ExternalChatKind",
+            "description": "Group or direct chat."
+          },
+          "lastActivityAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When something last happened in it."
+          },
+          "member": {
+            "type": "boolean",
+            "description": "The bot is in it."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name at the messenger."
+          },
+          "remoteId": {
+            "type": "string",
+            "description": "`remoteId` to add it with."
+          }
+        }
+      },
+      "MessengerBotConnect": {
+        "type": "object",
+        "description": "What the owner entered to connect their bot.",
+        "required": ["fields"],
+        "properties": {
+          "fields": {
+            "type": "object",
+            "description": "Values by field name, as `GET /messenger-bots` lists the fields. A\ntoken is sealed at once and never returned.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "MessengerBotDescriptor": {
+        "type": "object",
+        "description": "What a messenger's official bot API allows, for the person to read before\nconnecting.",
+        "required": [
+          "provider",
+          "fields",
+          "capabilities",
+          "listsChats",
+          "reportsEdits",
+          "reportsDeletions"
+        ],
+        "properties": {
+          "capabilities": {
+            "$ref": "#/components/schemas/ExternalChatCapabilities",
+            "description": "Limits of a send."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MessengerBotField"
+            },
+            "description": "What the person enters."
+          },
+          "listsChats": {
+            "type": "boolean",
+            "description": "The messenger lists the bot's chats. Otherwise a chat appears once\nsomething happens in it after the bot joined."
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ExternalChatProvider",
+            "description": "The messenger."
+          },
+          "reportsDeletions": {
+            "type": "boolean",
+            "description": "Deletions made in the messenger reach Macro."
+          },
+          "reportsEdits": {
+            "type": "boolean",
+            "description": "Edits made in the messenger reach Macro."
+          }
+        }
+      },
+      "MessengerBotDisconnect": {
+        "type": "object",
+        "description": "The connection the owner deliberately ends.",
+        "required": ["generation"],
+        "properties": {
+          "generation": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Fences a retry against a later reconnect."
+          }
+        }
+      },
+      "MessengerBotField": {
+        "type": "object",
+        "description": "A value the person enters to connect their bot.",
+        "required": ["name", "secret"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Key in the connect request; the app words its label from it."
+          },
+          "secret": {
+            "type": "boolean",
+            "description": "Hide it while typing; it is sealed and never shown again."
+          }
+        }
+      },
+      "MessengerBotState": {
+        "type": "string",
+        "description": "Whether Macro may use the bot.",
+        "enum": ["connected", "signed_out", "disconnected"]
+      },
+      "MessengerBots": {
+        "type": "object",
+        "description": "The messengers that are on, and the caller's bots.",
+        "required": ["messengers", "accounts"],
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MessengerBotAccount"
+            },
+            "description": "The caller's newest bot of each messenger, in any state."
+          },
+          "messengers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MessengerBotDescriptor"
+            },
+            "description": "Messengers this deployment turned on; empty when none is."
+          }
+        }
       },
       "MoneyColumn": {
         "type": "object",
@@ -91470,10 +91830,7 @@
       "ThreadMove": {
         "type": "object",
         "description": "Where a document discussion goes when the text it marks moves.",
-        "required": [
-          "document_id",
-          "mark_id"
-        ],
+        "required": ["document_id", "mark_id"],
         "properties": {
           "document_id": {
             "type": "string",
@@ -91485,17 +91842,11 @@
             "description": "Mark that covers the text there."
           },
           "marked_text": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "description": "The marked text; trimmed and bounded like a new discussion's."
           },
           "nonce": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "description": "Client nonce for the shared thread update events."
           }
         }
