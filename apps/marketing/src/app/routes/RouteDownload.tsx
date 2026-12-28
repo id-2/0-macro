@@ -137,9 +137,10 @@ function PublishedApps() {
   // The Intel Mac installer is offered once it is published.
   const intel = installers.includes('macos-intel');
   const systems = listed(
-    DESKTOP_PLATFORMS.filter((platform) => installers.includes(platform)).map(
-      (platform) => DESKTOP_PLATFORM_DETAILS[platform].label
-    )
+    DESKTOP_PLATFORMS.filter(
+      (platform) =>
+        installers.includes(platform) || (platform === 'macos' && intel)
+    ).map((platform) => DESKTOP_PLATFORM_DETAILS[platform].label)
   );
   setPageSeo({
     title: 'Download Rox Alpha',
@@ -183,7 +184,7 @@ function PublishedApps() {
           </p>
         </header>
 
-        <Show when={!OPEN.phoneApps.length}>
+        <Show when={!OPEN.phoneApps.includes(phone() ?? 'ios')}>
           <p class="downloads-phone-only downloads-browser">
             <OpenInBrowser />
           </p>

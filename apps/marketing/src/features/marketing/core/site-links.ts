@@ -170,7 +170,7 @@ export type SiteLink = {
 };
 
 /** The page always opens Rox in the browser; the apps join it once published. */
-const DOWNLOAD_LINK = {
+export const DOWNLOAD_LINK = {
   title:
     OPEN.installers.length || OPEN.phoneApps.length ? 'Скачать' : 'Приложения',
   href: '/download',
