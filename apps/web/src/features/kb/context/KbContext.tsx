@@ -17,6 +17,7 @@ import {
 } from 'solid-js';
 import { fileToCreateKbRecordCommand } from '../core/file-capture';
 import { buildKbUri, parseKbUri } from '../core/kb-uri';
+import type { KbRecordType } from '../core/record-type';
 import {
   createKbRecord,
   invalidateKbAll,
@@ -91,7 +92,23 @@ function serializeInitial(initial: KbInitialParams): string {
   return `${initial.recordId ?? ''}|${initial.databaseId ?? ''}|${initial.groupId ?? ''}|${initial.smartGroupId ?? ''}`;
 }
 
-export function createKbContextValue(initial: KbInitialParams = {}) {
+/** A record's document, when it opens like any other document in the app. */
+export interface KbDocument {
+  id: string;
+  name: string;
+  fileType: string;
+}
+
+/** What the app around the library does with a record's document. */
+export interface KbDocumentActions {
+  open: (document: KbDocument) => void;
+  addToBoard: (document: KbDocument) => void;
+}
+
+export function createKbContextValue(
+  initial: KbInitialParams = {},
+  documentActions?: KbDocumentActions
+) {
   let lastInitialKey = serializeInitial(initial);
   const [scope, setScope] = createSignal<KbScope>(scopeFromInitial(initial));
   const [selectedRecordId, setSelectedRecordId] = createSignal<
@@ -99,6 +116,7 @@ export function createKbContextValue(initial: KbInitialParams = {}) {
   >(initial.recordId);
   const [searchText, setSearchText] = createSignal('');
   const debouncedSearch = debouncedDependent(() => searchText().trim(), 150);
+  const [recordType, setRecordType] = createSignal<KbRecordType | undefined>();
   const [sortField, setSortField] = createSignal<KbSortField>('updated_at');
   const [sortDirection, setSortDirection] =
     createSignal<KbSortDirection>('desc');
@@ -133,6 +151,7 @@ export function createKbContextValue(initial: KbInitialParams = {}) {
   const recordsQuery = useKbRecordsQuery({
     scope,
     query: debouncedSearch,
+    type: recordType,
     sort: sortField,
     sortDirection,
     smartGroupPredicate: () => activeSmartGroup()?.config.predicate,
@@ -350,6 +369,8 @@ export function createKbContextValue(initial: KbInitialParams = {}) {
     searchText,
     debouncedSearch,
     handleSearchInput,
+    recordType,
+    setRecordType,
     sortField,
     setSortField,
     sortDirection,
@@ -374,6 +395,7 @@ export function createKbContextValue(initial: KbInitialParams = {}) {
     captureFiles,
     isCapturingFiles,
     copyRecordUri,
+    documentActions,
     applyInitialParams,
   };
 }
@@ -385,10 +407,13 @@ const KbContext = createContext<KbContextValue>();
 export function KbProvider(
   props: ParentProps<{
     initial?: Accessor<KbInitialParams>;
+    documentActions?: KbDocumentActions;
     value?: KbContextValue;
   }>
 ) {
-  const value = props.value ?? createKbContextValue(props.initial?.() ?? {});
+  const value =
+    props.value ??
+    createKbContextValue(props.initial?.() ?? {}, props.documentActions);
   createEffect(() => {
     if (props.value) return;
     const next = props.initial?.();

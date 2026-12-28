@@ -1,6 +1,7 @@
 import { displaySubject } from '@app/features/email-compose/core/subject-text';
 import { createEmailThreadSource } from '@app/features/email-thread/queries/thread-source';
 import { useBlockEntityCommands } from '@app/features/next-soup/actions';
+import { t } from '@app/lib/i18n';
 import { usePending } from '@app/observability/flow';
 import { useGlobalNotificationSource } from '@components/app/GlobalAppState';
 import { useBlockId } from '@core/block';
@@ -89,7 +90,7 @@ export default function BlockEmail() {
     <Suspense fallback={<EmailThreadSkeleton />}>
       <DocumentBlockContainer
         loadingFallback={<EmailThreadSkeleton />}
-        title={title() ?? 'Email'}
+        title={title() ?? t('emailThread.email')}
       >
         <div class="size-full" tabIndex={-1}>
           <EmailThreadLoadGate

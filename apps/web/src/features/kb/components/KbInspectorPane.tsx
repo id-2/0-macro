@@ -34,6 +34,7 @@ import {
   useUpdateKbRecordTagsMutation,
 } from '../queries/use-kb';
 import { KbClassifyPanel } from './KbClassifyPanel';
+import { KbDocumentActionsBar } from './KbDocumentActionsBar';
 import { KbReplicantsControl } from './KbReplicantsControl';
 import { KbRichPreview } from './KbRichPreview';
 
@@ -305,6 +306,8 @@ export function KbInspectorPane() {
                     <span>{t('kb.actionCopyItemLink')}</span>
                   </Button>
                 </div>
+
+                <KbDocumentActionsBar record={detail()} />
 
                 {/* Inspector Tabs */}
                 <div class="border-b border-edge-muted px-3 py-2">

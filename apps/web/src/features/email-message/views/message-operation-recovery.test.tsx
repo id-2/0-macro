@@ -1,8 +1,11 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import type { MessageOperation } from '../core/message-operation';
 import { MessageOperationRecovery } from './message-operation-recovery';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 afterEach(cleanup);
 

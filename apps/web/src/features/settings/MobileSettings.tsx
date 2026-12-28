@@ -15,7 +15,6 @@ import {
   enableWhatsappLinked,
   isFeatureEnabled,
 } from '@core/constant/featureFlags';
-import type { SettingsTab } from '@core/constant/SettingsState';
 import {
   type SettingsTabGroup,
   useSettingsTabs,
@@ -25,7 +24,7 @@ import { fireAndForget } from '@core/util/fireAndForget';
 import { useOutlookAvailable } from '@queries/auth/outlook-link';
 import { isRealNamePart, useOwnUserName } from '@queries/auth/user-name-self';
 import { useRoxComputersRollout } from '@queries/computers/computers';
-import { createSignal, Show, Suspense } from 'solid-js';
+import { Show, Suspense } from 'solid-js';
 import { useMobileSettings } from './context/mobile-settings';
 import { MobileSettingsSheet } from './MobileSettingsSheet';
 import { AccountScopeProvider, ScopeSwitcher } from './rox-account';
@@ -38,7 +37,6 @@ import {
   resolveHubTarget,
   resolveSearchResultTarget,
   SETTINGS_HUB_ITEMS,
-  type SettingsHubId,
 } from './variant-c/hub-config';
 import { SettingsHubContent } from './variant-c/SettingsHubContent';
 export function MobileSettings() {
@@ -53,11 +51,6 @@ export function MobileSettings() {
   // Always mounted on phones; read the providers only once settings open.
   const outlook = useOutlookAvailable(settings.open);
   const variantCEnabled = () => isFeatureEnabled(enableRoxSettingsVariantC);
-  const [subTabOverride, setSubTabOverride] = createSignal<{
-    page: SettingsTab;
-    hub: SettingsHubId;
-    subTab: string;
-  }>();
   const { groups, searchGroups, isAvailable } = useSettingsTabs();
   const navGroups = useTeamSettingsGroups(groups);
   const displayGroups = (): SettingsTabGroup[] => {
@@ -121,13 +114,10 @@ export function MobileSettings() {
         onSelectSearchResult={
           variantCEnabled()
             ? (result) => {
-                const target = resolveSearchResultTarget(result);
-                setSubTabOverride({
-                  page: result.tab,
-                  hub: target.hub,
-                  subTab: target.subTab,
-                });
-                settings.selectPage(result.tab);
+                settings.selectPage(
+                  result.tab,
+                  resolveSearchResultTarget(result).subTab
+                );
               }
             : undefined
         }
@@ -169,10 +159,7 @@ export function MobileSettings() {
         }
         accountNotice={<ManagedByIndicator />}
         onClose={settings.close}
-        onNavigate={(nextPage) => {
-          setSubTabOverride(undefined);
-          settings.selectPage(nextPage);
-        }}
+        onNavigate={(nextPage) => settings.selectPage(nextPage)}
         onLogout={() => {
           fireAndForget(logout(), 'logout');
         }}
@@ -184,28 +171,16 @@ export function MobileSettings() {
             }
           >
             {(() => {
-              const target = () => {
-                const base = resolveHubTarget(page);
-                const override = subTabOverride();
-                return override &&
-                  override.page === page &&
-                  override.hub === base.hub
-                  ? { hub: override.hub, subTab: override.subTab }
-                  : base;
-              };
+              const target = () => resolveHubTarget(page, settings.subTab());
               return (
                 <SettingsHubContent
                   hub={target().hub}
                   subTab={target().subTab}
                   onSubTabChange={(nextSubTab) => {
-                    const hub = target().hub;
-                    const nextPage = hubSubTabToLegacyTab(hub, nextSubTab);
-                    setSubTabOverride({
-                      page: nextPage,
-                      hub,
-                      subTab: nextSubTab,
-                    });
-                    settings.selectPage(nextPage);
+                    settings.selectPage(
+                      hubSubTabToLegacyTab(target().hub, nextSubTab),
+                      nextSubTab
+                    );
                   }}
                   teamId={settings.teamId()}
                   phone

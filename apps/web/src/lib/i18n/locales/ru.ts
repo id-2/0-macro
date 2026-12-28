@@ -3,6 +3,7 @@ import { ruExtensionNamespaces } from './extensions/ru';
 import accountManager from './ru/account-manager';
 import actionFields from './ru/action-fields';
 import activity from './ru/activity';
+import activityYou from './ru/activity-you';
 import agentAssignee from './ru/agent-assignee';
 import agentAutoArchive from './ru/agent-auto-archive';
 import agentCards from './ru/agent-cards';
@@ -57,12 +58,15 @@ import crm from './ru/crm';
 import crmExtra from './ru/crm-extra';
 import crmRecord from './ru/crm-record';
 import databaseAnswers from './ru/database-answers';
+import databaseView from './ru/database-view';
 import dictation from './ru/dictation';
 import documentLoading from './ru/document-loading';
 import drive from './ru/drive';
 import emailAccounts from './ru/email-accounts';
 import emailConnect from './ru/email-connect';
 import emailEmpty from './ru/email-empty';
+import emailMessage from './ru/email-message';
+import emailReminder from './ru/email-reminder';
 import emailThread from './ru/email-thread';
 import emailViews from './ru/email-views';
 import entityActions from './ru/entity-actions';
@@ -163,6 +167,9 @@ import video from './ru/video';
 import viewMenus from './ru/view-menus';
 import workspaceLayouts from './ru/workspace-layouts';
 export default {
+  databaseView,
+  emailReminder,
+  emailMessage,
   crmExtra,
   schedulingExtra,
   calendarExtra,
@@ -186,6 +193,7 @@ export default {
   accountManager,
   actionFields,
   activity,
+  activityYou,
   agentAssignee,
   agentAutoArchive,
   agentCards,

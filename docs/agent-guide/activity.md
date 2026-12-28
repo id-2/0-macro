@@ -63,10 +63,17 @@ its people's histories. Check with CRM access revoked, another team, and an
 archived kept record (admins/owners only); private property history stays private.
 In the
 side panel a property change that runs short truncates the property name first
-(down to 3ch), then its values, so the new value stays readable. A change to
-several options there ends its line at the property name and lists the values
-under it, a line each for from and to with every option whole
+(down to 3ch), then its value. A change to several options, or one with both an
+old and a new value, ends its line there at the property name and lists the
+values under it, a line each for from and to with every option whole
 (`[data-activity-property-values]`).
+
+Built-in property names follow the interface language (`Статус`, `Исполнители`);
+a renamed or own property keeps its name. A value that points at people or items
+names them ("Assignees to Sam"), two and a count when there are more than three,
+and says the kind (`document`) for one that is loading or can't be read. In
+Russian the viewer's own rows are addressed to them (`Вы создали задачу`, words in
+`locales/ru/activity-you.ts`), and everyone else's stay neutral (`Имя: создано`).
 
 Property history follows current definition access. On a throwaway shared person
 and task, set personal text and select fields as the owner: the owner sees the
@@ -92,7 +99,8 @@ arithmetic, without a timezone lookup per cell; test it in a DST timezone.
 Each row names the type of its item with the name. An item without a name to show says why:
 `document: deleted or not shared with you`, `document without a name`, `could not load`, or
 `name not available` for types whose activity records only the action. Only an item the user can
-open is a button.
+open is a button. An agent session shows its title and opens the session; a private or deleted one
+says so.
 
 The heatmap needs no hover: it states its period, arrow keys move between days, a click or a
 focused day writes its date and count under the board (`[data-activity-readout]`), and **Actions by
@@ -111,9 +119,9 @@ same-entity, same-action events within a day read as one line with a count (`You
 5 times · 2h`; property changes read the net change, `changed Status from A to C on Doc X · 3
 changes · 2h`; a change to several options shows one option, the one added or removed when
 there is one, and a `+N` count, with a tooltip naming every option that hover or keyboard focus opens; where the feed is narrower
-than 640px (a phone, a narrow split) or on touch, the line of every property change ends at the property name and its
-record, and its values are listed under it as the side panel does (`to 3` too), so the line names its record on a 390px
-phone; short of room on a line, the property name gives way first, then an inline value and the record share what is
+than 640px (a phone, a narrow split) or on touch, the line of every property change names only its record (`You changed Doc X`), and
+the property's whole name and its values are listed under it (`Status to Done`, or `cleared`); short of room on a wider
+line, a name longer than 22 letters gives way first, then an inline value and the record share what is
 left, each keeping its first letters and the record its icon; then the record alone, down to its icon, a letter and an
 ellipsis, so a cut record name always ends in `…` (a whole name shorter than that keeps its width); then a run's count drops its word (`· 4 changes` reads `· ×4`, the
 words kept for screen readers); then the property name, or `a property` for a deleted property, which otherwise keeps its

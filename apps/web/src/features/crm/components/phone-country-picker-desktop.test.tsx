@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import {
   cleanup,
   fireEvent,
@@ -7,10 +8,12 @@ import {
 } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { filterPhoneCountries, getPhoneCountries } from '../core/phone';
 import { PhoneCountryPickerDesktop } from './phone-country-picker-desktop';
 import { layOutVirtualLists } from './virtual-list-layout';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const COUNTRIES = getPhoneCountries('en-US');
 
