@@ -152,9 +152,14 @@ class ReleaseProbeTests(unittest.TestCase):
                 self.assertEqual(len(sockets), len(stream))
                 self.assertNotIn("private", json.dumps(result))
                 self.assertNotIn("example.com", json.dumps(result))
+                spans = set()
                 for i, sock in enumerate(sockets):
                     request = sock.sendall.call_args.args[0]
-                    self.assertIn(result["traceId"].encode(), request)
+                    self.assertIn(b"\r\nUser-Agent: Rox-Release-QA/1.0\r\n", request)
+                    trace = request.split(b"\r\ntraceparent: ")[1].split(b"\r\n")[0].decode()
+                    self.assertRegex(trace, rf"^00-{result['traceId']}-[a-f0-9]{{16}}-01$")
+                    self.assertNotIn(trace, spans)
+                    spans.add(trace)
                     if i == 1 or scenario is direct:
                         self.assertIn(b"GET /latest HTTP/1.1\r\nHost: app.example.com", request)
                     else:

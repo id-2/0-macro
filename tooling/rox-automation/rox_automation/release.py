@@ -11,6 +11,7 @@ from http.client import HTTPException
 import json
 from pathlib import Path
 import re
+import secrets
 import signal
 import sys
 import threading
@@ -107,10 +108,23 @@ def http_deadline(seconds: float):
             signal.signal(signal.SIGALRM, previous)
 
 
-def fetch_digest(url: str, expected_size: int, content_types: set[str], *, timeout: float = 60) -> dict:
+def verification_headers(trace_id: str) -> dict[str, str]:
+    """Share the attempt trace, but give every asset and route hop its own span."""
+    require(re.fullmatch(r"[0-9a-f]{32}", trace_id) and trace_id != "0" * 32, "Invalid trace ID")
+    span = secrets.randbelow(2**64 - 1) + 1
+    return {
+        "User-Agent": "Rox-Release-QA/1.0",
+        "Accept-Encoding": "identity",
+        "Cache-Control": "no-cache",
+        "traceparent": f"00-{trace_id}-{span:016x}-01",
+    }
+
+
+def fetch_digest(url: str, expected_size: int, content_types: set[str], *,
+                 timeout: float = 60, trace_id: str | None = None) -> dict:
     """Read exactly the expected public bytes with normal TLS, no cookies or redirects."""
     with http_deadline(timeout):
-        request = Request(url, headers={"Accept-Encoding": "identity", "Cache-Control": "no-cache"})
+        request = Request(url, headers=verification_headers(trace_id or secrets.token_hex(16)))
         opener = build_opener(ProxyHandler({}), NoRedirects())
         deadline = time.monotonic() + timeout
         try:
@@ -172,9 +186,11 @@ def selected_assets(root: Path, files: dict) -> dict[str, set[str]]:
 
 
 def verify(target: ReleaseTarget, source: Path, sha: str, origin: str, *,
+           trace_id: str | None = None,
            additional_checks: Callable[[float], None] | None = None) -> dict:
     """Verify public release identity, not authenticated product acceptance."""
     started = time.monotonic()
+    trace_id = trace_id or secrets.token_hex(16)
     require(validate_origin(origin) == target.origin, "Verification origin differs from target")
     deadline = started + 300
     with release_lock(target, source, check_mount=False):
@@ -183,7 +199,7 @@ def verify(target: ReleaseTarget, source: Path, sha: str, origin: str, *,
         attempt = {
             "releaseId": source.parent.name, "sha": sha, "phase": "verified",
             "publicationPhase": None,
-            "origin": target.origin,
+            "origin": target.origin, "traceId": trace_id,
             "checkedAt": datetime.now(timezone.utc).isoformat(),
             "acceptance": "public-static-files-only",
         }
@@ -210,7 +226,7 @@ def verify(target: ReleaseTarget, source: Path, sha: str, origin: str, *,
                 phase_started = time.monotonic()
                 actual = fetch_digest(
                     f"{origin}/app/{quote(name, safe='/.-_')}", files[name]["size"], content_types,
-                    timeout=min(60, deadline - phase_started),
+                    timeout=min(60, deadline - phase_started), trace_id=trace_id,
                 )
                 require(actual["sha"] == files[name]["sha"], f"Public bytes differ for {name}")
                 checked[name] = {**actual, "durationMs": round((time.monotonic() - phase_started) * 1000)}

@@ -14,7 +14,7 @@ import time
 from urllib.parse import urlsplit
 
 from .frontend_release import ReleaseError, validate_origin
-from .release import http_deadline
+from .release import http_deadline, verification_headers
 
 MAX_BYTES = 4 * 1024 * 1024
 DEADLINE = 10
@@ -120,10 +120,7 @@ class _PublicHTTPS(HTTPSConnection):
 
 def _get(url: str, trace_id: str) -> tuple[int, str | None, str | None]:
     parts = urlsplit(url)
-    headers = {
-        "Accept-Encoding": "identity", "Cache-Control": "no-cache",
-        "traceparent": f"00-{trace_id}-{secrets.token_hex(8)}-01",
-    }
+    headers = verification_headers(trace_id)
     with closing(_PublicHTTPS(parts.netloc, timeout=DEADLINE)) as conn:
         conn.request("GET", parts.path or "/", headers=headers)
         with conn.getresponse() as response:

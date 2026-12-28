@@ -105,10 +105,11 @@ def evaluate(job, target, origin, trace):
         return result, [(origin, "deadline")]
     try:
         proof = release.verify(target, target.releases / job["release_id"] / "source",
-                               job["sha"], origin, additional_checks=observe)
+                               job["sha"], origin, trace_id=trace, additional_checks=observe)
         require(proof["phase"] == "verified" and proof["publicationPhase"] == "published"
                 and proof["sha"] == proof["servedSha"] == job["sha"]
                 and proof["releaseId"] == job["release_id"] and proof["origin"] == origin
+                and proof["traceId"] == trace
                 and proof["acceptance"] == "public-static-files-only" and proof["files"]
                 and proof["files"]["index.html"]["sha"] == proof["indexSha256"],
                 "Mismatched release verification")

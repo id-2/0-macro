@@ -2052,7 +2052,7 @@ class FrontendReleaseCliTests(unittest.TestCase):
     setUp = FrontendReleaseTests.setUp
     git = FrontendReleaseTests.git
 
-    def fetch_artifact(self, url, size, content_types, *, timeout=60):
+    def fetch_artifact(self, url, size, content_types, *, timeout=60, trace_id=None):
         self.assertGreater(timeout, 0)
         self.assertLessEqual(timeout, 60)
         name = unquote(urlsplit(url).path.removeprefix("/app/"))
@@ -2071,8 +2071,10 @@ class FrontendReleaseCliTests(unittest.TestCase):
 
     def test_verification_binds_public_bytes_and_invalidates_prior_success(self):
         frontend_release.publish(self.target, self.source, self.sha, self.expected_index)
-        with patch.object(release, "fetch_digest", side_effect=self.fetch_artifact):
-            proof = release.verify(self.target, self.source, self.sha, "https://app.example.com")
+        with patch.object(release, "fetch_digest", side_effect=self.fetch_artifact) as fetch:
+            proof = release.verify(self.target, self.source, self.sha, "https://app.example.com", trace_id="a"*32)
+        self.assertEqual(proof["traceId"], "a"*32)
+        self.assertEqual({call.kwargs["trace_id"] for call in fetch.call_args_list}, {proof["traceId"]})
         self.assertEqual(proof["servedSha"], self.sha)
         self.assertEqual(proof["acceptance"], "public-static-files-only")
         self.assertIn("assets/cache_wasm_bg-new.wasm", proof["files"])
@@ -2147,9 +2149,18 @@ class FrontendReleaseCliTests(unittest.TestCase):
                     with self.assertRaises(frontend_release.ReleaseError):
                         release.fetch_digest("https://app.example.com/app/app.js", 2, {"text/javascript"})
         opener = MagicMock()
-        opener.open.return_value = Response(b"ok", "text/javascript", 2)
+        opener.open.side_effect = [Response(b"ok", "text/javascript", 2) for _ in range(2)]
         with patch.object(release, "build_opener", return_value=opener):
-            self.assertEqual(release.fetch_digest("https://app.example.com/app/app.js", 2, {"text/javascript"})["sha"], hashlib.sha256(b"ok").hexdigest())
+            for _ in range(2):
+                result = release.fetch_digest("https://app.example.com/app/app.js", 2, {"text/javascript"}, trace_id="b"*32)
+                self.assertEqual(result["sha"], hashlib.sha256(b"ok").hexdigest())
+        spans = set()
+        for call in opener.open.call_args_list:
+            headers = {key.lower(): value for key, value in call.args[0].header_items()}
+            self.assertEqual(headers["user-agent"], "Rox-Release-QA/1.0")
+            self.assertRegex(headers["traceparent"], r"^00-b{32}-[0-9a-f]{16}-01$")
+            spans.add(headers["traceparent"])
+        self.assertEqual(len(spans), 2)
         with self.assertRaisesRegex(frontend_release.ReleaseError, "redirect"):
             release.NoRedirects().redirect_request(None, None, 302, "", None, "https://example.org")
         opener.open.side_effect = HTTPError("https://app.example.com", 403, "Forbidden", None, None)
@@ -2414,10 +2425,10 @@ class FrontendReleaseCliTests(unittest.TestCase):
             elapsed[0] = 260
             return payload
 
-        def fetch(*args, timeout):
+        def fetch(*args, timeout, trace_id):
             budgets.append(timeout)
             elapsed[0] += 1
-            return self.fetch_artifact(*args, timeout=timeout)
+            return self.fetch_artifact(*args, timeout=timeout, trace_id=trace_id)
 
         with patch.object(release, "time") as clock, patch.object(release, "checked_payload", side_effect=checked), patch.object(release, "fetch_digest", side_effect=fetch):
             clock.monotonic.side_effect = lambda: elapsed[0]
@@ -2912,6 +2923,8 @@ class ReleaseQAFlowTests(unittest.TestCase):
         first = result["attempts"][0]
         receipt = first["receipt"]
         self.assertEqual(receipt["release"], "PASS")
+        proof = json.loads((self.state / "frontend-verification.json").read_text())
+        self.assertEqual(proof["traceId"], receipt["trace"])
         self.assertTrue(receipt["accepted"])
         self.assertEqual({r["traceId"] for r in receipt["checks"]}, {receipt["trace"]})
         self.assertNotIn("example.com", json.dumps(receipt))
@@ -3043,7 +3056,7 @@ class ReleaseQAFlowTests(unittest.TestCase):
         self.assertFalse(receipt["accepted"])
 
     def test_probe_inherits_remaining_publication_lock_deadline(self):
-        def verify(*args, additional_checks):
+        def verify(*args, additional_checks, trace_id):
             additional_checks(time.monotonic()+2)
             raise frontend_release.ReleaseError("static verification incomplete")
 
