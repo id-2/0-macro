@@ -1,5 +1,6 @@
 import { EmailUserTooltip } from '@app/features/email-message/components/email-user-tooltip';
 import { isViewerAddress } from '@app/features/email-message/core/email-user';
+import { t } from '@app/lib/i18n';
 import { UserIcon, type UserIconProps } from '@core/component/UserIcon';
 import { emailToRoxId } from '@core/user/roxId';
 import { Key } from '@solid-primitives/keyed';
@@ -66,7 +67,8 @@ export function EmailParticipants() {
   );
 
   const getDisplayName = (p: Participant) => {
-    if (isViewerAddress(p.email, currentUserEmail())) return 'Me';
+    if (isViewerAddress(p.email, currentUserEmail()))
+      return t('emailThread.me');
     if (p.name) return p.name.split(' ')[0];
     return p.email.split('@')[0];
   };
@@ -139,7 +141,9 @@ export function EmailParticipants() {
             class: 'bg-surface-2 border-edge tabular-nums',
           })}
         >
-          {expanded() ? 'Show less' : `+${hiddenCount()} more`}
+          {expanded()
+            ? t('emailThread.showLess')
+            : t('emailThread.morePeople', { count: hiddenCount() })}
         </Button>
       </Show>
     </div>

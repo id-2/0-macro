@@ -1,4 +1,5 @@
 import { createPriorityCollapseController } from '@app/components/priority-collapse/PriorityCollapseOverflowSensor';
+import { SplitBackButton } from '@components/app/split-layout/components/SplitBackButton';
 import {
   type SplitFileMenuActionGroups,
   SplitPanelContext,
@@ -14,7 +15,12 @@ import { createSignal, type ParentProps, Show } from 'solid-js';
 import { createMutable } from 'solid-js/store';
 
 /** Slot host for isolated conversation interactions; production owns the split frame. */
-export function ChatHeaderFixture(props: ParentProps) {
+export function ChatHeaderFixture(
+  props: ParentProps<{
+    /** Leaves the view: gives it history, so the shell shows its own Back. */
+    onLeave?: () => void;
+  }>
+) {
   const [panelRef, setPanelRef] = createSignal<HTMLElement | null>(null);
   const [offset, setOffset] = createSignal(0);
   const [titleRef, setTitleRef] = createSignal<HTMLDivElement>();
@@ -39,13 +45,13 @@ export function ChatHeaderFixture(props: ParentProps) {
     isSpotLight: () => false,
     isPopover: () => false,
     displayName: () => 'Chat',
-    canGoBack: () => false,
+    canGoBack: () => Boolean(props.onLeave),
     isActive: () => true,
     isFirst: () => true,
     goForward: () => {},
     isLast: () => true,
     activate: () => {},
-    goBack: () => {},
+    goBack: () => props.onLeave?.(),
     goBackTo: () => false,
     close: () => {},
     reset: () => {},
@@ -96,6 +102,9 @@ export function ChatHeaderFixture(props: ParentProps) {
       >
         <Show when={isTouchDevice()}>
           <div class="absolute inset-x-0 top-(--safe-top) z-mobile-nav-bar flex h-11.25 items-center gap-2 px-(--mobile-chrome-gutter)">
+            <Show when={props.onLeave}>
+              <SplitBackButton />
+            </Show>
             <div
               class="flex min-w-0 items-center gap-2"
               ref={(element) => {

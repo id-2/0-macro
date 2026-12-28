@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type {
   NodeTransformType,
   SelectionData,
@@ -33,28 +34,28 @@ export function FormatButtons(props: FormatButtonsProps) {
   return (
     <>
       <FormatButton
-        label="Bold"
+        label={t('channelView.bold')}
         active={selection()?.bold}
         onClick={() => props.onInlineFormat('bold')}
       >
         <TextBoldIcon class="size-4" />
       </FormatButton>
       <FormatButton
-        label="Italic"
+        label={t('channelView.italic')}
         active={selection()?.italic}
         onClick={() => props.onInlineFormat('italic')}
       >
         <TextItalicIcon class="size-4" />
       </FormatButton>
       <FormatButton
-        label="Strikethrough"
+        label={t('channelView.strikethrough')}
         active={selection()?.strikethrough}
         onClick={() => props.onInlineFormat('strikethrough')}
       >
         <TextStrikethroughIcon class="size-4" />
       </FormatButton>
       <FormatButton
-        label="Inline code"
+        label={t('channelView.inlineCode')}
         active={selection()?.code}
         onClick={() => props.onInlineFormat('code')}
       >
@@ -62,28 +63,28 @@ export function FormatButtons(props: FormatButtonsProps) {
       </FormatButton>
       <div class="w-px h-5 shrink-0 bg-edge-muted" />
       <FormatButton
-        label="Bulleted list"
+        label={t('channelView.bulletedList')}
         active={elementsInRange()?.has('list-bullet')}
         onClick={() => toggleNodeFormat('list-bullet')}
       >
         <ListBulletsIcon class="size-4" />
       </FormatButton>
       <FormatButton
-        label="Numbered list"
+        label={t('channelView.numberedList')}
         active={elementsInRange()?.has('list-number')}
         onClick={() => toggleNodeFormat('list-number')}
       >
         <ListNumbersIcon class="size-4" />
       </FormatButton>
       <FormatButton
-        label="Checklist"
+        label={t('channelView.checklist')}
         active={elementsInRange()?.has('list-check')}
         onClick={() => toggleNodeFormat('list-check')}
       >
         <ListChecksIcon class="size-4" />
       </FormatButton>
       <FormatButton
-        label="Blockquote"
+        label={t('channelView.blockquote')}
         active={elementsInRange()?.has('quote')}
         onClick={() => toggleNodeFormat('quote')}
       >

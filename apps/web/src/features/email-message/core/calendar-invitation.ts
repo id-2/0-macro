@@ -1,3 +1,4 @@
+import { formatLocale, t } from '@app/lib/i18n';
 import type { z } from 'zod';
 import type {
   invitationParticipantSchema,
@@ -147,7 +148,7 @@ export function invitationSchedule(
   timeZone: string
 ): { when: string; secondary?: string } {
   const start = invite.start ?? invite.recurrence_id;
-  if (!start) return { when: 'Time not included in this notification' };
+  if (!start) return { when: t('emailMessage.timeMissing') };
   // Date-only and floating values are formatted as wall times in UTC, never
   // interpreted as instants in the viewer's zone.
   const date = new Date(
@@ -156,9 +157,9 @@ export function invitationSchedule(
       : `${start.value}${start.kind === 'date' ? 'T00:00:00' : ''}Z`
   );
   if (!Number.isFinite(date.getTime()))
-    return { when: 'Time unavailable — view original email' };
+    return { when: t('emailMessage.timeUnavailable') };
   const zone = start.kind === 'zoned' ? timeZone : 'UTC';
-  const dateFormat = new Intl.DateTimeFormat(undefined, {
+  const dateFormat = new Intl.DateTimeFormat(formatLocale(), {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
@@ -176,10 +177,10 @@ export function invitationSchedule(
         : date;
     return {
       when: `${dateFormat.format(date)}${last > date ? ` – ${dateFormat.format(last)}` : ''}`,
-      secondary: 'All day',
+      secondary: t('emailMessage.allDay'),
     };
   }
-  const clock = new Intl.DateTimeFormat(undefined, {
+  const clock = new Intl.DateTimeFormat(formatLocale(), {
     hour: 'numeric',
     minute: '2-digit',
     hour12,
@@ -199,7 +200,7 @@ export function invitationSchedule(
       : undefined;
   const timeZoneName =
     start.kind === 'zoned'
-      ? new Intl.DateTimeFormat(undefined, {
+      ? new Intl.DateTimeFormat(formatLocale(), {
           timeZone: zone,
           timeZoneName: 'short',
         })
@@ -211,7 +212,7 @@ export function invitationSchedule(
   return {
     when,
     secondary: start.time_zone
-      ? `Timezone unresolved: ${start.time_zone}. Check the original invitation.`
-      : 'Floating time — no timezone supplied.',
+      ? t('emailMessage.timeZoneUnresolved', { zone: start.time_zone })
+      : t('emailMessage.floatingTime'),
   };
 }

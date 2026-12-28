@@ -1,4 +1,5 @@
 import { isCoderHarness } from '@app/features/agents-view/core/agent-kind';
+import { t } from '@app/lib/i18n';
 import { catalogModelLabel } from '@core/component/AI/constant/model-label';
 import { isCodexBotId } from '@core/constant/codexAgent';
 import { isCursorBotId } from '@core/constant/cursorAgent';
@@ -31,7 +32,7 @@ function titledHarness(harness: string): string {
  * "Macro Inmem" / "In Memory"; everything else stays a titled slug.
  */
 export function harnessTitle(harness: string | undefined): string {
-  if (!harness) return 'Agent session';
+  if (!harness) return t('agentSession.agentSession');
   if (
     harness === 'in-memory' ||
     harness === 'macro-inmem' ||

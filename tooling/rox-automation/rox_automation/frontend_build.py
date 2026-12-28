@@ -38,6 +38,9 @@ COMPILE_VARIABLES = frozenset({
 })
 
 
+POSTHOG_HOST = "https://us.i.posthog.com"
+
+
 class BuildError(ReleaseError):
     def __init__(self, reason: str, exit_code: int = 1):
         super().__init__(reason)
@@ -228,6 +231,22 @@ def _base_environment(release: Path) -> dict[str, str]:
     return env
 
 
+def _posthog_environment(key: str | None, host: str | None) -> dict[str, str]:
+    """The site's PostHog settings. The key ends up in public JavaScript, so
+    only a project key is accepted, never a personal one (`phx_`)."""
+    if key is None:
+        if host is not None:
+            raise BuildError("A PostHog host needs a project key")
+        return {}
+    if not re.fullmatch(r"phc_[A-Za-z0-9]{20,}", key):
+        raise BuildError("The PostHog key is not a project key")
+    try:
+        host = validate_origin(host or POSTHOG_HOST)
+    except ReleaseError:
+        raise BuildError("The PostHog host is not an https origin") from None
+    return {"VITE_POSTHOG_API_KEY": key, "VITE_POSTHOG_HOST": host}
+
+
 def _build_environment(document: dict, base: dict, source: Path, sha: str, origin: str):
     variables = document.get("variables", {})
     path_value = variables.get("PATH", {}).get("value", "")
@@ -295,7 +314,7 @@ def _artifact(source: Path, sha: str) -> dict:
     }
 
 
-def build(source: Path, sha: str, origin: str) -> dict:
+def build(source: Path, sha: str, origin: str, posthog_key: str | None = None, posthog_host: str | None = None) -> dict:
     """Return and persist a receipt; a nonzero exitCode must stop publication.
 
     Run in the CLI main thread, once per fresh release directory. This isolates
@@ -308,6 +327,7 @@ def build(source: Path, sha: str, origin: str) -> dict:
     if not source.is_dir() or source.name != "source" or any(c.isspace() for c in str(source)):
         raise BuildError("Expected a release-owned source directory without whitespace")
     origin = validate_origin(origin)
+    posthog = _posthog_environment(posthog_key, posthog_host)
     release = source.parent
     for path in (source / "apps/web", source / "flake.lock", source / "bun.lock"):
         _no_symlinks(path)
@@ -329,7 +349,7 @@ def build(source: Path, sha: str, origin: str) -> dict:
         deadline = started + MAX_BUILD_SECONDS
         receipt = {
             "schemaVersion": 1, "releaseId": release.name, "sha": sha, "gitSha": sha, "gitTree": None,
-            "origin": origin,
+            "origin": origin, "posthogHost": posthog.get("VITE_POSTHOG_HOST"),
             "phase": "build_failed", "exitCode": 1, "phases": [],
         }
         previous_handlers = {sig: signal.getsignal(sig) for sig in (signal.SIGINT, signal.SIGTERM)}
@@ -345,6 +365,7 @@ def build(source: Path, sha: str, origin: str) -> dict:
                 source, base, logs, phases, deadline, 1800, capture=True,
             )
             env, tools = _build_environment(json.loads(raw), base, source, sha, origin.rstrip("/"))
+            env.update(posthog)
             receipt["toolPaths"] = tools
             package = json.loads((source / "apps/web/package.json").read_text()).get("name")
             if not isinstance(package, str) or not re.fullmatch(r"(?:@[a-z0-9._-]+/)?[a-z0-9._-]+", package):

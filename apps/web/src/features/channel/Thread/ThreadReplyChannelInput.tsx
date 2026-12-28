@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { useUserId } from '@core/context/user';
 import {
   newMessageId,
@@ -117,7 +118,7 @@ export function ThreadReplyChannelInput(props: ThreadReplyChannelInputProps) {
       parent={props.parent}
       input={{
         id: `thread-reply-input-${props.threadId}`,
-        placeholder: props.placeholder ?? 'Send a reply',
+        placeholder: props.placeholder ?? t('channelView.sendReply'),
         value: pendingSnapshot()?.value,
         attachments: pendingSnapshot()?.attachments,
         mode: props.mode ?? 'reply',

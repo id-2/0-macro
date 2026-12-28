@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE comms_message_threads t SET resolved = COALESCE($2, resolved), updated_at = now(),\n                   deleted_at = CASE WHEN $3 THEN now() ELSE deleted_at END,\n                   anchor = CASE WHEN $4 OR ($3 AND anchor->>'type' <> 'markdown') THEN NULL ELSE anchor END,\n                   detached_text = CASE WHEN $3 THEN NULL\n                       WHEN $4 AND anchor->>'type' = 'markdown' THEN COALESCE(anchor->>'marked_text', '')\n                       ELSE detached_text END\n               WHERE root_id = $1 RETURNING to_jsonb(t) AS \"state!: Json<ThreadState>\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "state!: Json<ThreadState>",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "Bool",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "8c92af71d71e373e36a5e5303e5928b102264d1b3f535da10ee07d161ef5aca3"
+}

@@ -17,7 +17,7 @@ fn server_events_turn_off_geoip_and_keep_their_properties() {
         json!({
             "api_key": "phc_test",
             "event": "integration_connected",
-            "distinct_id": "macro|user@example.com",
+            "distinct_id": "40ee6e4ff273c794401bce3b33dd7ce1e5012d30e4e958c50197b69687feeaad",
             "properties": { "provider": "linear", "$geoip_disable": true },
         })
     );

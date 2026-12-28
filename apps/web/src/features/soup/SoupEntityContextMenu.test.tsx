@@ -4,6 +4,7 @@ import type {
   EntityActionViewContext,
 } from '@app/features/next-soup/actions';
 import { makeDeleteAction } from '@app/features/next-soup/actions/make-delete-action';
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { EntityData, TaskEntity } from '@entity';
 import type { NotificationMuteMenuProps } from '@notifications/components/NotificationMuteMenu';
 import {
@@ -20,8 +21,18 @@ import {
   openDialog,
 } from '@ui/components/ImperativeDialog';
 import type { Component } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { SoupEntityContextMenu } from './SoupEntityContextMenu';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 type TestAction = {
   id: string;

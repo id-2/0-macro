@@ -1,6 +1,7 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { PropertyOption } from '@service-properties/generated/schemas/propertyOption';
 import { createRoot, createSignal } from 'solid-js';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { createStatusCard } from '../primitives/create-status-card';
 import {
   createStatusPage,
@@ -29,6 +30,8 @@ import {
   type StatusDraft,
   statusChanges,
 } from './status-editor';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const option = (
   id: string,

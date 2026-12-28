@@ -1,11 +1,15 @@
 import type { SetupCapabilities } from '@app/features/local-runtime/core/setup';
 import { LocalRuntimeSetupPanel } from '@app/features/local-runtime/views/local-runtime-setup-panel';
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { UserContextProvider } from '@core/context/user';
 import type { MacrodStatus } from '@macro/tauri/macrod';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { QueryClient, QueryClientProvider } from '@tanstack/solid-query';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { RuntimePairingPage } from './RuntimePairingPage';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 const RUNNING: MacrodStatus = {
   phase: 'running',

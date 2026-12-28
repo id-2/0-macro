@@ -1,3 +1,4 @@
+import { formatLocale, t } from '@app/lib/i18n';
 import PlusIcon from '@icon/system/regular/plus.svg';
 import { Key } from '@solid-primitives/keyed';
 import { TruncatedText } from '@ui';
@@ -16,15 +17,59 @@ const calculations: {
   label: string;
   numeric?: boolean;
 }[] = [
-  { value: 'none', label: 'None' },
-  { value: 'count', label: 'Count filled' },
-  { value: 'unique', label: 'Count unique' },
-  { value: 'sum', label: 'Sum', numeric: true },
-  { value: 'average', label: 'Average', numeric: true },
-  { value: 'min', label: 'Min', numeric: true },
-  { value: 'max', label: 'Max', numeric: true },
+  {
+    value: 'none',
+    get label() {
+      return t('databaseView.none');
+    },
+  },
+  {
+    value: 'count',
+    get label() {
+      return t('databaseView.countFilled');
+    },
+  },
+  {
+    value: 'unique',
+    get label() {
+      return t('databaseView.countUnique');
+    },
+  },
+  {
+    value: 'sum',
+    get label() {
+      return t('databaseView.sum');
+    },
+    numeric: true,
+  },
+  {
+    value: 'average',
+    get label() {
+      return t('databaseView.average');
+    },
+    numeric: true,
+  },
+  {
+    value: 'min',
+    get label() {
+      return t('databaseView.min');
+    },
+    numeric: true,
+  },
+  {
+    value: 'max',
+    get label() {
+      return t('databaseView.max');
+    },
+    numeric: true,
+  },
 ];
-const format = new Intl.NumberFormat(undefined, { maximumFractionDigits: 6 });
+const format = {
+  format: (value: number) =>
+    new Intl.NumberFormat(formatLocale(), { maximumFractionDigits: 6 }).format(
+      value
+    ),
+};
 
 /** Shares the grid's column tracks and scroll container so totals stay aligned. */
 export function DatabaseTableSummary(props: {
@@ -39,7 +84,9 @@ export function DatabaseTableSummary(props: {
       role="row"
       data-grid-summary
       aria-label={
-        props.hasMoreRows ? 'Loaded records summary' : 'Table summary'
+        props.hasMoreRows
+          ? t('databaseView.loadedSummary')
+          : t('databaseView.tableSummary')
       }
       class="sticky bottom-0 z-2 grid h-10 shrink-0 border-t border-edge-muted bg-panel text-xs"
       style={{ 'grid-template-columns': props.template }}
@@ -54,8 +101,9 @@ export function DatabaseTableSummary(props: {
           {format.format(props.rows.length)}
         </span>
         <span>
-          {props.rows.length === 1 ? 'record' : 'records'}{' '}
-          {props.hasMoreRows ? 'loaded' : 'in view'}
+          {props.hasMoreRows
+            ? t('databaseView.recordsLoaded', { count: props.rows.length })
+            : t('databaseView.recordsInView', { count: props.rows.length })}
         </span>
       </div>
       <Key each={props.columns.slice(1)} by="id">
@@ -114,14 +162,17 @@ function SummaryCell(props: {
           size="sm"
           variant="ghost"
           class="h-7 min-w-0 gap-1.5 rounded-none border-0 px-2 text-xs font-normal text-ink-muted"
-          aria-label={`${props.column.name} calculation: ${calculation().label}`}
+          aria-label={t('databaseView.calculationFor', {
+            column: props.column.name,
+            name: calculation().label,
+          })}
         >
           <Show
             when={calculation().value !== 'none'}
             fallback={
               <>
                 <PlusIcon class="size-3.5 shrink-0" />
-                <span>Add calculation</span>
+                <span>{t('databaseView.addCalculation')}</span>
               </>
             }
           >
