@@ -2,7 +2,7 @@ use std::{collections::HashMap, time::Duration};
 
 use crate::{
     Result, UnauthedClient,
-    error::{FusionAuthClientError, GenericErrorResponse, GrantBlockReason},
+    error::{FusionAuthClientError, GenericErrorResponse, GrantBlockReason, safe},
 };
 use base64::{
     Engine,
@@ -87,22 +87,24 @@ pub(crate) async fn refresh_google_token(
                 .await
                 .unwrap_or_else(|_| "Unable to read error response".to_string());
 
+            let codes = safe::error_codes(&error_text);
+
             // If the user revoked Macro's access to their account, we get an invalid_grant error here
             if error_text.contains("invalid_grant") {
-                tracing::warn!(status=?status, error=?error_text, "Google rejected the refresh token");
+                tracing::warn!(status=?status, codes=%codes, "Google rejected the refresh token");
                 return Err(FusionAuthClientError::InvalidGrant);
             }
 
             if let Some(reason) =
                 grant_block_reason(&error_text).filter(|_| status.is_client_error())
             {
-                tracing::warn!(status=?status, error=?error_text, "Google blocked the grant by policy");
+                tracing::warn!(status=?status, codes=%codes, "Google blocked the grant by policy");
                 return Err(FusionAuthClientError::GrantBlocked { reason });
             }
 
             tracing::error!(
                 status=?status,
-                error=?error_text,
+                codes=%codes,
                 "failed to refresh Google access token"
             );
 
@@ -114,10 +116,7 @@ pub(crate) async fn refresh_google_token(
             }
 
             Err(FusionAuthClientError::Generic(GenericErrorResponse {
-                message: format!(
-                    "Google token refresh failed with status {}: {}",
-                    status, error_text
-                ),
+                message: safe::refusal("Google token refresh failed", status, &codes),
             }))
         }
     }
@@ -171,7 +170,7 @@ pub(crate) async fn revoke_token(
         .await
         .map_err(|e| {
             FusionAuthClientError::Generic(GenericErrorResponse {
-                message: e.to_string(),
+                message: safe::request_failure(&e),
             })
         })?;
 
@@ -180,12 +179,13 @@ pub(crate) async fn revoke_token(
         status => {
             let body = response.text().await.map_err(|e| {
                 FusionAuthClientError::Generic(GenericErrorResponse {
-                    message: e.to_string(),
+                    message: safe::request_failure(&e),
                 })
             })?;
-            tracing::error!(%status, body=%body, "unexpected response from the Google revocation endpoint");
+            let codes = safe::error_codes(&body);
+            tracing::error!(%status, codes=%codes, "unexpected response from the Google revocation endpoint");
             Err(FusionAuthClientError::Generic(GenericErrorResponse {
-                message: format!("Google token revocation failed with status {status}: {body}"),
+                message: safe::refusal("Google token revocation failed", status, &codes),
             }))
         }
     }
@@ -225,9 +225,9 @@ pub(crate) async fn exchange_code_for_tokens(
         .send()
         .await
         .map_err(|e| {
-            tracing::error!(error=?e, "failed to send google token request");
+            tracing::error!(error=%safe::request_failure(&e), "failed to send google token request");
             FusionAuthClientError::Generic(GenericErrorResponse {
-                message: e.to_string(),
+                message: safe::request_failure(&e),
             })
         })?;
 
@@ -235,25 +235,23 @@ pub(crate) async fn exchange_code_for_tokens(
 
     if !status.is_success() {
         let error_body = response.text().await.map_err(|e| {
-            tracing::error!(error=?e, "failed to get error body");
+            tracing::error!(error=%safe::request_failure(&e), "failed to get error body");
             FusionAuthClientError::Generic(GenericErrorResponse {
-                message: e.to_string(),
+                message: safe::request_failure(&e),
             })
         })?;
 
-        tracing::error!(status=?status, body=?error_body, "token exchange failed");
+        let codes = safe::error_codes(&error_body);
+        tracing::error!(status=?status, codes=%codes, "token exchange failed");
         return Err(FusionAuthClientError::Generic(GenericErrorResponse {
-            message: format!(
-                "token exchange failed with status {}: {}",
-                status, error_body
-            ),
+            message: safe::refusal("token exchange failed", status, &codes),
         }));
     }
 
     let token_response: GoogleExchangeTokenResponse = response.json().await.map_err(|e| {
-        tracing::error!(error=?e, "failed to parse token response");
+        tracing::error!(error=%safe::request_failure(&e), "failed to parse token response");
         FusionAuthClientError::Generic(GenericErrorResponse {
-            message: e.to_string(),
+            message: safe::request_failure(&e),
         })
     })?;
 
@@ -284,11 +282,13 @@ pub(crate) fn decode_google_id_token(id_token: &str) -> anyhow::Result<GoogleUse
     let payload = parts[1];
 
     // Decode from base64
-    let decoded_bytes = general_purpose::URL_SAFE_NO_PAD.decode(payload)?;
-    let decoded_str = String::from_utf8(decoded_bytes)?;
+    let decoded_bytes = general_purpose::URL_SAFE_NO_PAD
+        .decode(payload)
+        .map_err(|_| anyhow::anyhow!("jwt payload is not base64"))?;
 
-    // Parse JSON into your struct
-    let claims: GoogleUserInfo = serde_json::from_str(&decoded_str)?;
+    // The parser's own message would quote the claims.
+    let claims: GoogleUserInfo = serde_json::from_slice(&decoded_bytes)
+        .map_err(|e| anyhow::anyhow!(safe::json_failure(&e)))?;
 
     Ok(claims)
 }
