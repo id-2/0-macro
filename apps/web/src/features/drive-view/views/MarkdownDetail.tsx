@@ -172,7 +172,11 @@ function MarkdownDetailContent(props: {
       kind={props.kind}
       entity={documentEntity()}
       state={state}
-      documentSource={{ type: 'sync', source: props.data.source }}
+      documentSource={{
+        type: 'sync',
+        source: props.data.source,
+        account: props.data.account,
+      }}
       permissions={props.data.permissions}
       persistedName={persistedName()}
       fallbackName={props.fallbackName}
@@ -206,6 +210,7 @@ function MarkdownDetailContent(props: {
             />
             <MarkdownDocumentContent
               hotkeyScope={panel.splitHotkeyScope}
+              account={props.data.account}
               doInitialSync={props.data.doInitialSync}
               loadCachedSnapshot={() =>
                 loadMarkdownCachedSnapshot(props.documentId)

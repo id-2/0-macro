@@ -74,7 +74,7 @@ const request = {
   tauriConfig: '{"bundle":{"macOS":{"minimumSystemVersion":"14.0"}}}',
 } as const;
 const prefix = 'desktop/releases/v2026.1.2.3/';
-const artifact = 'Macro-2026.102.3-x86_64-linux.AppImage';
+const artifact = 'Rox-2026.102.3-x86_64-linux.AppImage';
 const manifest = 'linux-x86_64.release.json';
 const hash = 'a'.repeat(64);
 const files = new Map<string, LocalFile>([
@@ -116,7 +116,7 @@ test('publishes the binary, companions, alias and pointer before invalidating', 
     [`${prefix}${artifact}.sig`, prefix + manifest].sort()
   );
   expect(storage.writes.slice(3)).toEqual([
-    'desktop/stable/Macro-linux-x86_64.AppImage',
+    'desktop/stable/Rox-linux-x86_64.AppImage',
     'desktop/stable/latest.json',
     '/desktop/stable/*',
   ]);

@@ -282,7 +282,25 @@ app run. Set it to the separate `apps/web` origin for local signup testing. This
 website fallback from rendering an empty shell for app links. Keep `target="_self"` on the hero and header signup links so the website router cannot intercept the app handoff; phones open `/app/signup` too. The retired `/mobile-signup` and `/mobile-signup-sent` paths only forward to `/app/signup` with their query. In Instagram, Facebook and Threads in-app browsers, signup links go through `leaveInAppBrowser` (`utilCta`): iOS hands the page to Safari (`x-safari-https://`, iOS 17+), Android to the default browser (`intent://`), each with the ad parameters appended and loading in place if the page is still showing after 1.5 seconds; an unknown platform opens a new tab. Route new signup links through `handleCtaClick` or `handleSignupLinkClick`, never a bare `href`. Verify a real document navigation, not only a changed URL. Production routing
 is unchanged; run `apps/web` separately when testing local signup changes.
 
-`/download` is headed “Download Macro Alpha” and says “Available for macOS and
+### What is not open yet
+
+`seo/availability.json` is the one switch for what people can already get:
+`installers` (paths of `seo/download-redirects.json` whose file is on the
+`desktop-stable` release), `phoneApps` (`ios`, `android`, once an app is in the store
+as Rox), `mcp` (the public MCP server answers), `roxd` (RoxD has a release) and
+`trustCenter` (security.rox.one is up). Read it through `core/availability.ts`. A closed
+item is marked «Скоро» or left out, and its buttons open the web app: `/download`
+becomes “Rox в браузере” with the planned apps, unpublished `/download/…` paths
+lead there, the menus and the homepage drop the MCP links and sample, and guides show
+their `<Soon of="mcp">` notice and hide `<Open of="mcp">` text. Open an item only after
+checking its address, then rebuild and deploy the site with the website stack. The app
+reads the same file (`apps/web/src/lib/core/constant/availability.ts`) for its Downloads,
+MCP server and Machines pages, so rebuild it too; an iPhone app also needs its own App
+Store address in the app's `native-update-link.ts` and in `core/desktopDownloads.ts`.
+
+### Download page
+
+Once apps are published, `/download` is headed “Download Macro Alpha” and says “Available for macOS and
 Linux”. A Mac or Linux visitor gets one primary button for their own installer
 (the DMG for its Mac's chip, or the x86_64 AppImage) with its requirement caption, and the
 other platforms as quiet “Also available for …” links. Windows, ChromeOS,
@@ -290,9 +308,7 @@ tablets (an iPad's Mac user agent is told apart by its touch screen) and
 undetected computers (and the prerendered HTML) get every installer as equal
 secondary buttons and a note pointing to the web app; Windows's note says a
 native Windows app is on the way. Platforms come from `DESKTOP_PLATFORMS` in
-`desktopDownloads.ts`. The Intel Mac installer is offered only while
-`seo/download-redirects.json` has `/download/mac-intel`, as it does since the
-first release that published it. A Mac's button is for the chip Chromium's
+`desktopDownloads.ts`, and only published ones are offered. A Mac's button is for the chip Chromium's
 architecture hint (`navigator.userAgentData`) reports, Apple silicon when the
 browser can't say, the other chip is the first “Also available for” link, and a
 browser that can't say adds "Not sure? Apple menu → About This Mac shows your
@@ -304,8 +320,8 @@ installers (`seo/download-redirects.json`), so the page never names a version
 or calls GitHub. The separate “All releases” link opens GitHub. Below the
 installers, a Mobile app section shows the phone apps' QR codes behind an
 iPhone / Android toggle that starts on Android for Android visitors and on
-iPhone otherwise; the artwork in `src/assets/mobile-qr/` is copied from the
-app's Settings → Downloads page (`apps/web/src/lib/design/`), so update both.
+iPhone otherwise; the artwork is in `src/assets/mobile-qr/`. The
+app's Settings → Downloads page draws its codes from the store addresses instead.
 A phone that opens `/download` (below 768px)
 sees “Download Macro” with App Store and Google Play buttons, its own platform
 first, and no desktop installers, release link, or QR codes.

@@ -1,3 +1,4 @@
+import { useAccountCopy } from '@core/collab-surface/account-copy';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { thrownResultErrorHasCode } from '@core/util/result';
 import { createAwareness } from '@rox-one/collaboration/collab/awareness';
@@ -8,8 +9,6 @@ import {
   LoroManagerError,
 } from '@rox-one/collaboration/collab/manager';
 import {
-  IDBSnapshotStore,
-  LORO_SNAPSHOT_DB_NAME,
   loadCachedState,
   type SnapshotStore,
 } from '@rox-one/collaboration/collab/snapshot-store';
@@ -20,12 +19,7 @@ import {
   type SyncSourceEvent,
   SyncSourceStatus,
 } from '@rox-one/collaboration/collab/source';
-import {
-  BrowserWALStore,
-  LORO_WAL_DB_NAME,
-  type WALStore,
-  WALSyncer,
-} from '@rox-one/collaboration/collab/wal';
+import { type WALStore, WALSyncer } from '@rox-one/collaboration/collab/wal';
 import type { LoroDoc } from 'loro-crdt';
 import { errAsync, type ResultAsync } from 'neverthrow';
 import { type Accessor, createSignal, onCleanup } from 'solid-js';
@@ -72,8 +66,8 @@ export type DocxSessionOptions = {
    * Loro room via `POST /documents/{id}/office/open`.
    */
   openDocument: () => Promise<unknown>;
-  /** Open the live transport. Called once the room is ready. */
-  connect: () => DocxConnection;
+  /** Open the live transport for `userId`'s edits. Called once the room is ready. */
+  connect: (account: string | undefined) => DocxConnection;
   persistence?: {
     snapshots: SnapshotStore<Uint8Array>;
     wal: WALStore<Uint8Array>;
@@ -148,12 +142,15 @@ export function createDocxSession(options: DocxSessionOptions): DocxSession {
     // rebuilt on every keystroke.
     mirror: false,
   });
-  const snapshots =
-    options.persistence?.snapshots ??
-    new IDBSnapshotStore<Uint8Array>(LORO_SNAPSHOT_DB_NAME, options.documentId);
-  const walStore =
-    options.persistence?.wal ??
-    new BrowserWALStore<Uint8Array>(LORO_WAL_DB_NAME, options.documentId);
+  const copy =
+    options.persistence ??
+    useAccountCopy({
+      documentId: options.documentId,
+      account: options.userId,
+      canEdit: options.canEdit,
+    });
+  const snapshots: SnapshotStore<Uint8Array> = copy.snapshots;
+  const walStore: WALStore<Uint8Array> = copy.wal;
   const [state, setState] = createSignal<DocxSessionState>({ t: 'loading' });
   const [connection, setConnection] = createSignal<DocxConnection>();
   const listeners = new Set<() => void>();
@@ -225,7 +222,7 @@ export function createDocxSession(options: DocxSessionOptions): DocxSession {
     bindings: { onRemoteState: notify },
     readonly: () => !options.canComment(),
     snapshotStore: snapshots,
-    makeChatter: options.persistence?.makeChatter,
+    makeChatter: copy.makeChatter,
   });
 
   // The engine swaps its LoroDoc when it recovers from an invalid update.
@@ -315,7 +312,7 @@ export function createDocxSession(options: DocxSessionOptions): DocxSession {
       }
     }
     if (disposed) return;
-    const opened = options.connect();
+    const opened = options.connect(options.userId);
     setConnection(opened);
     opened.source.listen((event) => {
       for (const listener of liveListeners) listener(event);

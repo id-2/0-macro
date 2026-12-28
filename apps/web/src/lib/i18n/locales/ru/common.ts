@@ -87,6 +87,7 @@ export default {
   pleaseTryAgain: 'Попробуйте ещё раз',
   loading: 'Загрузка…',
   copied: 'Скопировано',
+  comingSoon: 'Скоро',
   loadingConversation: 'Загрузка переписки',
   loadingPeople: 'Загрузка людей',
   peopleUnavailable: 'Не удалось загрузить людей',

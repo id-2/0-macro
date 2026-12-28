@@ -1,12 +1,14 @@
 import { createRoot, createSignal } from 'solid-js';
 import { describe, expect, it } from 'vitest';
+import { findExample } from '../core/catalog';
 import type { ExamplesSearch } from '../core/route';
-import { createExamplesScreen } from './examples-screen';
+import { createExamplesScreen, type ExamplesLocation } from './examples-screen';
 
 /** A screen over an address that keeps its history like a pane does. */
 function screenWithHistory() {
   const [entries, setEntries] = createSignal<ExamplesSearch[]>([{}]);
   const search = () => entries()[entries().length - 1];
+  const went: Parameters<ExamplesLocation['go']>[] = [];
   const screen = createExamplesScreen(() => 'ru', {
     exampleId: () => undefined,
     search,
@@ -18,11 +20,12 @@ function screenWithHistory() {
           : [...current, next]
       );
     },
-    go: () => {},
+    go: (...destination) => went.push(destination),
   });
 
   return {
     screen,
+    went,
     shown: () => screen.results().map(({ id }) => id),
     back: () => setEntries((current) => current.slice(0, -1)),
   };
@@ -53,6 +56,23 @@ describe('the examples screen', () => {
       back();
       expect(screen.query()).toBe('');
       expect(screen.category()).toBeUndefined();
+
+      dispose();
+    });
+  });
+
+  it('opens the daily brief on its own page of Home, and Mail as it is', () => {
+    createRoot((dispose) => {
+      const { screen, went } = screenWithHistory();
+
+      for (const id of ['daily-brief', 'mail-brief']) {
+        const example = findExample(screen.results(), id);
+        if (example) screen.openSection(example);
+      }
+      expect(went).toEqual([
+        ['/home', { homePage: { view: ['brief'] } }],
+        ['/mail', undefined],
+      ]);
 
       dispose();
     });

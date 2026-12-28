@@ -238,7 +238,12 @@ fn direct_tool_hosts_log_and_read_time() {
         AiHost::Mcp,
     ] {
         let tools = tools_for(host);
-        for name in ["LogTime", "ReadTimeEntries"] {
+        for name in [
+            "LogTime",
+            "ReadTimeEntries",
+            "ReadHomeWidgets",
+            "ConfigureHomeWidgets",
+        ] {
             assert!(
                 tools.toolset.tools.contains_key(name),
                 "{host:?} lacks {name}"

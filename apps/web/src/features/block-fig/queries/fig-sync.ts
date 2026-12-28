@@ -27,6 +27,15 @@ export async function initializeDesignSync(
 }
 
 /** The live transport; it fetches a fresh permission token on each connect. */
-export function connectDesignSync(documentId: string): DesignConnection {
-  return createSyncServiceSource(documentId, undefined);
+export function connectDesignSync(
+  documentId: string,
+  account: string | undefined
+): DesignConnection {
+  return createSyncServiceSource(
+    documentId,
+    undefined,
+    undefined,
+    undefined,
+    account
+  );
 }

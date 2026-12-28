@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { type Browser, chromium, expect, type Page } from '@playwright/test';
+import availability from '../seo/availability.json';
 import { verifyDemo } from './verifyDemo';
 import { verifyProductPages } from './verifyProductPages';
 
@@ -111,8 +112,10 @@ export async function verifyHomepage(
         await heading.dispose();
 
         // The code sample and the menus respond once hydrated.
-        await page.getByRole('button', { name: 'MCP', exact: true }).click();
-        await expect(page.getByText('claude mcp add')).toBeVisible();
+        if (availability.mcp) {
+          await page.getByRole('button', { name: 'MCP', exact: true }).click();
+          await expect(page.getByText('claude mcp add')).toBeVisible();
+        }
         const navigation = page.getByRole('navigation', {
           name: 'Основная навигация',
         });

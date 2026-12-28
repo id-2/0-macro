@@ -7,5 +7,7 @@ import type { Accessor } from 'solid-js';
 export type CollabMarkdownSession = {
   loroManager: LoroManager<typeof MARKDOWN_LORO_SCHEMA>;
   syncSource: Accessor<LiveSyncSource | undefined>;
+  /** Whose edits `syncSource` sends. */
+  account: string | undefined;
   connectionError: Accessor<string | undefined>;
 };

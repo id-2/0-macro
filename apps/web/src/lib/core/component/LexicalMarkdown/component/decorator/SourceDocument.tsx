@@ -190,6 +190,7 @@ function openSession(
   return {
     loroManager,
     syncSource: () => data.source,
+    account: data.account,
     connectionError: () => undefined,
   };
 }

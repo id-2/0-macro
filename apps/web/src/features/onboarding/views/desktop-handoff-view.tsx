@@ -8,7 +8,7 @@ import { useOnboardingContext } from '../context/onboarding-context';
  * before entering the app here.
  */
 export function DesktopHandoffView(props: {
-  storeUrl: string;
+  storeUrl: string | undefined;
   platform: 'ios' | 'android';
   onContinue: () => void;
 }) {

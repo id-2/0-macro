@@ -37,9 +37,9 @@ pub(super) fn launch(
         return Err(Failure::new(FailureKind::Install));
     }
     let directory =
-        std::env::temp_dir().join(format!("Macro-{version}-update-{}", std::process::id()));
+        std::env::temp_dir().join(format!("Rox-{version}-update-{}", std::process::id()));
     std::fs::create_dir_all(&directory).map_err(|error| Failure::io(&error))?;
-    let installer = directory.join(format!("Macro-{version}-setup.exe"));
+    let installer = directory.join(format!("Rox-{version}-setup.exe"));
     std::fs::write(&installer, bytes).map_err(|error| Failure::io(&error))?;
     Command::new(&installer)
         .args(installer_args(reopen))

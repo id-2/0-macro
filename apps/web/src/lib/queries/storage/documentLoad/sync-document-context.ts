@@ -5,11 +5,7 @@ import {
   ThrownResultError,
   throwOnErr,
 } from '@core/util/result';
-import type { RawUpdate } from '@rox-one/collaboration/collab/shared';
-import {
-  IDBSnapshotStore,
-  LORO_SNAPSHOT_DB_NAME,
-} from '@rox-one/collaboration/collab/snapshot-store';
+import { openAccountCopy } from '@rox-one/collaboration/collab/account-copy';
 import { z } from 'zod';
 import { prefetchUserInfo } from '../../auth/user-info';
 import { queryClient } from '../../client';
@@ -99,15 +95,12 @@ async function loadRemote(
 const loader = createSyncDocumentContextLoader({
   cache: offlineDocumentContextCache,
   loadRemote,
-  async hasLocalSnapshot(documentId) {
+  async hasLocalSnapshot(documentId, userId) {
     // Metadata alone must never bootstrap an editable empty document when the
     // cached body was evicted or never finished persisting.
-    const store = new IDBSnapshotStore<RawUpdate>(
-      LORO_SNAPSHOT_DB_NAME,
-      documentId
-    );
+    const { snapshots } = openAccountCopy(documentId, userId);
     try {
-      const snapshot = await store.load();
+      const snapshot = await snapshots.load();
       return snapshot !== null && snapshot.byteLength > 0;
     } catch {
       return false;

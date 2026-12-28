@@ -49,6 +49,7 @@ vi.mock('@core/component/LexicalMarkdown/component/menu/TagsMenu', () => ({
 const LOADED_SOURCE: MarkdownDocumentSource = {
   type: 'sync',
   source: createNoopLiveSyncSource('document-1'),
+  account: undefined,
 };
 
 let queryClient = new QueryClient();

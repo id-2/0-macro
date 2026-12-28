@@ -1,3 +1,4 @@
+import { OPEN } from './availability';
 import type { TutorialVideoId } from './tutorial-videos';
 
 export type WorkspaceFeature = {
@@ -320,8 +321,7 @@ export const workspaceFeatures: Record<string, WorkspaceFeature> = {
       },
       {
         title: 'Rox Agents can read everything in Drive.',
-        description:
-          'Just ask a question and get an answer from your files. @mention files yourself or let the agent search your Drive for what it needs. External agents like Claude and ChatGPT can use it over MCP too with full-text search.',
+        description: `Just ask a question and get an answer from your files. @mention files yourself or let the agent search your Drive for what it needs.${OPEN.mcp ? ' External agents like Claude and ChatGPT can use it over MCP too with full-text search.' : ''}`,
       },
       {
         title: 'Folders and Rox Databases side by side.',
@@ -444,7 +444,9 @@ export const workspaceFeatures: Record<string, WorkspaceFeature> = {
       },
       {
         q: 'Can other agents use my skills?',
-        a: 'Agents connected through Rox’s MCP server can list, search, and read skills they have access to.',
+        a: OPEN.mcp
+          ? 'Agents connected through Rox’s MCP server can list, search, and read skills they have access to.'
+          : 'Not yet. Rox’s public MCP server is coming soon and will let connected agents list, search, and read skills they have access to.',
       },
     ],
   },

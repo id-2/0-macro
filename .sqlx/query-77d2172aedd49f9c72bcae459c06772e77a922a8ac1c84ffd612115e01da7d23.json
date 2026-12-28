@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO home_widget_surface (user_id, surface, widgets, workspace)\n            VALUES ($1, $2, $3, $4)\n            ON CONFLICT (user_id, surface) DO UPDATE SET\n                widgets = EXCLUDED.widgets,\n                workspace = EXCLUDED.workspace,\n                seen_at = now()\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Jsonb",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "77d2172aedd49f9c72bcae459c06772e77a922a8ac1c84ffd612115e01da7d23"
+}

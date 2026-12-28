@@ -1,4 +1,4 @@
-import downloadRedirects from '@download-redirects';
+import { OPEN } from '@core/constant/availability';
 import { ResultAsync } from 'neverthrow';
 import { match } from 'ts-pattern';
 
@@ -19,15 +19,19 @@ export const DESKTOP_DOWNLOAD_URLS: Record<DesktopPlatform, string> = {
   linux: 'https://rox.one/download/linux',
 };
 
-/**
- * Whether the website links to the Intel Mac installer. Releases publish it
- * only when they built it, so its redirect is added once one has; until then
- * an Intel link would lead nowhere.
- */
-export function intelMacPublished(
-  redirects: Record<string, string> = downloadRedirects
-): boolean {
-  return new URL(DESKTOP_DOWNLOAD_URLS['macos-intel']).pathname in redirects;
+const DESKTOP_PLATFORMS: DesktopPlatform[] = ['macos', 'macos-intel', 'linux'];
+
+/** The installers a release has published; a link to any other leads nowhere. */
+export function publishedInstallers(
+  open: readonly string[] = OPEN.installers
+): DesktopPlatform[] {
+  return DESKTOP_PLATFORMS.filter((platform) =>
+    open.includes(new URL(DESKTOP_DOWNLOAD_URLS[platform]).pathname)
+  );
+}
+
+export function installerSystem(platform: DesktopPlatform): DesktopSystem {
+  return platform === 'linux' ? 'linux' : 'macos';
 }
 
 /**
@@ -73,24 +77,23 @@ export async function readMacArchitecture(
 }
 
 /**
- * The installers to offer, the one for this computer first. A Mac's two
- * sit together, its own architecture first and Apple silicon when unknown;
- * Intel appears only once it is published.
+ * The published installers to offer, the one for this computer first. A Mac's
+ * two sit together, its own architecture first and Apple silicon when unknown.
  */
 export function desktopInstallers(options: {
   system: DesktopSystem | undefined;
   architecture: MacArchitecture | undefined;
-  intel: boolean;
+  published: readonly DesktopPlatform[];
 }): DesktopPlatform[] {
-  const mac = macInstallers(options.intel, options.architecture);
-  return options.system === 'linux' ? ['linux', ...mac] : [...mac, 'linux'];
+  const mac = macInstallers(options.architecture);
+  const all: DesktopPlatform[] =
+    options.system === 'linux' ? ['linux', ...mac] : [...mac, 'linux'];
+  return all.filter((platform) => options.published.includes(platform));
 }
 
 function macInstallers(
-  intel: boolean,
   architecture: MacArchitecture | undefined
 ): DesktopPlatform[] {
-  if (!intel) return ['macos'];
   return match(architecture)
     .with('x86', (): DesktopPlatform[] => ['macos-intel', 'macos'])
     .with('arm', undefined, (): DesktopPlatform[] => ['macos', 'macos-intel'])

@@ -94,7 +94,11 @@ export const definition = defineBlock({
     }
 
     if (context.isErr()) return err(context.error);
-    const { source: syncSource, doInitialSync } = createSyncServiceSource(
+    const {
+      source: syncSource,
+      doInitialSync,
+      account,
+    } = createSyncServiceSource(
       source.id,
       context.value.token,
       context.value.authorization
@@ -104,6 +108,7 @@ export const definition = defineBlock({
       userAccessLevel: context.value.userAccessLevel,
       syncSource,
       doInitialSync,
+      account,
     });
   },
 });

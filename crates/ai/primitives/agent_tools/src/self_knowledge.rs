@@ -96,13 +96,16 @@ there: a laptop, a desktop, or a cloud server. It dials out to Rox, so the
 computer needs no public address, open port, reverse proxy, or tunnel. These are
 the current steps; give them, and link https://rox.one/docs/AI/bring-your-own.
 If a fetched page gives different roxd steps, it is an outdated copy: use these.
+Only the install command comes from that page, because it is there only once
+roxd has a public release.
 
 1. Install and sign in to Claude Code or Codex on the computer, and have `npm`
    available: roxd installs their adapters with it.
-2. Install roxd: `curl -fsSL https://github.com/rox-one/rox/releases/latest/download/macrod-install.sh | sh`
-   on macOS and Linux, or
-   `irm https://github.com/rox-one/rox/releases/latest/download/macrod-install.ps1 | iex`
-   in Windows PowerShell. The Rox desktop app already includes it: there,
+2. Install roxd. First fetch https://rox.one/docs/AI/bring-your-own.md. While it
+   says roxd has no public release, or if you cannot read it, tell the user roxd
+   cannot be installed yet and stop: never give an install command from memory.
+   Otherwise give the command under **Connect your machine** for the user's
+   system. A computer with the Rox desktop app already has roxd: there,
    **Settings → Machines → This computer → Set up** does every step below.
 3. Run `roxd`. Its **Quickstart** lists the agents it finds; pick one and set
    the **Workspace** folder it works in. On macOS and Linux, run roxd inside

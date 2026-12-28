@@ -30,20 +30,20 @@ describe('desktop releases', () => {
     const tag = 'v2026.10.6.1';
     const identity = releaseIdentity(tag);
     for (const [target, suffix] of [['darwin-aarch64', 'aarch64-darwin.app.tar.gz'], ['linux-x86_64', 'x86_64-linux.AppImage']]) {
-      const name = `Macro-${identity.version}-${suffix}`;
+      const name = `Rox-${identity.version}-${suffix}`;
       writeFileSync(join(dir, name), 'artifact');
       writeFileSync(join(dir, `${name}.sig`), 'signature');
       writeFileSync(join(dir, `${target}.release.json`), JSON.stringify({ ...identity, enabled: true }));
     }
     const manifest = createManifest(dir, tag, 'macro-inc/macro', '14.0');
     expect(Object.keys(manifest.platforms)).toEqual(['darwin-aarch64', 'linux-x86_64']);
-    expect(manifest.platforms['darwin-aarch64'].url).toContain('/v2026.10.6.1/Macro-2026.1006.1-');
+    expect(manifest.platforms['darwin-aarch64'].url).toContain('/v2026.10.6.1/Rox-2026.1006.1-');
     expect(manifest.platforms['darwin-aarch64'].minimumSystemVersion).toBe('14.0');
     expect(manifest.platforms['linux-x86_64']).not.toHaveProperty('minimumSystemVersion');
     for (const minimum of [undefined, '', '13', '13.x']) {
       expect(() => createManifest(dir, tag, 'macro-inc/macro', minimum)).toThrow();
     }
-    rmSync(join(dir, 'Macro-2026.1006.1-x86_64-linux.AppImage.sig'));
+    rmSync(join(dir, 'Rox-2026.1006.1-x86_64-linux.AppImage.sig'));
     expect(() => createManifest(dir, tag, 'macro-inc/macro', '14.0')).toThrow();
   });
 
@@ -54,7 +54,7 @@ describe('desktop releases', () => {
     const identity = releaseIdentity(tag);
     expect(() => createManifest(dir, tag, 'macro-inc/macro', '14.0')).toThrow('No desktop platform');
     const write = (target: string, suffix: string) => {
-      const name = `Macro-${identity.version}-${suffix}`;
+      const name = `Rox-${identity.version}-${suffix}`;
       writeFileSync(join(dir, name), 'artifact');
       writeFileSync(join(dir, `${name}.sig`), 'signature');
       writeFileSync(join(dir, `${target}.release.json`), JSON.stringify({ ...identity, enabled: true }));
@@ -74,7 +74,7 @@ describe('desktop releases', () => {
     const tag = 'v2026.10.6.1';
     const identity = releaseIdentity(tag);
     const write = (target: string, suffix: string) => {
-      const name = `Macro-${identity.version}-${suffix}`;
+      const name = `Rox-${identity.version}-${suffix}`;
       writeFileSync(join(dir, name), 'artifact');
       writeFileSync(join(dir, `${name}.sig`), 'signature');
       writeFileSync(join(dir, `${target}.release.json`), JSON.stringify({ ...identity, enabled: true }));
@@ -85,10 +85,10 @@ describe('desktop releases', () => {
     write('windows-x86_64', 'x86_64-windows-setup.exe');
     const manifest = createManifest(dir, tag, 'macro-inc/macro', '14.0');
     expect(manifest.platforms['windows-x86_64'].url).toBe(
-      'https://github.com/macro-inc/macro/releases/download/v2026.10.6.1/Macro-2026.1006.1-x86_64-windows-setup.exe',
+      'https://github.com/macro-inc/macro/releases/download/v2026.10.6.1/Rox-2026.1006.1-x86_64-windows-setup.exe',
     );
     // Its metadata without the signed installer is a broken release, not an absent one.
-    rmSync(join(dir, 'Macro-2026.1006.1-x86_64-windows-setup.exe.sig'));
+    rmSync(join(dir, 'Rox-2026.1006.1-x86_64-windows-setup.exe.sig'));
     expect(() => createManifest(dir, tag, 'macro-inc/macro', '14.0')).toThrow();
   });
 
@@ -114,7 +114,7 @@ describe('desktop releases', () => {
     const tag = 'v2026.10.6.1';
     const identity = releaseIdentity(tag);
     const write = (target: string, suffix: string) => {
-      const name = `Macro-${identity.version}-${suffix}`;
+      const name = `Rox-${identity.version}-${suffix}`;
       writeFileSync(join(dir, name), 'artifact');
       writeFileSync(join(dir, `${name}.sig`), 'signature');
       writeFileSync(join(dir, `${target}.release.json`), JSON.stringify({ ...identity, enabled: true }));
@@ -128,11 +128,11 @@ describe('desktop releases', () => {
     expect(Object.keys(manifest.platforms)).toEqual(['darwin-aarch64', 'darwin-x86_64', 'linux-x86_64']);
     expect(manifest.platforms['darwin-x86_64'].minimumSystemVersion).toBe('14.0');
     expect(manifest.platforms['darwin-x86_64'].url).toBe(
-      'https://github.com/macro-inc/macro/releases/download/v2026.10.6.1/Macro-2026.1006.1-x86_64-darwin.app.tar.gz',
+      'https://github.com/macro-inc/macro/releases/download/v2026.10.6.1/Rox-2026.1006.1-x86_64-darwin.app.tar.gz',
     );
 
     // An Intel build that reported in but lost its package is an error, not a skip.
-    rmSync(join(dir, 'Macro-2026.1006.1-x86_64-darwin.app.tar.gz.sig'));
+    rmSync(join(dir, 'Rox-2026.1006.1-x86_64-darwin.app.tar.gz.sig'));
     expect(() => createManifest(dir, tag, 'macro-inc/macro', '14.0')).toThrow();
   });
 });

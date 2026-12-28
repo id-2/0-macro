@@ -79,7 +79,7 @@ if [ "${#installers[@]}" -ne 1 ]; then
 fi
 rm -rf artifacts
 mkdir -p artifacts
-cp "${installers[0]}" "artifacts/Macro-$version-x86_64-windows-setup.exe"
+cp "${installers[0]}" "artifacts/Rox-$version-x86_64-windows-setup.exe"
 cp windows-input/desktop-release.json artifacts/windows-x86_64.release.json
 (cd artifacts && sha256sum -- *.exe > macro-windows-SHA256SUMS)
-echo "INSTALLER=$(cygpath -w "$PWD/artifacts/Macro-$version-x86_64-windows-setup.exe")" >> "$GITHUB_ENV"
+echo "INSTALLER=$(cygpath -w "$PWD/artifacts/Rox-$version-x86_64-windows-setup.exe")" >> "$GITHUB_ENV"

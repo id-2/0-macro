@@ -279,6 +279,90 @@ it('retries failed local WAL appends without replacing or losing the live scene'
   expect(current.t === 'ready' ? current.doc : undefined).toBe(doc);
 });
 
+/**
+ * This browser lost its copy of the canvas and still holds an unsent edit, and
+ * others edited since, so what the server opens the canvas with starts after
+ * the version the edit builds on.
+ */
+async function lostCopy() {
+  const live = room();
+  const device = new LoroDoc();
+  device.import(live.server.export({ mode: 'snapshot' }));
+  const before = device.version();
+  device.getMap('scratch').set('mine', 1);
+  device.commit();
+  const stores = persistence();
+  await stores.wal.append(device.export({ mode: 'update', from: before }));
+  live.server.getMap('scratch').set('theirs', 1);
+  live.server.commit();
+  const latest = () =>
+    live.server.export({
+      mode: 'shallow-snapshot',
+      frontiers: live.server.oplogFrontiers(),
+    });
+  const connect = () => {
+    const connection = live.connect();
+    return {
+      source: {
+        ...connection.source,
+        requestSnapshot: () => okAsync(latest()),
+      },
+      doInitialSync: () =>
+        okAsync({ snapshot: latest(), awareness: new Uint8Array() }),
+    };
+  };
+  return { ...live, connect, stores };
+}
+
+it('opens without its local copy and sends the edit the server seed is too new to take', async () => {
+  const live = await lostCopy();
+  const session = open({ connect: live.connect, persistence: live.stores });
+  const doc = await ready(session);
+  expect(live.server.getMap('scratch').toJSON()).toEqual({
+    mine: 1,
+    theirs: 1,
+  });
+  expect(doc.getMap('scratch').toJSON()).toEqual({ mine: 1, theirs: 1 });
+  expect(await session.flush()).toBe(true);
+
+  // What is drawn next still reaches the server.
+  doc.getMap('scratch').set('next', 1);
+  doc.commit();
+  expect(await session.flush()).toBe(true);
+  expect(live.server.getMap('scratch').get('next')).toBe(1);
+});
+
+it('keeps the unsent edit and says so when the server does not take it', async () => {
+  const live = await lostCopy();
+  const connect = () => {
+    const connection = live.connect();
+    return {
+      ...connection,
+      source: { ...connection.source, pushUpdate: async () => false },
+    };
+  };
+  const session = open({ connect, persistence: live.stores });
+  await expect(ready(session)).rejects.toThrow('Your local data was preserved');
+  expect((await live.stores.wal.getAll()).map((e) => e.delivered)).toEqual([
+    false,
+  ]);
+});
+
+it('opens for a person who can only view, keeping the unsent edit', async () => {
+  const live = await lostCopy();
+  const session = open({
+    connect: live.connect,
+    persistence: live.stores,
+    canEdit: () => false,
+  });
+  const doc = await ready(session);
+  expect(doc.getMap('scratch').toJSON()).toEqual({ theirs: 1 });
+  expect((await live.stores.wal.getAll()).map((e) => e.delivered)).toEqual([
+    false,
+  ]);
+  expect(live.server.getMap('scratch').toJSON()).toEqual({ theirs: 1 });
+});
+
 it('replays undelivered edits before exposing a replacement document after sync recovery', async () => {
   const server = room();
   const session = open(server);

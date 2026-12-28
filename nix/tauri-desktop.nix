@@ -614,7 +614,7 @@
           install -Dm0644 /dev/stdin "$out/share/applications/macro.desktop" <<EOF
           [Desktop Entry]
           Type=Application
-          Name=Macro
+          Name=Rox
           Exec=$out/bin/app %U
           Icon=macro
           Categories=Office;Utility;
@@ -1282,7 +1282,7 @@
               fi
               test -d "$appPath/Contents/Frameworks/Chromium Embedded Framework.framework"
               mkdir -p "$out"
-              cp -a "$appPath" "$out/Macro.app"
+              cp -a "$appPath" "$out/Rox.app"
             '';
             doInstallCargoArtifacts = false;
           }
@@ -1331,8 +1331,8 @@
               exit 1
             fi
             export PATH="$PATH:/usr/bin:/bin:/usr/sbin:/sbin"
-            appPath="$TMPDIR/Macro.app"
-            cp -a ${app}/Macro.app "$appPath"
+            appPath="$TMPDIR/Rox.app"
+            cp -a ${app}/Rox.app "$appPath"
             chmod -R u+w "$appPath"
 
             bundle_nix_dylibs() {
@@ -1495,11 +1495,11 @@
             mkdir -p "$out"
             # Export the final, relocated and signed app for updater packaging.
             # Notarization, stapling and updater signing happen outside the store.
-            cp -a "$appPath" "$out/Macro.app"
-            dmgPath="$out/Macro-${appVersion}-${darwinTarget.nixSystem}.dmg"
+            cp -a "$appPath" "$out/Rox.app"
+            dmgPath="$out/Rox-${appVersion}-${darwinTarget.nixSystem}.dmg"
             # Package a drag-to-install volume, including Finder's icon layout.
             dmgRoot=$(mktemp -d "$TMPDIR/macro-dmg.XXXXXX")
-            cp -a "$appPath" "$dmgRoot/Macro.app"
+            cp -a "$appPath" "$dmgRoot/Rox.app"
             ln -s /Applications "$dmgRoot/Applications"
             ${pkgs.python3.withPackages (ps: [ ps.ds-store ])}/bin/python \
               ${./dmg-layout.py} "$dmgRoot"
@@ -1515,7 +1515,7 @@
             hdiutil create \
               -fs APFS \
               -size "$dmgSizeMiB"m \
-              -volname "Macro" \
+              -volname "Rox" \
               -srcfolder "$dmgRoot" \
               -ov \
               -format UDZO \
@@ -1633,8 +1633,8 @@
             fi
 
             mkdir -p "$out"
-            cp "$appimagePath" "$out/Macro-${appVersion}-${system}.AppImage"
-            chmod 0755 "$out/Macro-${appVersion}-${system}.AppImage"
+            cp "$appimagePath" "$out/Rox-${appVersion}-${system}.AppImage"
+            chmod 0755 "$out/Rox-${appVersion}-${system}.AppImage"
           '';
           doInstallCargoArtifacts = false;
         }
@@ -1650,7 +1650,7 @@
         tauri-desktop = {
           type = "app";
           program = "${wrappedTauriDesktop}/bin/app";
-          meta.description = "Run the Macro Tauri desktop app";
+          meta.description = "Run the Rox Tauri desktop app";
         };
       };
 

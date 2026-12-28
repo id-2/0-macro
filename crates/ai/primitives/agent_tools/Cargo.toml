@@ -9,6 +9,9 @@ test-support = []
 
 [dependencies]
 agent_attribution = { workspace = true }
+home_layouts_core = {workspace = true, features = ["toolset"], default-features = false}
+home_layouts_inbound = {workspace = true, features = ["toolset"], default-features = false}
+home_layouts_outbound = {workspace = true, features = ["postgres"], default-features = false}
 import_drive_outbound = { workspace = true }
 import_linear = { workspace = true }
 import_jira = { workspace = true }

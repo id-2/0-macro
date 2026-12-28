@@ -7,6 +7,7 @@
  * maps and presence.
  */
 
+import { useAccountCopy } from '@core/collab-surface/account-copy';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { schema } from '@loro-mirror/core';
 import { createAwareness } from '@rox-one/collaboration/collab/awareness';
@@ -14,8 +15,6 @@ import type { Chatter } from '@rox-one/collaboration/collab/chatter';
 import { createSyncEngine } from '@rox-one/collaboration/collab/engine';
 import { LoroManager } from '@rox-one/collaboration/collab/manager';
 import {
-  IDBSnapshotStore,
-  LORO_SNAPSHOT_DB_NAME,
   loadCachedState,
   type SnapshotStore,
 } from '@rox-one/collaboration/collab/snapshot-store';
@@ -26,12 +25,7 @@ import {
   type SyncSourceEvent,
   SyncSourceStatus,
 } from '@rox-one/collaboration/collab/source';
-import {
-  BrowserWALStore,
-  LORO_WAL_DB_NAME,
-  type WALStore,
-  WALSyncer,
-} from '@rox-one/collaboration/collab/wal';
+import { type WALStore, WALSyncer } from '@rox-one/collaboration/collab/wal';
 import { LoroDoc } from 'loro-crdt';
 import { errAsync, type ResultAsync } from 'neverthrow';
 import {
@@ -96,7 +90,8 @@ export interface AiCollabOptions {
   /** Stores the first snapshot. Rejects when it could not be stored. */
   initialize: (snapshot: Uint8Array) => Promise<void>;
   /** Opens the live transport. Called once, after the document exists. */
-  connect: () => AiConnection;
+  /** Opens a connection that sends only `account`'s edits. */
+  connect: (account: string | undefined) => AiConnection;
   persistence?: {
     snapshots: SnapshotStore<Uint8Array>;
     wal: WALStore<Uint8Array>;
@@ -150,12 +145,15 @@ export function createAiCollabSession(
   const manager = new LoroManager(AI_LORO_SCHEMA, {
     documentId: options.documentId,
   });
-  const snapshots =
-    options.persistence?.snapshots ??
-    new IDBSnapshotStore<Uint8Array>(LORO_SNAPSHOT_DB_NAME, options.documentId);
-  const walStore =
-    options.persistence?.wal ??
-    new BrowserWALStore<Uint8Array>(LORO_WAL_DB_NAME, options.documentId);
+  const copy =
+    options.persistence ??
+    useAccountCopy({
+      documentId: options.documentId,
+      account: options.userId,
+      canEdit: options.canEdit,
+    });
+  const snapshots: SnapshotStore<Uint8Array> = copy.snapshots;
+  const walStore: WALStore<Uint8Array> = copy.wal;
   const [state, setState] = createSignal<AiCollabState>({ t: 'loading' });
   const [connection, setConnection] = createSignal<AiConnection>();
   // The transport opens after async work; it still belongs to this owner.
@@ -230,7 +228,7 @@ export function createAiCollabSession(
     bindings: { onRemoteState: () => {} },
     readonly: () => !options.canEdit(),
     snapshotStore: snapshots,
-    makeChatter: options.persistence?.makeChatter,
+    makeChatter: copy.makeChatter,
   });
 
   // The engine swaps its LoroDoc when it recovers from an invalid update.
@@ -312,7 +310,7 @@ export function createAiCollabSession(
     if (cached && documentFormat(manager.doc) !== undefined) await start();
     else if (!(await options.exists()) && !(await seed())) return;
     if (disposed) return;
-    const opened = runWithOwner(owner, () => options.connect());
+    const opened = runWithOwner(owner, () => options.connect(options.userId));
     if (!opened) return;
     setConnection(opened);
     opened.source.listen((event) => {

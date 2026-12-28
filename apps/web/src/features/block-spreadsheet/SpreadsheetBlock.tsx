@@ -19,7 +19,6 @@ import {
   ParamsProvider,
 } from '@core/component/ParamsProvider';
 import { useShareModal } from '@core/component/TopBar/shareModal';
-import { useUserId } from '@core/context/user';
 import { blockDataSignal } from '@core/internal/BlockLoader';
 import { isMobile } from '@core/mobile/isMobile';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
@@ -67,7 +66,6 @@ function SpreadsheetBlockContent(props: { share?: string }) {
   const panesAsSheets = () => isMobile() || (isTouchDevice() && narrow());
   const name = useBlockDocumentName('New Spreadsheet');
   const canEdit = useCanEdit();
-  const userId = useUserId();
   const permissions = useGetPermissions();
   const splitPanel = useSplitPanel();
   const blockElement = blockElementSignal.get;
@@ -142,7 +140,7 @@ function SpreadsheetBlockContent(props: { share?: string }) {
             onCleanup(sheetDownload.clear);
             const source = createSpreadsheetSession({
               documentId,
-              userId: userId(),
+              userId: data()!.account,
               canEdit,
               syncSource,
               doInitialSync: data()!.doInitialSync,

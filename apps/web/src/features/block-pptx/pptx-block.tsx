@@ -248,11 +248,12 @@ function CollaborativePresentationHost(props: {
     canEdit: props.canEdit,
     displayName,
     openDocument: () => openOfficeDocument(props.documentId),
-    connect: () =>
+    connect: (account) =>
       connectPresentationSync(
         props.documentId,
         props.token,
-        props.authorization
+        props.authorization,
+        account
       ),
   });
   usePending('pptx.collab', () => session.state().t === 'loading');

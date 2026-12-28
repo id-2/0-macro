@@ -188,6 +188,7 @@ import feed from './en/feed';
 import feedCategories from './en/feed-categories';
 import githubConnect from './en/github-connect';
 import home from './en/home';
+import homeWidgets from './en/home-widgets';
 import imap from './en/imap';
 import importJobs from './en/import-jobs';
 import kb from './en/kb';
@@ -281,6 +282,7 @@ import teammateSidebar from './en/teammate-sidebar';
 import themeNames from './en/theme-names';
 import timeTracking from './en/time-tracking';
 import tutorials from './en/tutorials';
+import unsentEdits from './en/unsent-edits';
 import video from './en/video';
 import viewMenus from './en/view-menus';
 import workspaceLayouts from './en/workspace-layouts';
@@ -437,6 +439,7 @@ export default {
   extensions,
   githubConnect,
   home,
+  homeWidgets,
   imap,
   importJobs,
   kb,
@@ -521,6 +524,7 @@ export default {
   themeNames,
   timeTracking,
   tutorials,
+  unsentEdits,
   video,
   viewMenus,
   workspaceLayouts,

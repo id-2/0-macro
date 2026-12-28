@@ -1,3 +1,5 @@
+import { OPEN } from './availability';
+
 /** One source for the links in the header, its menus, the footer and the home. */
 
 export const SIGNUP_PATH = '/app/signup';
@@ -34,7 +36,8 @@ export type ProductLink = {
   icon: SiteIconName;
   title: string;
   description: string;
-  href: string;
+  /** Without an address the entry is text marked «Скоро». */
+  href?: string;
 };
 
 export const PRODUCT_GROUPS: readonly {
@@ -147,7 +150,7 @@ export const PRODUCT_GROUPS: readonly {
         icon: 'connect',
         title: 'Свой ИИ',
         description: 'Подключение по MCP',
-        href: '/docs/AI/mcp/overview',
+        href: OPEN.mcp ? '/docs/AI/mcp/overview' : undefined,
       },
       {
         icon: 'search',
@@ -166,6 +169,13 @@ export type SiteLink = {
   description?: string;
 };
 
+/** The page always opens Rox in the browser; the apps join it once published. */
+export const DOWNLOAD_LINK = {
+  title:
+    OPEN.installers.length || OPEN.phoneApps.length ? 'Скачать' : 'Приложения',
+  href: '/download',
+};
+
 export const MAIN_LINKS: readonly (SiteLink & { href: string })[] = [
   { title: 'Агенты', href: '/agents' },
   { title: 'Разработчикам', href: '/sdk' },
@@ -181,9 +191,8 @@ export const RESOURCE_LINKS: readonly SiteLink[] = [
   },
   { title: 'Каталог', description: 'Данные об ИИ и расширения' },
   {
-    title: 'Скачать',
-    href: '/download',
-    description: 'Приложения для компьютера и телефона',
+    ...DOWNLOAD_LINK,
+    description: 'В браузере, на компьютере и телефоне',
   },
   {
     title: 'Поддержка',
@@ -216,7 +225,7 @@ export const FOOTER_GROUPS: readonly {
       { title: 'Переход на Rox', href: '/docs/switch-to-macro' },
       { title: 'Что заменяет Rox', href: '/replace-apps' },
       { title: 'Что нового', href: CHANGELOG_PATH },
-      { title: 'Скачать', href: '/download' },
+      DOWNLOAD_LINK,
       { title: 'Поддержка', href: '/docs/support' },
     ],
   },
@@ -224,7 +233,10 @@ export const FOOTER_GROUPS: readonly {
     title: 'Разработчикам',
     links: [
       { title: 'SDK', href: '/sdk' },
-      { title: 'Подключение по MCP', href: '/docs/AI/mcp/overview' },
+      {
+        title: 'Подключение по MCP',
+        href: OPEN.mcp ? '/docs/AI/mcp/overview' : undefined,
+      },
       { title: 'GitHub в Rox', href: '/github' },
       { title: 'Навыки', href: '/skills' },
       { title: 'Исходный код', href: GITHUB_URL },

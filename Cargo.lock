@@ -2635,6 +2635,9 @@ dependencies = [
  "github_pull_requests_outbound",
  "harnesses_core",
  "harnesses_outbound",
+ "home_layouts_core",
+ "home_layouts_inbound",
+ "home_layouts_outbound",
  "hosted_runtimes_outbound",
  "image_generation_core",
  "image_generation_inbound",
@@ -16561,11 +16564,14 @@ dependencies = [
 name = "home_layouts_core"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "entity_access_core",
  "rootcause",
  "rox_user_id",
+ "schemars 1.2.1",
  "serde",
  "serde_json",
+ "strum 0.27.2",
  "thiserror 2.0.18",
  "tokio",
  "tracing",
@@ -16578,16 +16584,27 @@ dependencies = [
 name = "home_layouts_inbound"
 version = "0.1.0"
 dependencies = [
+ "ai_toolset",
+ "async-trait",
  "axum",
  "entity_access_core",
  "entity_access_inbound",
  "home_layouts_core",
  "model_error_response",
+ "model_user",
+ "rootcause",
  "rox_authorization_core",
  "rox_authorization_inbound",
+ "rox_user_id",
+ "schemars 1.2.1",
+ "serde",
+ "serde_json",
  "thiserror 2.0.18",
+ "tokio",
+ "tower 0.5.3",
  "tracing",
  "utoipa",
+ "uuid",
  "workspace-hack",
 ]
 
@@ -20448,6 +20465,7 @@ dependencies = [
  "permissions_types",
  "rate_limit_core",
  "rate_limit_inbound",
+ "rootcause",
  "rox_authorization_core",
  "rox_authorization_inbound",
  "rox_user_id",
@@ -20456,6 +20474,7 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.18",
  "tokio",
+ "tower 0.5.3",
  "tracing",
  "utoipa",
  "uuid",

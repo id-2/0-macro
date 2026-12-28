@@ -1,3 +1,4 @@
+import { ROX_NEW_BOT_ID } from '@core/constant/macroNew';
 import type { CombinedRecipientItem } from '@core/user/combinedRecipient';
 import { CONTACT_WINDOW_SIZE } from '@queries/contacts/window-size';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -65,6 +66,19 @@ it('matches typed text against names and addresses', () => {
   expect(suggestRecipients(list, 'schen@', [], [])).toEqual([sarah]);
   expect(suggestRecipients(list, 'chen', [], [])).toEqual([sarah]);
   expect(suggestRecipients(list, 'desi', [], [])).toEqual([design]);
+});
+
+it('finds the built-in agent by its handle and by the one it had before', () => {
+  const agent = (id: string, name: string, handle: string) =>
+    ({
+      kind: 'agent',
+      id,
+      data: { id, name, handle, description: null },
+    }) as CombinedRecipientItem;
+  const rox = agent(ROX_NEW_BOT_ID, 'Rox', 'rox');
+  const list = listed([agent('bot-1', 'Helper', 'helper'), rox]);
+  expect(suggestRecipients(list, 'rox', [], [])).toEqual([rox]);
+  expect(suggestRecipients(list, 'macro', [], [])).toEqual([rox]);
 });
 
 it('keeps the personal window order and the representation a chip shows', () => {

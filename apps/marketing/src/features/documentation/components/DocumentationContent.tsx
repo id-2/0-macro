@@ -1,6 +1,7 @@
 import { type JSX, type ParentProps, Show } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { TutorialVideoEmbed } from '../../marketing/components/TutorialVideoEmbed';
+import { OPEN } from '../../marketing/core/availability';
 import { GuideGraphic } from './GuideGraphic';
 
 type BlockProps = ParentProps<{
@@ -65,6 +66,7 @@ function Tabs(props: ParentProps) {
   return <div class="doc-platforms">{props.children}</div>;
 }
 const CALLOUT_TITLES = {
+  soon: 'Скоро',
   info: 'Важно знать',
   note: 'Примечание',
   tip: 'Совет',
@@ -78,6 +80,17 @@ function Callout(props: BlockProps & { kind: keyof typeof CALLOUT_TITLES }) {
       </strong>
       {props.children}
     </aside>
+  );
+}
+/**
+ * A notice on something the guide describes that is not open yet. It goes away
+ * with the switch in `seo/availability.json`.
+ */
+function Soon(props: ParentProps & { of: 'mcp' | 'roxd' | 'trustCenter' }) {
+  return (
+    <Show when={!OPEN[props.of]}>
+      <Callout kind="soon">{props.children}</Callout>
+    </Show>
   );
 }
 function Update(props: BlockProps) {
@@ -148,6 +161,11 @@ export const documentationComponents = {
   Tabs,
   Tab,
   Update,
+  Soon,
+  /** Text for once it is open. */
+  Open: (props: ParentProps & { of: keyof typeof OPEN }) => (
+    <Show when={OPEN[props.of]}>{props.children}</Show>
+  ),
   Info: (props: BlockProps) => <Callout {...props} kind="info" />,
   Note: (props: BlockProps) => <Callout {...props} kind="note" />,
   Tip: (props: BlockProps) => <Callout {...props} kind="tip" />,

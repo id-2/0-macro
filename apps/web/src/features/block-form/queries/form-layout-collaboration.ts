@@ -90,8 +90,11 @@ export function createFormLayoutCollaboration(
     },
     connect: () => {
       if (!token) throw new Error('This form’s editing session was refused.');
-      return createCollabSurfaceSource(formId, token, () =>
-        getCollabSurfaceToken(formId)
+      return createCollabSurfaceSource(
+        formId,
+        token,
+        () => getCollabSurfaceToken(formId),
+        userId
       );
     },
   });

@@ -65,7 +65,11 @@ and a 100-step bound. Independent remote properties survive undo. Undo of a fiel
 that another peer subsequently overwrote can restore the pre-local value; redo can
 restore the remote value. Undoing a deletion restores pre-delete node data, even
 when another peer edited that node concurrently. The tests explicitly capture
-these behaviors. Snapshot undo
+these behaviors. When undo moves a node out of a parent another peer deleted, Loro
+also deletes the registers the step did not write; `history-registers.ts` writes
+them back in a commit of its own right after the undo. A node without an id, seen
+between those two commits or left by an older client, is skipped with its subtree
+and kept in the document, like a kind from a newer client. Snapshot undo
 is never applied to a shared document. Deleting a group while another peer extracts
 a child lets the extracted child survive; opposite reparents converge without cycles.
 

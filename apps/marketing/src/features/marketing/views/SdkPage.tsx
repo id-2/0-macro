@@ -1,4 +1,5 @@
 import ArrowUpRight from '@icon/system/regular/arrow-up-right.svg';
+import { OPEN } from '../core/availability';
 import { setPageSeo } from '../../../app/utils/utilSeo';
 import { FeaturePageFaq, FeaturePageSection } from '../components/FeaturePage';
 import { HomepageClosing } from '../components/HomepageClosing';
@@ -47,9 +48,10 @@ const sdkFaq = [
     q: 'When would I use MCP?',
     a: (
       <>
-        Use <a href="/docs/AI/mcp/overview">MCP</a> to connect Claude or ChatGPT
-        to Rox. Use the SDK to write your own scripts or build an agent into
-        your app.
+        <a href="/docs/AI/mcp/overview">MCP</a>{' '}
+        {OPEN.mcp ? 'connects' : 'is coming soon and will connect'} Claude or
+        ChatGPT to Rox. Use the SDK to write your own scripts or build an agent
+        into your app.
       </>
     ),
   },

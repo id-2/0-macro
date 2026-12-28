@@ -5,7 +5,14 @@ import type { DocxConnection } from './docx-session';
 export function connectDocxSync(
   documentId: string,
   token: string | undefined,
-  authorization?: DocumentSyncAuthorization
+  authorization: DocumentSyncAuthorization | undefined,
+  account: string | undefined
 ): DocxConnection {
-  return createSyncServiceSource(documentId, token, authorization);
+  return createSyncServiceSource(
+    documentId,
+    token,
+    authorization,
+    undefined,
+    account
+  );
 }

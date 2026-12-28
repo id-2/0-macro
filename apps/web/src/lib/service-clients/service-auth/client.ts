@@ -41,6 +41,10 @@ import type {
   GithubPullRequestNumber,
   GmailLinkStatusResponse,
   HomeLayout,
+  HomeSurfaceReport,
+  HomeWidgetSettings,
+  HomeWidgetSettingsPatch,
+  HomeWidgets,
   InitGithubLinkResponse,
   InitGmailLinkResponse,
   InitOutlookLinkResponse,
@@ -622,6 +626,26 @@ export const authServiceClient = {
     return fetchWithAuth<EmptyResponse>(`${authHost}/team/home-layout`, {
       method: 'DELETE',
     });
+  },
+  /** The caller's settings for the configurable Home widgets. */
+  async getHomeWidgets() {
+    return fetchWithAuth<HomeWidgets>(`${authHost}/user/home-widgets`, {
+      method: 'GET',
+    });
+  },
+  /** Changes what the patch names and leaves the rest. */
+  async updateHomeWidgets(patch: HomeWidgetSettingsPatch) {
+    return fetchWithAuth<HomeWidgetSettings>(`${authHost}/user/home-widgets`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
+  },
+  /** Says which widgets this surface shows and what was used on it. */
+  async reportHomeSurface(report: HomeSurfaceReport) {
+    return fetchWithAuth<EmptyResponse>(
+      `${authHost}/user/home-widgets/report`,
+      { method: 'POST', body: JSON.stringify(report) }
+    );
   },
   /** What the team used; for a plain member, only their own row. */
   async getTeamUsage() {

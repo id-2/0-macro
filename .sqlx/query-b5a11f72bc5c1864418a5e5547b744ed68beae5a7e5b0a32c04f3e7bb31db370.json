@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO home_widget_action AS kept (user_id, widget_id, action, day, uses)\n                SELECT $1, used.widget_id, used.action, CURRENT_DATE, used.uses\n                FROM UNNEST($2::text[], $3::text[], $4::int[]) AS used(widget_id, action, uses)\n                ORDER BY used.widget_id, used.action\n                ON CONFLICT (user_id, widget_id, action, day)\n                DO UPDATE SET uses = kept.uses + EXCLUDED.uses\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray",
+        "TextArray",
+        "Int4Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b5a11f72bc5c1864418a5e5547b744ed68beae5a7e5b0a32c04f3e7bb31db370"
+}

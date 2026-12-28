@@ -337,6 +337,12 @@ fn api_router(state: ApiContext) -> Router {
                 .merge(home_layouts_inbound::axum_router::personal_home_layout_router(
                     home_layouts_state.clone(),
                 ))
+                .merge(home_layouts_inbound::widgets_router::home_widgets_router(
+                    home_layouts_inbound::widgets_router::HomeWidgetsRouterState::new(
+                        state.home_widgets_service.clone(),
+                        state.authorization_state.clone(),
+                    ),
+                ))
                 .merge(
                     workspace_layouts_inbound::axum_router::workspace_layouts_router(
                         workspace_layouts_inbound::axum_router::WorkspaceLayoutsRouterState::new(

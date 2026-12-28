@@ -64,7 +64,7 @@ fn only_known_webkit_executables_are_classified() {
     assert_eq!(classify("/tmp/not-com.apple.WebKit.WebContent"), None);
 }
 
-const CEF_FRAMEWORKS: &str = "/Applications/Macro.app/Contents/Frameworks";
+const CEF_FRAMEWORKS: &str = "/Applications/Rox.app/Contents/Frameworks";
 
 #[test]
 fn chromium_helpers_of_this_app_are_classified_by_process_type() {

@@ -166,7 +166,8 @@ app.post('/', zValidator('json', body), async (c) => {
               { provider: 'anthropic', model: 'claude-haiku-4-5' },
             ],
           },
-          'fast'
+          'fast',
+          { needsImages: true }
         ).fast;
         const result = await editCanvas(
           createWorkerSyncSource(url.toString(), documentId, signal),

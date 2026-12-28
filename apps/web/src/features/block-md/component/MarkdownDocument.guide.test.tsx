@@ -135,7 +135,7 @@ function renderDocument(
         element: () => element,
       }}
     >
-      <MarkdownDocumentContent bookFolderId="book" />
+      <MarkdownDocumentContent account={undefined} bookFolderId="book" />
     </MarkdownDocumentProvider>
   ));
 }

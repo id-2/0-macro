@@ -35,17 +35,9 @@ import { useHotKeyRoot } from '@core/hotkey/hotkeys';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { EntityProvider } from '@entity';
 import { staticChannelDirectory } from '@queries/channel/directory';
+import { openAccountCopy } from '@rox-one/collaboration/collab/account-copy';
 import { createLoroManager } from '@rox-one/collaboration/collab/manager';
-import type { RawUpdate } from '@rox-one/collaboration/collab/shared';
-import {
-  IDBSnapshotStore,
-  LORO_SNAPSHOT_DB_NAME,
-} from '@rox-one/collaboration/collab/snapshot-store';
 import { SyncSourceStatus } from '@rox-one/collaboration/collab/source';
-import {
-  BrowserWALStore,
-  LORO_WAL_DB_NAME,
-} from '@rox-one/collaboration/collab/wal';
 import { createSyncSocket } from '@rox-one/collaboration/sync-service/socket';
 import {
   mapToSyncStatus,
@@ -103,11 +95,8 @@ initializeLexical();
  * socket whose address the spec supplies in place of the storage service.
  */
 function createSession() {
-  const snapshots = new IDBSnapshotStore<RawUpdate>(
-    LORO_SNAPSHOT_DB_NAME,
-    DOCUMENT_ID
-  );
-  const log = new BrowserWALStore<RawUpdate>(LORO_WAL_DB_NAME, DOCUMENT_ID);
+  // The page has no signed-in user.
+  const copy = openAccountCopy(DOCUMENT_ID, undefined);
   const loroManager = createLoroManager(MARKDOWN_LORO_SCHEMA, {
     documentId: DOCUMENT_ID,
   });
@@ -118,7 +107,7 @@ function createSession() {
   });
   const load = async () => {
     try {
-      await ingestLocalSnapshot(loroManager, snapshots, log);
+      await ingestLocalSnapshot(loroManager, copy);
       const initial = await source.doInitialSync();
       if (initial.isErr()) throw initial.error;
       await loroManager.ingest({
@@ -133,10 +122,11 @@ function createSession() {
   return {
     loroManager,
     syncSource: () => source,
+    account: undefined,
     connectionError: () => undefined,
     savedLocally: async () => ({
-      snapshot: (await snapshots.load()) !== null,
-      undelivered: (await log.getAll()).filter((entry) => !entry.delivered)
+      snapshot: (await copy.snapshots.load()) !== null,
+      undelivered: (await copy.wal.getAll()).filter((entry) => !entry.delivered)
         .length,
     }),
   };

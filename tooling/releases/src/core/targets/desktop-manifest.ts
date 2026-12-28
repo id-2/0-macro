@@ -63,7 +63,7 @@ export function buildDesktopManifest(
         `Packaged identity disagrees with release tag for ${target}`
       );
     }
-    const name = `Macro-${version}${entry[1]}`;
+    const name = `Rox-${version}${entry[1]}`;
     if (!files.has(name))
       throw new ManifestValidationError(
         `Missing updater artifact for ${target}`
@@ -81,7 +81,7 @@ export function buildDesktopManifest(
   }
   if (!Object.keys(platforms).length)
     throw new ManifestValidationError('No desktop platform to publish');
-  return { version, notes: `Macro ${tag}`, platforms };
+  return { version, notes: `Rox ${tag}`, platforms };
 }
 
 export function channelReferences(
@@ -99,7 +99,7 @@ export function channelReferences(
       !suffix ||
       desktopIdentity(tag).version !== manifest.version ||
       platform.url !==
-        `${baseUrl}/desktop/releases/${tag}/Macro-${manifest.version}${suffix}`
+        `${baseUrl}/desktop/releases/${tag}/Rox-${manifest.version}${suffix}`
     ) {
       throw new ManifestValidationError(
         `Invalid current desktop artifact for ${target}: ${platform.url}`

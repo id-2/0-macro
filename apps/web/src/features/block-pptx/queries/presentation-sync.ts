@@ -12,8 +12,15 @@ import type { PresentationConnection } from './presentation-collab';
  */
 export function connectPresentationSync(
   documentId: string,
-  token?: string,
-  authorization?: DocumentSyncAuthorization
+  token: string | undefined,
+  authorization: DocumentSyncAuthorization | undefined,
+  account: string | undefined
 ): PresentationConnection {
-  return createSyncServiceSource(documentId, token, authorization);
+  return createSyncServiceSource(
+    documentId,
+    token,
+    authorization,
+    undefined,
+    account
+  );
 }

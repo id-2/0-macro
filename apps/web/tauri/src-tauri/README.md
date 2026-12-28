@@ -925,7 +925,7 @@ as for every platform below. The update feed does wait for the Windows jobs to e
 timers.
 
 Signing uses Azure Artifact Signing (formerly Trusted Signing). The bundler
-signs `Macro.exe`, `roxd.exe`, the uninstaller and the installer through
+signs `Rox.exe`, `roxd.exe`, the uninstaller and the installer through
 `scripts/sign_windows_file.ps1`, which runs SignTool with Microsoft's dlib. CI
 holds no signing secret: the job's GitHub OIDC token, for the
 `desktop-windows-signing` environment, signs in as an Entra app. Setting it up
@@ -942,7 +942,7 @@ after a person has tested a signed build on Windows 10 and 11 (sign-in through
 the browser and the `macro://` callback, cold and warm; notifications; calls
 with camera, microphone and screen share; macrod; an update between two signed
 builds). Only then does the installer reach the release as
-`Macro-<version>-x86_64-windows-setup.exe` and the update feed as
+`Rox-<version>-x86_64-windows-setup.exe` and the update feed as
 `windows-x86_64`. Until then a Windows build installed from the workflow
 artifact finds no `windows-x86_64` in the feed and reports itself up to date
 (`platform_missing`).
@@ -1135,7 +1135,7 @@ or rebuild an already published tag; publish a higher version for fixes/reverts.
 The combined desktop workflow is the only publisher. It exports the final
 relocated/signed macOS app, notarizes and staples it, and archives it as
 `.app.tar.gz`, once per Mac architecture. The Intel build
-(`Macro-<version>-x86_64-darwin.{dmg,app.tar.gz}`, feed key `darwin-x86_64`)
+(`Rox-<version>-x86_64-darwin.{dmg,app.tar.gz}`, feed key `darwin-x86_64`)
 runs on release tags only once `../desktop-cef/cef-codecs.json` pins its codec
 CEF.
 
@@ -1197,8 +1197,8 @@ adds the src-tauri `cargo test`, linked with the DMG build's Apple linker
 
 Public download links never name a version. While `desktop-stable` serves a
 release's `latest.json`, the next step of the same job copies that release's
-installers onto `desktop-stable` as `Macro-macos-arm64.dmg`,
-`Macro-macos-x86_64.dmg` and `Macro-linux-x86_64.AppImage`, so they always match what auto-update installs. Each
+installers onto `desktop-stable` as `Rox-macos-arm64.dmg`,
+`Rox-macos-x86_64.dmg` and `Rox-linux-x86_64.AppImage`, so they always match what auto-update installs. Each
 copy is uploaded under a staging name and then renamed over the old one, so the
 link is never missing for the length of an upload; an installer whose bytes are
 already there is skipped, and reruns of an older tag change nothing. Customers
@@ -1349,7 +1349,7 @@ Browser sessions instead have `app.runtime=browser`.
 Quit an existing Macro instance first, then launch the built **app bundle**:
 
 ```sh
-open -a /absolute/path/to/Macro.app --args --record-memory \
+open -a /absolute/path/to/Rox.app --args --record-memory \
   --otel-traces-url https://macro-prox-prod.macroverse.workers.dev/i/otlp/v1/traces
 ```
 

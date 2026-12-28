@@ -1,16 +1,19 @@
 import { For } from 'solid-js';
 import { SiteIcon } from '../../marketing/components/SiteIcon';
+import { OPEN } from '../../marketing/core/availability';
 import { GITHUB_URL, type SiteIconName } from '../../marketing/core/site-links';
 import { findPage } from '../core/sections';
 import { DocsSections } from './DocsSections';
 import { SiteSearch } from './SiteSearch';
 
-const QUICK_LINKS = [
+const QUICK_LINKS: readonly { title: string; href: string }[] = [
   { title: 'Подключить почту', href: '/docs/product/email' },
   { title: 'Роли в команде', href: '/docs/account/teams' },
   { title: 'Кто видит документ', href: '/docs/product/sharing' },
-  { title: 'Подключить Claude', href: '/docs/AI/mcp/overview' },
-] as const;
+  OPEN.mcp
+    ? { title: 'Подключить Claude', href: '/docs/AI/mcp/overview' }
+    : { title: 'Подключить GitHub', href: '/docs/integrations/github' },
+];
 
 const FIRST_STEPS: readonly {
   slug: string;
@@ -42,11 +45,17 @@ const FIRST_STEPS: readonly {
     icon: 'team',
     text: 'Пригласить людей и выбрать роли',
   },
-  {
-    slug: 'AI/mcp/overview',
-    icon: 'connect',
-    text: 'Дать своему ИИ доступ к Rox',
-  },
+  OPEN.mcp
+    ? {
+        slug: 'AI/mcp/overview',
+        icon: 'connect',
+        text: 'Дать своему ИИ доступ к Rox',
+      }
+    : {
+        slug: 'AI/cursor',
+        icon: 'connect',
+        text: 'Поручать код агентам Cursor из Rox',
+      },
 ];
 
 /** The start page of the documentation: a question first, sections beside it. */

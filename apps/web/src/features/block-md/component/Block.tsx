@@ -130,7 +130,11 @@ export default function MarkdownBlockAdapter(props: BlockMarkdownProps) {
 
     const loadedSource = source();
     if (loadedSource?.type === 'sync-service' && loaded.syncSource) {
-      return { type: 'sync', source: loaded.syncSource };
+      return {
+        type: 'sync',
+        source: loaded.syncSource,
+        account: loaded.account,
+      };
     }
     if (loadedSource?.type === 'dss' && loaded.dssFile) {
       return { type: 'dss', file: loaded.dssFile };
@@ -227,6 +231,7 @@ export default function MarkdownBlockAdapter(props: BlockMarkdownProps) {
                     <MarkdownDocumentContent
                       hotkeyScope={blockHotkeyScopeSignal.get()}
                       autoFocus={canAutofocus && !navigatedFromJK()}
+                      account={data()?.account}
                       doInitialSync={data()?.doInitialSync}
                       optimisticSnapshot={props.optimisticSnapshot}
                       loadCachedSnapshot={() =>
@@ -252,6 +257,7 @@ export default function MarkdownBlockAdapter(props: BlockMarkdownProps) {
                       <MarkdownDocumentContent
                         hotkeyScope={blockHotkeyScopeSignal.get()}
                         autoFocus={canAutofocus && !navigatedFromJK()}
+                        account={data()?.account}
                         doInitialSync={data()?.doInitialSync}
                         optimisticSnapshot={props.optimisticSnapshot}
                         loadCachedSnapshot={() =>

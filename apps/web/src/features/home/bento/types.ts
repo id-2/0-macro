@@ -13,6 +13,8 @@ export type HomeWidgetId =
   | 'crm-pipeline'
   | 'today-calendar'
   | 'feed'
+  | 'mail-assistant'
+  | 'session-review'
   | 'team-online';
 
 export type HomeWidgetSpan = '1/3' | '1/2' | '2/3' | 'full';

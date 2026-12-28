@@ -592,8 +592,8 @@ jobs:
           # Nix outputs are read-only; stapler must write Apple's ticket into the copy.
           chmod u+w artifacts/*.dmg
           mkdir -p updater-app
-          cp -a result/Macro.app updater-app/
-          chmod -R u+w updater-app/Macro.app
+          cp -a result/Rox.app updater-app/
+          chmod -R u+w updater-app/Rox.app
           cp apps/web/tauri/desktop-release.json "artifacts/darwin-${DESKTOP_ARCH:?}.release.json"
         shell: bash
       - name: Validate signed DMG
@@ -956,17 +956,17 @@ jobs:
 
           # The updater ships the app rather than the DMG. Notarize and staple that exact
           # final app too; stapling only the disk image does not staple the updater app.
-          ditto -c -k --keepParent updater-app/Macro.app "$credentials_dir/updater-app.zip"
+          ditto -c -k --keepParent updater-app/Rox.app "$credentials_dir/updater-app.zip"
           xcrun notarytool submit "$credentials_dir/updater-app.zip" \
             --key "$credentials_dir/AuthKey.p8" --key-id "$key_id" --issuer "$issuer" \
             --wait --timeout 30m --output-format json > "$credentials_dir/app-submission.json"
           jq -e '.status == "Accepted"' "$credentials_dir/app-submission.json" > /dev/null
           cloudkit_diagnostics
-          run_stapler_pair updater-app/Macro.app
-          codesign --verify --deep --strict --verbose=2 updater-app/Macro.app
-          spctl --assess --type execute --verbose=2 updater-app/Macro.app
+          run_stapler_pair updater-app/Rox.app
+          codesign --verify --deep --strict --verbose=2 updater-app/Rox.app
+          spctl --assess --type execute --verbose=2 updater-app/Rox.app
           version=$(jq -er '.version' apps/web/tauri/desktop-release.json)
-          COPYFILE_DISABLE=1 tar -czf "artifacts/Macro-${version}-${DESKTOP_ARCH:?}-darwin.app.tar.gz" -C updater-app Macro.app
+          COPYFILE_DISABLE=1 tar -czf "artifacts/Rox-${version}-${DESKTOP_ARCH:?}-darwin.app.tar.gz" -C updater-app Rox.app
 
           # Stapling changes the DMG bytes, so checksum the final distributable.
           # Each architecture's file keeps its own name in the release.
@@ -1326,8 +1326,8 @@ jobs:
           # Nix outputs are read-only; stapler must write Apple's ticket into the copy.
           chmod u+w artifacts/*.dmg
           mkdir -p updater-app
-          cp -a result/Macro.app updater-app/
-          chmod -R u+w updater-app/Macro.app
+          cp -a result/Rox.app updater-app/
+          chmod -R u+w updater-app/Rox.app
           cp apps/web/tauri/desktop-release.json "artifacts/darwin-${DESKTOP_ARCH:?}.release.json"
         shell: bash
       - name: Validate signed DMG
@@ -1690,17 +1690,17 @@ jobs:
 
           # The updater ships the app rather than the DMG. Notarize and staple that exact
           # final app too; stapling only the disk image does not staple the updater app.
-          ditto -c -k --keepParent updater-app/Macro.app "$credentials_dir/updater-app.zip"
+          ditto -c -k --keepParent updater-app/Rox.app "$credentials_dir/updater-app.zip"
           xcrun notarytool submit "$credentials_dir/updater-app.zip" \
             --key "$credentials_dir/AuthKey.p8" --key-id "$key_id" --issuer "$issuer" \
             --wait --timeout 30m --output-format json > "$credentials_dir/app-submission.json"
           jq -e '.status == "Accepted"' "$credentials_dir/app-submission.json" > /dev/null
           cloudkit_diagnostics
-          run_stapler_pair updater-app/Macro.app
-          codesign --verify --deep --strict --verbose=2 updater-app/Macro.app
-          spctl --assess --type execute --verbose=2 updater-app/Macro.app
+          run_stapler_pair updater-app/Rox.app
+          codesign --verify --deep --strict --verbose=2 updater-app/Rox.app
+          spctl --assess --type execute --verbose=2 updater-app/Rox.app
           version=$(jq -er '.version' apps/web/tauri/desktop-release.json)
-          COPYFILE_DISABLE=1 tar -czf "artifacts/Macro-${version}-${DESKTOP_ARCH:?}-darwin.app.tar.gz" -C updater-app Macro.app
+          COPYFILE_DISABLE=1 tar -czf "artifacts/Rox-${version}-${DESKTOP_ARCH:?}-darwin.app.tar.gz" -C updater-app Rox.app
 
           # Stapling changes the DMG bytes, so checksum the final distributable.
           # Each architecture's file keeps its own name in the release.
@@ -1882,7 +1882,7 @@ jobs:
           # Trusted Signing) and decides whether this build may be published.
           #
           # Signing happens inside `cargo tauri build`: the bundler runs
-          # `bundle.windows.signCommand` on Macro.exe, the macrod sidecar, the
+          # `bundle.windows.signCommand` on Rox.exe, the macrod sidecar, the
           # uninstaller and the installer. The command is sign_windows_file.ps1, which
           # runs SignTool with Microsoft's signing dlib. The dlib signs in as the
           # workload identity this job's GitHub OIDC token stands for, so CI holds no
@@ -2093,10 +2093,10 @@ jobs:
           fi
           rm -rf artifacts
           mkdir -p artifacts
-          cp "${installers[0]}" "artifacts/Macro-$version-x86_64-windows-setup.exe"
+          cp "${installers[0]}" "artifacts/Rox-$version-x86_64-windows-setup.exe"
           cp windows-input/desktop-release.json artifacts/windows-x86_64.release.json
           (cd artifacts && sha256sum -- *.exe > macro-windows-SHA256SUMS)
-          echo "INSTALLER=$(cygpath -w "$PWD/artifacts/Macro-$version-x86_64-windows-setup.exe")" >> "$GITHUB_ENV"
+          echo "INSTALLER=$(cygpath -w "$PWD/artifacts/Rox-$version-x86_64-windows-setup.exe")" >> "$GITHUB_ENV"
         shell: bash
       - name: Install and check
         run: |
@@ -3506,9 +3506,9 @@ jobs:
           # Versioned installer name, then its fixed name. Keep these in step with
           # apps/marketing/seo/download-redirects.json.
           installers=(
-            "Macro-$version-aarch64-darwin.dmg Macro-macos-arm64.dmg"
-            "Macro-$version-x86_64-darwin.dmg Macro-macos-x86_64.dmg"
-            "Macro-$version-x86_64-linux.AppImage Macro-linux-x86_64.AppImage"
+            "Rox-$version-aarch64-darwin.dmg Rox-macos-arm64.dmg"
+            "Rox-$version-x86_64-darwin.dmg Rox-macos-x86_64.dmg"
+            "Rox-$version-x86_64-linux.AppImage Rox-linux-x86_64.AppImage"
           )
           # Each platform publishes on its own. A release whose build of one failed,
           # was skipped or (the Mac apps) failed QA has no installer for it here, and

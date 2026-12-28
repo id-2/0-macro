@@ -736,7 +736,12 @@ Left nav (feature and platform gates still apply):
 
 **Downloads** (`/app/settings/downloads`; in a browser the old
 `/app/settings/mobile-app` and `/app/settings/desktop-app` links land on it)
-gets Macro onto other devices. In a desktop browser its **Desktop app (Alpha)** section offers
+gets Macro onto other devices. It offers only what `apps/marketing/seo/availability.json`
+opens, the switch the website shares (`@core/constant/availability`): a closed desktop
+or mobile app is one row marked **Coming soon** with no link, and while both are closed
+the rail has no Downloads button. The same switch closes the **MCP server** page's setup
+cards (`mcp`) and the roxd install steps on **Machines → New machine** (`roxd`, which
+keeps the pairing-code form). With the installers open, in a desktop browser its **Desktop app (Alpha)** section offers
 **Download for Apple silicon**, **Download for Intel** and **Download for Linux**: the one for the browser's
 computer is primary and listed first, with that installer's system
 requirement under the row. On a Mac the two Mac installers sit side by side:
@@ -744,12 +749,12 @@ the one Chromium's architecture hint names is primary, and otherwise Apple
 silicon is, with "Not sure? Apple menu → About This Mac shows your chip." under
 the row. Off a Mac the Mac buttons read **Download for Mac (Apple silicon)**
 and **Download for Mac (Intel)**; on a computer with no installer (Windows,
-ChromeOS) all three are secondary under "Available for macOS and Linux." The links are the
+ChromeOS) all are secondary under "Available for macOS and Linux." The links are the
 website's stable installer links, `https://rox.one/download/mac`,
 `/download/mac-intel` and `/download/linux` (the same ones as the marketing
 `/download` page), which redirect to the current release's installers. The
-Intel installer is offered only while `apps/marketing/seo/download-redirects.json`
-has `/download/mac-intel`; without it a Mac gets one **Download for macOS**.
+Intel installer is offered only while the switch's `installers` have
+`/download/mac-intel`; without it a Mac gets one **Download for macOS**.
 A click sends the PostHog event `desktop_download_clicked` with `platform`
 (`macos`, `macos-intel` or `linux`) and `source: 'app_settings'`. Its
 **Mobile app** section has an **iPhone** / **Android** switch for the App

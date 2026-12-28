@@ -1,3 +1,4 @@
+import { useUserId } from '@core/context/user';
 import { onCleanup } from 'solid-js';
 import { useBlockCollabParent } from './blockParent';
 import {
@@ -21,6 +22,7 @@ export type CollabMdSurfaceProps = Omit<
 export function CollabMdSurface(props: CollabMdSurfaceProps) {
   const session = createCollabSurfaceSession(props.surfaceId, {
     parent: useBlockCollabParent(),
+    account: useUserId()(),
     initialMarkdown: props.initialMarkdown,
     optimisticSnapshot: props.optimisticSnapshot,
   });

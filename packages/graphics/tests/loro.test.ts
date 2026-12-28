@@ -1,3 +1,4 @@
+import { LoroDoc } from 'loro-crdt';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
   children,
@@ -10,7 +11,12 @@ import {
   translation,
   worldMatrix,
 } from '../src/core';
-import { createLoroGraphicsBackend, createLoroSeed } from '../src/loro';
+import {
+  createLoroGraphicsBackend,
+  createLoroGraphicsBackendFromDoc,
+  createLoroSeed,
+  readLoroGraphicsDocument,
+} from '../src/loro';
 import { createGraphicsPeerLab } from './helpers/peer-lab';
 
 const seed = () =>
@@ -271,6 +277,110 @@ it('delete wins over concurrent editing; native undo restores pre-delete data', 
   lab.syncNow();
   converge(a, b);
   expect(a.document.items.a).toMatchObject({ appearance: { fill: 'red' } });
+});
+
+it('undo brings back whole shapes grouped inside a group another peer ungrouped', () => {
+  const { lab, a, b } = setup();
+  a.select('a');
+  a.toggleSelection('b');
+  a.groupSelection('outer');
+  lab.syncNow();
+  const { a: shape, b: other } = a.document.items;
+
+  a.select('a');
+  a.toggleSelection('b');
+  a.groupSelection('inner');
+  b.select('outer');
+  b.ungroupSelection();
+  lab.syncNow();
+  converge(a, b);
+
+  for (const step of ['undo', 'redo', 'undo'] as const) {
+    a[step]();
+    lab.syncNow();
+    converge(a, b);
+  }
+  for (const before of [shape, other]) {
+    if (before?.type !== 'rectangle') throw new Error('Missing fixture');
+    const { id, geometry, appearance } = before;
+    expect(b.document.items[id]).toMatchObject({ geometry, appearance });
+  }
+  expect(worldMatrix(b.document, 'a')).toEqual(translation(10, 20));
+  expect(worldMatrix(b.document, 'b')).toEqual(translation(130, 30));
+});
+
+function openDocument(peerId: '1' | '2' | '3', snapshot: Uint8Array) {
+  const doc = new LoroDoc();
+  doc.setPeerId(peerId);
+  doc.import(snapshot);
+  const backend = createLoroGraphicsBackendFromDoc(doc, 'scene-root');
+  const editor = createGraphicsEditorFromBackend(backend);
+  disposers.push(() => {
+    editor.dispose();
+    backend.dispose();
+    doc.free();
+  });
+  return { doc, backend, editor };
+}
+
+it('every update of an undo that returns shapes can be read on its own', () => {
+  const a = openDocument('1', createLoroSeed(seed()));
+  a.editor.select('a');
+  a.editor.toggleSelection('b');
+  a.editor.groupSelection('outer');
+  const b = openDocument('2', a.doc.export({ mode: 'snapshot' }));
+  a.editor.select('a');
+  a.editor.toggleSelection('b');
+  a.editor.groupSelection('inner');
+  b.editor.select('outer');
+  b.editor.ungroupSelection();
+  a.backend.receive(b.doc.export({ mode: 'update' }));
+  const reader = openDocument('3', a.doc.export({ mode: 'snapshot' }));
+
+  // The app sends every commit by itself, so others read between them.
+  const updates: Uint8Array[] = [];
+  disposers.push(a.doc.subscribeLocalUpdates((bytes) => updates.push(bytes)));
+  a.editor.undo();
+
+  for (const bytes of updates) {
+    reader.doc.import(bytes);
+    expect(() =>
+      readLoroGraphicsDocument(reader.doc, 'scene-root')
+    ).not.toThrow();
+  }
+  converge(a.editor, reader.editor);
+  expect(reader.editor.document.items).toMatchObject({
+    a: { type: 'rectangle' },
+    b: { type: 'rectangle' },
+  });
+});
+
+it('opens a scene with a node that lost its registers, and edits keep that node', () => {
+  const doc = new LoroDoc();
+  doc.setPeerId('1');
+  doc.import(createLoroSeed(seed()));
+  const tree = doc.getTree('scene');
+  const broken = tree.getNodes().find((node) => node.data.get('id') === 'a')!;
+  const { id: brokenId } = broken;
+  for (const key of broken.data.keys()) broken.data.delete(key);
+  doc.commit();
+  const opened = openDocument('2', doc.export({ mode: 'snapshot' }));
+  const { editor } = opened;
+  doc.free();
+  expect(Object.keys(editor.document.items).sort()).toEqual([
+    'b',
+    'g',
+    'scene-root',
+  ]);
+
+  move(editor, 'b', 40);
+  editor.select('g');
+  editor.reorderSelection('back');
+  editor.undo();
+  editor.undo();
+
+  expect(worldMatrix(editor.document, 'b')).toEqual(translation(130, 30));
+  expect(opened.doc.getTree('scene').isNodeDeleted(brokenId)).toBe(false);
 });
 
 it('rejects unsupported proposals before touching Loro or local history', () => {

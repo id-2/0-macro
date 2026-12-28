@@ -1,3 +1,5 @@
+import { ROX_AGENT_LEGACY_HANDLE } from '@core/constant/macroAgent';
+import { isMacroNewId } from '@core/constant/macroNew';
 import type { CombinedRecipientItem } from '@core/user/combinedRecipient';
 import type { IUser } from '@core/user/types';
 import { nameQuery } from '@core/util/name-match-score';
@@ -44,7 +46,13 @@ export function getRecipientOptionFields(
       value: `channel-${data.id}`,
     }))
     .with({ kind: 'agent' }, ({ data }) => ({
-      text: [data.name, data.handle, data.description]
+      // The built-in agent still answers to the handle it had before.
+      text: [
+        data.name,
+        data.handle,
+        isMacroNewId(data.id) ? ROX_AGENT_LEGACY_HANDLE : undefined,
+        data.description,
+      ]
         .filter(Boolean)
         .join(' '),
       email: undefined,

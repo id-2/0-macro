@@ -1,16 +1,11 @@
 import { fireAndForget } from '@core/util/fireAndForget';
+import {
+  type AccountCopy,
+  openAccountCopy,
+} from '@rox-one/collaboration/collab/account-copy';
 import type { LoroManager } from '@rox-one/collaboration/collab/manager';
 import { createLoroManager } from '@rox-one/collaboration/collab/manager';
-import type { RawUpdate } from '@rox-one/collaboration/collab/shared';
-import {
-  IDBSnapshotStore,
-  LORO_SNAPSHOT_DB_NAME,
-} from '@rox-one/collaboration/collab/snapshot-store';
 import type { LiveSyncSource } from '@rox-one/collaboration/collab/source';
-import {
-  BrowserWALStore,
-  LORO_WAL_DB_NAME,
-} from '@rox-one/collaboration/collab/wal';
 import { MARKDOWN_LORO_SCHEMA } from '@rox-one/lexical-core/markdown-loro-schema';
 import { Telemetry } from '@rox-one/observability';
 import { storageServiceClient } from '@service-storage/client';
@@ -34,6 +29,8 @@ export type CollabSurfaceSessionOptions = {
    * stable id and the parent — no separate creation step.
    */
   parent: CollabSurfaceParent;
+  /** The signed-in account, whose saved copy opens first. */
+  account: string | undefined;
   /**
    * Markdown to seed the surface with if this ensure creates it. Ignored when
    * the surface already exists.
@@ -54,6 +51,8 @@ export type CollabSurfaceSession = {
    * minted and the socket created — gate the collab provider on it.
    */
   syncSource: Accessor<LiveSyncSource | undefined>;
+  /** Whose edits `syncSource` sends. */
+  account: string | undefined;
   /** Set when the session could not connect (e.g. token minting failed). */
   connectionError: Accessor<string | undefined>;
   /** Close the websocket. Call from `onCleanup`. */
@@ -67,12 +66,11 @@ export type CollabSurfaceSession = {
  */
 export async function ingestLocalSnapshot(
   loroManager: CollabSurfaceLoroManager,
-  snapshotStore: IDBSnapshotStore<RawUpdate>,
-  walStore: BrowserWALStore<RawUpdate>
+  copy: Pick<AccountCopy, 'snapshots' | 'wal'>
 ): Promise<void> {
-  const localSnapshot = await snapshotStore.load();
+  const localSnapshot = await copy.snapshots.load();
   if (!localSnapshot) return;
-  const walEntries = await walStore.getAll();
+  const walEntries = await copy.wal.getAll();
   await loroManager.ingest({
     kind: 'local',
     snapshot: localSnapshot,
@@ -85,7 +83,7 @@ export async function ingestLocalSnapshot(
       mode: 'shallow-snapshot',
       frontiers: doc.oplogFrontiers(),
     });
-    await snapshotStore.save(snapshot);
+    await copy.snapshots.save(snapshot);
   }
 }
 
@@ -112,11 +110,7 @@ export function createCollabSurfaceSession(
   const loroManager = createLoroManager(MARKDOWN_LORO_SCHEMA, {
     documentId: surfaceId,
   });
-  const snapshotStore = new IDBSnapshotStore<RawUpdate>(
-    LORO_SNAPSHOT_DB_NAME,
-    surfaceId
-  );
-  const walStore = new BrowserWALStore<RawUpdate>(LORO_WAL_DB_NAME, surfaceId);
+  const copy = openAccountCopy(surfaceId, opts.account);
 
   const [syncSource, setSyncSource] = createSignal<LiveSyncSource>();
   const [connectionError, setConnectionError] = createSignal<string>();
@@ -131,11 +125,9 @@ export function createCollabSurfaceSession(
       });
   }
 
-  void ingestLocalSnapshot(loroManager, snapshotStore, walStore).catch(
-    (error) => {
-      console.error('collab surface: local snapshot ingest failed', error);
-    }
-  );
+  void ingestLocalSnapshot(loroManager, copy).catch((error) => {
+    console.error('collab surface: local snapshot ingest failed', error);
+  });
 
   const connect = async () => {
     // Load-or-create. Idempotent on the backend, so mounting the same
@@ -163,7 +155,8 @@ export function createCollabSurfaceSession(
     const { source, doInitialSync } = createCollabSurfaceSource(
       surfaceId,
       token,
-      () => getCollabSurfaceToken(surfaceId)
+      () => getCollabSurfaceToken(surfaceId),
+      opts.account
     );
     if (disposed) {
       source.cleanup();
@@ -198,6 +191,7 @@ export function createCollabSurfaceSession(
     surfaceId,
     loroManager,
     syncSource,
+    account: opts.account,
     connectionError,
     dispose: () => {
       disposed = true;

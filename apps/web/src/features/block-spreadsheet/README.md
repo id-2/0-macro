@@ -125,9 +125,9 @@ operation would overwrite, including values, formatting, and layout. The editor
 keeps their changes and explains the conflict without consuming the history step.
 Read-only permissions and initial hydration gate every write and history action.
 
-The session reuses `LoroManager`, `createSyncEngine`, `BrowserWALStore`,
-`WALSyncer`, and `IDBSnapshotStore` from `@rox-one/collaboration`, as markdown
-does, including BroadcastChannel synchronization between local tabs. Cached
+The session reuses `LoroManager`, `createSyncEngine`, `WALSyncer`, and the
+account's saved copy (`useAccountCopy`) from `@rox-one/collaboration`, as markdown
+does, including synchronization between the account's local tabs. Cached
 snapshots and unsent updates restore local state; remote snapshots
 merge into an already-initialized document. Selection presence is ephemeral
 awareness data, separate from persisted content. The calculation engine's own

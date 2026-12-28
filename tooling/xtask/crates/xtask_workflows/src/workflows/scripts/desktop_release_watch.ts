@@ -37,11 +37,11 @@ const PRODUCTION_TAG = /^v\d+\.\d+\.\d+(\.\d+)?$/;
 
 /** The assets `Build Desktop on Tag` attaches to a release, by what they are. */
 export const INSTALLERS: { label: string; name: RegExp }[] = [
-  { label: 'macOS DMG', name: /^Macro-.+-aarch64-darwin\.dmg$/ },
-  { label: 'macOS update archive', name: /^Macro-.+-aarch64-darwin\.app\.tar\.gz$/ },
-  { label: 'macOS update signature', name: /^Macro-.+-aarch64-darwin\.app\.tar\.gz\.sig$/ },
-  { label: 'Linux AppImage', name: /^Macro-.+-x86_64-linux\.AppImage$/ },
-  { label: 'Linux update signature', name: /^Macro-.+-x86_64-linux\.AppImage\.sig$/ },
+  { label: 'macOS DMG', name: /^Rox-.+-aarch64-darwin\.dmg$/ },
+  { label: 'macOS update archive', name: /^Rox-.+-aarch64-darwin\.app\.tar\.gz$/ },
+  { label: 'macOS update signature', name: /^Rox-.+-aarch64-darwin\.app\.tar\.gz\.sig$/ },
+  { label: 'Linux AppImage', name: /^Rox-.+-x86_64-linux\.AppImage$/ },
+  { label: 'Linux update signature', name: /^Rox-.+-x86_64-linux\.AppImage\.sig$/ },
 ];
 
 /** Job conclusions that mean the job did not finish its work. */
