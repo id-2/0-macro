@@ -76,7 +76,14 @@ fn is_allowed_original_url_with_local_origin(url: &Url, local_origin: Option<&Ur
         "http" => matches!(url.host_str(), Some("localhost" | "tauri.localhost")),
         "https" => matches!(
             url.host_str(),
-            Some("localhost" | "tauri.localhost" | "dev.rox.one" | "rox.one" | "www.rox.one")
+            Some(
+                "localhost"
+                    | "tauri.localhost"
+                    | "dev.rox.one"
+                    | "app.rox.one"
+                    | "rox.one"
+                    | "www.rox.one"
+            )
         ),
         _ => false,
     }
