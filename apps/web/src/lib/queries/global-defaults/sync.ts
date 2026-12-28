@@ -3,12 +3,10 @@ import { SERVER_HOSTS } from '@core/constant/servers';
 import { useIsAuthenticated } from '@core/context/user';
 import { fetchWithToken } from '@core/util/fetchWithToken';
 import { throwOnErr } from '@core/util/result';
-import { createQueryKeys } from '@lukemorales/query-key-factory';
 import type { GlobalDefaults } from '@service-auth/generated/schemas/globalDefaults';
 import { queryOptions, useQuery } from '@tanstack/solid-query';
-import { createEffect } from 'solid-js';
-
-const keys = createQueryKeys('global-defaults', { current: null });
+import { createEffect, on } from 'solid-js';
+import { globalDefaultsKeys } from './keys';
 
 const url = () => `${SERVER_HOSTS['auth-service']}/global-defaults`;
 
@@ -16,7 +14,7 @@ const FRESH_MS = 5 * 60 * 1000;
 
 const globalDefaultsQueryOptions = (signedIn: boolean) =>
   queryOptions({
-    queryKey: keys.current.queryKey,
+    queryKey: globalDefaultsKeys.current.queryKey,
     enabled: signedIn,
     staleTime: FRESH_MS,
     queryFn: ({ signal }) =>
@@ -33,7 +31,12 @@ export function useSyncGlobalDefaults(): void {
   const signedIn = useIsAuthenticated();
   const query = useQuery(() => globalDefaultsQueryOptions(!!signedIn()));
   // The settings outlive the query: they are stored for the next launch.
-  createEffect(() => {
-    if (query.isSuccess) setGlobalDefaults(query.data);
-  });
+  createEffect(
+    on(
+      () => (query.isSuccess ? query.data : undefined),
+      (latest) => {
+        if (latest) setGlobalDefaults(latest);
+      }
+    )
+  );
 }

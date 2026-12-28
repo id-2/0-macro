@@ -46,7 +46,7 @@ import {
   useUserInfoQuery,
 } from '@queries/auth/user-info';
 import { createAppChannelDirectory } from '@queries/channel/directory';
-import { useSyncGlobalDefaults } from '@queries/global-defaults';
+import { useSyncGlobalDefaults } from '@queries/global-defaults/sync';
 import { Telemetry } from '@rox-one/observability';
 import { MetaProvider, Title } from '@solidjs/meta';
 import {

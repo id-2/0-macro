@@ -901,6 +901,8 @@ the shimmer.
   Herdr workspace. **Branch** shows `main`
   and cannot be changed for local sessions. The native Claude/Codex TUI remains
   interactive in Herdr, and local turns appear in the Macro transcript.
+- A new chat with Rox starts on the person's last model, else the one the platform
+  owner set for everyone, else the plan's default;
 - Sending starts a session with the chosen agent's configured default model;
   a model selected from its Model row overrides that default for one send.
   Press the pin beside **Model** to keep a non-default choice across sends and

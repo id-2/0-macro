@@ -1,5 +1,6 @@
 import { useNavigate, useParams } from '@app/lib/split-router';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { lazy } from '@core/util/lazy';
 import { Button } from '@ui/components/Button';
 import {
   type Accessor,
@@ -9,7 +10,6 @@ import {
   createSignal,
   For,
   type JSX,
-  lazy,
   Match,
   on,
   onCleanup,
