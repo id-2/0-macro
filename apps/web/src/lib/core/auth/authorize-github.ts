@@ -7,11 +7,11 @@ import { toast } from '@core/component/Toast/Toast';
 import { isNativeMobilePlatform } from '@core/mobile/isNativeMobilePlatform';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { isDesktopPlatform } from '@core/util/platform';
-import { Telemetry } from '@rox-one/observability';
 import {
   githubLinkAuthorizationUrl,
   invalidateGithubLinkStatus,
 } from '@queries/auth';
+import { Telemetry } from '@rox-one/observability';
 
 /**
  * Where GitHub consent started from the desktop app returns. The system

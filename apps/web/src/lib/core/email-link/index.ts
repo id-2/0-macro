@@ -12,7 +12,6 @@ import { formatDate, formatTime } from '@core/util/date';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { isPlatform } from '@core/util/platform';
 import { getWebOrigin } from '@core/util/webOrigin';
-import { Telemetry } from '@rox-one/observability';
 import { useInitGmailLink } from '@queries/auth';
 import {
   currentQueryAccount,
@@ -26,6 +25,7 @@ import {
 import { invalidateUserInfo } from '@queries/auth/user-info';
 import { invalidateEmailLinks, useEmailLinksQuery } from '@queries/email/link';
 import { queryReadyGate } from '@queries/gate';
+import { Telemetry } from '@rox-one/observability';
 import type { ConsentScopes } from '@service-auth/client';
 import { findTooManyPendingLinks } from '@service-auth/pending-links-refusal';
 import {

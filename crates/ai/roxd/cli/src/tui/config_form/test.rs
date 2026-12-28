@@ -58,10 +58,7 @@ fn creates_a_valid_production_config() {
     assert_eq!(harness.command, "hermes");
     assert_eq!(harness.args, ["acp"]);
     assert_eq!(config.workspace.path, directory.path());
-    assert_eq!(
-        config.rox_api.api_url,
-        "https://app.rox.one/agent-harness"
-    );
+    assert_eq!(config.rox_api.api_url, "https://app.rox.one/agent-harness");
     assert_eq!(
         config.rox_api.gateway_url(),
         "wss://app.rox.one/agent-harness/runtime/ws"

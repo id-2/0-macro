@@ -23,10 +23,7 @@ fn config_without_harness_parses_for_remote_control_only_mode() {
 #[test]
 fn rox_defaults_to_production() {
     let config: Config = toml::from_str(DEFAULT).expect("default config parses");
-    assert_eq!(
-        config.rox_api.api_url,
-        "https://app.rox.one/agent-harness"
-    );
+    assert_eq!(config.rox_api.api_url, "https://app.rox.one/agent-harness");
     assert_eq!(config.rox_api.storage_url, "https://app.rox.one/dss");
     assert_eq!(config.rox_api.web_url, "https://app.rox.one/app");
     assert!(
@@ -45,10 +42,7 @@ fn a_partial_macro_table_overrides_only_its_keys() {
         "{DEFAULT}\n[macro]\nweb_url = \"http://localhost:3000/app\"\n"
     ))
     .expect("partial macro table parses");
-    assert_eq!(
-        config.rox_api.api_url,
-        "https://app.rox.one/agent-harness"
-    );
+    assert_eq!(config.rox_api.api_url, "https://app.rox.one/agent-harness");
     assert_eq!(config.rox_api.web_url, "http://localhost:3000/app");
 }
 

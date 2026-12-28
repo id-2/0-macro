@@ -41,9 +41,7 @@ export function MacrodPairingApprover() {
       title={t('localRuntime.pairTitle')}
       body={
         <>
-          <p>
-            {t('localRuntime.pairBody', { account: account() })}
-          </p>
+          <p>{t('localRuntime.pairBody', { account: account() })}</p>
           <p class="mt-2">
             {t('localRuntime.pairCode', { code: pairing.code() ?? '' })}
           </p>

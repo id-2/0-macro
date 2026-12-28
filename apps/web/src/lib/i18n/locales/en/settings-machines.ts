@@ -72,7 +72,8 @@ export default {
   done: 'Done',
   close: 'Close',
   pairingInvalid: 'This pairing code is invalid, expired, or already claimed.',
-  lookupFailed: "We couldn't check this code. Check the code and your connection, then try again.",
+  lookupFailed:
+    "We couldn't check this code. Check the code and your connection, then try again.",
   approveFailed: "We couldn't connect this machine. Try again.",
   machineConnected: 'Machine connected',
   pairingDescription: 'Connect an agent running on your own machine.',
@@ -81,7 +82,7 @@ export default {
   tryAnotherCode: 'Try another code',
   confirmCode: 'Confirm this matches the code roxd printed.',
   approveAccount:
-    'The computer will be connected to {{account}}. Approve only a code you got from RoxD yourself: whoever sent you someone else\'s code could read what your agents do.',
+    "The computer will be connected to {{account}}. Approve only a code you got from RoxD yourself: whoever sent you someone else's code could read what your agents do.",
   requestedName: 'Requested name:',
   host: 'Host:',
   expiresIn: {
