@@ -2,6 +2,7 @@ pub use model_error_response::GenericErrorResponse;
 
 use upstream_error::{UpstreamError, UpstreamFailure};
 
+pub(crate) mod safe;
 #[cfg(test)]
 mod test;
 
@@ -76,8 +77,9 @@ pub enum FusionAuthClientError {
     },
 }
 
-/// An RFC 6749 section 5.2 error from FusionAuth's `/oauth2/token`. Carries no
-/// credential, so it is safe to log.
+/// An RFC 6749 section 5.2 error from FusionAuth's `/oauth2/token`. Holds only
+/// its codes, so it is safe to log; the free text in `error_description` is
+/// left behind.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct OAuth2TokenError {
     /// The RFC 6749 error code, e.g. `invalid_grant` or `invalid_client`.
@@ -85,12 +87,21 @@ pub struct OAuth2TokenError {
     /// FusionAuth's finer-grained cause, e.g. `refresh_token_not_found`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error_reason: Option<String>,
-    /// FusionAuth's human-readable description.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub error_description: Option<String>,
 }
 
 impl OAuth2TokenError {
+    /// The refusal in a token endpoint's error body, when it names one with a
+    /// well-formed code. A malformed reason is dropped.
+    pub(crate) fn from_body(body: &str) -> Option<Self> {
+        let refusal: Self = serde_json::from_str(body).ok()?;
+        safe::is_oauth_code(&refusal.error).then(|| Self {
+            error_reason: refusal
+                .error_reason
+                .filter(|reason| safe::is_oauth_code(reason)),
+            ..refusal
+        })
+    }
+
     /// Whether the grant itself (code or refresh token) was refused as
     /// invalid, expired, or revoked. Only the user signing in again fixes
     /// that; every other code means the request or our client is wrong.
@@ -106,9 +117,6 @@ impl std::fmt::Display for OAuth2TokenError {
         f.write_str(&self.error)?;
         if let Some(reason) = &self.error_reason {
             write!(f, " ({reason})")?;
-        }
-        if let Some(description) = &self.error_description {
-            write!(f, ": {description}")?;
         }
         Ok(())
     }
@@ -153,7 +161,7 @@ impl FusionAuthClientError {
 
     /// [`Self::transport`] for a request to another provider.
     pub(crate) fn provider_transport(service: &'static str, error: reqwest::Error) -> Self {
-        tracing::error!(error=?error, service, "request failed");
+        tracing::error!(error=%safe::request_failure(&error), service, "request failed");
         Self::Upstream {
             service,
             failure: UpstreamFailure::from_transport(&error),
@@ -162,7 +170,9 @@ impl FusionAuthClientError {
 
     /// Classifies a response with a status the call did not expect: FusionAuth
     /// outages and throttling become [`Self::Upstream`], and anything else
-    /// stays [`Self::Generic`] with the body.
+    /// stays [`Self::Generic`] with the status and FusionAuth's error codes.
+    /// The body itself is never logged or kept: several statuses other than
+    /// 200 answer with the user's tokens.
     pub(crate) async fn unexpected_response(response: reqwest::Response) -> Self {
         let status = response.status();
         let headers = response.headers().clone();
@@ -178,15 +188,18 @@ impl FusionAuthClientError {
         headers: &reqwest::header::HeaderMap,
         body: String,
     ) -> Self {
+        let codes = safe::error_codes(&body);
         if let Some(failure) = UpstreamFailure::from_status(status, headers) {
-            tracing::error!(status=%status, body=%body, "fusionauth is failing");
+            tracing::error!(status=%status, codes=%codes, "fusionauth is failing");
             return Self::Upstream {
                 service: SERVICE_NAME,
                 failure,
             };
         }
-        tracing::error!(status=%status, body=%body, "unexpected response from fusionauth");
-        Self::Generic(GenericErrorResponse { message: body })
+        tracing::error!(status=%status, codes=%codes, "unexpected response from fusionauth");
+        Self::Generic(GenericErrorResponse {
+            message: safe::refusal("unexpected response from fusionauth", status, &codes),
+        })
     }
 }
 
