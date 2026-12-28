@@ -20,8 +20,8 @@ from a background step. The step always ended in `lookup_team_owner_failed` and
 was tried again for as long as the team existed, up to every 30 minutes. The
 team had no shared channel, so people who joined it were added to none.
 
-Teams made through the older team service were not affected: that path makes the
-channel itself and never queues this step.
+Teams made through the older team service had the same failing step, but no
+visible harm: that path makes a channel named after the team by itself.
 
 ## Root cause
 
@@ -33,9 +33,14 @@ before anyone could log it, and the tests used a fake in place of the query.
 ## Fix
 
 The query is a compile-time checked one in its own function: the team's owner,
-else an admin, else any member. Both failures of the step are logged. Steps
-already queued succeed on their next try. A team that already has a "general"
-channel keeps it.
+else an admin, else any member. Every failure of the step is logged.
+
+The failure had hidden a second fault. The step looked only for a channel named
+"general", so a repaired query alone would have given each team of the older
+service a second channel with everyone in it. Now any channel the whole team
+joins counts. The older service also announces a team before it makes the
+channel, so the step is no longer queued from that event. Teams made from the
+account page and the owner panel queue it together with the team.
 
 ## Prior art
 
@@ -47,3 +52,5 @@ No earlier fix of a query that names a missing column was found.
   query a test against a real database, not only a fake of the trait around it.
 - Log the cause where an error is turned into a code. A step that fails the same
   way forever should not need a code review to be found.
+- Before repairing a step that never worked, list everything that queues it.
+  Work it was wrongly asked to do starts happening too.

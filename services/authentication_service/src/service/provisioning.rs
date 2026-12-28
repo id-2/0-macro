@@ -2613,6 +2613,25 @@ impl LiveStarterChannelBackend {
     }
 }
 
+/// The channel a team's members share, whichever path made it: the older team
+/// service names it after the team, the starter step calls it "general".
+async fn team_shared_channel(pool: &PgPool, team_id: Uuid) -> Result<Option<Uuid>, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"
+        SELECT id
+        FROM comms_channels
+        WHERE team_id = $1
+          AND channel_type = 'team'
+          AND (auto_join_team OR lower(name) = 'general')
+        ORDER BY auto_join_team DESC, created_at
+        LIMIT 1
+        "#,
+        team_id,
+    )
+    .fetch_optional(pool)
+    .await
+}
+
 /// The member who owns a team's starter channel: the team's owner, else an
 /// admin, else any member.
 async fn team_channel_owner(pool: &PgPool, team_id: Uuid) -> Result<Option<String>, sqlx::Error> {
@@ -2632,10 +2651,6 @@ async fn team_channel_owner(pool: &PgPool, team_id: Uuid) -> Result<Option<Strin
 
 #[async_trait::async_trait]
 impl StarterChannelBackend for LiveStarterChannelBackend {
-    #[allow(
-        clippy::disallowed_methods,
-        reason = "checks comms_channels and team_user before creating team general channel"
-    )]
     async fn ensure_team_general_channel(
         &self,
         team_id: Uuid,
@@ -2646,21 +2661,13 @@ impl StarterChannelBackend for LiveStarterChannelBackend {
             ports::ChannelService,
         };
 
-        if let Some(existing_id) = sqlx::query_scalar::<_, Uuid>(
-            r#"
-            SELECT id
-            FROM comms_channels
-            WHERE team_id = $1
-              AND channel_type = 'team'::comms_channel_type
-              AND lower(name) = 'general'
-            ORDER BY created_at ASC
-            LIMIT 1
-            "#,
-        )
-        .bind(team_id)
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(|_| ProvisioningBackendError::Retryable("lookup_team_channel_failed".to_owned()))?
+        if let Some(existing_id) =
+            team_shared_channel(&self.pool, team_id)
+                .await
+                .map_err(|error| {
+                    tracing::warn!(?error, %team_id, "failed to look up the team channel");
+                    ProvisioningBackendError::Retryable("lookup_team_channel_failed".to_owned())
+                })?
         {
             return Ok(existing_id);
         }
@@ -2696,7 +2703,7 @@ impl StarterChannelBackend for LiveStarterChannelBackend {
             )
             .await
             .map_err(|error| {
-                tracing::warn!(?error, %team_id, "failed to create the team channel");
+                tracing::warn!(%error, %team_id, "failed to create the team channel");
                 ProvisioningBackendError::Retryable("create_team_channel_failed".to_owned())
             })?;
 
@@ -2710,21 +2717,9 @@ impl StarterChannelBackend for LiveStarterChannelBackend {
         reason = "reconcile queries comms_channels"
     )]
     async fn find_team_general_channel(&self, team_id: Uuid) -> Result<Option<Uuid>, String> {
-        sqlx::query_scalar::<_, Uuid>(
-            r#"
-            SELECT id
-            FROM comms_channels
-            WHERE team_id = $1
-              AND channel_type = 'team'::comms_channel_type
-              AND lower(name) = 'general'
-            ORDER BY created_at ASC
-            LIMIT 1
-            "#,
-        )
-        .bind(team_id)
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(|e| e.to_string())
+        team_shared_channel(&self.pool, team_id)
+            .await
+            .map_err(|e| e.to_string())
     }
 }
 
@@ -4360,8 +4355,15 @@ async fn drain_domain_outbox_batch(
                     .await?;
                 }
             }
+            // A team made in this service queued its steps with the event. Here
+            // they are queued for one made by the older team service, which
+            // makes the shared channel itself after this event: queuing
+            // that step too could make a second one first.
             "team.created" => {
                 for &(resource_kind, slot) in TEAM_PROVISIONING_SLOTS {
+                    if resource_kind == ResourceKind::StarterChannel {
+                        continue;
+                    }
                     enqueue_operation_in_tx(
                         &mut tx,
                         OwnerKind::Team,
@@ -7208,6 +7210,88 @@ mod tests {
                 .get(&team_id)
                 .copied())
         }
+    }
+
+    #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+    async fn any_channel_the_whole_team_shares_counts_as_its_shared_channel(pool: PgPool) {
+        let team_id = Uuid::now_v7();
+        {
+            let (user, name, id) = ("macro|amy@example.com", "amy", Uuid::now_v7());
+            sqlx::query!(
+                "INSERT INTO rox_user(id,username,email,stripe_customer_id) VALUES ($1,$2,$2,$2)",
+                id,
+                name,
+            )
+            .execute(&pool)
+            .await
+            .unwrap();
+            sqlx::query!(
+                r#"INSERT INTO "User"(id,email,rox_user_id) VALUES ($1,$2,$3)"#,
+                user,
+                name,
+                id,
+            )
+            .execute(&pool)
+            .await
+            .unwrap();
+            sqlx::query!(
+                "INSERT INTO team(id,name,owner_id,slug) VALUES ($1,'Team',$2,'TEAM')",
+                team_id,
+                user,
+            )
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        // Each one added is preferred to those before; the first is not shared.
+        for (name, auto_join, found) in [
+            ("Design", false, false),
+            ("General", false, true),
+            ("Team", true, true),
+        ] {
+            let channel_id = Uuid::now_v7();
+            sqlx::query!(
+                "INSERT INTO comms_channels(id,name,channel_type,owner_id,team_id,auto_join_team)
+                 VALUES ($1,$2,'team','macro|amy@example.com',$3,$4)",
+                channel_id,
+                name,
+                team_id,
+                auto_join,
+            )
+            .execute(&pool)
+            .await
+            .unwrap();
+            assert_eq!(
+                team_shared_channel(&pool, team_id).await.unwrap(),
+                found.then_some(channel_id),
+            );
+        }
+    }
+
+    #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
+    async fn a_team_from_the_older_service_queues_no_channel_step(pool: PgPool) {
+        let team_id = Uuid::now_v7();
+        sqlx::query!(
+            "INSERT INTO domain_outbox(id,event_type,event_version,aggregate_id,payload)
+             VALUES ($1,'team.created',1,$2,'{}')",
+            Uuid::now_v7(),
+            team_id,
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let drained = drain_domain_outbox_batch(&pool, Utc::now(), None).await;
+
+        assert_eq!(drained.unwrap(), 1);
+        let kinds = sqlx::query_scalar!(
+            "SELECT resource_kind FROM provisioning_operations WHERE owner_id=$1",
+            team_id,
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(kinds, ["drive_folder"]);
     }
 
     #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
