@@ -28,6 +28,7 @@ export function BotChatList(props: {
     <ul class="flex flex-col" aria-label={props.label}>
       <For each={props.chats}>
         {(chat) => {
+          let name: HTMLSpanElement | undefined;
           const busy = () => props.adding.has(chat.remoteId);
           return (
             <li
@@ -48,10 +49,14 @@ export function BotChatList(props: {
                 </span>
                 <Tooltip
                   label={chat.name}
+                  measureTarget={() => name}
                   as="span"
                   class="flex min-w-0 shrink"
                 >
-                  <span class="ph-no-capture min-w-0 truncate font-medium text-ink">
+                  <span
+                    ref={name}
+                    class="ph-no-capture min-w-0 truncate font-medium text-ink"
+                  >
                     {chat.name}
                   </span>
                 </Tooltip>
