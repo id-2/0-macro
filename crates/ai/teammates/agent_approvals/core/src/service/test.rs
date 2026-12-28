@@ -304,6 +304,53 @@ async fn requests_and_approvals_expire_after_an_hour() {
 }
 
 #[tokio::test]
+async fn an_addressed_person_who_leaves_the_channel_cannot_answer() {
+    let (service, fakes) = service();
+    let request = ask(&service).await.request_id;
+    fakes
+        .participants
+        .lock()
+        .expect("participants")
+        .retain(|participant| participant != OWNER);
+
+    assert_eq!(
+        service.answer(&user(OWNER), request, Answer::Approve).await,
+        Err(ApprovalError::NotFound)
+    );
+    let stored = service
+        .agent_request(&user(AGENT), request)
+        .await
+        .expect("read");
+    assert_eq!(stored.status, ApprovalStatus::Open);
+    assert_eq!(stored.answered_at, None);
+}
+
+#[tokio::test]
+async fn an_agent_cannot_spend_another_agents_approval() {
+    let (service, fakes) = service();
+    let request = ask(&service).await.request_id;
+    service
+        .answer(&user(OWNER), request, Answer::Approve)
+        .await
+        .expect("approve");
+    fakes.requests.lock().expect("requests")[0].agent = user("macro|other-agent@example.test");
+
+    assert_eq!(
+        service
+            .use_approval(
+                &user(AGENT),
+                request,
+                Ok(UseApprovalBody {
+                    danger: AgentApprovalDanger::Payment,
+                }),
+            )
+            .await,
+        Err(ApprovalError::NotFound)
+    );
+    assert_eq!(fakes.requests.lock().expect("requests")[0].used_at, None);
+}
+
+#[tokio::test]
 async fn only_the_asking_agent_reads_its_request() {
     let (service, fakes) = service();
     let request = ask(&service).await.request_id;
