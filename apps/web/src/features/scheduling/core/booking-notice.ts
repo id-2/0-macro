@@ -1,12 +1,20 @@
-import { formatLocale, t } from '@app/lib/i18n';
-import { formatDuration } from '@core/util/duration';
+import { t } from '@app/lib/i18n';
+import { formatBookingAmount } from './booking-units';
+
 /** Format whole notice minutes without fractional hours or days. */
 export function formatBookingNotice(minutes: number): string {
   if (!Number.isFinite(minutes)) return '';
   // Keep invalid stored values visible until the owner corrects them.
   if (!Number.isInteger(minutes) || minutes < 0)
     return `${minutes} ${t('scheduling.unitMinutesShort')}`;
-  return formatDuration(minutes, formatLocale());
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return [
+    ...(hours > 0 ? [formatBookingAmount(hours, 'hours', 'narrow')] : []),
+    ...(rest > 0 || hours === 0
+      ? [formatBookingAmount(rest, 'minutes', 'narrow')]
+      : []),
+  ].join(' ');
 }
 
 /** Bare whole numbers mean minutes; explicit hours and minutes also work. */

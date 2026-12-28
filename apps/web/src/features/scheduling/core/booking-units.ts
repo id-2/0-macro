@@ -141,12 +141,28 @@ export function convertBookingValue(
   return Math.min(max, Math.max(min, storedBookingValue(amount, unit)));
 }
 
-const INTL_UNITS: Record<string, string | undefined> = {
+const INTL_UNITS = {
   minutes: 'minute',
   hours: 'hour',
   days: 'day',
   weeks: 'week',
-};
+} as const;
+
+/** Intl picks the plural form the language needs: 2 часа, 60 дней. */
+export function formatBookingAmount(
+  amount: number,
+  unit: keyof typeof INTL_UNITS,
+  unitDisplay: 'long' | 'narrow' = 'long'
+): string {
+  return new Intl.NumberFormat(formatLocale(), {
+    style: 'unit',
+    unit: INTL_UNITS[unit],
+    unitDisplay,
+  }).format(amount);
+}
+
+const isIntlUnit = (id: string): id is keyof typeof INTL_UNITS =>
+  id in INTL_UNITS;
 
 export function describeBookingValue(
   value: number,
@@ -154,13 +170,8 @@ export function describeBookingValue(
 ): string {
   const unit = automaticBookingUnit(value, units);
   const amount = displayBookingValue(value, unit);
-  const intlUnit = INTL_UNITS[unit.id];
   if (amount === '') return '';
-  if (!intlUnit) return `${amount} ${unit.label.toLowerCase()}`;
-  // Intl picks the plural form the language needs: 2 часа, 60 дней.
-  return new Intl.NumberFormat(formatLocale(), {
-    style: 'unit',
-    unit: intlUnit,
-    unitDisplay: 'long',
-  }).format(amount);
+  return isIntlUnit(unit.id)
+    ? formatBookingAmount(amount, unit.id)
+    : `${amount} ${unit.label.toLowerCase()}`;
 }

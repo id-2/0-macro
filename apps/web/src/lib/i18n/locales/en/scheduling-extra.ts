@@ -95,4 +95,9 @@ export default {
   comparisonUnavailableWhy:
     'The previous period has no data, so there is nothing to compare with.',
   spokenExactValue: '{{range}}, exact value {{value}}',
+  calendarOwnerNamed: 'Calendar owner: {{name}}',
+  optionsFor: 'Options for {{name}}',
+  decreaseValue: 'Decrease {{name}}',
+  increaseValue: 'Increase {{name}}',
+  aboutTab: 'About {{name}}',
 };
