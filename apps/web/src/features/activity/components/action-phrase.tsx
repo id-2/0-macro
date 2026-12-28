@@ -15,6 +15,7 @@ export function ActionPhrase(props: {
   count?: number;
   propertyDefinition?: PropertyDefinitionDomain;
   capitalize?: boolean;
+  viewer?: boolean;
   propertyValueLabel?: (raw: unknown) => string | undefined;
   propertyValuesBelow?: boolean;
 }) {
@@ -23,8 +24,8 @@ export function ActionPhrase(props: {
       when={props.action.kind === 'property-changed' ? props.action : undefined}
       fallback={
         props.capitalize
-          ? capitalize(describeAction(props.action, props.count))
-          : describeAction(props.action, props.count)
+          ? capitalize(describeAction(props.action, props.count, props.viewer))
+          : describeAction(props.action, props.count, props.viewer)
       }
     >
       {(change) => (
@@ -32,6 +33,7 @@ export function ActionPhrase(props: {
           action={change()}
           definition={props.propertyDefinition}
           capitalize={props.capitalize}
+          viewer={props.viewer}
           valueLabel={props.propertyValueLabel}
           valuesBelow={props.propertyValuesBelow}
         />

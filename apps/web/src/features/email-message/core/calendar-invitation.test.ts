@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   groupCalendarInvitations,
   invitationCanBeAdded,
@@ -11,6 +12,8 @@ import {
   invitationFixtures,
 } from './calendar-invitation-fixtures';
 import { decodeCalendarInvitations } from './calendar-invitation-schema';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 describe('saved invitation presentation', () => {
   it('keeps all-day DTEND exclusive across viewer timezones', () => {

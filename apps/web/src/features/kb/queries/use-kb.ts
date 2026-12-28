@@ -35,6 +35,7 @@ import {
   useQuery,
 } from '@tanstack/solid-query';
 import type { Accessor } from 'solid-js';
+import { type KbRecordType, kbTypeFilter } from '../core/record-type';
 import { type KbScope, kbKeys } from './keys';
 
 export { type KbScope, kbKeys };
@@ -78,6 +79,12 @@ export function useKbBootstrapQuery(enabled: Accessor<boolean> = () => true) {
   );
 }
 
+const NO_RECORDS: KbSearchResult = {
+  items: [],
+  totalCount: 0,
+  nextCursor: null,
+};
+
 function buildSmartGroupSearchPayload(params: {
   pred: KbSmartGroupPredicate | null | undefined;
   query: string;
@@ -92,7 +99,6 @@ function buildSmartGroupSearchPayload(params: {
     databaseId: pred?.databaseId ?? null,
     groupId: pred?.groupId ?? null,
     inboxState: pred?.inboxState ?? null,
-    fileTypes: pred?.fileTypes,
     tagNames: pred?.tagNames,
     tagOptionIds: pred?.tagOptionIds,
     sort,
@@ -105,15 +111,23 @@ function buildSmartGroupSearchPayload(params: {
 async function fetchKbRecordsPage(params: {
   scope: KbScope;
   query: string;
+  type: KbRecordType | undefined;
   sort: KbSortField;
   sortDirection: KbSortDirection;
   smartGroupPredicate: KbSmartGroupPredicate | null | undefined;
   pageCursor: string | null;
   signal: AbortSignal;
 }): Promise<KbSearchResult> {
-  const { scope, query, sort, sortDirection, smartGroupPredicate, pageCursor } =
-    params;
-  if (scope.kind === 'smartGroup' && query.length === 0) {
+  const {
+    scope,
+    query,
+    type,
+    sort,
+    sortDirection,
+    smartGroupPredicate,
+    pageCursor,
+  } = params;
+  if (scope.kind === 'smartGroup' && query.length === 0 && !type) {
     const result = await throwOnErr(() =>
       storageServiceClient.kb.runSmartGroup(
         scope.smartGroupId,
@@ -140,14 +154,19 @@ async function fetchKbRecordsPage(params: {
       );
       pred = fresh.smartGroup.config.predicate;
     }
+    const filter = kbTypeFilter(type, pred?.fileTypes);
+    if (!filter) return NO_RECORDS;
     return await searchKbRecords(
-      buildSmartGroupSearchPayload({
-        pred,
-        query,
-        sort,
-        sortDirection,
-        pageCursor,
-      }),
+      {
+        ...buildSmartGroupSearchPayload({
+          pred,
+          query,
+          sort,
+          sortDirection,
+          pageCursor,
+        }),
+        ...filter,
+      },
       params.signal
     );
   }
@@ -159,6 +178,7 @@ async function fetchKbRecordsPage(params: {
 
   return await searchKbRecords(
     {
+      ...kbTypeFilter(type),
       query: query || null,
       sort,
       sortDirection,
@@ -177,6 +197,7 @@ function kbRecordsQueryOptions(
   accountId: string | undefined,
   scope: KbScope,
   query: string,
+  type: KbRecordType | undefined,
   sort: KbSortField,
   sortDirection: KbSortDirection,
   smartGroupPredicate: KbSmartGroupPredicate | null | undefined,
@@ -184,10 +205,10 @@ function kbRecordsQueryOptions(
   enabled: boolean
 ) {
   const isUnfilteredSmartGroup =
-    scope.kind === 'smartGroup' && query.length === 0;
+    scope.kind === 'smartGroup' && query.length === 0 && !type;
   const waitingForSmartGroupPredicate =
     scope.kind === 'smartGroup' &&
-    query.length > 0 &&
+    !isUnfilteredSmartGroup &&
     smartGroupPredicate === undefined &&
     bootstrapPending;
 
@@ -201,6 +222,7 @@ function kbRecordsQueryOptions(
     queryKey: kbKeys.records(accountId, {
       scope,
       query,
+      type,
       sort: isUnfilteredSmartGroup ? undefined : sort,
       sortDirection: isUnfilteredSmartGroup ? undefined : sortDirection,
       smartGroupPredicate,
@@ -212,6 +234,7 @@ function kbRecordsQueryOptions(
       fetchKbRecordsPage({
         scope,
         query,
+        type,
         sort,
         sortDirection,
         smartGroupPredicate,
@@ -225,6 +248,7 @@ function kbRecordsQueryOptions(
 export function useKbRecordsQuery(params: {
   scope: Accessor<KbScope>;
   query: Accessor<string>;
+  type: Accessor<KbRecordType | undefined>;
   sort: Accessor<KbSortField>;
   sortDirection: Accessor<KbSortDirection>;
   smartGroupPredicate?: Accessor<KbSmartGroupPredicate | null | undefined>;
@@ -237,6 +261,7 @@ export function useKbRecordsQuery(params: {
       account()?.userId,
       params.scope(),
       params.query().trim(),
+      params.type(),
       params.sort(),
       params.sortDirection(),
       params.smartGroupPredicate?.(),
@@ -487,6 +512,7 @@ export function useRunKbSmartRuleMutation() {
   return useMutation(() => ({
     mutationFn: (id: string): Promise<KbSmartRuleRunResult> =>
       throwOnErr(() => storageServiceClient.kb.runSmartRule(id)),
-    onSuccess: invalidateKbAll,
+    // A run that fails keeps the records it changed before.
+    onSettled: invalidateKbAll,
   }));
 }

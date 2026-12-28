@@ -235,8 +235,12 @@ where
         upsert: CalendarEventUpsert,
         mut event: CalendarEvent,
     ) -> Result<CalendarEvent, CalendarMutationError> {
+        let provider = upsert.source.provider();
         let source = upsert.source.details();
         let email_link_id = source.email_link_id;
+        let calendar_id = source.calendar_id;
+        let provider_event_id = source.provider_event_id.clone();
+        let revision = upsert.event.updated_at;
         // An Outlook copy's change is announced by the projection relay, which
         // publishes the outbox row every change to the event's row queues to
         // the topic and to the inbox's viewers, so neither happens here.
@@ -246,6 +250,11 @@ where
             .upsert_event(CalendarEventWrite::UserMutation(upsert))
             .await
             .map_err(|error| CalendarMutationError::PersistFailed(format!("{error:?}")))?;
+        // A write that lost to a newer one stored nothing.
+        if outcome.change != CalendarEventChange::Unchanged {
+            self.provider
+                .change_stored(provider, calendar_id, &provider_event_id, Some(revision));
+        }
         event.id = outcome.event_id;
         if !relayed {
             self.publish_write_outcome(&outcome);
@@ -943,6 +952,12 @@ where
                 .remove_provider_source(target.account_id, target.calendar_id, &provider_id)
                 .await
                 .map_err(|error| CalendarMutationError::PersistFailed(format!("{error:?}")))?;
+            self.provider.change_stored(
+                target.token_identity.provider,
+                target.calendar_id,
+                &provider_id,
+                None,
+            );
             self.announce_retirements(
                 &target.owner_id,
                 target.email_link_id,

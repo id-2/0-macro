@@ -2,11 +2,12 @@ import {
   DEFAULT_GUEST_POLICY,
   NO_VIEWER_CAPABILITIES,
 } from '@app/features/calendar/types';
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { CalendarOccurrenceItem } from '@service-storage/generated/schemas/calendarOccurrenceItem';
 import { CalendarSyncStatus } from '@service-storage/generated/schemas/calendarSyncStatus';
 import type { EventTime } from '@service-storage/generated/schemas/eventTime';
 import { cleanup, render, screen, within } from '@solidjs/testing-library';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   type CalendarInvitation,
   invitationSchedule,
@@ -17,6 +18,8 @@ import {
   CalendarInvitationDayView,
 } from './calendar-invitation-day';
 import { calendarMeetingUid } from './queries/invitation-conflict';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const day = {
   state: 'success' as 'loading' | 'paused' | 'success' | 'error',

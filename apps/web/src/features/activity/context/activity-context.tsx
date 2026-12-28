@@ -1,3 +1,4 @@
+import { displayAgentSessionTitle } from '@app/lib/i18n';
 import { EntityIcon as CoreEntityIcon } from '@core/component/EntityIcon';
 import { useChannelName } from '@core/context/channels';
 import { useUserId } from '@core/context/user';
@@ -5,6 +6,7 @@ import { tryRoxId, useDisplayName } from '@core/user';
 import { useAllProperties } from '@property/editor/hooks/useAllProperties';
 import { usePropertyEntityDisplay } from '@property/hooks';
 import type { PropertyDefinitionDomain } from '@property/types';
+import { useAgentSessionMentionPreview } from '@queries/agent-session/mentions';
 import { useBotsQuery } from '@queries/bots/bots';
 import {
   firstPartyBotName,
@@ -20,6 +22,7 @@ import {
   getOwner,
   type JSX,
   runWithOwner,
+  untrack,
   useContext,
 } from 'solid-js';
 import type {
@@ -136,6 +139,7 @@ function appActivityContext(): ActivityContext {
         return databaseEntityDisplay(entityId, databasesQuery);
       }
       if (type === 'FORM') return formEntityDisplay(entityId);
+      if (type === 'AGENT_SESSION') return agentSessionEntityDisplay(entityId);
       return propertyEntityDisplay(entityId, type);
     },
     propertyDefinition: (propertyId) => {
@@ -160,7 +164,10 @@ const PREVIEWED_KINDS = new Set<ActivityDisplayEntityType>([
 
 function propertyEntityDisplay(
   entityId: Accessor<string>,
-  type: Exclude<ActivityDisplayEntityType, 'DATABASE' | 'FORM'>
+  type: Exclude<
+    ActivityDisplayEntityType,
+    'DATABASE' | 'FORM' | 'AGENT_SESSION'
+  >
 ): EntityDisplay {
   const display = usePropertyEntityDisplay(entityId, () => type);
   if (type === 'INITIATIVE') {
@@ -194,6 +201,31 @@ function formEntityDisplay(entityId: Accessor<string>): EntityDisplay {
     isLoading: () => detail.isPending,
     isAvailable: () => !detail.isPending && detail.isSuccess,
     blockOrFileType: () => 'form',
+    linkParams: () => undefined,
+  };
+}
+
+/** A session's title from the preview its mentions read, which checks access. */
+function agentSessionEntityDisplay(entityId: Accessor<string>): EntityDisplay {
+  // Rows build their display in a memo, and the preview reads its own result
+  // while mounting. Tracked there, each result would mount the preview again.
+  const preview = untrack(() =>
+    useAgentSessionMentionPreview(entityId, () => true)
+  );
+  const session = () => {
+    const current = preview.isSuccess ? preview.data : undefined;
+    return current?.access === 'access' ? current.data : undefined;
+  };
+  return {
+    name: () => {
+      const current = session();
+      return current ? displayAgentSessionTitle(current.name) : '';
+    },
+    icon: () => <CoreEntityIcon targetType="agent" size="xs" />,
+    isLoading: () => !preview.isSuccess && !preview.isError,
+    isAvailable: () => session() !== undefined,
+    loadFailed: () => preview.isError,
+    blockOrFileType: () => 'agent',
     linkParams: () => undefined,
   };
 }

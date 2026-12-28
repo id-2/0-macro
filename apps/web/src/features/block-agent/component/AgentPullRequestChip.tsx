@@ -12,6 +12,7 @@ import {
   parseGithubPrUrl,
   toGithubKey,
 } from '@app/features/block-pr/util/prKey';
+import { t } from '@app/lib/i18n';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import { HoverCard } from '@core/component/HoverCard';
 import { PullRequestPreviewCard } from '@core/component/LexicalMarkdown/component/decorator/PullRequestMention';
@@ -66,7 +67,7 @@ function ChipFace(props: {
   title?: string;
 }): JSX.Element {
   const label = () =>
-    props.number != null ? `#${props.number}` : 'Pull request';
+    props.number != null ? `#${props.number}` : t('agentSession.pullRequest');
 
   return (
     <>
@@ -95,8 +96,10 @@ function GithubFallback(props: { url: string; number?: number }): JSX.Element {
       data-agent-pull-request={props.url}
       title={
         props.number != null
-          ? `Open #${props.number} on GitHub`
-          : 'Open pull request on GitHub'
+          ? t('agentSession.openPrNumberGithub', {
+              number: String(props.number),
+            })
+          : t('agentSession.openPrGithub')
       }
       onClick={(event) => event.stopPropagation()}
     >
@@ -131,8 +134,8 @@ function EntityChip(props: {
           title={
             title() ??
             (props.number != null
-              ? `Open #${props.number}`
-              : 'Open pull request')
+              ? t('agentSession.openPrNumber', { number: String(props.number) })
+              : t('agentSession.openPr'))
           }
           {...navHandlers}
         >
@@ -160,7 +163,7 @@ export function AgentPullRequestChip(props: { url: string }): JSX.Element {
   const { reference, entity } = useLinkedPullRequest(() => props.url);
 
   return (
-    <HeaderActionGroup label="Pull request">
+    <HeaderActionGroup label={t('agentSession.pullRequest')}>
       <Show
         when={entity()}
         fallback={

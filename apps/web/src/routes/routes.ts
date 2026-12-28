@@ -55,6 +55,7 @@ import {
   driveDocumentBlockType,
 } from '@app/features/drive-view/primitives/drive-route-schema';
 import { URL_PARAMS as EMAIL_URL_PARAMS } from '@app/features/email-thread/core/location';
+import { examplesSearch } from '@app/features/examples/core/route';
 import {
   EXTENSIONS_TABS,
   extensionsSearch,
@@ -70,6 +71,7 @@ import {
   ROUTINE_CREATE_ROUTE_ID,
   ROUTINE_DETAIL_ROUTE_ID,
   ROUTINES_ROUTE_ID,
+  routineDetailSearch,
   routineListSearch,
 } from '@app/features/routines/routine-navigation';
 import { bookingLinksSearch } from '@app/features/scheduling/booking-links-search';
@@ -742,6 +744,14 @@ export const skillsRoute = defineRoute({
   claim: () => ({ namespace: 'component', id: 'skills' }),
 });
 
+export const examplesRoute = defineRoute({
+  id: 'view-examples',
+  path: 'examples/:exampleId?',
+  params: z.object({ exampleId: z.string().min(1).optional() }),
+  search: [examplesSearch.namespace],
+  claim: () => ({ namespace: 'component', id: 'examples' }),
+});
+
 // Closed to agents in v0.1 (lead decision 15): no `info: OPEN_TO_AGENTS`, so an
 // agent cannot navigate a person's pane to install or grant anything.
 export const extensionsRoute = defineRoute({
@@ -820,6 +830,7 @@ export const routineDetailRoute = defineRoute({
   path: 'routines/:routineId',
   aliases: ['routine/:routineId', 'automation/:routineId'],
   params: z.object({ routineId: z.string().min(1) }),
+  search: [routineDetailSearch.namespace],
   remountKey: ({ routineId }) => routineId,
   claim: ({ routineId }) => ({ namespace: 'routine', id: routineId }),
   toReference: ({ routineId }) => uuidRouteReference(routineId, 'routine'),

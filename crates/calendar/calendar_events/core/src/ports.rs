@@ -281,6 +281,19 @@ pub trait CalendarMutationProvider: Send + Sync + 'static {
             Ok(vec![id])
         }
     }
+    /// The change this provider answered for `provider_event_id` is stored.
+    /// `revision` is the stored event's update time, or `None` when the change
+    /// removed the event. A provider that tells guests itself does so now: a
+    /// change that couldn't be stored never reaches this.
+    fn change_stored(
+        &self,
+        _provider: super::models::CalendarProvider,
+        _calendar_id: Uuid,
+        _provider_event_id: &str,
+        _revision: Option<DateTime<Utc>>,
+    ) {
+    }
+
     /// Insert a new event into the target calendar.
     fn create_event(
         &self,

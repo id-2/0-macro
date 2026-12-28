@@ -1,8 +1,11 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import type { CompanyDomainChange } from '../core/company';
 import { CompanyDomainList } from './company-domain-property';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 afterEach(() => {
   cleanup();

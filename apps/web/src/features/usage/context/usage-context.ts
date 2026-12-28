@@ -1,4 +1,5 @@
 import type { Accessor } from 'solid-js';
+import type { PublicStatsVisibility } from '../core/public-stats';
 import type {
   AutoReloadBudget,
   AutoReloadSettings,
@@ -55,7 +56,8 @@ export type UsageContext = {
   navigateToPayment: (url: string) => void;
   openPlans: () => void;
   publicStats?: {
-    visibility: Accessor<'public' | 'masked'>;
+    /** Undefined until the stats site says which it is, and when it can't. */
+    visibility: Accessor<PublicStatsVisibility | undefined>;
     handle: Accessor<string | null>;
     isOwner: Accessor<boolean>;
     pending: Accessor<boolean>;

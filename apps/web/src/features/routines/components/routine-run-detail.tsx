@@ -1,4 +1,4 @@
-import { t } from '@app/lib/i18n';
+import { formatLocale, t } from '@app/lib/i18n';
 import { formatDateAndTime } from '@entity';
 import ArrowUpRightIcon from '@icon/system/regular/arrow-up-right.svg';
 import CheckIcon from '@icon/system/regular/check.svg';
@@ -61,10 +61,19 @@ export function outcomeLabel(outcome: RunOutcome): string {
 function seconds(ms: number): string {
   if (ms < 60_000) {
     const value = ms / 1000;
-    return `${value < 10 ? value.toFixed(1) : Math.round(value)} s`;
+    const digits = value < 10 ? 1 : 0;
+    return t('routinesList.runSeconds', {
+      value: value.toLocaleString(formatLocale(), {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+      }),
+    });
   }
   const total = Math.round(ms / 1000);
-  return `${Math.floor(total / 60)}m ${total % 60}s`;
+  return t('routinesList.runMinutes', {
+    minutes: Math.floor(total / 60),
+    seconds: total % 60,
+  });
 }
 
 /** When the run started, how it ended, how long it took, its AI calls, and

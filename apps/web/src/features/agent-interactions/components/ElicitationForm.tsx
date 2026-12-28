@@ -11,6 +11,7 @@
  * native control does.
  */
 
+import { t } from '@app/lib/i18n';
 import CheckIcon from '@icon/system/regular/check.svg';
 import type {
   ElicitationOption,
@@ -155,7 +156,7 @@ function OtherRow(props: {
         type="button"
         role={props.role}
         aria-checked={props.checked}
-        aria-label="Other"
+        aria-label={t('agentInteractions.other')}
         tabIndex={props.tabIndex}
         class="flex outline-none"
         disabled={props.disabled}
@@ -172,9 +173,9 @@ function OtherRow(props: {
       <input
         ref={input}
         type="text"
-        aria-label="Other answer"
+        aria-label={t('agentInteractions.otherAnswer')}
         class="h-5 min-w-0 flex-1 bg-transparent text-sm leading-5 text-ink outline-none placeholder:text-ink-placeholder"
-        placeholder="Type your own answer"
+        placeholder={t('agentInteractions.ownAnswer')}
         disabled={props.disabled}
         value={props.text}
         onClick={() => {
@@ -349,11 +350,11 @@ function MultiChoice(props: {
   );
 }
 
-const YES: ElicitationOption = {
+const yes = (): ElicitationOption => ({
   value: 'true',
-  title: 'Yes',
+  title: t('agentSession.yes'),
   description: null,
-};
+});
 
 function FieldControl(props: {
   field: ElicitationPropertySchema;
@@ -409,7 +410,7 @@ function FieldControl(props: {
           return (
             <ChoiceRow
               role="checkbox"
-              option={YES}
+              option={yes()}
               checked={checked()}
               disabled={props.disabled}
               onSelect={() =>
@@ -429,7 +430,7 @@ function FieldControl(props: {
         ))
         .with({ type: 'unrecognized' }, (field) => (
           <div class="text-xs text-ink-extra-muted italic">
-            This client cannot display a {field.typeName} field.
+            {t('agentInteractions.unknownField', { type: field.typeName })}
           </div>
         ))
         .exhaustive()}

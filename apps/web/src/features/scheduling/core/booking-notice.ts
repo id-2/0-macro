@@ -1,13 +1,20 @@
+import { t } from '@app/lib/i18n';
+import { formatBookingAmount } from './booking-units';
+
 /** Format whole notice minutes without fractional hours or days. */
 export function formatBookingNotice(minutes: number): string {
   if (!Number.isFinite(minutes)) return '';
   // Keep invalid stored values visible until the owner corrects them.
-  if (!Number.isInteger(minutes) || minutes < 0) return `${minutes} m`;
+  if (!Number.isInteger(minutes) || minutes < 0)
+    return `${minutes} ${t('scheduling.unitMinutesShort')}`;
   const hours = Math.floor(minutes / 60);
-  const remainder = minutes % 60;
-  return hours
-    ? `${hours} h${remainder ? ` ${remainder} m` : ''}`
-    : `${remainder} m`;
+  const rest = minutes % 60;
+  return [
+    ...(hours > 0 ? [formatBookingAmount(hours, 'hours', 'narrow')] : []),
+    ...(rest > 0 || hours === 0
+      ? [formatBookingAmount(rest, 'minutes', 'narrow')]
+      : []),
+  ].join(' ');
 }
 
 /** Bare whole numbers mean minutes; explicit hours and minutes also work. */
@@ -19,7 +26,7 @@ export function parseBookingNotice(text: string): number | undefined {
     return Number.isSafeInteger(minutes) ? minutes : undefined;
   }
   const match =
-    /^(?:(\d+)\s*(?:hours?|hrs?|h)\s*,?\s*)?(?:(\d+)\s*(?:minutes?|mins?|m))?$/.exec(
+    /^(?:(\d+)\s*(?:hours?|hrs?|h|часов|часа|час|ч)\s*,?\s*)?(?:(\d+)\s*(?:minutes?|mins?|m|минуты|минута|минут|мин|м))?$/.exec(
       value
     );
   if (!match || (match[1] === undefined && match[2] === undefined)) return;

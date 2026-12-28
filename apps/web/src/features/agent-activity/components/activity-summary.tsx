@@ -1,4 +1,5 @@
 import { DisclosureCaret, TextShimmer } from '@app/features/block-agent/ui';
+import { t } from '@app/lib/i18n';
 import { CollapseTransition } from '@ui/components/CollapseTransition';
 import { createSignal, createUniqueId, Show } from 'solid-js';
 import { ActivityRows, type ActivityRowView } from './activity-rows';
@@ -24,7 +25,7 @@ export function ActivitySummary(props: { rows: readonly ActivityRowView[] }) {
           onClick={() => setOpen(!open())}
         >
           <TextShimmer
-            text={`Used ${count()} ${count() === 1 ? 'tool' : 'tools'}`}
+            text={t('agentSession.usedTools', { count: count() })}
             active={running()}
           />
           <DisclosureCaret open={open()} />

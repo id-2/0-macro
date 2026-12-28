@@ -1,12 +1,16 @@
 /** @vitest-environment jsdom */
 
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { ElicitationSchema } from '@service-agent-fold/generated/types';
 import { cleanup, fireEvent, render } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { createStore } from 'solid-js/store';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { initialValues, toContent, validate } from '../state/elicitation-form';
 import { ElicitationForm } from './ElicitationForm';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 afterEach(cleanup);
 

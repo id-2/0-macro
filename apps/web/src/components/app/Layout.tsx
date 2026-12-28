@@ -97,6 +97,7 @@ import { SwipeDownDismissKeyboard } from './mobile/SwipeDownDismissKeyboard';
 import { SessionExpiredRedirect } from './SessionExpiredRedirect';
 import { useCloseTabShortcut } from './tab-layout/close-tab-shortcut';
 import { DesktopTabRow } from './tab-layout/DesktopTabStrip';
+import { createTitleBarState, TitleBarContext } from './title-bar-context';
 import { useAppSquishHandlers } from './useAppSquishHandlers';
 
 const StarterDatabase = lazy(async () => {
@@ -159,6 +160,7 @@ function hasOpened(opened: () => boolean) {
  */
 export function RootFrame(props: ParentProps) {
   const hasOverlayTitleBar = detectOverlayTitleBar();
+  const titleBar = createTitleBarState();
   const { paywallOpen, showPaywall } = usePaywallState();
   const { usageLimitOpen } = useAiUsageLimitState();
   const location = useLocation();
@@ -201,38 +203,40 @@ export function RootFrame(props: ParentProps) {
   attachGlobalDOMScope(document.body);
 
   return (
-    <MobileSettingsProvider>
-      <div
-        class={cn(
-          'relative flex flex-col justify-between not-touch:bg-page touch:bg-panel w-dvw h-[calc(var(--dvh,1dvh)*100)] pl-(--safe-left) pr-(--safe-right)',
-          hasOverlayTitleBar && 'pt-[40px]'
-        )}
-      >
-        <Show when={hasOverlayTitleBar}>
-          <DesktopTitleBar />
-        </Show>
-        <DesktopTabRow />
-        <BundleUpdateProgressBar />
-        <Show when={paywallOpen()}>
-          <Suspense fallback={null}>
-            <Paywall />
-          </Suspense>
-        </Show>
-        <Show when={usageLimitOpen()}>
-          <AiUsageLimitDialog />
-        </Show>
-        <div class="min-h-0 flex-1 flex flex-col">
-          {/* Route loading must not detach the frame. Routes draw their own
+    <TitleBarContext.Provider value={titleBar}>
+      <MobileSettingsProvider>
+        <div
+          class={cn(
+            'relative flex flex-col justify-between not-touch:bg-page touch:bg-panel w-dvw h-[calc(var(--dvh,1dvh)*100)] pl-(--safe-left) pr-(--safe-right)',
+            hasOverlayTitleBar && !titleBar.overPage.on() && 'pt-[40px]'
+          )}
+        >
+          <Show when={hasOverlayTitleBar}>
+            <DesktopTitleBar />
+          </Show>
+          <DesktopTabRow />
+          <BundleUpdateProgressBar />
+          <Show when={paywallOpen()}>
+            <Suspense fallback={null}>
+              <Paywall />
+            </Suspense>
+          </Show>
+          <Show when={usageLimitOpen()}>
+            <AiUsageLimitDialog />
+          </Show>
+          <div class="min-h-0 flex-1 flex flex-col">
+            {/* Route loading must not detach the frame. Routes draw their own
                 loading state, so the frame adds none. */}
-          <Suspense fallback={null}>{props.children}</Suspense>
+            <Suspense fallback={null}>{props.children}</Suspense>
+          </div>
+          <SwipeDownDismissKeyboard />
+          <DevStatusBar />
+          <Suspense fallback={null}>
+            <DevtoolsRoot />
+          </Suspense>
         </div>
-        <SwipeDownDismissKeyboard />
-        <DevStatusBar />
-        <Suspense fallback={null}>
-          <DevtoolsRoot />
-        </Suspense>
-      </div>
-    </MobileSettingsProvider>
+      </MobileSettingsProvider>
+    </TitleBarContext.Provider>
   );
 }
 
