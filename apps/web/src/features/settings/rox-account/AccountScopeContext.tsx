@@ -6,7 +6,7 @@ import UsersThreeIcon from '@icon/system/regular/users-three.svg';
 import { useCurrentTeamQuery, useUserTeamsQuery } from '@queries/team/teams';
 import type { Team } from '@service-auth/generated/schemas/team';
 import type { TeamWithMembers } from '@service-auth/generated/schemas/teamWithMembers';
-import { Button, cn } from '@ui';
+import { Button, cn, OptionSelect } from '@ui';
 import {
   type Accessor,
   createComputed,
@@ -14,7 +14,6 @@ import {
   createEffect,
   createMemo,
   createSignal,
-  For,
   onCleanup,
   type ParentProps,
   Show,
@@ -625,16 +624,17 @@ export function ScopeSwitcher(props: {
       </div>
 
       <Show when={hasTeam() && teams().length > 1 && isTeamScope()}>
-        <select
-          aria-label={t('roxAccount.scopeTeam')}
-          class="settings-input w-full text-xs"
-          value={activeTeam()?.id ?? ''}
-          onChange={(event) => scope.switchToTeam(event.currentTarget.value)}
-        >
-          <For each={teams()}>
-            {(team) => <option value={team.id}>{team.name}</option>}
-          </For>
-        </select>
+        <OptionSelect
+          label={t('roxAccount.scopeTeam')}
+          size="sm"
+          class="w-full"
+          options={teams().map((team) => ({
+            value: team.id,
+            label: team.name,
+          }))}
+          value={activeTeam()?.id}
+          onChange={(teamId) => scope.switchToTeam(teamId)}
+        />
       </Show>
 
       <div data-rox-scope-status aria-live="polite" class="sr-only">
