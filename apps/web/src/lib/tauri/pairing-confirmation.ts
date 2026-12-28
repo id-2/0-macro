@@ -18,7 +18,7 @@ export type PairingConfirmationCapabilities = {
   fetchUserId: () => Promise<string | undefined>;
   /** Approve the pairing for the signed-in account. */
   approve: (code: string) => Promise<unknown>;
-  onApproveFailed: () => void;
+  onApproveFailed: (error: unknown) => void;
 };
 
 /**
@@ -76,7 +76,7 @@ export function createPairingConfirmation(
     if (result.isOk()) return;
     // Still open, so the user can try again.
     setAnswered(undefined);
-    caps.onApproveFailed();
+    caps.onApproveFailed(result.error);
   };
 
   const decline = async () => {

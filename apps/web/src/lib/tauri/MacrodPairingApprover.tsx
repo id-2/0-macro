@@ -29,7 +29,10 @@ export function MacrodPairingApprover() {
     shownUserId: userId,
     fetchUserId: async () => (await fetchUserInfo({ fresh: true })).id,
     approve: (code) => approve.mutateAsync(code),
-    onApproveFailed: () => toast.failure(t('localRuntime.pairFailed')),
+    onApproveFailed: (error) => {
+      console.error('Failed to approve the pairing', error);
+      toast.failure(t('localRuntime.pairFailed'));
+    },
   });
 
   return (
@@ -49,6 +52,8 @@ export function MacrodPairingApprover() {
       }
       confirmLabel={t('localRuntime.pairConfirm')}
       cancelLabel={t('localRuntime.pairDecline')}
+      // Declining turns the daemon off, so only the buttons answer.
+      dismissible={false}
       pending={pairing.pending()}
       onConfirm={() => fireAndForget(pairing.connect(), SURFACE)}
     />

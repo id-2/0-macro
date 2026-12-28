@@ -22,8 +22,8 @@ import type { Accessor } from 'solid-js';
 import type { SetupCapabilities } from '../core/setup';
 
 /**
- * Connecting covers pairing, which the user confirms, plus a first adapter
- * install; past this the daemon is stuck, not slow.
+ * Connecting covers a first adapter install; past this the daemon is stuck,
+ * not slow. The time the user takes to confirm the pairing does not count.
  */
 const CONNECT_TIMEOUT_MS = 3 * 60 * 1000;
 
@@ -38,8 +38,17 @@ async function waitForRunning(
     resolveRunning = resolve;
     rejectRunning = reject;
   });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeOut = () =>
+    rejectRunning(new Error(t('localRuntime.connectTimeout')));
   const handle = (status: MacrodStatus) => {
     onPhase(status.phase);
+    if (status.phase === 'pairing') {
+      clearTimeout(timer);
+      timer = undefined;
+    } else {
+      timer ??= setTimeout(timeOut, CONNECT_TIMEOUT_MS);
+    }
     if (status.phase === 'running' && status.harnessId) {
       resolveRunning(status);
     } else if (status.phase === 'error') {
@@ -51,10 +60,6 @@ async function waitForRunning(
   };
 
   const unlisten = await onMacrodStatus(handle);
-  const timer = setTimeout(
-    () => rejectRunning(new Error(t('localRuntime.connectTimeout'))),
-    CONNECT_TIMEOUT_MS
-  );
   try {
     // Listen first, then read: an event between the two is in the snapshot.
     handle(await macrodStatus());
