@@ -62,7 +62,8 @@ impl LastOnlineRepo for RedisLastOnlineRepo {
         }
         let mut conn = self.conn.clone();
         let keys: Vec<String> = users.iter().map(Self::key).collect();
-        let values: Vec<Option<String>> = redis::cmd("MGET").arg(keys).query_async(&mut conn).await?;
+        let values: Vec<Option<String>> =
+            redis::cmd("MGET").arg(keys).query_async(&mut conn).await?;
         values
             .into_iter()
             .map(|value| {

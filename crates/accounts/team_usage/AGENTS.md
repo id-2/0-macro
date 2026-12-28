@@ -27,5 +27,5 @@ Layers: [`core`](core/AGENTS.md), [`inbound`](inbound/AGENTS.md), [`outbound`](o
   lost when the key is deleted.
 - Days, resources and members must each add up to the team's total.
 - A report reads `ai_usage` live, so one team's reports run one at a time in each
-  server process, for at most 366 days and 15 seconds.
+  server process, for at most 366 days and 15 seconds a query.
 - Calls an agent teammate makes are recorded under the person who created it.

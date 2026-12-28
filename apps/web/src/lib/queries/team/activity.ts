@@ -25,6 +25,8 @@ const teamUsageQueryOptions = (teamId: string | undefined) =>
     queryFn: () => throwOnErr(() => authServiceClient.getTeamUsage()),
     enabled: teamId !== undefined,
     staleTime: USAGE_STALE_MS,
+    // A read that ran out of time would only run out of it again.
+    retry: false,
     throwOnError: false,
   });
 

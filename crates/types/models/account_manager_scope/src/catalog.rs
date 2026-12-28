@@ -1758,6 +1758,7 @@ pub(crate) const CATALOG: &[(&str, &str, Requirement)] = &[
     ("PATCH", "/team/members/{member_user_id}/plan", NEVER),
     ("POST", "/team/non-admin-invites/toggle", NEVER),
     ("DELETE", "/team/remove/{remove_user_id}", NEVER),
+    ("GET", "/team/usage", NEVER),
     ("GET", "/team/user", NEVER),
     ("GET", "/team/user/invites", NEVER),
     // team-sharing
