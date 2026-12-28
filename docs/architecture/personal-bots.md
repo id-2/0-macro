@@ -262,6 +262,12 @@ Turning it on and off: [bot browsers](../runbooks/bot-browsers.md).
   (`outbound/src/approval_gate/bots.rs`). Its questions are held with nobody as the
   requester, so they take no standing approval; what its code was refused is asked
   about after `ExecuteCode` ends (`ProgramApprovals`).
+- One question has two records: the bot's action request, which the profile lists, and
+  the held call, which the conversation shows. The call is held under the request's id
+  (`hold_question`), and an answer to either ends both: a host that takes answers to
+  requests gives its action modes the held calls (`with_held_calls`), or the turn goes on
+  waiting. A call that ends without the owner's yes takes its request's approval back
+  (`take_back`).
 - A personal bot is told about itself before every turn (`domain::bot_context`, read by
   `agent_harness_service`'s `bot_turn_context`). What its owner may change any time rides on
   the request that first saw it, as documentation does; only its owner, the fixed rules and
