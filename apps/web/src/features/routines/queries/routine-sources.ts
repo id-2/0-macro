@@ -1,8 +1,4 @@
 import { t } from '@app/lib/i18n';
-import {
-  enableRoutineSharing,
-  isFeatureEnabled,
-} from '@core/constant/featureFlags';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { thrownResultErrorHasCode } from '@core/util/result';
 import { Telemetry } from '@rox-one/observability';
@@ -109,7 +105,8 @@ function toRoutine(schedule: ScheduledActionResponse): RoutineSnapshot {
 const REFUSED_READ_CODES = ['UNAUTHORIZED', 'FORBIDDEN', 'NOT_FOUND'];
 
 type DetailCallbacks = {
-  onError(title: string, error: unknown): void;
+  /** `error` is left out when the title says all there is to know. */
+  onError(title: string, error?: unknown): void;
   onDuplicated(id: string): void;
 };
 
@@ -181,7 +178,9 @@ export function createRoutineDetailSource(
   });
   const confirmSponsorshipMutation = useConfirmSponsorshipMutation({
     onError: (error) =>
-      callbacks.onError('Failed to confirm payment sponsorship', error),
+      thrownResultErrorHasCode(error, 'CONFLICT')
+        ? callbacks.onError(t('routinesList.sponsorshipTermsChanged'))
+        : callbacks.onError('Failed to confirm payment sponsorship', error),
   });
   const revokeSponsorshipMutation = useRevokeSponsorshipMutation({
     onError: (error) =>
@@ -342,11 +341,6 @@ export function createRoutineCreatorSource(): RoutineCreatorSource {
   const mutation = useCreateScheduleMutation();
   const activation = useActivateTemplateMutation();
   const activate = (draft: ScheduleDraft & { template: DraftTemplate }) => {
-    // Templates follow the sharing flag at every entry point.
-    if (!isFeatureEnabled(enableRoutineSharing))
-      return Promise.reject(
-        new Error(t('routinesUi.routineSharingIsUnavailable'))
-      );
     // Every value the template couldn't fill in must be filled in first.
     if (templateReview(draft, new Date())?.missing.length)
       return Promise.reject(

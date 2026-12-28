@@ -19,6 +19,8 @@ pub mod channel_agents;
 pub mod channel_names;
 /// Custom and built-in channel header tabs.
 pub mod channel_tabs;
+/// Channel reads for search and the search indexer.
+pub mod channel_search;
 /// Direct-message identity and batch commands.
 pub mod dm;
 #[cfg(feature = "entity_mutation")]
@@ -41,6 +43,9 @@ pub mod mention_events;
 pub mod message_delivery;
 /// Domain models for channel messages.
 pub mod models;
+/// The members a viewer would not know a channel by, for search.
+#[cfg(feature = "list")]
+pub mod outside_members;
 /// Port traits for channel messages.
 pub mod ports;
 /// RX-07 public profile allowlist projections, published channels, and read-only channel subscriptions.

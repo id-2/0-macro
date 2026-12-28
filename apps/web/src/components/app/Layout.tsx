@@ -37,8 +37,7 @@ import { mountGlobalFocusListener } from '@app/signal/focus';
 import { CreateChannelModal } from '@channel/CreateChannelModal';
 import { GoToHotkeys } from '@components/app/app-sidebar/sidebar';
 import { registerMailtoComposerHandler } from '@components/app/mailtoComposerHandler';
-import { SidebarRail } from '@components/app/sidebar-next/sidebar-rail';
-import { TopNavBar } from '@components/app/sidebar-next/top-nav-bar';
+import { NavigationLayout } from '@components/app/sidebar-next/navigation-layout';
 import {
   SidebarPrefsProvider,
   useSidebarPrefs,
@@ -118,9 +117,9 @@ const WhatsAppHistoryImportPrompt = lazyNamed(
     import('@app/features/whatsapp-linked/components/history-import-prompt'),
   'WhatsAppHistoryImportPrompt'
 );
-const MacrodPairingApprover = lazyNamed(
-  () => import('@macro/tauri/MacrodPairingApprover'),
-  'MacrodPairingApprover'
+const LocalRuntimeHost = lazyNamed(
+  () => import('@app/features/local-runtime/local-runtime-host'),
+  'LocalRuntimeHost'
 );
 const PropertyEditorModal = lazyNamed(
   () => import('@app/features/property/editor/PropertyEditorModal'),
@@ -142,6 +141,10 @@ const CreateContactModal = lazyNamed(
 const CrmMergeModal = lazyNamed(
   () => import('@app/features/crm/crm-merge-dialog'),
   'CrmMergeModal'
+);
+// Staff devtools: the gate, the window and its tabs load apart from the app.
+const DevtoolsRoot = lazy(
+  () => import('@app/features/devtools/components/DevtoolsRoot')
 );
 
 /** True from the first time `opened` is, so a dialog loads on first open and can animate closed. */
@@ -225,6 +228,9 @@ export function RootFrame(props: ParentProps) {
         </div>
         <SwipeDownDismissKeyboard />
         <DevStatusBar />
+        <Suspense fallback={null}>
+          <DevtoolsRoot />
+        </Suspense>
       </div>
     </MobileSettingsProvider>
   );
@@ -262,32 +268,27 @@ function NavigationChromeShell(props: {
   const { prefs } = useSidebarPrefs();
   const useTopNav = () =>
     !isTouchDevice() &&
-    isSidebarVisible() &&
     isFeatureEnabled(enableRoxOverhaulNav) &&
     prefs().position === 'top';
 
   return (
-    <div
-      class={cn('min-h-0 flex-1 flex', useTopNav() ? 'flex-col' : 'flex-row')}
-      style={{
-        'padding-left': props.paddingLeft,
-        'padding-right': props.paddingRight,
-      }}
-      classList={{ 'touch:[--safe-top:0px]': props.suppressSafeTop }}
-    >
-      <ViewSwitcherContext.Provider value={ViewSwitcher}>
-        <Show when={isSidebarVisible()}>
-          <Show when={useTopNav()} fallback={<SidebarRail />}>
-            <TopNavBar />
-          </Show>
-        </Show>
+    <ViewSwitcherContext.Provider value={ViewSwitcher}>
+      <NavigationLayout
+        visible={isSidebarVisible()}
+        top={useTopNav()}
+        style={{
+          'padding-left': props.paddingLeft,
+          'padding-right': props.paddingRight,
+        }}
+        classList={{ 'touch:[--safe-top:0px]': props.suppressSafeTop }}
+      >
         <PageContent>
           {/* Route loading must not detach the chrome or mobile
               navigation; the route draws its own loading state. */}
           <Suspense>{props.children}</Suspense>
         </PageContent>
-      </ViewSwitcherContext.Provider>
-    </div>
+      </NavigationLayout>
+    </ViewSwitcherContext.Provider>
   );
 }
 
@@ -353,7 +354,7 @@ export function AppChrome(props: ParentProps) {
           </Suspense>
           <GlobalBulkEditEntityModal />
           <Show when={isDesktopPlatform()}>
-            <MacrodPairingApprover />
+            <LocalRuntimeHost />
           </Show>
           <NativeShareSheet />
           <RoxMcpSetupModal />

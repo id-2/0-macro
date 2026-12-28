@@ -2,6 +2,7 @@ import { t } from '@app/lib/i18n';
 import { useVisibleCalendarsQuery } from '@queries/calendar/calendars';
 import { queryReadyGate } from '@queries/gate';
 import { createMemo } from 'solid-js';
+import { providerCalendarColor } from '../core/calendar-color';
 import type { CalendarSource } from '../types';
 import { DEFAULT_CALENDAR_SOURCE } from '../types';
 import { useCalendarPreferences } from '../utils/preferences';
@@ -30,12 +31,16 @@ export function useCalendarSources() {
           calendar.emailLinkId ?? calendar.emailAddress ?? calendar.id
         ];
       const isRox = calendar.provider === 'rox';
+      const providerColor = providerCalendarColor(
+        calendar.provider,
+        calendar.color
+      );
       return {
         id: calendar.id,
         provider: calendar.provider,
         capabilities: calendar.capabilities,
         name: isRox ? t('calendar.personalCalendar') : calendar.name,
-        color: pickedColor ?? calendar.color ?? DEFAULT_CALENDAR_SOURCE.color,
+        color: pickedColor ?? providerColor ?? DEFAULT_CALENDAR_SOURCE.color,
         hasCustomColor: ownColor !== undefined && ownColor !== null,
         hasPickedColor: pickedColor !== undefined && pickedColor !== null,
         emailAddress: isRox ? undefined : calendar.emailAddress,

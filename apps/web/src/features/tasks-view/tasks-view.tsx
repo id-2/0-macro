@@ -207,16 +207,16 @@ function TasksViewRoot() {
     return view?.kind === 'unavailable' ? view.message : undefined;
   };
 
-  // A language change renames the split only while it still shows this view's
-  // own label, never a name something else gave it.
-  let shownName: string | undefined;
+  // A language change renames the split only while it still shows Tasks' own
+  // label, never a name something else gave it.
+  let tasksName: string | undefined;
   createEffect(() => {
     const name = t('nav.tasks');
-    const current = untrack(() => panel.handle.displayName());
-    if (shownName === undefined || current === shownName) {
+    const shown = untrack(() => panel.handle.displayName());
+    if (tasksName === undefined || shown === tasksName) {
       panel.handle.setDisplayName(name);
     }
-    shownName = name;
+    tasksName = name;
   });
 
   const taskList = () => (

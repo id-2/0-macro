@@ -11,7 +11,6 @@ export enum PaywallKey {
   O1_LIMIT = 'O1_LIMIT',
   CANVAS_CLIKED = 'CANVAS_CLIKED',
   SAVED_PROMPT = 'SAVED_PROMPT',
-  REMOVE_SIGNATURE = 'REMOVE_SIGNATURE',
   MULTI_INBOX = 'MULTI_INBOX',
   TEAMS = 'TEAMS',
   ROUTINE_LIMIT = 'ROUTINE_LIMIT',
@@ -64,12 +63,6 @@ export const PaywallMessages: Record<PaywallKey, PaywallMessageMetadata> = {
       return t('settingsPaywall.savedPrompt');
     },
     learnMoreUrl: 'https://docs.rox.one/product/snippets',
-  },
-  [PaywallKey.REMOVE_SIGNATURE]: {
-    get description() {
-      return t('settingsPaywall.removeSignature');
-    },
-    learnMoreUrl: 'https://docs.rox.one/product/email',
   },
   [PaywallKey.MULTI_INBOX]: {
     get description() {

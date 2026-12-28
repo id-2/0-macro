@@ -1,8 +1,18 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { DEFAULT_LANGUAGE } from '@app/lib/i18n/languages';
 import { cleanup, fireEvent, render, waitFor } from '@solidjs/testing-library';
 import type { ParentProps } from 'solid-js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import type { ProjectDetail } from '../core/project';
 import { ProjectCollaborators } from './project-collaborators';
+
+// These tests read the English texts.
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 vi.mock('@core/component/UserIcon', () => ({ UserIcon: () => null }));
 vi.mock('@property/editors/selectors/PropertyEntitySelector', () => ({

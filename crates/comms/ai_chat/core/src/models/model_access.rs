@@ -7,7 +7,8 @@
 ///
 /// Rox R1 Max (`rox/rox-r1-max`, served by Rox's own gateway) is the free and
 /// paid default. The current Anthropic generation is Sonnet 5.5, Opus 5.5 and
-/// Haiku 5.5; the current OpenAI one is GPT-6 Astra, GPT-6.2 Sol and GPT-6 Luna;
+/// Haiku 5.5; the current OpenAI one is GPT-6.3 Astra, GPT-6.2 Sol, GPT-6.1 Terra and GPT-6
+/// Luna;
 /// Google's is Gemini 4 Hydrogen. A saved choice of a release missing from this
 /// list runs on its release channel's current release here
 /// (`agent_loop::current_model`).
@@ -16,8 +17,9 @@ pub const CHAT_MODELS: &[&str] = &[
     "anthropic/claude-sonnet-5-5",
     "anthropic/claude-opus-5-5",
     "anthropic/claude-haiku-5-5",
-    "openai/gpt-6-astra",
+    "openai/gpt-6.3-astra",
     "openai/gpt-6.2-sol",
+    "openai/gpt-6.1-terra",
     "openai/gpt-6-luna",
     "google/gemini-4-hydrogen",
 ];

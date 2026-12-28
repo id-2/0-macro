@@ -1,15 +1,10 @@
 import { openAgentsPage } from '@app/features/agents-view/primitives/open-page';
 import { useDefaultTimeZoneState } from '@app/features/calendar-time-zone/calendar-time-zone';
-import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
 import { TraceFlow, usePending } from '@app/observability/flow';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import { ForwardToChannel } from '@core/component/ForwardToChannel';
 import { toast } from '@core/component/Toast/Toast';
-import {
-  enableRoutineSharing,
-  isFeatureEnabled,
-} from '@core/constant/featureFlags';
 import { useEmail, useUserId } from '@core/context/user';
 import { getDisplayName } from '@core/user/displayName';
 import { tryRoxId } from '@core/user/roxId';
@@ -22,12 +17,10 @@ import { type ManagedDialogProps, openDialog } from '@ui';
 import {
   type Accessor,
   type ComponentProps,
-  createEffect,
   createMemo,
   createSignal,
   type getOwner,
   Match,
-  on,
   Show,
   Switch,
   untrack,
@@ -92,33 +85,14 @@ export function RoutineFromTemplate(props: {
   onCreated(routineId: string): void;
   onCancel(): void;
 }) {
-  const sharing = useFeatureFlag(enableRoutineSharing);
   return (
-    <Show
-      when={sharing().enabled}
-      fallback={
-        <Show
-          when={!sharing().loading}
-          fallback={
-            <RoutineDetailSkeleton
-              label={t('routinesUi.loadingRoutineTemplate')}
-            />
-          }
-        >
-          <div class="flex size-full items-center justify-center p-3 text-center text-sm text-ink-muted">
-            {t('routinesUi.routineSharingIsUnavailable')}
-          </div>
-        </Show>
-      }
+    <TraceFlow
+      name="routine.template.draft"
+      attributes={{ 'routine.template_id': props.scheduleId }}
+      key={() => props.scheduleId}
     >
-      <TraceFlow
-        name="routine.template.draft"
-        attributes={{ 'routine.template_id': props.scheduleId }}
-        key={() => props.scheduleId}
-      >
-        <EnabledRoutineFromTemplate {...props} />
-      </TraceFlow>
-    </Show>
+      <EnabledRoutineFromTemplate {...props} />
+    </TraceFlow>
   );
 }
 
@@ -314,21 +288,8 @@ export function openShareRoutineDialog(
   routine: { routineId: string; name: string },
   owner: ReturnType<typeof getOwner>
 ) {
-  if (!isFeatureEnabled(enableRoutineSharing)) return;
   return openDialog<ComponentProps<typeof ShareRoutine>>(
-    (props) => {
-      const sharing = useFeatureFlag(enableRoutineSharing);
-      createEffect(
-        on(sharing, (flag) => {
-          if (!flag.loading && !flag.enabled) props.onOpenChange(false);
-        })
-      );
-      return (
-        <Show when={sharing().enabled}>
-          <ShareRoutine {...props} />
-        </Show>
-      );
-    },
+    (props) => <ShareRoutine {...props} />,
     routine,
     {
       owner,

@@ -136,3 +136,23 @@ fn ignores_canonical_link_pointing_at_private_ip() {
     let clipped = extract_readable_article(html, "https://example.org/post").unwrap();
     assert_eq!(clipped.canonical_url, "https://example.org/post");
 }
+
+#[test]
+fn deeply_nested_markup_neither_exhausts_the_stack_nor_takes_long() {
+    let levels = 100_000;
+    let started = std::time::Instant::now();
+    for tag in ["div", "span", "blockquote", "article"] {
+        let html = format!(
+            "<html><body><article><p>Before</p>{}Deep</article></body></html>",
+            format!("<{tag}>").repeat(levels),
+        );
+        let article = extract_readable_article(&html, "https://example.com/deep").expect("clip");
+        assert!(article.markdown_body.contains("Before"), "{tag}");
+        assert!(article.plain_text.contains("Before"), "{tag}");
+        assert!(
+            html_fragment_to_markdown(&html, None).contains("Before"),
+            "{tag}"
+        );
+    }
+    assert!(started.elapsed() < std::time::Duration::from_secs(20));
+}

@@ -65,7 +65,7 @@ export function ProviderRow(props: {
                 props.state === 'unknown' ||
                 props.state === 'connecting'
               }
-              aria-label={t('connectorImport.connectProvider', {
+              aria-label={t('connectorImport.connectNamed', {
                 name: props.provider.name,
               })}
               onClick={() => props.onConnect()}
@@ -81,7 +81,7 @@ export function ProviderRow(props: {
           variant="primary"
           size="sm"
           disabled={props.disabled}
-          aria-label={t('connectorImport.importFromProvider', {
+          aria-label={t('connectorImport.importFromNamed', {
             name: props.provider.name,
           })}
           onClick={() => props.onImport()}

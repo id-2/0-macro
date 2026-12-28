@@ -124,7 +124,7 @@ export function AccountStrip(props: {
               {t('externalChat.about')}
             </Dropdown.Item>
             <Dropdown.Item
-              class="text-failure data-highlighted:bg-failure-bg"
+              class="text-failure data-highlighted:text-failure data-highlighted:bg-failure-bg"
               onSelect={props.onDisconnect}
             >
               <LinkBreakIcon class="size-4" />

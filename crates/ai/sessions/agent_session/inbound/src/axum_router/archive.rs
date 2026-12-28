@@ -420,6 +420,8 @@ pub async fn continue_agent_archive<
             source: SessionSource::User,
             visibility: SessionVisibility::Listed,
             origin: trigger_context::TriggerOrigin::Requested { by: owner.clone() },
+            parent_session_id: None,
+            reasoning_effort: None,
         })
         .await;
     match result {

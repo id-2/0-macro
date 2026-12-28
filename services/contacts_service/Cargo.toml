@@ -47,7 +47,6 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../../crates/workspace_hack" }
 rox_env_var = { workspace = true }
 rox_queues = { workspace = true }
-rox_user_id = { workspace = true }
 rox_config = { workspace = true }
 datastore_env_vars = { workspace = true }
 doppler-config = { workspace = true }

@@ -11,14 +11,16 @@ import type {
 export type SupportViewer = {
   isOperator: boolean;
   supportUserId?: string | null;
-  /** The support channel of the person's own workspace. */
+  /** The support channel of the person's workspace, or their own. */
   channelId?: string | null;
 };
 
-/** One workspace's support channel, as an operator sees it. */
+/** One support channel, as an operator sees it. */
 export type SupportChannel = {
   channelId: string;
-  teamId: string;
+  /** Absent for a person who belongs to no workspace. */
+  teamId?: string | null;
+  /** The workspace's name, or the person's. */
   teamName: string;
   teamHandle: string;
   memberCount: number;

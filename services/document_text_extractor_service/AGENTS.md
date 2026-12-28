@@ -7,7 +7,7 @@ and deleted documents are skipped, not retried.
 
 ## Checks
 
-- `cargo test -p document_text_extractor` (needs a local RoxDB: `just run_dbs`,
+- `just rust-test -p document_text_extractor` (needs a local RoxDB: `just run_dbs`,
   `just initialize_dbs`).
 
 ## Gotchas

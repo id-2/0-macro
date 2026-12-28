@@ -8,6 +8,6 @@ Upstream Attribution:
   License    : MIT (see upstream LICENSE)
 
 Adaptation Summary:
-  Re-implemented for the Rox Extension SDK (`@macro-inc/extension-sdk`) using
+  Re-implemented for the Rox Extension SDK (`@rox-one/extension-sdk`) using
   host-brokered `tasks.read`, `tasks.write`, `sessions.read`, and `sessions.start`
   capabilities, SolidJS panel/settings views, and full EN/RU localization.

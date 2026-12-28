@@ -3,13 +3,16 @@ import { toast } from '@core/component/Toast/Toast';
 import { ConnectedAppIcon } from '@core/connectors/ConnectedAppIcon';
 import { createConnectAction } from '@core/connectors/connect-action';
 import { fireAndForget } from '@core/util/fireAndForget';
+import CaretDownIcon from '@icon/system/regular/caret-down.svg';
+import CaretRightIcon from '@icon/system/regular/caret-right.svg';
+import KeyIcon from '@icon/system/regular/key.svg';
 import PlugIcon from '@icon/system/regular/plug.svg';
 import {
   useRemoveConnectorMutation,
   useUpdateConnectorMutation,
 } from '@queries/connectors';
-import { Button, Dialog, Panel } from '@ui';
-import { createSignal, type JSX } from 'solid-js';
+import { Button, Dialog, Panel, SecretInput } from '@ui';
+import { createSignal, type JSX, Show } from 'solid-js';
 import { match } from 'ts-pattern';
 import { ConnectAction } from '../integration-ui';
 import { connectionFacts } from './connection-facts';
@@ -17,15 +20,33 @@ import {
   type ConnectionMenuItem,
   ConnectionRowActions,
 } from './connection-more';
+import { confirmThirdPartyConnect } from './connection-source';
 import {
   type DisconnectConfirm,
   DisconnectConfirmDialog,
 } from './disconnect-confirm';
 import {
+  type IntegrationKind,
   IntegrationListRow,
   type IntegrationStatus,
+  surfaceKinds,
 } from './integrations-list';
 import type { Leftover } from './model';
+import { mustReconnect, reconnectAsked } from './notices';
+import { RowNotices } from './row-notices';
+import {
+  buildApiKeyAuthInput,
+  serverDescription,
+  serverErrorMessage,
+} from './server-auth';
+
+/** The badges for a connected app: what its connection provides. */
+export function leftoverAppKinds(surfaces: {
+  mcp: boolean;
+  api: boolean;
+}): IntegrationKind[] {
+  return surfaceKinds(surfaces);
+}
 
 /** Apps read as agent tools; servers added by URL are custom. */
 export function leftoverCategories(leftover: Leftover): string[] {
@@ -34,12 +55,33 @@ export function leftoverCategories(leftover: Leftover): string[] {
     : [t('settingsIntegrations.categoryAgentTools')];
 }
 
-export function LeftoverRow(props: { leftover: Leftover }) {
+/**
+ * A connection that no longer works and can't be made again: the server
+ * asks for a reconnect but nothing takes new connections to the app. Only
+ * removing it is left.
+ */
+export function leftoverUnusable(leftover: Leftover): boolean {
+  return (
+    leftover.kind === 'app' &&
+    !leftover.connectable &&
+    mustReconnect(leftover.notices)
+  );
+}
+
+export function LeftoverRow(props: {
+  leftover: Leftover;
+  /** The catalog's description of a connected app, when it has one. */
+  description?: string;
+}) {
   const [disconnect, setDisconnect] = createSignal<DisconnectConfirm | null>(
     null
   );
   const [renaming, setRenaming] = createSignal(false);
   const [nameDraft, setNameDraft] = createSignal('');
+  const [editingApiKey, setEditingApiKey] = createSignal(false);
+  const [apiKeyDraft, setApiKeyDraft] = createSignal('');
+  const [headerNameDraft, setHeaderNameDraft] = createSignal('');
+  const [showCustomHeader, setShowCustomHeader] = createSignal(false);
   const update = useUpdateConnectorMutation();
   const removal = useRemoveConnectorMutation();
   const { connect, busy: connectBusy } = createConnectAction({
@@ -73,6 +115,25 @@ export function LeftoverRow(props: { leftover: Leftover }) {
     );
 
   const startConnect = () => fireAndForget(connect(), 'connections-settings');
+
+  // Who would serve it is said before a first connect; reconnecting what
+  // the user already holds needs no second notice.
+  async function connectAfterNotice() {
+    const goOn = await confirmThirdPartyConnect(props.leftover.source, {
+      app: props.leftover.title,
+    });
+    if (goOn) await connect();
+  }
+  const startFirstConnect = () =>
+    fireAndForget(connectAfterNotice(), 'connections-settings');
+
+  const provider = () => ({
+    source: props.leftover.source,
+    subject: {
+      app: props.leftover.title,
+      host: props.leftover.kind === 'server' ? props.leftover.host : undefined,
+    },
+  });
 
   const askRemove = (connected: boolean) =>
     setDisconnect({
@@ -115,6 +176,59 @@ export function LeftoverRow(props: { leftover: Leftover }) {
     );
   };
 
+  const serverAuth = () =>
+    props.leftover.kind === 'server' ? props.leftover.auth : undefined;
+  const isApiKeyServer = () => serverAuth()?.type === 'apiKey';
+
+  const openApiKeyDialog = () => {
+    const current = serverAuth();
+    const existingHeader =
+      current?.type === 'apiKey' ? (current.headerName ?? '') : '';
+    setApiKeyDraft('');
+    setHeaderNameDraft(existingHeader);
+    setShowCustomHeader(existingHeader.length > 0);
+    setEditingApiKey(true);
+  };
+
+  const closeApiKeyDialog = () => {
+    setApiKeyDraft('');
+    setHeaderNameDraft('');
+    setShowCustomHeader(false);
+    setEditingApiKey(false);
+  };
+
+  const saveApiKey = () => {
+    if (update.isPending || !apiKeyDraft().trim()) return;
+    update.mutate(
+      {
+        key: props.leftover.key,
+        auth: buildApiKeyAuthInput(apiKeyDraft(), headerNameDraft()),
+      },
+      {
+        onSuccess: () => {
+          closeApiKeyDialog();
+          toast.success(t('settingsIntegrations.apiKeyUpdated'));
+        },
+        onError: (error) =>
+          toast.failure(
+            serverErrorMessage(
+              error,
+              t('settingsIntegrations.updateApiKeyFailed')
+            )
+          ),
+      }
+    );
+  };
+
+  const apiKeyItem = (): ConnectionMenuItem => ({
+    label: isApiKeyServer()
+      ? t('settingsIntegrations.updateApiKey')
+      : t('settingsIntegrations.setApiKey'),
+    onSelect: openApiKeyDialog,
+    disabled: busy(),
+    icon: 'key',
+  });
+
   const disconnectItem = (connected = true): ConnectionMenuItem => ({
     label: connected
       ? t('settingsIntegrations.disconnectConfirm')
@@ -132,6 +246,14 @@ export function LeftoverRow(props: { leftover: Leftover }) {
     disabled: busy(),
     icon: 'rename',
   });
+
+  // The server says whether connecting the app again goes anywhere; a
+  // server added by URL can always be signed in to again.
+  const reconnectable = () =>
+    props.leftover.kind === 'app' ? props.leftover.connectable : true;
+
+  const reconnectItems = (): ConnectionMenuItem[] =>
+    reconnectable() ? [reconnectItem()] : [];
 
   const reconnectItem = (): ConnectionMenuItem => ({
     label: t('settingsIntegrations.reconnect'),
@@ -171,6 +293,7 @@ export function LeftoverRow(props: { leftover: Leftover }) {
           primary={signInAction()}
           items={[
             renameItem(),
+            apiKeyItem(),
             // A server never signed in to holds nothing to disconnect.
             disconnectItem(props.leftover.status === 'action-required'),
           ]}
@@ -186,7 +309,8 @@ export function LeftoverRow(props: { leftover: Leftover }) {
               icon: 'disable',
             },
             renameItem(),
-            signInItem(),
+            apiKeyItem(),
+            ...(isApiKeyServer() ? [] : [signInItem()]),
             disconnectItem(),
           ]}
         />
@@ -201,36 +325,82 @@ export function LeftoverRow(props: { leftover: Leftover }) {
               disabled={busy()}
             />
           }
-          items={[renameItem(), signInItem(), disconnectItem()]}
+          items={[
+            renameItem(),
+            apiKeyItem(),
+            ...(isApiKeyServer() ? [] : [signInItem()]),
+            disconnectItem(),
+          ]}
         />
       ))
       .exhaustive();
 
   const appActions = (): JSX.Element =>
+    leftoverUnusable(props.leftover)
+      ? unavailableAppActions()
+      : availableAppActions();
+
+  // Nothing on a connection that can't be made again works except letting
+  // it go.
+  const unavailableAppActions = (): JSX.Element => (
+    <ConnectionRowActions items={[disconnectItem()]} />
+  );
+
+  // The catalog asks this connection to be made again: connecting runs the
+  // normal flow, which the server sends to how the app is served now.
+  const reconnectAction = (): JSX.Element => (
+    <ConnectAction
+      label={t('settingsIntegrations.reconnect')}
+      ariaLabel={t('settingsIntegrations.reconnectNamed', {
+        app: props.leftover.title,
+      })}
+      onClick={startConnect}
+      loading={connectBusy()}
+      disabled={busy()}
+    />
+  );
+
+  const connectedAppPrimary = (): JSX.Element | undefined => {
+    if (reconnectAsked(props.leftover.notices))
+      return reconnectable() ? reconnectAction() : undefined;
+    if (props.leftover.kind === 'app' && props.leftover.needsMoreAccess)
+      return (
+        <ConnectAction
+          label={t('settingsIntegrations.grantAccess')}
+          onClick={startConnect}
+          disabled={busy()}
+        />
+      );
+    return undefined;
+  };
+
+  const availableAppActions = (): JSX.Element =>
     match(props.leftover.status)
       .with('not-connected', 'action-required', () => (
         <ConnectionRowActions
           primary={
-            <ConnectAction
-              label={t('settingsIntegrations.connect')}
-              onClick={startConnect}
-              disabled={busy()}
-            />
+            mustReconnect(props.leftover.notices) ? (
+              reconnectable() ? (
+                reconnectAction()
+              ) : undefined
+            ) : (
+              <ConnectAction
+                label={t('settingsIntegrations.connect')}
+                onClick={
+                  props.leftover.status === 'not-connected'
+                    ? startFirstConnect
+                    : startConnect
+                }
+                disabled={busy()}
+              />
+            )
           }
           items={[disconnectItem()]}
         />
       ))
       .with('connected', () => (
         <ConnectionRowActions
-          primary={
-            props.leftover.kind === 'app' && props.leftover.needsMoreAccess ? (
-              <ConnectAction
-                label={t('settingsIntegrations.grantAccess')}
-                onClick={startConnect}
-                disabled={busy()}
-              />
-            ) : undefined
-          }
+          primary={connectedAppPrimary()}
           items={[
             {
               label: t('settingsIntegrations.disable'),
@@ -238,7 +408,7 @@ export function LeftoverRow(props: { leftover: Leftover }) {
               disabled: busy(),
               icon: 'disable',
             },
-            reconnectItem(),
+            ...reconnectItems(),
             disconnectItem(),
           ]}
         />
@@ -253,7 +423,7 @@ export function LeftoverRow(props: { leftover: Leftover }) {
               disabled={busy()}
             />
           }
-          items={[reconnectItem(), disconnectItem()]}
+          items={[...reconnectItems(), disconnectItem()]}
         />
       ))
       .exhaustive();
@@ -290,12 +460,14 @@ export function LeftoverRow(props: { leftover: Leftover }) {
           icon={() => <PlugIcon />}
           name={item.title}
           kind="mcp"
-          accounts={item.subtitle}
+          accounts={serverDescription(item.subtitle, item.auth)}
           description={t('settingsIntegrations.serverDescription')}
           facts={connectionFacts({ kind: 'server' })}
           categories={leftoverCategories(item)}
           status={status()}
           statusLabel={statusLabel()}
+          notices={<RowNotices notices={item.notices} app={item.title} />}
+          provider={provider()}
           muted={status() === 'disconnected'}
         >
           {() => actions()}
@@ -307,15 +479,32 @@ export function LeftoverRow(props: { leftover: Leftover }) {
             <ConnectedAppIcon appSlug={item.appSlug} class="size-5" />
           )}
           name={item.title}
-          kind="mcp"
+          kind={leftoverAppKinds(item.surfaces)}
           description={t('settingsIntegrations.agentAppDescription', {
             name: item.title,
           })}
+          about={props.description}
           facts={connectionFacts({ kind: 'app', name: item.title })}
           categories={leftoverCategories(item)}
-          status={status()}
-          statusLabel={statusLabel()}
-          muted={status() === 'disconnected'}
+          status={leftoverUnusable(item) ? 'available' : status()}
+          statusLabel={
+            leftoverUnusable(item)
+              ? t('settingsIntegrations.statusUnavailable')
+              : statusLabel()
+          }
+          notices={
+            <RowNotices
+              notices={
+                // It can't be connected again, so say that, not "reconnect".
+                leftoverUnusable(item)
+                  ? [{ kind: 'unavailable' }]
+                  : item.notices
+              }
+              app={item.title}
+            />
+          }
+          provider={provider()}
+          muted={leftoverUnusable(item) || status() === 'disconnected'}
         >
           {() => actions()}
         </IntegrationListRow>
@@ -334,7 +523,7 @@ export function LeftoverRow(props: { leftover: Leftover }) {
         onOpenChange={(open) => !open && setRenaming(false)}
         position="center"
         visibleScrim
-        class="w-100"
+        class="w-100 max-w-[calc(100vw-2rem)]"
       >
         <Panel depth={2} class="rounded-xl">
           <Panel.Header class="px-6">
@@ -371,6 +560,108 @@ export function LeftoverRow(props: { leftover: Leftover }) {
                 size="sm"
                 disabled={!nameDraft().trim() || update.isPending}
                 onClick={saveRename}
+              >
+                {update.isPending
+                  ? t('settingsIntegrations.saving')
+                  : t('settingsIntegrations.save')}
+              </Button>
+            </div>
+          </Panel.Body>
+        </Panel>
+      </Dialog>
+      <Dialog
+        open={editingApiKey()}
+        onOpenChange={(open) => {
+          if (!open) closeApiKeyDialog();
+        }}
+        position="center"
+        visibleScrim
+        class="w-100 max-w-[calc(100vw-2rem)]"
+      >
+        <Panel depth={2} class="rounded-xl">
+          <Panel.Header class="p-6">
+            <span class="text-ink text-sm font-semibold">
+              {isApiKeyServer()
+                ? t('settingsIntegrations.updateApiKey')
+                : t('settingsIntegrations.setApiKey')}
+            </span>
+          </Panel.Header>
+          <Panel.Body class="p-6 flex flex-col gap-5">
+            <div class="flex flex-col gap-3">
+              <p class="text-xs text-ink-muted">
+                {isApiKeyServer()
+                  ? t('settingsIntegrations.updateApiKeyHint', {
+                      name: props.leftover.title,
+                    })
+                  : t('settingsIntegrations.setApiKeyHint', {
+                      name: props.leftover.title,
+                    })}
+              </p>
+              <label class="flex flex-col gap-1.5">
+                <span class="text-xs text-ink-muted">
+                  {t('settingsIntegrations.authApiKey')}
+                </span>
+                <SecretInput
+                  autocomplete="new-password"
+                  icon={<KeyIcon class="size-3.5" />}
+                  saved={isApiKeyServer()}
+                  placeholder={isApiKeyServer() ? undefined : 'sk_...'}
+                  value={apiKeyDraft()}
+                  onValueChange={setApiKeyDraft}
+                  onSubmit={saveApiKey}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') closeApiKeyDialog();
+                  }}
+                />
+              </label>
+              <button
+                type="button"
+                class="self-start flex items-center gap-1 text-xs text-ink-muted hover:text-ink transition-colors"
+                aria-expanded={showCustomHeader()}
+                onClick={() => setShowCustomHeader((v) => !v)}
+              >
+                <Show
+                  when={showCustomHeader()}
+                  fallback={<CaretRightIcon class="size-3 shrink-0" />}
+                >
+                  <CaretDownIcon class="size-3 shrink-0" />
+                </Show>
+                {t('settingsIntegrations.customHeader')}
+              </button>
+              <Show when={showCustomHeader()}>
+                <label class="flex flex-col gap-1.5">
+                  <span class="text-xs text-ink-muted">
+                    {t('settingsIntegrations.headerName')}
+                  </span>
+                  <input
+                    type="text"
+                    class="settings-input w-full font-mono text-xs"
+                    placeholder="X-API-Key"
+                    spellcheck={false}
+                    autocapitalize="off"
+                    autocorrect="off"
+                    value={headerNameDraft()}
+                    onInput={(e) => setHeaderNameDraft(e.currentTarget.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') saveApiKey();
+                      if (e.key === 'Escape') closeApiKeyDialog();
+                    }}
+                  />
+                  <span class="text-xs text-ink-muted">
+                    {t('settingsIntegrations.headerNameHint')}
+                  </span>
+                </label>
+              </Show>
+            </div>
+            <div class="flex justify-end gap-2">
+              <Button variant="ghost" size="sm" onClick={closeApiKeyDialog}>
+                {t('common.cancel')}
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={!apiKeyDraft().trim() || update.isPending}
+                onClick={saveApiKey}
               >
                 {update.isPending
                   ? t('settingsIntegrations.saving')

@@ -11,6 +11,13 @@
     <meta name="theme-color" content="#EAF5FE" />
     <meta name="description" content="Rox AI Workspace" />
     <meta name="rox-bundle-build" content="__ROX_BUNDLE_BUILD__" />
+    <script>
+      // Match the website dialog before the stylesheet and app bundle load.
+      const siteColorScheme = window.frameElement?.getAttribute("data-site-color-scheme");
+      if (siteColorScheme === "light" || siteColorScheme === "dark") {
+        document.documentElement.dataset.siteColorScheme = siteColorScheme;
+      }
+    </script>
     <link rel="icon" href="/rox-mark.png" type="image/png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.json" />
@@ -49,6 +56,16 @@
           --bs-panel: oklch(1 0 0);
           --bs-ink: oklch(0.16 0 0);
         }
+      }
+      html[data-site-color-scheme="light"] #boot-shell {
+        --bs-page: oklch(0.964 0 0);
+        --bs-panel: oklch(1 0 0);
+        --bs-ink: oklch(0.16 0 0);
+      }
+      html[data-site-color-scheme="dark"] #boot-shell {
+        --bs-page: #0e0e0e;
+        --bs-panel: #121212;
+        --bs-ink: oklch(1 0 0);
       }
       #boot-shell[data-leaving] {
         opacity: 0;
@@ -145,9 +162,12 @@
         const nativeOs = window.__TAURI_OS_PLUGIN_INTERNALS__?.os_type;
         // Match RootFrame's native macOS overlay-titlebar clearance before JS loads.
         if (nativeOs === "macos") shell.style.paddingTop = "40px";
+        const inSiteDialog = Boolean(document.documentElement.dataset.siteColorScheme);
         let theme = null;
         try {
-          theme = JSON.parse(localStorage.getItem("html-color-theme") || "null");
+          if (!inSiteDialog) {
+            theme = JSON.parse(localStorage.getItem("html-color-theme") || "null");
+          }
         } catch {}
         if (theme && theme.color) {
           document.body.style.backgroundColor = theme.color;
@@ -158,7 +178,7 @@
           const ink = theme.ink || (lightness > 0.6 ? "oklch(0.16 0 0)" : lightness >= 0 ? "oklch(1 0 0)" : "");
           if (ink) shell.style.setProperty("--bs-ink", ink);
         }
-        if (localStorage.getItem("macro:login") !== "true") {
+        if (inSiteDialog || localStorage.getItem("macro:login") !== "true") {
           shell.style.background = "#EAF5FE";
         } else {
           shell.insertAdjacentHTML("afterbegin", '<div class="bs-rail"></div><div class="bs-content"></div>');

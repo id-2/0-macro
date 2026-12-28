@@ -959,7 +959,7 @@ mod tests {
         assert_eq!(first.handle, handle);
         assert_eq!(first.address, format!("{handle}@rox.one"));
         assert_eq!(first.plan_tier, "rox_pilot");
-        assert_eq!(first.operations.len(), 6);
+        assert_eq!(first.operations.len(), 5);
 
         // Verify accounts row activated.
         let account_row = sqlx::query("SELECT status, activated_at FROM accounts WHERE id = $1")
@@ -1256,7 +1256,7 @@ mod tests {
     #[test]
     fn sso_handle_activation_uses_1tb_quota_and_maps_handle_conflicts_cleanly() {
         assert_eq!(PERSONAL_QUOTA_BYTES, 1_099_511_627_776);
-        assert_eq!(ACCOUNT_PROVISIONING_SLOTS.len(), 6);
+        assert_eq!(ACCOUNT_PROVISIONING_SLOTS.len(), 5);
         assert!(matches!(
             AuthenticatedHandleActivationError::from_handle_error(HandleError::AlreadyTaken),
             AuthenticatedHandleActivationError::Taken
@@ -1327,7 +1327,7 @@ mod tests {
                 .expect("SSO handle selection activates pending account");
         assert!(outcome.newly_activated);
         assert_eq!(outcome.completed.account_id, account_id);
-        assert_eq!(outcome.completed.operations.len(), 6);
+        assert_eq!(outcome.completed.operations.len(), 5);
 
         let status: String = sqlx::query_scalar("SELECT status FROM accounts WHERE id = $1")
             .bind(account_id)

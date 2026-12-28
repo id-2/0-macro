@@ -5,7 +5,7 @@ use crate::{
 };
 use axum::{
     Json as JsonResponse, Router,
-    extract::{Json, Path, State},
+    extract::{FromRef, Json, Path, State},
     http::StatusCode,
     routing::post,
 };
@@ -16,10 +16,13 @@ use entity_kind::{Entity, EntityType};
 use futures::future::try_join_all;
 use {
     rox_authorization_inbound::InternalOnly, rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::RoxAuthorizationState,
 };
 
-pub fn router<S>(state: AppState) -> Router<S>
+pub fn router<S>() -> Router<S>
 where
+    AppState: FromRef<S>,
+    RoxAuthorizationState<AuthorizationService>: FromRef<S>,
     S: Send + Sync + Clone + 'static,
 {
     Router::new()
@@ -33,7 +36,6 @@ where
             post(batch_send_unique_messages_handler),
         )
         .route("/broadcast", post(broadcast_message_handler))
-        .with_state(state)
 }
 
 /// Sends a message to every open connection on every instance. Delivery is

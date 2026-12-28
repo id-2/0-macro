@@ -262,11 +262,17 @@ pub async fn main() -> anyhow::Result<()> {
     // Settings for an agent session are only for sessions the user can see.
     let agent_session_access =
         ping::outbound::entity_access::EntityAccessLinks(ping_entity_access.clone());
-    // Pings are flag-gated per sender.
-    let ping_flags = ping::outbound::flags::NotificationFlags::new(
-        config.environment,
-        config.posthog_api_key.value(),
-        config.posthog_host.value(),
+    // Pings are flag-gated per sender; one read per send, where a slow
+    // answer is better than a refusal.
+    let ping_flags = feature_flags_outbound::FeatureFlagsClient::new(
+        &feature_flags_outbound::FlagSettings::new(
+            config.feature_flags_source,
+            config.feature_flags_refresh_secs,
+            config.environment,
+        )
+        .map_err(|error| anyhow::anyhow!("invalid feature flag configuration: {error}"))?,
+        config.posthog_api_key.as_ref(),
+        std::time::Duration::from_secs(3),
     )
     .map_err(|error| anyhow::anyhow!("invalid feature flag configuration: {error}"))?;
     let ping_state = api::ping::PingState {
@@ -427,6 +433,9 @@ pub async fn main() -> anyhow::Result<()> {
             agent_session_settings: ::notification_core::agent_session_settings::AgentSessionNotificationSettingsService::new(
                 ::notification_outbound::agent_session_settings::PgAgentSessionNotificationSettingsRepository(db.clone()),
                 agent_session_access,
+            ),
+            opt_out: ::notification_core::opt_out::OptOutService::new(
+                ::notification_outbound::opt_out::PgOptOutRepository(db.clone()),
             ),
             internal_api_key: config.internal_api_key.clone(),
             db,

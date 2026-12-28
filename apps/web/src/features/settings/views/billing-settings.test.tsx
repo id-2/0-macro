@@ -1,4 +1,8 @@
-import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
+import {
+  DEFAULT_LANGUAGE,
+  Language,
+  setInterfaceLanguage,
+} from '@app/lib/i18n';
 import {
   cleanup,
   fireEvent,
@@ -12,7 +16,7 @@ import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import type { BillingContext } from '../context/billing-context';
 import { BillingSettingsView } from './billing-settings';
 
-beforeAll(() => setInterfaceLanguage('en'));
+beforeAll(() => setInterfaceLanguage(Language.en));
 afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 afterEach(() => {

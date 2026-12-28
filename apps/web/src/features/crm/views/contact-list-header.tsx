@@ -32,6 +32,9 @@ export function ResponsiveContactListHeader(props: { class?: string }) {
             align="start"
           />
         </div>
+        <div style={{ 'grid-area': 'role' }} class="truncate">
+          {t('crm.role')}
+        </div>
         <div style={{ 'grid-area': 'company' }} class="truncate">
           {t('crmExtra.company')}
         </div>

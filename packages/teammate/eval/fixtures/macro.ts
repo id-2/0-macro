@@ -130,7 +130,7 @@ export const macroFixtures: readonly Fixture[] = [
           chip(text, launch.id, 'channel')
         ),
         check('the doc is a document chip', chip(text, planId, 'md')),
-        check('no Macro URLs', !/macro\.com\/app/.test(said(outcome))),
+        check('no Macro URLs', !/rox\.one\/app/.test(said(outcome))),
       ];
     },
     rubric:

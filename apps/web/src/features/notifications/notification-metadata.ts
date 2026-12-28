@@ -4,7 +4,10 @@ import { t } from '@app/lib/i18n';
 import { isNamedForPeople } from '@channel/group-chat-name';
 import { AGENT_TURN_FAILED_REPLY } from '@core/agent-session/turn-failed-reply';
 import { stripLeadingReplyTargetMarkdown } from '@rox-one/lexical-core';
-import type { AgentProvider } from '@service-notification/generated/schemas';
+import type {
+  AccountManagerNoticeStage,
+  AgentProvider,
+} from '@service-notification/generated/schemas';
 import { format } from 'date-fns';
 import { match, P } from 'ts-pattern';
 import { isEntityDiscussionEvent } from './entity-discussion';
@@ -73,6 +76,17 @@ export function reactionText(content: {
   const { emoji } = content;
   if (!text) return t('notificationText.reactedToMessage', { emoji });
   return t('notificationText.reactedTo', { emoji, text });
+}
+
+/** What an account manager notice says the agent did, after its name. */
+export function accountManagerNoticeAction(
+  stage: AccountManagerNoticeStage
+): string {
+  return match(stage)
+    .with('approved', () => t('notificationText.accountManagerApproved'))
+    .with('claimed', () => t('notificationText.accountManagerClaimed'))
+    .with('first_used', () => t('notificationText.accountManagerFirstUsed'))
+    .exhaustive(() => t('notificationText.accountManagerClaimed'));
 }
 
 /**
@@ -313,6 +327,14 @@ export function getNotificationAction(n: UnifiedNotification): string {
           .exhaustive(() => t('notificationText.signInExpiresSoon', { agent }));
       })
       .with('ping', () => t('notificationText.pinged'))
+      // The agent is the actor: "<agent> now has access to your account".
+      .with('account_manager_notice', () => {
+        const meta = n.notification_metadata;
+        if (meta.tag !== 'account_manager_notice') {
+          return t('notificationText.accountManagerClaimed');
+        }
+        return accountManagerNoticeAction(meta.content.stage);
+      })
       .with('runtime_access_removed', () =>
         t('notificationText.removedAccessTo')
       )
@@ -396,6 +418,7 @@ export function getNotificationTargetName(
       .with({ tag: 'agent_sign_in_expiry' }, () => undefined)
       .with({ tag: 'computer_setup' }, () => undefined)
       .with({ tag: 'ping' }, () => undefined)
+      .with({ tag: 'account_manager_notice' }, () => undefined)
       .with(
         {
           tag: P.union(
@@ -569,6 +592,10 @@ export function getNotificationContent(
             t('notificationText.signInExpiresSoonBody', { agent })
           );
       })
+      .with(
+        { tag: 'account_manager_notice' },
+        () => 'Review or revoke it in Settings → Account Managers.'
+      )
       .with({ tag: 'ping' }, (m) => m.content.body)
       .with({ tag: 'runtime_access_removed' }, (m) =>
         stoppedAgentsText(m.content.agents, m.content.runtimeName)
@@ -671,6 +698,7 @@ export function shouldShowNotificationTarget(n: UnifiedNotification): boolean {
       .with({ tag: 'routine_run_finished' }, () => false)
       .with({ tag: 'agent_sign_in_expiry' }, () => false)
       .with({ tag: 'computer_setup' }, () => false)
+      .with({ tag: 'account_manager_notice' }, () => false)
       .with({ tag: 'ping' }, () => false)
       .with({ tag: 'runtime_access_removed' }, () => true)
       .with(
