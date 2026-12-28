@@ -82,6 +82,9 @@ const RouteStartupsRedirect = lazy(() =>
     default: module.RouteStartupsRedirect,
   }))
 );
+const RouteChangelog = lazy(
+  () => import('../../features/changelog/views/ChangelogPage')
+);
 const RouteTasks = lazy(() =>
   import('../routes/RouteTasks').then((module) => ({
     default: module.RouteTasks,
@@ -147,6 +150,7 @@ export function preloadProductRoute(pathname: string) {
     ['/wall-of-love', RouteWallOfLove],
     ['/replace-apps', RouteReplaceApps],
     ['/pricing', RoutePricing],
+    ['/changelog', RouteChangelog],
     ['/tasks', RouteTasks],
     ['/email', RouteEmail],
     ['/documents', RouteDocuments],
@@ -218,7 +222,9 @@ const RootLayout: ParentComponent = (props) => {
   createEffect(() => {
     void location.search;
     void location.pathname;
-    if (!isServer) applyPalette(preferredPalette(), location.pathname);
+    if (!isServer) {
+      applyPalette(preferredPalette(location.pathname), location.pathname);
+    }
   });
   let scrollRef!: HTMLDivElement;
   const [headerCtaActive, setHeaderCtaActive] = createSignal(false);
@@ -374,6 +380,7 @@ export const App: Component<{
       <Route path="/sdk" component={RouteSdk} />
 
       <Route path="/pricing" component={RoutePricing} />
+      <Route path="/changelog" component={RouteChangelog} />
       <Route path="/download" component={RouteDownload} />
       {/* Paid-social landing page: noindex and kept out of the nav. */}
       <Route path="/tour" component={RouteTour} />

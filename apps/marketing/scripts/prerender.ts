@@ -1,5 +1,6 @@
 import downloadRedirects from '../seo/download-redirects.json';
 import redirects from '../seo/page-redirects.json';
+import { LIGHT_PATHS } from '../src/features/setup/sitePalette';
 /**
  * Build-time Solid SSR for the homepage and public feature pages.
  *
@@ -88,6 +89,7 @@ const STATIC_ROUTES = [
   '/sdk',
 
   '/pricing',
+  '/changelog',
   '/download',
   '/tour',
   '/partners',
@@ -129,6 +131,7 @@ const ROUTE_MODULES: Array<[RegExp, string]> = [
   [/^\/github$/, 'src/features/marketing/views/ProductReviewsPage.tsx'],
   [/^\/sdk$/, 'src/features/marketing/views/SdkPage.tsx'],
   [/^\/pricing$/, 'src/app/routes/RoutePricing.tsx'],
+  [/^\/changelog$/, 'src/features/changelog/views/ChangelogPage.tsx'],
   [/^\/download$/, 'src/app/routes/RouteDownload.tsx'],
   [/^\/tour$/, 'src/features/marketing/views/SalesPage.tsx'],
   [/^\/partners$/, 'src/app/routes/RoutePartners.tsx'],
@@ -202,6 +205,7 @@ const ROUTE_LABELS: Record<string, string> = {
   '/github': 'GitHub',
   '/sdk': 'Macro SDK',
   '/pricing': 'Pricing',
+  '/changelog': 'Что нового',
   '/download': 'Download',
   '/tour': 'Macro tour',
   '/partners': 'Partner Program',
@@ -447,6 +451,10 @@ function buildHtml(
   let html = template
     .replace(/[ \t]*<title>.*?<\/title>\n?/s, '')
     .replace(/[ \t]*<(?:meta|link)\s[^>]*data-seo[^>]*>\n?/g, '');
+
+  // Without scripts nothing else would give a light-only page its colors.
+  if (LIGHT_PATHS.test(route))
+    html = html.replace('<html ', '<html data-palette="cream" ');
 
   // Bake the theme into the head, keeping charset ahead of large attributes.
   // Runtime theme changes still take precedence through <html>'s inline style.

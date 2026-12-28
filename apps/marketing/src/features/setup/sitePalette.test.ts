@@ -72,6 +72,14 @@ describe('website palette policy', () => {
     expect(preferredPalette()).toBe('cream');
   });
 
+  it('keeps the changelog light whatever the visitor chose', () => {
+    localStorage.setItem(SITE_PALETTE_STORAGE_KEY, 'dark');
+    history.replaceState(null, '', '/changelog?theme=dark');
+    expect(preferredPalette()).toBe('cream');
+    // The router knows the next page before the address changes.
+    expect(preferredPalette('/pricing')).toBe('dark');
+  });
+
   it('ignores a stored value that is not a palette', () => {
     localStorage.setItem(SITE_PALETTE_STORAGE_KEY, 'sepia');
     expect(preferredPalette()).toBe('dark');

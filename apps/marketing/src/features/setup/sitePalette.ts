@@ -37,13 +37,17 @@ function storedPalette(): SitePalette | undefined {
   }
 }
 
+/** Pages that are designed for a light background only. */
+export const LIGHT_PATHS = /^\/changelog\/?$/;
+
 /**
  * Dark unless the visitor chose otherwise. The OS color scheme is deliberately
  * not consulted; to follow it, fall back to a `prefers-color-scheme` check here
  * and in the first-paint scripts instead of to 'dark'.
  */
-export function preferredPalette(): SitePalette {
+export function preferredPalette(pathname?: string): SitePalette {
   if (isServer) return 'dark';
+  if (LIGHT_PATHS.test(pathname ?? window.location.pathname)) return 'cream';
   return pinnedPalette() ?? storedPalette() ?? 'dark';
 }
 
