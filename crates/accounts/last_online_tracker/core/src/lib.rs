@@ -3,3 +3,4 @@
 pub mod models;
 pub mod ports;
 pub mod services;
+pub mod team_presence;

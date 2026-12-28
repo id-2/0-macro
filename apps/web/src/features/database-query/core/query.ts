@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { DatabaseSqlAnswer } from '@core/database-sql/answer';
 import type { DatabaseSqlFailure } from '@core/database-sql/driver';
 import type { RunError } from '@core/database-sql/generated/types';
@@ -111,6 +112,15 @@ export function generationFailure(message: string): QueryFailure {
   return { kind: 'generation', message };
 }
 
+/** The assistant could not be reached or refused; its transport words stay out. */
+export function assistantFailure(code: string): QueryFailure {
+  return generationFailure(
+    code === 'NETWORK_ERROR'
+      ? t('databaseAnswers.offline')
+      : t('databaseAnswers.assistantFailed')
+  );
+}
+
 /**
  * A schema name as it appears in the SQL text — `sqlName` arrives from the
  * API already double-quoted, e.g. `"Guest List"` — reduced to the plain name
@@ -164,36 +174,38 @@ export function looksLikeReadQuery(sql: string): boolean {
   return /^SELECT\b/i.test(start);
 }
 
-const UNCOMPUTED = "This answer couldn't be computed";
-const TRY_AGAIN = 'Something went wrong reaching your data. Try again.';
-const OFFLINE = 'Your data could not be reached. Check your connection.';
+/** The engine's word for what a column holds, in the interface language. */
+function columnKind(kind: string): string {
+  return match(kind)
+    .with('text', () => t('databaseAnswers.kindText'))
+    .with('link', () => t('databaseAnswers.kindLink'))
+    .with('number', () => t('databaseAnswers.kindNumber'))
+    .with('checkbox', () => t('databaseAnswers.kindCheckbox'))
+    .with('date', () => t('databaseAnswers.kindDate'))
+    .with('date range', () => t('databaseAnswers.kindDateRange'))
+    .with('select', () => t('databaseAnswers.kindSelect'))
+    .with('entity', () => t('databaseAnswers.kindEntity'))
+    .otherwise(() => kind);
+}
 
 /** An engine refusal in the reader's terms rather than the statement's. */
 function engineErrorMessage(error: RunError): string {
   return match(error)
     .returnType<string>()
-    .with(
-      { stage: 'resolve', kind: 'unknownColumn' },
-      ({ name }) => `${UNCOMPUTED}: the column ${name} no longer exists.`
+    .with({ stage: 'resolve', kind: 'unknownColumn' }, ({ name }) =>
+      t('databaseAnswers.unknownColumn', { name })
     )
-    .with(
-      { stage: 'resolve', kind: 'unknownTable' },
-      ({ name }) => `${UNCOMPUTED}: the table ${name} no longer exists.`
+    .with({ stage: 'resolve', kind: 'unknownTable' }, ({ name }) =>
+      t('databaseAnswers.unknownTable', { name })
     )
-    .with(
-      { stage: 'resolve', kind: 'ambiguousTable' },
-      ({ name }) =>
-        `${UNCOMPUTED}: more than one database has a table named ${name}.`
+    .with({ stage: 'resolve', kind: 'ambiguousTable' }, ({ name }) =>
+      t('databaseAnswers.ambiguousTable', { name })
     )
-    .with(
-      { stage: 'resolve', kind: 'unknownOption' },
-      ({ label, column }) =>
-        `${UNCOMPUTED}: ${label} is not an option of ${column}.`
+    .with({ stage: 'resolve', kind: 'unknownOption' }, ({ label, column }) =>
+      t('databaseAnswers.notAnOption', { label, column })
     )
-    .with(
-      { stage: 'resolve', kind: 'typeMismatch' },
-      ({ column, expected }) =>
-        `${UNCOMPUTED}: ${column} holds ${expected} values, which don't fit this question.`
+    .with({ stage: 'resolve', kind: 'typeMismatch' }, ({ column, expected }) =>
+      t('databaseAnswers.typeMismatch', { column, kind: columnKind(expected) })
     )
     .with(
       {
@@ -208,18 +220,13 @@ function engineErrorMessage(error: RunError): string {
           'listInComparison'
         ),
       },
-      ({ column }) => `${UNCOMPUTED}: ${column} can't be used that way.`
+      ({ column }) => t('databaseAnswers.unsupportedUse', { column })
     )
-    .with(
-      { stage: 'resolve', kind: 'readOnlyTable' },
-      () =>
-        'Questions can only read data you have access to. Edit records in the table or board.'
+    .with({ stage: 'resolve', kind: 'readOnlyTable' }, () =>
+      t('databaseAnswers.readOnlyTable')
     )
-    .with(
-      { stage: 'tooManyRows' },
-      () => 'This request matches too many records. Try a narrower request.'
-    )
-    .otherwise(() => `${UNCOMPUTED}. Try asking again.`);
+    .with({ stage: 'tooManyRows' }, () => t('databaseAnswers.tooManyRecords'))
+    .otherwise(() => t('databaseAnswers.uncomputed'));
 }
 
 /**
@@ -236,63 +243,43 @@ export function queryErrorMessage(
     .with({ kind: 'engine' }, ({ error, message }) =>
       showSql ? message : engineErrorMessage(error)
     )
-    .with({ kind: 'crash' }, () => `${UNCOMPUTED}. Try asking again.`)
-    .with(
-      { kind: 'cancelled' },
-      () => 'This request was cancelled. Try asking again.'
-    )
-    .with({ kind: 'fetch' }, () => OFFLINE)
+    .with({ kind: 'crash' }, () => t('databaseAnswers.uncomputed'))
+    .with({ kind: 'cancelled' }, () => t('databaseAnswers.cancelled'))
+    .with({ kind: 'fetch' }, () => t('databaseAnswers.offline'))
     .with({ kind: 'rejected' }, ({ message }) =>
-      showSql ? message : `${UNCOMPUTED}. Try a narrower question or refresh.`
+      showSql ? message : t('databaseAnswers.uncomputedNarrower')
     )
-    .with(
-      { kind: 'scope-changed' },
-      () => 'The account or access changed. Reopen this answer to continue.'
-    )
+    .with({ kind: 'scope-changed' }, () => t('databaseAnswers.accessChanged'))
     .with({ kind: 'read-only' }, () =>
-      showSql
-        ? 'Questions only read your data. Start with SELECT, or ask a question above.'
-        : 'Questions only read your data. Ask a question about it above.'
+      showSql ? t('databaseAnswers.readOnlySql') : t('databaseAnswers.readOnly')
     )
     .with({ kind: 'question' }, ({ error }) =>
       match(error.code)
-        .with('NOT_FOUND', () => 'This saved question no longer exists.')
+        .with('NOT_FOUND', () => t('databaseAnswers.questionGone'))
         .with('QUERY_TOO_LONG', () =>
           showSql
-            ? 'This question’s SQL is too long to save. Shorten it and try again.'
-            : 'This question is too long to save. Try a shorter question.'
+            ? t('databaseAnswers.sqlTooLong')
+            : t('databaseAnswers.questionTooLong')
         )
-        .with('NETWORK_ERROR', () => OFFLINE)
-        .otherwise(() => TRY_AGAIN)
+        .with('NETWORK_ERROR', () => t('databaseAnswers.offline'))
+        .otherwise(() => t('databaseAnswers.tryAgain'))
     )
     .with({ kind: 'databases' }, ({ error }) =>
       match(error.code)
-        .with(
-          P.union('NOT_FOUND', 'FORBIDDEN', 'GONE'),
-          () =>
-            'This table is no longer available. Choose a database and update the question.'
+        .with(P.union('NOT_FOUND', 'FORBIDDEN', 'GONE'), () =>
+          t('databaseAnswers.tableGone')
         )
-        .with('NETWORK_ERROR', () => OFFLINE)
-        .otherwise(() => TRY_AGAIN)
+        .with('NETWORK_ERROR', () => t('databaseAnswers.offline'))
+        .otherwise(() => t('databaseAnswers.tryAgain'))
     )
     .with({ kind: 'generation' }, ({ message }) => message)
-    .with(
-      { kind: 'table-unavailable' },
-      () => 'Choose an available table before asking this question.'
+    .with({ kind: 'table-unavailable' }, () => t('databaseAnswers.chooseTable'))
+    .with({ kind: 'other-database' }, () => t('databaseAnswers.otherDatabase'))
+    .with({ kind: 'unverified-source' }, () =>
+      t('databaseAnswers.unverifiedSource')
     )
-    .with(
-      { kind: 'other-database' },
-      () =>
-        'This answer reads another database. Choose Automatic or change the source, then ask again.'
-    )
-    .with(
-      { kind: 'unverified-source' },
-      () => 'The answer’s source could not be verified. Try again.'
-    )
-    .with(
-      { kind: 'ambiguous-source' },
-      () =>
-        'This answer reads more than one database. Choose the database it belongs to, then ask again.'
+    .with({ kind: 'ambiguous-source' }, () =>
+      t('databaseAnswers.ambiguousSource')
     )
     .exhaustive();
 }
@@ -317,16 +304,14 @@ export function parseQueryProposal(
   value: unknown
 ): Result<QueryProposal, QueryFailure> {
   if (typeof value !== 'object' || value === null)
-    return err(
-      generationFailure('AI returned an incomplete question. Try again.')
-    );
+    return err(generationFailure(t('databaseAnswers.incompleteQuestion')));
   const record = value as Record<string, unknown>;
   if (record.answerable === false)
     return err(
       generationFailure(
         typeof record.explanation === 'string'
           ? record.explanation
-          : 'Try a question about the properties in this database.'
+          : t('databaseAnswers.unanswerable')
       )
     );
   if (
@@ -335,22 +320,14 @@ export function parseQueryProposal(
     typeof record.explanation !== 'string' ||
     !record.explanation.trim()
   ) {
-    return err(
-      generationFailure('AI returned an incomplete question. Try again.')
-    );
+    return err(generationFailure(t('databaseAnswers.incompleteQuestion')));
   }
   const sql = record.sql.trim().replace(/^```(?:sql)?\s*|\s*```$/g, '');
   if (!looksLikeReadQuery(sql))
-    return err(
-      generationFailure(
-        'Ask a question about your data. To make changes, use the table or board.'
-      )
-    );
+    return err(generationFailure(t('databaseAnswers.askAboutData')));
   const displayMode = record.displayMode;
   if (displayMode !== undefined && !isDatabaseQueryDisplayMode(displayMode))
-    return err(
-      generationFailure('AI returned an unsupported answer display. Try again.')
-    );
+    return err(generationFailure(t('databaseAnswers.unsupportedDisplay')));
   const chart =
     record.chart === undefined || record.chart === null
       ? undefined
@@ -359,9 +336,7 @@ export function parseQueryProposal(
     (record.chart != null && !chart) ||
     (isDatabaseQueryChartMode(displayMode) && !chart)
   )
-    return err(
-      generationFailure('AI returned incomplete chart settings. Try again.')
-    );
+    return err(generationFailure(t('databaseAnswers.incompleteChart')));
   return ok({
     sql,
     explanation: record.explanation.trim(),

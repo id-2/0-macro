@@ -31,6 +31,7 @@ import aiStudio from './ru/ai-studio';
 import aiToolRows from './ru/ai-tool-rows';
 import aiUsage from './ru/ai-usage';
 import appearance from './ru/appearance';
+import artifacts from './ru/artifacts';
 import bookingPage from './ru/booking-page';
 import botBrowser from './ru/bot-browser';
 import botProfile from './ru/bot-profile';
@@ -78,6 +79,7 @@ import emailThread from './ru/email-thread';
 import emailViews from './ru/email-views';
 import entityActions from './ru/entity-actions';
 import entityIcons from './ru/entity-icons';
+import examples from './ru/examples';
 import externalChat from './ru/external-chat';
 import externalConversation from './ru/external-conversation';
 import feed from './ru/feed';
@@ -92,6 +94,7 @@ import mailCompose from './ru/mail-compose';
 import mailImport from './ru/mail-import';
 import mailView from './ru/mail-view';
 import markdownEditor from './ru/markdown-editor';
+import markdownImage from './ru/markdown-image';
 import meetings from './ru/meetings';
 import messageActions from './ru/message-actions';
 import mobile from './ru/mobile';
@@ -105,6 +108,7 @@ import passwords from './ru/passwords';
 import planRaise from './ru/plan-raise';
 import prPage from './ru/pr-page';
 import promptBlock from './ru/prompt-block';
+import propertyPopover from './ru/property-popover';
 import reconnectPrompt from './ru/reconnect-prompt';
 import reviewsView from './ru/reviews-view';
 import routineCatalog from './ru/routine-catalog';
@@ -151,6 +155,7 @@ import settingsTasks from './ru/settings-tasks';
 import settingsTeam from './ru/settings-team';
 import settingsUsage from './ru/settings-usage';
 import skills from './ru/skills';
+import slashMenu from './ru/slash-menu';
 import splitMenu from './ru/split-menu';
 import subRoutines from './ru/sub-routines';
 import suggestions from './ru/suggestions';
@@ -164,6 +169,7 @@ import tasksProjects from './ru/tasks-projects';
 import tasksView from './ru/tasks-view';
 import teamAgents from './ru/team-agents';
 import teamBotLimits from './ru/team-bot-limits';
+import teamConsumption from './ru/team-consumption';
 import teamJoin from './ru/team-join';
 import teamMembers from './ru/team-members';
 import teammatePeople from './ru/teammate-people';
@@ -263,6 +269,7 @@ export default {
   emailThread,
   emailViews,
   entityActions,
+  examples,
   entityIcons,
   githubConnect,
   home,
@@ -335,6 +342,7 @@ export default {
   taskDates,
   teamAgents,
   teamBotLimits,
+  teamConsumption,
   teamJoin,
   teammatePeople,
   teammateSidebar,
@@ -350,4 +358,8 @@ export default {
   taskProperties,
   tasksProjects,
   tasksView,
+  artifacts,
+  markdownImage,
+  propertyPopover,
+  slashMenu,
 } satisfies PartialDictionary;

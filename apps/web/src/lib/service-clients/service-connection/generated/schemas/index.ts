@@ -8,6 +8,7 @@
 export * from './batchSendMessageBody.ts';
 export * from './entity.ts';
 export * from './entityType.ts';
+export * from './errorResponse.ts';
 export * from './genericErrorResponse.ts';
 export * from './messageReceipt.ts';
 export * from './sendMessageBody.ts';
@@ -18,6 +19,8 @@ export * from './streamEvents.ts';
 export * from './streamId.ts';
 export * from './streamItem.ts';
 export * from './stringIDResponse.ts';
+export * from './teamMemberPresence.ts';
+export * from './teamPresence.ts';
 export * from './toWebsocketMessage.ts';
 export * from './trackAction.ts';
 export * from './trackEntityMessage.ts';

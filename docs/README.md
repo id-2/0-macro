@@ -78,4 +78,6 @@ CRM: [selective email contribution design](design/crm-selective-email-contributi
 
 Routines: [redesign from the bug history](design/routines-redesign.md) (proposed).
 
+AI usage level: [what a person's use of AI has reached and the next step](design/ai-usage-level.md) (proposed).
+
 Artifacts: [platform design](design/artifacts-platform.md) (concept agreed; implementation in progress).

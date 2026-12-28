@@ -1,0 +1,245 @@
+/* Colors come from light-page.css. The page is as wide as /plugins. */
+html:has(.directory) {
+	--light-page: #f3f6f9;
+	--page-max: 1200px;
+}
+.marketing-content:has(.directory) {
+	max-width: 1200px;
+}
+
+.directory {
+	padding: 128px 0 0;
+}
+.directory :is(ol, ul, dl, dd) {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.directory h2 {
+	font-size: 28px;
+	line-height: 1.25;
+	letter-spacing: -0.03em;
+}
+
+.directory-hero h1 {
+	max-width: 11em;
+	font-size: clamp(38px, 6.4vw, 84px);
+	line-height: 1;
+	letter-spacing: -0.05em;
+}
+.directory-hero p {
+	max-width: 36em;
+	margin-top: 24px;
+	color: var(--light-muted);
+	font-size: 19px;
+	line-height: 1.55;
+}
+.directory-hero .directory-state {
+	margin-top: 12px;
+	color: var(--light-accent);
+	font-size: 16px;
+}
+
+/* Every step starts where the one before it ends, like spans of a trace. */
+.directory-route {
+	margin-top: 64px;
+	padding: 32px;
+	border-radius: 16px;
+	background: #fff;
+}
+.directory-route h2 {
+	color: var(--light-muted);
+	font-size: 15px;
+	letter-spacing: 0;
+}
+.directory-route ol {
+	margin-top: 24px;
+}
+.directory-route li {
+	box-sizing: border-box;
+	padding: 0 0 24px 14px;
+	box-shadow: inset 1px 0 var(--light-line);
+}
+.directory-route li:last-child {
+	padding-bottom: 0;
+}
+.directory-route li::before {
+	display: block;
+	width: calc((100% + 14px) / 4);
+	height: 10px;
+	margin: 0 0 12px -14px;
+	background: var(--light-accent);
+	content: "";
+}
+.directory-route li:first-child::before {
+	background: var(--light-ink);
+}
+.directory-route li:nth-child(2) {
+	margin-left: 25%;
+}
+.directory-route li:nth-child(2)::before {
+	width: calc((100% + 14px) / 3);
+}
+.directory-route li:nth-child(3) {
+	margin-left: 50%;
+}
+.directory-route li:nth-child(3)::before {
+	width: calc((100% + 14px) / 2);
+}
+.directory-route li:nth-child(4) {
+	margin-left: 75%;
+}
+.directory-route li:nth-child(4)::before {
+	width: calc(100% + 14px);
+}
+.directory-route b {
+	display: block;
+	font-weight: 500;
+}
+.directory-route span {
+	display: block;
+	max-width: 26em;
+	color: var(--light-muted);
+	font-size: 15px;
+	line-height: 1.5;
+}
+
+.directory-group {
+	margin-top: 80px;
+}
+.directory-group > header p {
+	margin-top: 6px;
+	color: var(--light-muted);
+}
+.directory-group > ul {
+	margin-top: 24px;
+	padding: 0 32px;
+	border-radius: 16px;
+	background: #fff;
+}
+.directory-group li {
+	display: grid;
+	grid-template-columns: 200px minmax(0, 1fr) 300px;
+	gap: 40px;
+	padding: 32px 0;
+	border-top: 1px solid var(--light-line);
+}
+.directory-group li:first-child {
+	border: 0;
+}
+.directory .directory-group h3 {
+	font-size: 21px;
+	font-weight: 500;
+	line-height: 1.3;
+	letter-spacing: -0.02em;
+}
+.directory-group h3 + p,
+.directory-group .directory-limit,
+.directory-group dt {
+	color: var(--light-muted);
+	font-size: 14.5px;
+	line-height: 1.5;
+}
+.directory-group .directory-limit {
+	margin-top: 12px;
+}
+.directory-group dl {
+	display: grid;
+	gap: 12px;
+	align-content: start;
+	font-size: 15px;
+	line-height: 1.5;
+}
+.directory-group dd {
+	overflow-wrap: anywhere;
+}
+
+.directory-plugins {
+	display: flex;
+	gap: 32px;
+	align-items: center;
+	justify-content: space-between;
+	margin-top: 80px;
+	padding-top: 40px;
+	border-top: 1px solid var(--light-line);
+}
+.directory-plugins p {
+	max-width: 40em;
+	margin-top: 8px;
+	color: var(--light-muted);
+}
+#app-scroll-root .directory .directory-plugins a {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	min-height: 44px;
+	padding: 0 22px;
+	border-radius: 22px;
+	background: var(--light-ink);
+	color: #fff;
+	font-size: 15px;
+}
+
+/* From 768 up the site menu takes 200 to 240 px of these widths. */
+@media (max-width: 1200px) {
+	.directory-group li {
+		grid-template-columns: 160px minmax(0, 1fr);
+		gap: 20px 32px;
+	}
+	.directory-group dl {
+		grid-column: 2;
+	}
+}
+
+@media (max-width: 767px) {
+	.directory {
+		padding: 104px 4px 0;
+	}
+	.directory-hero p {
+		margin-top: 16px;
+		font-size: 17px;
+	}
+	.directory-route {
+		margin-top: 40px;
+		padding: 20px;
+	}
+	/* The steps keep their place in the trace, the words get the full width. */
+	.directory-route li:nth-child(n) {
+		margin-left: 0;
+		padding-left: 0;
+		box-shadow: none;
+	}
+	.directory-route li:nth-child(n)::before {
+		width: 25%;
+		margin-left: 0;
+	}
+	.directory-route li:nth-child(2)::before {
+		margin-left: 25%;
+	}
+	.directory-route li:nth-child(3)::before {
+		margin-left: 50%;
+	}
+	.directory-route li:nth-child(4)::before {
+		margin-left: 75%;
+	}
+	.directory-group {
+		margin-top: 56px;
+	}
+	.directory-group > ul {
+		padding: 0 20px;
+	}
+	.directory-group li {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 16px;
+		padding: 24px 0;
+	}
+	.directory-group dl {
+		grid-column: auto;
+	}
+	.directory-plugins {
+		flex-direction: column;
+		align-items: stretch;
+		margin-top: 56px;
+	}
+}

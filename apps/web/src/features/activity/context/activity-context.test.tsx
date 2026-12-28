@@ -1,6 +1,6 @@
 import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { ROX_SYSTEM_BOT_ID } from '@core/constant/macroSystem';
-import { createRoot } from 'solid-js';
+import { createMemo, createRoot, createSignal } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const useBotsQuery = vi.fn();
@@ -116,6 +116,30 @@ describe('appActivityContext.entityDisplay', () => {
   beforeEach(() => {
     useDatabasesQuery.mockReset();
     usePropertyEntityDisplay.mockClear();
+  });
+
+  it('keeps one session preview when the preview reads its own result while mounting', () => {
+    const [result, setResult] = createSignal(0);
+    useAgentSessionMentionPreview.mockReset();
+    useAgentSessionMentionPreview.mockImplementation(() => {
+      result();
+      return { isSuccess: false, isError: false };
+    });
+    createRoot((dispose) => {
+      const context = useActivityContext();
+      const display = createMemo(() =>
+        context.entityDisplay(
+          () => 'session',
+          () => 'AGENT_SESSION'
+        )
+      );
+      display();
+      setResult(1);
+      display();
+
+      expect(useAgentSessionMentionPreview).toHaveBeenCalledTimes(1);
+      dispose();
+    });
   });
 
   it('names databases from one list subscription and opens them as database blocks', () => {

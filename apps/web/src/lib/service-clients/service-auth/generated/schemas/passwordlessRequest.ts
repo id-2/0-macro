@@ -9,6 +9,11 @@ export interface PasswordlessRequest {
   /** The email to initiate passwordless authentication for */
   email: string;
   /**
+   * Email a code only if this address already has an account, and never
+   * create one. The answer is the same whether or not it has one.
+   */
+  existing_account_only?: boolean;
+  /**
    * Required when this address creates a new account; ignored for an
    * existing account, whose username remains unchanged until it claims one.
    * @nullable
@@ -27,9 +32,4 @@ export interface PasswordlessRequest {
    * @nullable
    */
   referral_code?: string | null;
-  /**
-   * Email a code only if this address already has an account, and never
-   * create one. The answer is the same whether or not it has one.
-   */
-  existing_account_only?: boolean;
 }

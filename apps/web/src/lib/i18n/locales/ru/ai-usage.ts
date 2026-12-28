@@ -9,4 +9,7 @@ export default {
   viewUsage: 'Открыть расход',
   dialogTitle: 'Использование ИИ',
   dialogUsed: 'Использовано {{percent}}% за этот месяц',
+  agent:
+    'Аккаунты агентов не включают Rox AI. Используйте собственный ключ модели.',
+  agentShort: 'Без Rox AI',
 };
