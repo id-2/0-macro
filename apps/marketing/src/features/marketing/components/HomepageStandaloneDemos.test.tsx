@@ -48,7 +48,7 @@ describe('standalone website demos', () => {
     const view = render(() => <HomepageEmailCompose />);
     expect(
       (view.getByRole('textbox', { name: 'To' }) as HTMLInputElement).value
-    ).toBe('Austin Barron <austin@example.com>');
+    ).toBe('Austin Baker <austin@example.com>');
     expect(
       (view.getByRole('textbox', { name: 'Cc' }) as HTMLInputElement).value
     ).toBe('Julia <julia@rox.one>');
@@ -96,12 +96,12 @@ describe('standalone website demos', () => {
 
   it('opens company and person mentions locally and preserves the sheet on return', async () => {
     const view = render(() => <HomepageSpreadsheet />);
-    const company = view.getByRole('button', { name: 'Open Coparse' });
+    const company = view.getByRole('button', { name: 'Open Fernhill' });
     fireEvent.click(company);
     // Cold transforms of the linked-record chunk can exceed the default query budget.
     const dialog = await screen.findByRole(
       'dialog',
-      { name: 'Coparse' },
+      { name: 'Fernhill' },
       { timeout: 15000 }
     );
     expect(
@@ -110,24 +110,24 @@ describe('standalone website demos', () => {
           name: 'Company name',
         }) as HTMLInputElement
       ).value
-    ).toBe('Coparse');
+    ).toBe('Fernhill');
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Close linked record' })
     );
     expect(
       view
-        .getByRole('gridcell', { name: 'B2: Coparse' })
+        .getByRole('gridcell', { name: 'B2: Fernhill' })
         .getAttribute('aria-selected')
     ).toBe('true');
-    fireEvent.click(view.getByRole('button', { name: 'Open Austin Barron' }));
+    fireEvent.click(view.getByRole('button', { name: 'Open Austin Baker' }));
     const contact = await screen.findByRole('dialog', {
-      name: 'Austin Barron · Coparse',
+      name: 'Austin Baker · Fernhill',
     });
     expect(within(contact).getByText('austin@example.com')).toBeTruthy();
     fireEvent.click(
       within(contact).getByRole('button', { name: 'Close linked record' })
     );
-    const cell = view.getByRole('gridcell', { name: 'B2: Coparse' });
+    const cell = view.getByRole('gridcell', { name: 'B2: Fernhill' });
     fireEvent.click(cell);
     fireEvent.dblClick(cell);
     fireEvent.input(view.getByRole('textbox', { name: 'Edit B2' }), {
@@ -138,14 +138,14 @@ describe('standalone website demos', () => {
     });
     expect(view.queryByRole('button', { name: 'Open New company' })).toBeNull();
     fireEvent.click(view.getByRole('button', { name: 'Undo' }));
-    expect(view.getByRole('button', { name: 'Open Coparse' })).toBeTruthy();
+    expect(view.getByRole('button', { name: 'Open Fernhill' })).toBeTruthy();
     expect(fetch).not.toHaveBeenCalled();
   }, 20000);
 
   // The 780-cell synchronous render can exceed 5s under full-suite CPU contention.
   it('edits cells, commits keyboard navigation, and restores edits with undo and redo', () => {
     const view = render(() => <HomepageSpreadsheet />);
-    expect(view.getByRole('gridcell', { name: 'B2: Coparse' })).toBeTruthy();
+    expect(view.getByRole('gridcell', { name: 'B2: Fernhill' })).toBeTruthy();
     expect(
       view.getByRole('gridcell', { name: 'C3: maya@lumen.example' })
     ).toBeTruthy();
@@ -153,18 +153,18 @@ describe('standalone website demos', () => {
       view.getByRole('gridcell', { name: 'C4: owen@fieldnote.example' })
     ).toBeTruthy();
     const cell = view.getByRole('gridcell', {
-      name: 'A2: Austin Barron',
+      name: 'A2: Austin Baker',
     });
     fireEvent.click(cell);
     fireEvent.dblClick(cell);
     fireEvent.input(view.getByRole('textbox', { name: 'Edit A2' }), {
-      target: { value: 'Austin Barron Test' },
+      target: { value: 'Austin Baker Test' },
     });
     fireEvent.keyDown(view.getByRole('textbox', { name: 'Edit A2' }), {
       key: 'Enter',
     });
     expect(
-      view.getByRole('gridcell', { name: 'A2: Austin Barron Test' })
+      view.getByRole('gridcell', { name: 'A2: Austin Baker Test' })
     ).toBeTruthy();
     expect(
       view
@@ -173,11 +173,11 @@ describe('standalone website demos', () => {
     ).toBe('true');
     fireEvent.click(view.getByRole('button', { name: 'Undo' }));
     expect(
-      view.getByRole('gridcell', { name: 'A2: Austin Barron' })
+      view.getByRole('gridcell', { name: 'A2: Austin Baker' })
     ).toBeTruthy();
     fireEvent.click(view.getByRole('button', { name: 'Redo' }));
     expect(
-      view.getByRole('gridcell', { name: 'A2: Austin Barron Test' })
+      view.getByRole('gridcell', { name: 'A2: Austin Baker Test' })
     ).toBeTruthy();
     fireEvent.click(view.getByRole('button', { name: 'Bold' }));
     expect(

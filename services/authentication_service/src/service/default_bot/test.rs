@@ -1,7 +1,4 @@
-use std::sync::{
-    Arc, Mutex,
-    atomic::{AtomicBool, Ordering},
-};
+use std::sync::{Arc, Mutex};
 
 use bot_id::BotId;
 use bots_core::{
@@ -51,9 +48,9 @@ impl ChannelEventDispatcher for NoEvents {
     fn dispatch(&self, _: ChannelEvent) {}
 }
 
-/// The real direct messages, refusing while `down`.
+/// The real direct messages, optionally failing after a set number of opens.
 struct Chats {
-    down: Arc<AtomicBool>,
+    opens_left: Arc<Mutex<Option<usize>>>,
     inner: AgentDmService<PgChannelsRepo, BotServiceDmAuthorizer<Bots>, NoEvents>,
 }
 
@@ -64,8 +61,11 @@ impl AgentDirectMessages for Chats {
         user_id: RoxUserIdStr<'static>,
         bot_id: BotId,
     ) -> Result<GetOrCreateChannelResponse, ChannelMutationErr> {
-        if self.down.load(Ordering::SeqCst) {
-            return Err(ChannelMutationErr::Repo(anyhow::anyhow!("chats are down")));
+        if let Some(left) = self.opens_left.lock().unwrap().as_mut() {
+            if *left == 0 {
+                return Err(ChannelMutationErr::Repo(anyhow::anyhow!("chats are down")));
+            }
+            *left -= 1;
         }
         self.inner.get_or_create(user_id, bot_id).await
     }
@@ -74,7 +74,7 @@ impl AgentDirectMessages for Chats {
 struct Setup {
     pool: PgPool,
     bots: Bots,
-    chats_down: Arc<AtomicBool>,
+    chat_opens_left: Arc<Mutex<Option<usize>>>,
     default_bots: DefaultBotSetup<Bots, FavoritesServiceImpl<PgFavoritesRepo>>,
 }
 
@@ -109,11 +109,11 @@ impl Setup {
                 PgComputerAgents::new(pool.clone()),
             ),
         );
-        let chats_down = Arc::new(AtomicBool::new(false));
+        let chat_opens_left = Arc::new(Mutex::new(None));
         let default_bots = DefaultBotSetup::new(
             bots.clone(),
             Arc::new(Chats {
-                down: chats_down.clone(),
+                opens_left: chat_opens_left.clone(),
                 inner: AgentDmService::new(
                     PgChannelsRepo::new(pool.clone()),
                     BotServiceDmAuthorizer(bots.clone()),
@@ -127,7 +127,7 @@ impl Setup {
         Self {
             pool,
             bots,
-            chats_down,
+            chat_opens_left,
             default_bots,
         }
     }
@@ -205,19 +205,35 @@ async fn default_bot_comes_with_a_pinned_chat_and_repeating_changes_nothing(pool
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn default_bot_is_finished_by_a_later_call_after_its_chat_failed(pool: PgPool) {
     let setup = Setup::new(pool).await;
-    setup.chats_down.store(true, Ordering::SeqCst);
+    *setup.chat_opens_left.lock().unwrap() = Some(0);
 
     let creating = setup.ensure().await;
     assert_eq!(creating.state, DefaultBotState::Creating);
     assert!(creating.bot_id.is_some());
     assert_eq!(setup.pinned_chats().await, 0);
 
-    setup.chats_down.store(false, Ordering::SeqCst);
+    *setup.chat_opens_left.lock().unwrap() = None;
     let ready = setup.ensure().await;
     assert_eq!(ready.state, DefaultBotState::Ready);
     assert_eq!(ready.bot_id, creating.bot_id);
     assert_eq!(setup.bot_count().await, 1);
     assert_eq!(setup.pinned_chats().await, 1);
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn default_bot_waits_for_all_older_chats_before_pinning_any(pool: PgPool) {
+    let setup = Setup::new(pool).await;
+    setup.insert_old_agent("one").await;
+    setup.insert_old_agent("two").await;
+    *setup.chat_opens_left.lock().unwrap() = Some(1);
+
+    assert_eq!(setup.ensure().await.state, DefaultBotState::Creating);
+    assert_eq!(setup.pinned_chats().await, 0);
+
+    *setup.chat_opens_left.lock().unwrap() = None;
+    assert_eq!(setup.ensure().await.state, DefaultBotState::Ready);
+    assert_eq!(setup.bot_count().await, 2);
+    assert_eq!(setup.pinned_chats().await, 2);
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]

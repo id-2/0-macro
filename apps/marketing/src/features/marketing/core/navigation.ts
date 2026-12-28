@@ -28,13 +28,8 @@ export const FEATURE_PAGES = [
 ] as const;
 
 export const RESOURCE_PAGES = [
-  {
-    href: 'https://www.youtube.com/channel/UCcn-1WTGff0X_RscGVtwljQ',
-    label: 'Videos',
-  },
   { href: '/docs', label: 'Documentation' },
   { href: '/migrate', label: 'Migration guide' },
-  { href: '/posts', label: 'Blog' },
 ] as const;
 
 export const DEMO_REQUEST_PATH =

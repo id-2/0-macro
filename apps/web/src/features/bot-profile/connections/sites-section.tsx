@@ -242,14 +242,40 @@ function Sites(props: { botId: string }) {
   );
 }
 
-/** Where the bot's browser may go and where it is signed in. Nothing while
- *  this Rox opens no browsers for bots. */
+/** Check availability without opening a browser or requesting a screen. */
 export function SitesSection(props: ProfileTabProps) {
   const { capabilities } = useBotProfile();
   const { browser } = capabilities.browser(() => props.bot.id);
+  function message() {
+    if (browser.status() === 'loading') return t('botBrowser.loading');
+    if (browser.status() === 'failed') return t('botBrowser.loadFailed');
+    return t('botBrowser.unavailable');
+  }
 
   return (
-    <Show when={browser.data()?.available}>
+    <Show
+      when={browser.data()?.available}
+      fallback={
+        <SettingsSection title={t('botBrowser.connection')}>
+          <SettingsCard>
+            <div class="flex items-center justify-between gap-3 p-3">
+              <p role="status" class="text-sm text-ink-muted">
+                {message()}
+              </p>
+              <Show when={browser.status() !== 'loading'}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => browser.retry()}
+                >
+                  {t('botBrowser.checkAgain')}
+                </Button>
+              </Show>
+            </div>
+          </SettingsCard>
+        </SettingsSection>
+      }
+    >
       <Sites botId={props.bot.id} />
     </Show>
   );

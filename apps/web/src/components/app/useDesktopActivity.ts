@@ -7,6 +7,7 @@ import {
 import { globalSplitManager } from '@app/signal/splitLayout';
 import { toast } from '@core/component/Toast/Toast';
 import { uploadProgress } from '@core/component/UploadProgress/uploadProgress';
+import { markMaterial, reflections } from '@core/identity/material';
 import { isDesktopPlatform } from '@core/util/platform';
 import { subscribeAgentSessionRows } from '@queries/agent-session/list-sync';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
@@ -66,6 +67,8 @@ export function useDesktopActivity(viewer: Accessor<string | undefined>) {
         report,
         user,
         language: interfaceLanguage,
+        material: markMaterial,
+        reflections,
         subscribeRows: subscribeAgentSessionRows,
         open(destination, transfers, session) {
           if (destination === 'agents') {

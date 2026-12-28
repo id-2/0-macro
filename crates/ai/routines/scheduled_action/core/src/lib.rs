@@ -13,6 +13,7 @@ pub mod event_rollout;
 pub mod event_runs;
 pub mod event_trigger;
 pub mod execution;
+pub mod flow;
 pub mod initiative;
 pub mod knob_entities;
 pub mod lambda;

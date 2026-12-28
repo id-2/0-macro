@@ -51,3 +51,22 @@ fn routine_task_schema_offers_programs_and_single_agent_tasks() {
         .collect();
     assert_eq!(step_types, vec![json!("code"), json!("agent")]);
 }
+
+#[test]
+fn preview_paths_describe_start_recovery_and_targeted_stop() {
+    let spec = serde_json::to_value(ApiDoc::openapi()).unwrap();
+    let paths = &spec["paths"];
+    let preview = &paths["/scheduled-actions/{id}/trials"];
+    assert_eq!(
+        preview["post"]["requestBody"]["content"]["application/json"]["schema"]["$ref"],
+        "#/components/schemas/TrialRequest"
+    );
+    assert!(
+        preview["get"]["parameters"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|param| param["name"] == "runId" && param["in"] == "query")
+    );
+    assert!(paths["/scheduled-actions/{id}/trials/stop"]["post"]["responses"]["204"].is_object());
+}

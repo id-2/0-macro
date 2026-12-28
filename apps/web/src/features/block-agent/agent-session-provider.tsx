@@ -1,4 +1,5 @@
 import { useOwnPersonalBot } from '@app/features/bot-profile/queries/bot';
+import { discardLibraryDelivery } from '@app/features/request-builder/feedback-store';
 import { usePending } from '@app/observability/flow';
 /** App-facing composition for the agent session and its controllers. */
 
@@ -126,6 +127,7 @@ export function AgentSessionProvider(
     // live action queue requires an authenticated caller.
     sessionId: () => (userId() ? sessionId() : undefined),
     messages: live.messages,
+    onDiscard: (id, actionId) => discardLibraryDelivery(userId(), id, actionId),
   });
   // A row the user removes may be one a force-send already showed as sent;
   // the fold has to forget it too, or it stays a bubble the log never fills.

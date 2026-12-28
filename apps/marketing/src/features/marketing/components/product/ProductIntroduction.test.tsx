@@ -15,5 +15,5 @@ it('links a marked product and italicizes a marked word', () => {
 it('leaves an unmarked product name as plain text', () => {
   const view = render(() => <ProductIntroduction product="Email" />);
   expect(view.queryByRole('link', { name: 'Mail' })).toBeNull();
-  expect(view.getByText(/Macro Mail/)).toBeTruthy();
+  expect(view.getByText(/Rox Mail/)).toBeTruthy();
 });

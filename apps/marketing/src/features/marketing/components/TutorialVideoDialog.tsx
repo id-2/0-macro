@@ -3,9 +3,7 @@ import X from '@phosphor/x.svg';
 import Play from '@phosphor-fill/play-fill.svg';
 import { createSignal, Show } from 'solid-js';
 import { analytics } from '../../../app/utils/utilAnalytic';
-import presenterPhoto from '../../../assets/people/tutorial-presenter.jpg';
 import {
-  TUTORIAL_PRESENTER,
   TUTORIAL_VIDEOS,
   type TutorialVideoId,
   tutorialPosterUrl,
@@ -154,10 +152,7 @@ export function TutorialVideoDialog(props: {
                 onClick={play}
               >
                 <PlayDisc />
-                <span class="tutorial-video-divider" aria-hidden="true" />
-                <img src={presenterPhoto} alt="" />
                 <span class="tutorial-video-byline">
-                  <span>{TUTORIAL_PRESENTER}</span>
                   <span>Watch demo · {tutorial().length}</span>
                 </span>
               </button>

@@ -27,7 +27,10 @@ export type RoutineDetailSource = {
    * its owner: it is someone else's routine (or gone).
    */
   readRefused: Accessor<boolean>;
-  update(draft: ScheduleDraft): Promise<RoutineSnapshot>;
+  update(
+    draft: ScheduleDraft,
+    expectedRevision?: number
+  ): Promise<RoutineSnapshot>;
   run(): void;
   runPending: Accessor<boolean>;
   /** Its plan with a new confirmation; undefined when it couldn't be read. */

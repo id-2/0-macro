@@ -1,7 +1,7 @@
 import { Show } from 'solid-js';
-import aidan from '../../../../../assets/people/aidan.webp';
-import mark from '../../../../../assets/people/mark.jpeg';
-import panat from '../../../../../assets/people/panat.webp';
+import aidan from '../../../../../assets/people/aidan-initials.svg?url';
+import mark from '../../../../../assets/people/mark-initials.svg?url';
+import panat from '../../../../../assets/people/panat-initials.svg?url';
 import { homepagePeople } from '../../../core/homepage-demo-people';
 
 // Existing website-owned portraits illustrate fictional sample contacts.
