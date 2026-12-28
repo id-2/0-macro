@@ -9,79 +9,6 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
-/// A place in the host UI a `slot` contribution fills.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-    JsonSchema,
-    Type,
-)]
-#[serde(rename_all = "kebab-case")]
-pub enum SlotId {
-    /// A badge beside an object's title in its header.
-    ObjectHeaderBadge,
-    /// A badge at the end of an object's row in a list.
-    EntityRowBadge,
-    /// A button in the header of a split pane.
-    PaneHeaderAction,
-    /// A section in the inspector of a split pane.
-    PaneInspectorSection,
-    /// A row under an agent message.
-    ChatMessageFooter,
-    /// A control beside the composer's input.
-    ComposerAccessory,
-    /// An item in the status bar.
-    StatusBarItem,
-    /// A floating panel above the window. No shipped package turns it on by default.
-    AppOverlay,
-    /// The renderer of a fenced code block in a message, per language.
-    ChatCodeBlock,
-    /// The preview of a document, per document type.
-    DocumentPreview,
-    /// The card of a task.
-    TaskCard,
-    /// A button in the actions of a message, in a channel and in agent chat.
-    ChatMessageAction,
-    /// A line of metadata under a message.
-    ChatMessageMeta,
-    /// The view of a tool's result in agent chat, per tool name.
-    ToolResultView,
-    /// Details under a pending approval. The host keeps the decision buttons.
-    ApprovalDetail,
-    /// A section of the home screen.
-    HomeSection,
-    /// A section of the general settings.
-    SettingsSection,
-    /// A status mark in a session row of the sidebar.
-    SessionRowStatus,
-    /// A button in a session row of the sidebar.
-    SessionRowAction,
-    /// The renderer of a standalone `::name{attr="val"}` message directive, per directive name.
-    MessageDirective,
-    /// The renderer of a unified diff view.
-    DiffRenderer,
-    /// An action control in the preview/browser toolbar.
-    BrowserToolbarAction,
-    /// The renderer of a pending approval or interaction, per interaction kind.
-    PendingInteraction,
-    /// A disclosure section in the outer sidebar footer.
-    SidebarFooterDisclosure,
-    /// The icon of an AI provider, per provider id.
-    ProviderIcon,
-    /// An additive row strip in an agent or channel thread header.
-    ThreadHeaderRow,
-    /// An additive menu control beside the composer Send button.
-    ComposerSendMenu,
-}
-
 /// Whether many packages fill a place side by side or one holds it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Type)]
 #[serde(rename_all = "camelCase")]
@@ -92,144 +19,138 @@ pub enum SlotMode {
     Exclusive,
 }
 
-impl SlotId {
-    pub const ALL: [Self; 27] = [
-        Self::ObjectHeaderBadge,
-        Self::EntityRowBadge,
-        Self::PaneHeaderAction,
-        Self::PaneInspectorSection,
-        Self::ChatMessageFooter,
-        Self::ComposerAccessory,
-        Self::StatusBarItem,
-        Self::AppOverlay,
-        Self::ChatCodeBlock,
-        Self::DocumentPreview,
-        Self::TaskCard,
-        Self::ChatMessageAction,
-        Self::ChatMessageMeta,
-        Self::ToolResultView,
-        Self::ApprovalDetail,
-        Self::HomeSection,
-        Self::SettingsSection,
-        Self::SessionRowStatus,
-        Self::SessionRowAction,
-        Self::MessageDirective,
-        Self::DiffRenderer,
-        Self::BrowserToolbarAction,
-        Self::PendingInteraction,
-        Self::SidebarFooterDisclosure,
-        Self::ProviderIcon,
-        Self::ThreadHeaderRow,
-        Self::ComposerSendMenu,
-    ];
+// A slot accepts at most one kind of narrowing. This keeps the two public
+// compatibility predicates derived from one closed type.
+#[derive(Clone, Copy)]
+enum SlotInput {
+    Unqualified,
+    ObjectTypes,
+    Qualifier,
+}
 
-    /// The wire name.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::ObjectHeaderBadge => "object-header-badge",
-            Self::EntityRowBadge => "entity-row-badge",
-            Self::PaneHeaderAction => "pane-header-action",
-            Self::PaneInspectorSection => "pane-inspector-section",
-            Self::ChatMessageFooter => "chat-message-footer",
-            Self::ComposerAccessory => "composer-accessory",
-            Self::StatusBarItem => "status-bar-item",
-            Self::AppOverlay => "app-overlay",
-            Self::ChatCodeBlock => "chat-code-block",
-            Self::DocumentPreview => "document-preview",
-            Self::TaskCard => "task-card",
-            Self::ChatMessageAction => "chat-message-action",
-            Self::ChatMessageMeta => "chat-message-meta",
-            Self::ToolResultView => "tool-result-view",
-            Self::ApprovalDetail => "approval-detail",
-            Self::HomeSection => "home-section",
-            Self::SettingsSection => "settings-section",
-            Self::SessionRowStatus => "session-row-status",
-            Self::SessionRowAction => "session-row-action",
-            Self::MessageDirective => "message-directive",
-            Self::DiffRenderer => "diff-renderer",
-            Self::BrowserToolbarAction => "browser-toolbar-action",
-            Self::PendingInteraction => "pending-interaction",
-            Self::SidebarFooterDisclosure => "sidebar-footer-disclosure",
-            Self::ProviderIcon => "provider-icon",
-            Self::ThreadHeaderRow => "thread-header-row",
-            Self::ComposerSendMenu => "composer-send-menu",
+// Each declaration supplies all of the metadata needed to register a slot.
+// Derive the enum, its wire name and catalog from those same declarations so
+// a new slot cannot omit its metadata or drift between separate matches.
+macro_rules! declare_slots {
+    (
+        $(
+            $(#[$doc:meta])*
+            $slot:ident => $wire:literal, $mode:ident, $input:ident, [$($cap:ident),*];
+        )+
+    ) => {
+        /// A place in the host UI a `slot` contribution fills.
+        #[derive(
+            Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash,
+            Serialize, Deserialize, JsonSchema, Type,
+        )]
+        pub enum SlotId {
+            $(
+                $(#[$doc])*
+                #[serde(rename = $wire)]
+                $slot,
+            )+
         }
-    }
 
-    /// The mode the place fixes; a manifest repeats it.
-    pub fn mode(self) -> SlotMode {
-        match self {
-            Self::ChatCodeBlock
-            | Self::DocumentPreview
-            | Self::TaskCard
-            | Self::ToolResultView
-            | Self::MessageDirective
-            | Self::DiffRenderer
-            | Self::PendingInteraction
-            | Self::ProviderIcon => SlotMode::Exclusive,
-            _ => SlotMode::Additive,
+        impl SlotId {
+            /// Every slot, in declaration order.
+            pub const ALL: [Self; [$(SlotId::$slot),+].len()] = [$(Self::$slot),+];
+
+            /// The wire name.
+            pub const fn as_str(self) -> &'static str {
+                match self {
+                    $(Self::$slot => $wire,)+
+                }
+            }
+
+            /// The mode the place fixes; a manifest repeats it.
+            pub const fn mode(self) -> SlotMode {
+                match self {
+                    $(Self::$slot => SlotMode::$mode,)+
+                }
+            }
+
+            /// The capabilities the props of the place need, besides the read
+            /// right of each declared object type.
+            pub const fn required_capabilities(self) -> &'static [Capability] {
+                match self {
+                    $(Self::$slot => &[$(Capability::$cap),*],)+
+                }
+            }
+
+            const fn input(self) -> SlotInput {
+                match self {
+                    $(Self::$slot => SlotInput::$input,)+
+                }
+            }
+
+            /// True when a contribution names the object types it shows for.
+            pub const fn takes_object_types(self) -> bool {
+                matches!(self.input(), SlotInput::ObjectTypes)
+            }
+
+            /// True when a contribution may narrow the place by qualifier.
+            pub const fn takes_qualifiers(self) -> bool {
+                matches!(self.input(), SlotInput::Qualifier)
+            }
         }
-    }
+    };
+}
 
-    /// The capabilities the props of the place need, besides the read right
-    /// of each declared object type ([`SlotId::takes_object_types`]).
-    pub fn required_capabilities(self) -> &'static [Capability] {
-        match self {
-            Self::ChatMessageFooter
-            | Self::ChatCodeBlock
-            | Self::ComposerAccessory
-            | Self::ChatMessageAction
-            | Self::ChatMessageMeta
-            | Self::ToolResultView
-            | Self::MessageDirective => &[Capability::MessagesRead],
-            Self::ApprovalDetail
-            | Self::SessionRowStatus
-            | Self::SessionRowAction
-            | Self::PendingInteraction
-            | Self::ThreadHeaderRow => &[Capability::SessionsRead],
-            Self::DocumentPreview => &[Capability::DocumentsRead],
-            Self::TaskCard => &[Capability::TasksRead],
-            Self::ObjectHeaderBadge
-            | Self::EntityRowBadge
-            | Self::PaneHeaderAction
-            | Self::PaneInspectorSection
-            | Self::StatusBarItem
-            | Self::AppOverlay
-            | Self::HomeSection
-            | Self::SettingsSection
-            | Self::DiffRenderer
-            | Self::BrowserToolbarAction
-            | Self::SidebarFooterDisclosure
-            | Self::ProviderIcon
-            | Self::ComposerSendMenu => &[],
-        }
-    }
-
-    /// True when a contribution names the object types it shows for.
-    pub fn takes_object_types(self) -> bool {
-        matches!(
-            self,
-            Self::ObjectHeaderBadge
-                | Self::EntityRowBadge
-                | Self::PaneHeaderAction
-                | Self::PaneInspectorSection
-        )
-    }
-
-    /// True when a contribution may narrow the place by qualifier: the
-    /// language of a code block, the type or extension of a document, the name
-    /// of a tool, a message directive, an interaction kind, or a provider id.
-    pub fn takes_qualifiers(self) -> bool {
-        matches!(
-            self,
-            Self::ChatCodeBlock
-                | Self::DocumentPreview
-                | Self::ToolResultView
-                | Self::MessageDirective
-                | Self::PendingInteraction
-                | Self::ProviderIcon
-        )
-    }
+declare_slots! {
+    /// A badge beside an object's title in its header.
+    ObjectHeaderBadge => "object-header-badge", Additive, ObjectTypes, [];
+    /// A badge at the end of an object's row in a list.
+    EntityRowBadge => "entity-row-badge", Additive, ObjectTypes, [];
+    /// A button in the header of a split pane.
+    PaneHeaderAction => "pane-header-action", Additive, ObjectTypes, [];
+    /// A section in the inspector of a split pane.
+    PaneInspectorSection => "pane-inspector-section", Additive, ObjectTypes, [];
+    /// A row under an agent message.
+    ChatMessageFooter => "chat-message-footer", Additive, Unqualified, [MessagesRead];
+    /// A control beside the composer's input.
+    ComposerAccessory => "composer-accessory", Additive, Unqualified, [MessagesRead];
+    /// An item in the status bar.
+    StatusBarItem => "status-bar-item", Additive, Unqualified, [];
+    /// A floating panel above the window. No shipped package turns it on by default.
+    AppOverlay => "app-overlay", Additive, Unqualified, [];
+    /// The renderer of a fenced code block in a message, per language.
+    ChatCodeBlock => "chat-code-block", Exclusive, Qualifier, [MessagesRead];
+    /// The preview of a document, per document type.
+    DocumentPreview => "document-preview", Exclusive, Qualifier, [DocumentsRead];
+    /// The card of a task.
+    TaskCard => "task-card", Exclusive, Unqualified, [TasksRead];
+    /// A button in the actions of a message, in a channel and in agent chat.
+    ChatMessageAction => "chat-message-action", Additive, Unqualified, [MessagesRead];
+    /// A line of metadata under a message.
+    ChatMessageMeta => "chat-message-meta", Additive, Unqualified, [MessagesRead];
+    /// The view of a tool's result in agent chat, per tool name.
+    ToolResultView => "tool-result-view", Exclusive, Qualifier, [MessagesRead];
+    /// Details under a pending approval. The host keeps the decision buttons.
+    ApprovalDetail => "approval-detail", Additive, Unqualified, [SessionsRead];
+    /// A section of the home screen.
+    HomeSection => "home-section", Additive, Unqualified, [];
+    /// A section of the general settings.
+    SettingsSection => "settings-section", Additive, Unqualified, [];
+    /// A status mark in a session row of the sidebar.
+    SessionRowStatus => "session-row-status", Additive, Unqualified, [SessionsRead];
+    /// A button in a session row of the sidebar.
+    SessionRowAction => "session-row-action", Additive, Unqualified, [SessionsRead];
+    /// The renderer of a standalone `::name{attr="val"}` message directive, per directive name.
+    MessageDirective => "message-directive", Exclusive, Qualifier, [MessagesRead];
+    /// The renderer of a unified diff view.
+    DiffRenderer => "diff-renderer", Exclusive, Unqualified, [];
+    /// An action control in the preview/browser toolbar.
+    BrowserToolbarAction => "browser-toolbar-action", Additive, Unqualified, [];
+    /// The renderer of a pending approval or interaction, per interaction kind.
+    PendingInteraction => "pending-interaction", Exclusive, Qualifier, [SessionsRead];
+    /// A disclosure section in the outer sidebar footer.
+    SidebarFooterDisclosure => "sidebar-footer-disclosure", Additive, Unqualified, [];
+    /// The icon of an AI provider, per provider id.
+    ProviderIcon => "provider-icon", Exclusive, Qualifier, [];
+    /// An additive row strip in an agent or channel thread header.
+    ThreadHeaderRow => "thread-header-row", Additive, Unqualified, [SessionsRead];
+    /// An additive menu control beside the composer Send button.
+    ComposerSendMenu => "composer-send-menu", Additive, Unqualified, [];
 }
 
 /// Normalize a `document-preview` `fileOpener` value (such as `.sqlite`,
