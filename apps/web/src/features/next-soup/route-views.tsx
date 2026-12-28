@@ -29,7 +29,7 @@ function TrackedRecentView() {
   const preset = getViewPreset('recent');
   return (
     <SoupView
-      viewName={t('nav.recent')}
+      viewName={t('viewMenus.recent')}
       initialFilters={preset?.filters}
       initialClientFilters={preset?.clientFilters}
       initialClientSort={['touched_at']}

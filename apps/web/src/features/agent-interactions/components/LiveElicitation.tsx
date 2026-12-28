@@ -13,6 +13,7 @@
  * these.
  */
 
+import { t } from '@app/lib/i18n';
 import { CalendarDraftComposer } from '@core/component/AI/component/tool/calendar/DraftComposer';
 import { EmailDraftComposer } from '@core/component/AI/component/tool/email/DraftComposer';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -165,11 +166,10 @@ export function QuestionFields(props: {
         {(question) => (
           <div class="flex flex-col gap-2">
             <div class="text-xs text-ink-muted">
-              Opens{' '}
+              {t('agentInteractions.opensInTab')}{' '}
               <span class="font-medium text-ink">
                 {urlHost(question().url)}
-              </span>{' '}
-              in a new tab.
+              </span>
             </div>
             <div class="rounded-md border border-edge-muted bg-surface px-2 py-1 font-mono text-xs text-ink-muted break-all">
               {question().url}
@@ -180,7 +180,9 @@ export function QuestionFields(props: {
       <Match when={unrecognized(props.question)}>
         {(question) => (
           <div class="text-xs text-ink-extra-muted italic">
-            This client cannot display a "{question().mode}" request.
+            {t('agentInteractions.unknownRequest', {
+              mode: question().mode,
+            })}
           </div>
         )}
       </Match>
@@ -236,7 +238,7 @@ export function QuestionActions(props: {
             disabled={props.locked || !question().draft.answered()}
             onClick={() => submit(question().draft)}
           >
-            Submit
+            {t('agentInteractions.submit')}
           </Button>
         )}
       </Match>
@@ -250,7 +252,7 @@ export function QuestionActions(props: {
               fireAndForget(open(question().url), 'agent-interactions')
             }
           >
-            Open
+            {t('agentInteractions.open')}
           </Button>
         )}
       </Match>
@@ -263,7 +265,7 @@ export function QuestionActions(props: {
       disabled={props.locked}
       onClick={() => respond({ action: 'decline' })}
     >
-      Skip
+      {t('agentInteractions.skip')}
     </Button>
   );
 
@@ -435,10 +437,7 @@ export function UserToolComposer(props: {
         }
       >
         <div class="flex flex-col items-start gap-2 text-sm text-ink-muted">
-          <p>
-            Booking links are now confirmed in conversation. Dismiss this older
-            request and ask the agent to summarize the details.
-          </p>
+          <p>{t('agentInteractions.oldBooking')}</p>
           <Button
             size="xs"
             variant="ghost"
@@ -450,7 +449,7 @@ export function UserToolComposer(props: {
               )
             }
           >
-            Dismiss request
+            {t('agentInteractions.dismiss')}
           </Button>
         </div>
       </Match>
@@ -473,7 +472,7 @@ export function UserToolComposer(props: {
               <Button
                 variant="ghost"
                 size="xs"
-                tooltip="The agent continues without sending it"
+                tooltip={t('agentInteractions.skipTooltip')}
                 disabled={locked()}
                 onClick={() =>
                   fireAndForget(
@@ -482,7 +481,7 @@ export function UserToolComposer(props: {
                   )
                 }
               >
-                Skip
+                {t('agentInteractions.skip')}
               </Button>
             </div>
           </Show>

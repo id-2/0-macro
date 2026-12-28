@@ -22,15 +22,15 @@ export function SoupViewSkeleton(props: {
 }
 
 export function RecentViewSkeleton() {
-  return <SoupViewSkeleton viewId="recent" title={t('nav.recent')} />;
+  return <SoupViewSkeleton viewId="recent" title={t('viewMenus.recent')} />;
 }
 
 export function SearchViewSkeleton() {
   return (
     <SoupViewSkeleton
       viewId="search"
-      title={t('searchResults.viewTitle')}
-      searchPlaceholder={t('searchResults.viewTitle')}
+      title={t('common.search')}
+      searchPlaceholder={t('common.search')}
     />
   );
 }

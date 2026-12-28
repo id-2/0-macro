@@ -620,7 +620,10 @@ export const SoupView = (props: SoupViewProps) => {
             ref={setAgentInput}
             class="absolute bottom-0 inset-x-px pb-2.5 px-2 flex justify-center pointer-events-none"
           >
-            <div class="pointer-events-auto w-full min-w-0 max-w-3xl">
+            <div
+              data-holds-prompts={isTouchDevice() ? undefined : ''}
+              class="pointer-events-auto w-full min-w-0 max-w-3xl"
+            >
               <MobileAgentComposer />
             </div>
           </div>

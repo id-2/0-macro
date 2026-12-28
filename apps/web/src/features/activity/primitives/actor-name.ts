@@ -4,6 +4,14 @@ import { match } from 'ts-pattern';
 import type { ActivityContext } from '../context/activity-context';
 import { parseActor } from '../core/actor';
 
+/** Whether an event is the viewer's own, so its row speaks to them. */
+export function isViewer(
+  context: Pick<ActivityContext, 'currentUserId'>,
+  actorId: string
+): boolean {
+  return actorId !== '' && actorId === context.currentUserId();
+}
+
 /**
  * The name an activity row shows for its actor. The viewer reads "You",
  * other users read their display name, bots read their bot name (the

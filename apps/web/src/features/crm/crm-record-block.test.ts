@@ -1,8 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   createRecordBackAction,
   type RecordBackHandle,
 } from './crm-record-block';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 function createBackHandle(initialCanGoBack: boolean) {
   let canGoBack = initialCanGoBack;

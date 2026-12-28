@@ -2,6 +2,7 @@ import { t } from '@app/lib/i18n';
 import { Button, cn } from '@ui';
 import { Skeleton } from '@ui/components/Skeleton';
 import { createSignal, Show } from 'solid-js';
+import { match } from 'ts-pattern';
 import {
   SettingsCard,
   SettingsPage,
@@ -339,24 +340,29 @@ export function UsageSettingsView(props: { context: UsageContext }) {
             <SettingsCard>
               <SettingsRow
                 label={t('settingsUsage.statsShow')}
-                description={
-                  stats().visibility() === 'public'
-                    ? t('settingsUsage.statsPublic')
-                    : t('settingsUsage.statsMasked')
-                }
+                description={match(stats().visibility())
+                  .with('public', () => t('settingsUsage.statsPublic'))
+                  .with('masked', () => t('settingsUsage.statsMasked'))
+                  .with(undefined, () => undefined)
+                  .exhaustive()}
               >
-                <Button
-                  variant={
-                    stats().visibility() === 'public' ? 'secondary' : 'primary'
-                  }
-                  size="sm"
-                  disabled={stats().pending()}
-                  onClick={() => void stats().toggleVisibility()}
-                >
-                  {stats().visibility() === 'public'
-                    ? t('settingsUsage.statsHide')
-                    : t('settingsUsage.statsShowAction')}
-                </Button>
+                {/* Nothing to switch until the current choice is known. */}
+                <Show when={stats().visibility()}>
+                  {(visibility) => (
+                    <Button
+                      variant={
+                        visibility() === 'public' ? 'secondary' : 'primary'
+                      }
+                      size="sm"
+                      disabled={stats().pending()}
+                      onClick={() => void stats().toggleVisibility()}
+                    >
+                      {visibility() === 'public'
+                        ? t('settingsUsage.statsHide')
+                        : t('settingsUsage.statsShowAction')}
+                    </Button>
+                  )}
+                </Show>
               </SettingsRow>
               <Show when={stats().error()}>
                 {(err) => (

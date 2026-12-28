@@ -1,14 +1,17 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { MailboxOperation } from '@service-email/generated/schemas';
 import { cleanup, render, screen } from '@solidjs/testing-library';
 import { onlineManager } from '@tanstack/query-core';
 import { QueryClient, QueryClientProvider } from '@tanstack/solid-query';
 import { err, type Ok, ok } from 'neverthrow';
 import { Suspense } from 'solid-js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import {
   EmailThreadOperations,
   MailboxOperationsNotice,
 } from './email-thread-operations';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 const threadOperations = vi.hoisted(() => vi.fn());
 

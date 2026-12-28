@@ -18,6 +18,13 @@ export interface ThreadState {
    * @nullable
    */
   deleted_at?: string | null;
+  /**
+   * The text this discussion was on before that text was deleted from its
+   * document; empty when no copy of it was kept. Absent while anchored and
+   * for discussions that were always about the whole parent.
+   * @nullable
+   */
+  detached_text?: string | null;
   /** Whether this discussion has been resolved. */
   resolved: boolean;
   /** Root message UUID; there is no separate thread identity. */
