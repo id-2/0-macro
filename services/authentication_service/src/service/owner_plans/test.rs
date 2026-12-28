@@ -1,6 +1,9 @@
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 use serde_json::{Value, json};
 use sqlx::{PgConnection, PgPool};
+use user_quota::storage_quota::{
+    PgStorageQuotaStore, PhysicalPoolState, StorageOwner, raise_personal_quota_to_plan,
+};
 use uuid::Uuid;
 
 use super::{prepare, read};
@@ -88,4 +91,77 @@ async fn impossible_terms_are_refused(pool: PgPool) {
             "{tier} {fields}"
         );
     }
+}
+
+async fn quota(pool: &PgPool, account: Uuid) -> i64 {
+    sqlx::query_scalar("SELECT quota_bytes FROM storage_accounts WHERE owner_id = $1")
+        .bind(account)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+async fn set_storage(pool: &PgPool, tier: &str, bytes: i64) {
+    sqlx::query("UPDATE owner_plan_terms SET storage_quota_bytes = $2 WHERE tier = $1")
+        .bind(tier)
+        .bind(bytes)
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn storage_follows_the_plan_up_and_never_down(pool: PgPool) {
+    let account = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO accounts (id, status, plan_tier, activated_at)
+         VALUES ($1, 'active', 'rox_pilot', now())",
+    )
+    .bind(account)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO storage_accounts (owner_kind, owner_id, quota_bytes)
+         VALUES ('account', $1, 1000000000000)",
+    )
+    .bind(account)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    set_storage(&pool, "business", 5_000_000_000_000).await;
+    assert!(!raise_personal_quota_to_plan(&pool, account).await.unwrap());
+    assert_eq!(quota(&pool, account).await, 1_000_000_000_000);
+
+    set_storage(&pool, "free", 2_000_000_000_000).await;
+    assert!(raise_personal_quota_to_plan(&pool, account).await.unwrap());
+    set_storage(&pool, "free", 1_000_000_000_000).await;
+    assert!(!raise_personal_quota_to_plan(&pool, account).await.unwrap());
+    assert_eq!(quota(&pool, account).await, 2_000_000_000_000);
+
+    // An upload counts the plan's storage before the storage page is opened.
+    set_storage(&pool, "free", 4_000_000_000_000).await;
+    let store = PgStorageQuotaStore::new(pool.clone());
+    store
+        .upsert_physical_pool(&PhysicalPoolState::new_healthy(
+            "primary",
+            9_000_000_000_000,
+            0,
+            0,
+            chrono::Utc::now(),
+        ))
+        .await
+        .unwrap();
+    store
+        .reserve_upload(
+            StorageOwner::account(account),
+            Uuid::now_v7(),
+            3_000_000_000_000,
+            0,
+            chrono::Duration::minutes(5),
+        )
+        .await
+        .unwrap();
+    assert_eq!(quota(&pool, account).await, 4_000_000_000_000);
 }

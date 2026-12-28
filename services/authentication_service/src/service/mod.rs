@@ -24,7 +24,6 @@ pub(crate) mod owner_supply_config_sync;
 pub(crate) mod owner_supply_sync;
 pub(crate) mod owner_supply_telemetry;
 pub(crate) mod owner_team_limits;
-pub(crate) mod plan_storage;
 pub mod provisioning;
 pub mod signup_policy;
 pub mod subscription_checkout;
