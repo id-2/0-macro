@@ -219,6 +219,36 @@ fn a_test_in_a_program_of_a_package_is_named_as_the_runner_does() {
 }
 
 #[test]
+fn a_test_in_a_program_the_manifest_names_has_no_directory_in_its_name() {
+    let manifest = "[package]\nname = \"notes_core\"\n\n[[test]]\nname = \"flow\"\npath = \"tests/notes/flow.rs\"\n\n[[test]]\nname = \"http\"\npath = \"tests/notes/http/main.rs\"\n";
+    let test = "#[test]\nfn NAME() {\n    notes_core::shown();\n}\n";
+    let shown = "pub fn shown() {}\n";
+    let (flow, main, part) = (
+        test.replace("NAME", "flows"),
+        test.replace("NAME", "serves"),
+        test.replace("NAME", "answers"),
+    );
+    let files = [
+        ("crates/notes/core/Cargo.toml", manifest),
+        (SERVICE, shown),
+        ("crates/notes/core/tests/notes/flow.rs", flow.as_str()),
+        ("crates/notes/core/tests/notes/http/main.rs", main.as_str()),
+        ("crates/notes/core/tests/notes/http/part.rs", part.as_str()),
+    ];
+
+    let edit = change(SERVICE, &[(1, 1)], &[(1, 1)]);
+    let found = impact_between(&files, &files, &[edit]);
+
+    assert_eq!(
+        packages(&found),
+        [(
+            "notes_core",
+            "just rust-test -p notes_core -- --exact flows part::answers serves"
+        )]
+    );
+}
+
+#[test]
 fn a_file_no_package_covers_is_named() {
     let edits = [
         change("Cargo.toml", &[(1, 1)], &[(1, 1)]),

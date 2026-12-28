@@ -181,7 +181,7 @@ fn a_call_a_branch_adds_meets_a_change_of_the_called_code() {
     assert_eq!(
         overlap.possible_dependencies,
         [format!(
-            "left may use right: crates/notes/inbound/src/lib.rs#purge now names sweep_drafts, as in {REPOSITORY}#PgNotes::sweep_drafts"
+            "left may use right: crates/notes/inbound/src/lib.rs#purge now names notes.sweep_drafts, as in {REPOSITORY}#PgNotes::sweep_drafts"
         )]
     );
 }
@@ -244,4 +244,48 @@ fn migrations_of_two_databases_have_no_common_order() {
     );
 
     assert_eq!(found.overlaps, []);
+}
+
+#[test]
+fn an_everyday_name_is_matched_with_its_type() {
+    let new = fixture::edited(
+        REPOSITORY,
+        "pub fn new() -> Self {",
+        "pub fn new(url: Url) -> Self {",
+    );
+    let caller = "pub fn open() {\n    notes_outbound::PgNotes::new();\n    list.get(1);\n}\n";
+    let path = "crates/notes/inbound/src/open.rs";
+
+    let found = overlap_of(&[(REPOSITORY, &new)], &[(path, caller)]);
+
+    let overlap = found.overlaps.first().expect("an overlap");
+    assert_eq!(
+        overlap.possible_dependencies,
+        [format!(
+            "right may use left: {path}#open now names notes_outbound::PgNotes::new, as in {REPOSITORY}#PgNotes::new"
+        )]
+    );
+    assert!(
+        found
+            .unknown
+            .iter()
+            .any(|text| text.starts_with("right: 1 added calls")),
+        "{:?}",
+        found.unknown
+    );
+}
+
+#[test]
+fn two_methods_of_one_name_in_a_file_both_count() {
+    let path = "crates/notes/outbound/src/two.rs";
+    let both = "impl Clear for A {\n    fn clear(&self) {\n        sqlx::query(\"DELETE FROM notes\");\n    }\n}\nimpl Clear for A {\n    fn clear(&self) {\n        sqlx::query(\"DELETE FROM drafts\");\n    }\n}\n";
+    let other = "pub fn wipe() {\n    sqlx::query(\"DELETE FROM drafts\");\n}\n";
+
+    let found = overlap_of(
+        &[(path, both)],
+        &[("crates/notes/outbound/src/wipe.rs", other)],
+    );
+
+    let overlap = found.overlaps.first().expect("an overlap");
+    assert_eq!(overlap.same_tables.len(), 1);
 }

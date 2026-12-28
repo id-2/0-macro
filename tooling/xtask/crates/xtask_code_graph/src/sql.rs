@@ -34,8 +34,16 @@ pub fn has_computed_table(sql: &str) -> bool {
             && tokens
                 .iter()
                 .skip(at + 1)
-                .find(|t| t.quoted || !is_skipped_before_name(&t.text))
-                .is_some_and(|t| t.text == COMPUTED.trim())
+                .skip_while(|t| !t.quoted && is_skipped_before_name(&t.text))
+                // A schema and a dot may stand before the name.
+                .take(3)
+                .enumerate()
+                .take_while(|(at, t)| at % 2 == 0 || t.text == ".")
+                .any(|(_, t)| {
+                    t.text
+                        .split_whitespace()
+                        .any(|part| part == COMPUTED.trim())
+                })
     })
 }
 

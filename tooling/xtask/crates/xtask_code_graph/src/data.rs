@@ -101,10 +101,9 @@ pub fn cargo_package(path: &str, text: &str, renamed: &BTreeMap<String, String>)
     }
 
     let dir = parent(path);
-    let programs = manifest
-        .get("bin")
-        .and_then(toml::Value::as_array)
+    let programs = ["bin", "test"]
         .into_iter()
+        .filter_map(|kind| manifest.get(kind)?.as_array())
         .flatten()
         .filter_map(|program| program.get("path")?.as_str())
         .map(|file| format!("{dir}/{file}"))

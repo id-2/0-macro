@@ -48,7 +48,8 @@ pub struct Branch {
     /// Tables that added migrations alter or drop.
     reshaped: Tables,
     created_tables: BTreeSet<String>,
-    /// Names that changed code uses now and did not before, by symbol id.
+    /// Names that changed code uses now and did not before, as written, by
+    /// symbol id.
     new_names: BTreeMap<String, BTreeSet<String>>,
     /// Changed files that do not parse, so nothing in them is compared.
     unread: BTreeSet<String>,
@@ -261,19 +262,25 @@ fn read_side(
     Ok(())
 }
 
-/// The last part of every name a symbol calls or uses.
+/// Every name a symbol calls or uses, as written.
 fn names_in(symbol: &Symbol) -> BTreeSet<String> {
-    let calls = symbol.calls.iter().map(|c| c.name.as_str());
-    let uses = symbol.uses.iter().map(|u| u.name.as_str());
-    calls
-        .chain(uses)
-        .map(last_part)
-        .map(str::to_string)
-        .collect()
+    let calls = symbol.calls.iter().map(|c| match &c.receiver {
+        Some(receiver) => format!("{receiver}.{}", c.name),
+        None => c.name.clone(),
+    });
+    let uses = symbol.uses.iter().map(|u| u.name.clone());
+    calls.chain(uses).collect()
 }
 
 fn last_part(name: &str) -> &str {
     name.rsplit([':', '.']).next().unwrap_or(name)
+}
+
+/// `Type::new` of a path. An everyday name says something only with its type.
+fn with_owner(path: &str) -> Option<&str> {
+    let (rest, _) = path.rsplit_once("::")?;
+    let start = rest.rfind("::").map_or(0, |at| at + 2);
+    path.get(start..)
 }
 
 fn read_symbols(
@@ -283,7 +290,8 @@ fn read_symbols(
     lines: &[(u32, u32)],
     side: Side,
 ) {
-    let mut touched: BTreeMap<&str, (&Symbol, u32)> = BTreeMap::new();
+    // Two `impl` blocks may hold methods of one name, so the line counts too.
+    let mut touched: BTreeMap<(&str, u32), (&Symbol, u32)> = BTreeMap::new();
     for line in lines.iter().flat_map(|(start, end)| *start..=*end) {
         let found = facts
             .symbols
@@ -291,7 +299,9 @@ fn read_symbols(
             .filter(|s| s.start <= line && line <= s.end)
             .min_by_key(|s| s.end - s.start);
         if let Some(symbol) = found {
-            touched.entry(&symbol.name).or_insert((symbol, line));
+            touched
+                .entry((&symbol.name, symbol.start))
+                .or_insert((symbol, line));
         }
     }
 
@@ -305,7 +315,11 @@ fn read_symbols(
         }
 
         if side == Side::New {
-            branch.new_names.insert(id.clone(), names_in(symbol));
+            branch
+                .new_names
+                .entry(id.clone())
+                .or_default()
+                .extend(names_in(symbol));
         }
         for used in &symbol.tables {
             let tables = if used.action == TableAction::Reads {
@@ -525,28 +539,34 @@ fn may_depend(
         let Some(language) = node.file.as_deref().and_then(extract::language) else {
             continue;
         };
-        let is_telling = !is_common_method(name)
-            && namesakes
-                .get(&(language, name))
-                .is_some_and(|count| *count <= MAX_NAMESAKES);
-        if is_telling {
-            targets.entry((language, name)).or_default().push(&node.id);
+        let is_rare = namesakes
+            .get(&(language, name))
+            .is_some_and(|count| *count <= MAX_NAMESAKES);
+        let key = if is_common_method(name) {
+            with_owner(&node.label)
+        } else {
+            is_rare.then_some(name)
+        };
+        if let Some(key) = key {
+            targets.entry((language, key)).or_default().push(&node.id);
         }
     }
 
-    let mut found = Vec::new();
+    let mut found = BTreeSet::new();
     for (id, names) in &user.new_names {
         let path = id.split_once('#').map_or(id.as_str(), |(path, _)| path);
         let Some(language) = extract::language(path) else {
             continue;
         };
         for name in names {
-            for target in targets
-                .get(&(language, name.as_str()))
-                .into_iter()
-                .flatten()
-            {
-                found.push(format!(
+            let last = last_part(name);
+            let key = if is_common_method(last) {
+                with_owner(name).unwrap_or(last)
+            } else {
+                last
+            };
+            for target in targets.get(&(language, key)).into_iter().flatten() {
+                found.insert(format!(
                     "{} may use {}: {id} now names {name}, as in {target}",
                     user.name, changed.name
                 ));
@@ -554,7 +574,7 @@ fn may_depend(
         }
     }
 
-    found
+    found.into_iter().collect()
 }
 
 fn reads_reshaped(reader: &Branch, changed: &Branch) -> Vec<String> {
@@ -665,6 +685,20 @@ fn directory(path: &str) -> &str {
 fn unknown(branches: &[Branch], base: &Graph) -> Vec<String> {
     let files = change::by_file(base);
 
+    let everyday = branches.iter().filter_map(|branch| {
+        let count = branch
+            .new_names
+            .values()
+            .flatten()
+            .filter(|name| is_common_method(last_part(name)) && with_owner(name).is_none())
+            .count();
+        (count > 0).then(|| {
+            format!(
+                "{}: {count} added calls have an everyday name such as `get` and are not matched",
+                branch.name
+            )
+        })
+    });
     let not_parsed = branches.iter().flat_map(|branch| {
         branch
             .unread
@@ -691,6 +725,7 @@ fn unknown(branches: &[Branch], base: &Graph) -> Vec<String> {
                 )
             })
         })
+        .chain(everyday)
         .chain(not_parsed)
         .collect()
 }

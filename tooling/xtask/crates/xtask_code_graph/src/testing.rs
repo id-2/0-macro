@@ -234,17 +234,7 @@ fn runner(linked: &Linked, id: &str) -> Option<Runner> {
 
     if extract::language(file) == Some(Language::Rust) {
         let (dir, package) = nearest(&linked.packages.crates, file)?;
-        let mut name = module_path(dir, file);
-        // `tests/crm/activity.rs` is module `activity` of the program `crm`,
-        // and `src/bin` holds programs in the same way.
-        if linked.packages.programs.contains(file) {
-            name.clear();
-        } else if name
-            .first()
-            .is_some_and(|first| first == "tests" || first == "bin")
-        {
-            name.drain(..name.len().min(2));
-        }
+        let mut name = modules_in_program(linked, dir, file);
         name.push(node.label.clone());
 
         return Some(Runner {
@@ -273,6 +263,46 @@ fn runner(linked: &Linked, id: &str) -> Option<Runner> {
         name: name.to_string(),
         kind,
     })
+}
+
+/// The modules a runner prints before a test: those inside its program.
+fn modules_in_program(linked: &Linked, crate_dir: &str, file: &str) -> Vec<String> {
+    let programs = &linked.packages.programs;
+    if programs.contains(file) {
+        return Vec::new();
+    }
+
+    // A program named in the manifest keeps its modules beside it. Directly in
+    // `src` and `tests` they belong to the library or are programs themselves.
+    let shared = [
+        crate_dir.to_string(),
+        format!("{crate_dir}/src"),
+        format!("{crate_dir}/tests"),
+    ];
+    let mut at = file;
+    while let Some((dir, _)) = at.rsplit_once('/') {
+        if shared.iter().any(|known| known == dir) {
+            break;
+        }
+        let holds_program = programs
+            .iter()
+            .any(|program| program.rsplit_once('/').is_some_and(|(own, _)| own == dir));
+        if holds_program {
+            return module_path(dir, file);
+        }
+        at = dir;
+    }
+
+    let mut modules = module_path(crate_dir, file);
+    // `tests/crm/activity.rs` is module `activity` of the program `crm`, and
+    // `src/bin` holds programs in the same way.
+    if modules
+        .first()
+        .is_some_and(|first| first == "tests" || first == "bin")
+    {
+        modules.drain(..modules.len().min(2));
+    }
+    modules
 }
 
 /// The entry whose directory holds the file most closely.

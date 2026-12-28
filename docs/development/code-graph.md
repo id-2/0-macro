@@ -88,8 +88,9 @@ and stay the ones that decide.
 ## How far to trust an overlap
 
 Branches are compared on the graph of the base. A call that a branch adds has no
-edge there, so it is matched by name and listed apart as "may use"; a name that
-more than four items share is left out. A table that one branch alters is
+edge there, so it is matched by name and listed apart as "may use". A name that
+more than four items share is left out, and an everyday name counts only with
+its type (`NoteService::new`); the answer says how many calls that skips. A table that one branch alters is
 reported against code of the other that reads it, whichever column changed.
 
 ## What it does not see

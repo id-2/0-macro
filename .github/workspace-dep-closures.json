@@ -37694,6 +37694,10 @@
     "xtask": [
       "tooling/xtask"
     ],
+    "xtask_code_graph": [
+      "tooling/xtask/crates/xtask_code_graph",
+      "tooling/xtask/crates/xtask_paths"
+    ],
     "xtask_deps": [
       "tooling/xtask/crates/xtask_deps",
       "tooling/xtask/crates/xtask_graph",

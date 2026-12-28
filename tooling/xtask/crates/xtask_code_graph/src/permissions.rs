@@ -77,6 +77,12 @@ pub fn changes(base: &Linked, head: &Revision, locale: Locale) -> Vec<ExtensionR
         .manifests
         .iter()
         .filter(|(id, _)| !head.linked.manifests.contains_key(*id))
+        .filter(|(id, _)| {
+            // A manifest that broke is listed as unread; the extension stays.
+            let node = base.graph.find(&format!("extension:{id}"));
+            let file = node.and_then(|n| base.graph.nodes.get(n)?.file.as_ref());
+            file.is_none_or(|file| !head.linked.unread_manifests.contains(file))
+        })
         .map(|(id, manifest)| ExtensionReport {
             extension: id.clone(),
             is_new: false,

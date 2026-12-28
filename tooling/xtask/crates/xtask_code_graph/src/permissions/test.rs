@@ -91,7 +91,15 @@ fn a_removed_extension_gives_its_permissions_back() {
 #[test]
 fn a_manifest_that_does_not_parse_is_named() {
     let files = fixture::files(&[(MANIFEST, "{\"id\": \"rox.notes\", \"version\": 1}")]);
+    let snapshot = fixture::snapshot(&files);
     let linked = fixture::linked(&files);
+    let base = fixture::linked(&fixture::files(&[]));
+    let revision = Revision {
+        snapshot: &snapshot,
+        linked: &linked,
+    };
 
+    // Not known is not the same as removed.
+    assert_eq!(changes(&base, &revision, Locale::En), []);
     assert_eq!(Vec::from_iter(linked.unread_manifests), [MANIFEST]);
 }

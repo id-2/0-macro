@@ -85,6 +85,10 @@ fn a_computed_part_is_never_a_table() {
     assert_eq!(uses(&computed), []);
     assert!(has_computed_table(&computed));
 
+    for name in [format!("\"{COMPUTED}\""), format!("main.{COMPUTED}")] {
+        assert!(has_computed_table(&format!("DELETE FROM {name}")), "{name}");
+    }
+
     let value = format!("DELETE FROM a WHERE id = {COMPUTED}");
     assert_eq!(uses(&value), [("a".to_string(), TableAction::Deletes)]);
     assert!(!has_computed_table(&value));
