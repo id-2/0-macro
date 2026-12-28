@@ -6,6 +6,7 @@ use std::{
 };
 
 use entity_kind::Entity;
+use model_user::Language;
 use notification_core::{
     channel_settings::ChannelNotificationSettings,
     models::{
@@ -128,6 +129,13 @@ impl NotificationRepository for SandboxNotificationRepository {
         self.inner
             .update_sent_status(notification_id, user_ids)
             .await
+    }
+
+    async fn get_languages<'a>(
+        &self,
+        user_ids: &[RoxUserIdStr<'a>],
+    ) -> Result<HashMap<RoxUserIdStr<'static>, Language>, Report> {
+        self.inner.get_languages(user_ids).await
     }
 
     async fn get_device_endpoints<'a>(

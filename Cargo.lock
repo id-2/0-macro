@@ -21167,6 +21167,7 @@ dependencies = [
  "hmac 0.12.1",
  "inquire",
  "model_notifications",
+ "model_user",
  "notification_core",
  "notification_outbound",
  "pagination_types",
