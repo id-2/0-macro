@@ -20,6 +20,7 @@ import {
 import { useAnalytics } from '@app/lib/analytics/analytics-context';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
+import { isSpaceHidden } from '@app/signal/global-defaults';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import { useGoToLeader } from '@components/app/app-sidebar/go-to-leader';
 import { useSplitLayout } from '@components/app/split-layout/layout';
@@ -277,7 +278,7 @@ export const GoToHotkeys = () => {
       reviews().enabled,
       external().enabled,
       customers()
-    )
+    ).filter((link) => !isSpaceHidden(link.id))
   );
 
   const goToLeader = useGoToLeader();

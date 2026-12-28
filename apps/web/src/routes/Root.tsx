@@ -40,13 +40,14 @@ import { EntityProvider } from '@entity';
 import { MaybeTauriProvider } from '@macro/tauri';
 import { useNotificationCoverTimeout } from '@macro/tauri/notification-launch';
 import { TauriRouteListener } from '@macro/tauri/TauriProvider';
-import { Telemetry } from '@rox-one/observability';
 import {
   invalidateUserInfo,
   prefetchUserInfo,
   useUserInfoQuery,
 } from '@queries/auth/user-info';
 import { createAppChannelDirectory } from '@queries/channel/directory';
+import { useSyncGlobalDefaults } from '@queries/global-defaults';
+import { Telemetry } from '@rox-one/observability';
 import { MetaProvider, Title } from '@solidjs/meta';
 import {
   HashRouter,
@@ -147,6 +148,7 @@ function useUserInfoSideEffects() {
 
   // Keep the active theme following the OS color scheme when auto-detect is on.
   systemThemeEffect();
+  useSyncGlobalDefaults();
 
   let identified = false;
   let syncedPlanKey: string | undefined;

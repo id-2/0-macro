@@ -19,6 +19,7 @@ import { plainTextToHtml } from '@app/features/email-compose/core/plain-text-to-
 import { prepareEmailBody } from '@app/features/email-compose/primitives/prepare-email-body';
 import { parsePropertyDraft } from '@app/features/property/utils/parse-property-draft';
 import { t } from '@app/lib/i18n';
+import { globalDefaults } from '@app/signal/global-defaults';
 import type {
   ReferredFrom,
   SplitContent,
@@ -221,9 +222,16 @@ export function createInputActions(
       message ? people.destinations : person,
       !message
     );
+  /** What a draft with no pick starts on: the saved default's model, else the
+   *  one the platform owner starts people on. */
+  const startingModel = () => {
+    if (fields().botId) return;
+    const saved = chatDefault();
+    return saved ? saved.model : (globalDefaults().chatModel ?? undefined);
+  };
   /** The default's model choice, unless a complete catalog no longer offers it. */
   const defaultChoice = () => {
-    const model = fields().botId ? undefined : chatDefault()?.model;
+    const model = startingModel();
     if (!model) return;
     const resolved = resolveSelection(model, catalog.models());
     const retired =
@@ -325,7 +333,7 @@ export function createInputActions(
     // A default's channel the loaded list no longer has falls back instead.
     const picked = input.fields.model || undefined;
     const fromDefault =
-      picked || input.fields.botId ? undefined : chatDefault()?.model;
+      picked || input.fields.botId ? undefined : startingModel();
     const unresolved = (selection: string | undefined) =>
       isChannelRef(selection) && !resolveSelection(selection, catalog.models());
     if (

@@ -1,5 +1,6 @@
 import { SearchBar } from '@app/components/view-shell';
 import { t } from '@app/lib/i18n';
+import { isThemeOffered } from '@app/signal/global-defaults';
 import CheckIcon from '@icon/system/regular/check.svg';
 import { DEFAULT_THEMES, ROX_EXTENDED_THEMES } from '@theme/themes';
 import type { ThemeColorMode, ThemeV3 } from '@theme/types/themeTypes';
@@ -214,7 +215,19 @@ export function ThemeCollectionsPicker(props: {
   const [search, setSearch] = createSignal('');
   const mode = () => picked() ?? appliedMode();
 
-  const matching = (themes: readonly ThemeV3[]) => {
+  const useOf = (theme: ThemeV3): ThemeUse => {
+    if (theme.id === props.appliedThemeId) return 'applied';
+    const stored =
+      theme.mode === 'light' ? props.lightThemeId : props.darkThemeId;
+    return theme.id === stored ? 'stored' : 'none';
+  };
+
+  // A theme taken out of the offer stays listed for people who use it.
+  const offered = (theme: ThemeV3) =>
+    isThemeOffered(theme.id) || useOf(theme) !== 'none';
+
+  const matching = (candidates: readonly ThemeV3[]) => {
+    const themes = candidates.filter(offered);
     const query = search().trim().toLowerCase();
     if (!query) return themes;
     return themes.filter(
@@ -227,13 +240,6 @@ export function ThemeCollectionsPicker(props: {
   const light = createMemo(() => matching(themesOf('light')));
   const dark = createMemo(() => matching(themesOf('dark')));
   const visible = () => (mode() === 'light' ? light() : dark());
-
-  const useOf = (theme: ThemeV3): ThemeUse => {
-    if (theme.id === props.appliedThemeId) return 'applied';
-    const stored =
-      theme.mode === 'light' ? props.lightThemeId : props.darkThemeId;
-    return theme.id === stored ? 'stored' : 'none';
-  };
 
   const handleSelect = (theme: ThemeV3) => {
     // The page keeps showing this collection, whichever theme is applied.
