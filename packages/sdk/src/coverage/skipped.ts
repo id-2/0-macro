@@ -115,7 +115,6 @@ export const authExcluded = [
   'getSubscriptionStatus',
   'getTeamByInviteLink',
   'getTeamInviteLink',
-  'getTeamUsage',
   'getSystemStatus',
   // Introductory offers belong to the app's subscription checkout flow.
   'getTrialEligibility',
@@ -292,7 +291,6 @@ export const connectionExcluded = [
   'batchSendMessageHandler',
   'broadcastMessageHandler',
   'getEntityHandler',
-  'getTeamPresence',
   'sendMessageHandler',
 ] as const satisfies readonly (keyof ConnectionSdk)[];
 
