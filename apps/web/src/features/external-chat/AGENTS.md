@@ -9,14 +9,11 @@ context. Not here: pairing and chat discovery (`features/whatsapp-linked`,
 ## Start here
 
 - `core/`: chat models, edit eligibility, and `MessageData` mapping.
-- `providers/index.ts` + `providers/identity.ts`: the provider registry;
-  `identity.ts` stays light for sidebar and icons. Add one under
-  `providers/<name>/`. `sendsAs: 'bot'` changes the composer's words; bots
-  share `providers/bot/`, which sends plain text.
+- `providers/index.ts` + `providers/identity.ts` (light, for icons): the
+  registry. Bots share `providers/bot/` (plain text, `sendsAs: 'bot'`).
 - `primitives/conversation.ts`: optimistic sends, idempotency keys, quiet
   retries, uploads, and read state.
-- Copy lives in the `externalConversation` i18n namespace; pass the provider's
-  name as `{{provider}}`.
+- Copy: the `externalConversation` i18n namespace, with `{{provider}}`.
 - `external-chat-entry.tsx`: the `enable-whatsapp-linked` route gate.
 
 ## Gotchas
