@@ -1,5 +1,9 @@
 /** Top-aligned agent messages with end-following for overflowing transcripts. */
 import {
+  createReplyFeedback,
+  RequestRating,
+} from '@app/features/request-builder/RequestFeedback';
+import {
   TransformHiddenNotice,
   useContentTransform,
 } from '@app/lib/extension-host/views/content-transform';
@@ -41,6 +45,7 @@ export function Transcript(props: { searchTarget?: AgentMessageTarget }) {
     turn,
     userId,
   } = useAgentSession();
+  const feedback = createReplyFeedback(userId, sessionId, messages);
   // At most one turn runs, and the fold's `turn` is the one word on whether
   // it does - so which message shimmers is decided here, once, not by each
   // message from its own `stop` (see `state/live-turn`). A speculated stop
@@ -258,6 +263,14 @@ export function Transcript(props: { searchTarget?: AgentMessageTarget }) {
                       message={message()}
                       inFlight={isLiveTurn(message(), liveTurn())}
                     />
+                    <Show when={feedback.forMessage(message())}>
+                      {(sample) => (
+                        <RequestRating
+                          store={feedback.store}
+                          sample={sample()}
+                        />
+                      )}
+                    </Show>
                   </div>
                 )}
               </Show>

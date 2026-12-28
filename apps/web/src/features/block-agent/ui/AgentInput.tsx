@@ -20,6 +20,7 @@ import {
   DictationPanel,
 } from '@app/features/dictation/components/dictation-controls';
 import { createComposerDictation } from '@app/features/dictation/composer-dictation';
+import type { LibraryDelivery } from '@app/features/request-builder/core/feedback';
 import { ComposerSourceBanner } from '@app/lib/extension-host/views/composer-banner';
 import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
 import { InputProvider } from '@channel/Input/context';
@@ -70,6 +71,7 @@ export type QuoteInsert = (text: string) => void;
 export interface AgentInputProps {
   /** Session id for extension composer banners and accessories. */
   sessionId?: string;
+  feedbackOwner?: string;
   /** Image capability of the selected model; unknown runtimes omit it. */
   supportsImages?: boolean | null;
   modelName?: string;
@@ -102,7 +104,8 @@ export interface AgentInputProps {
   onSend: (
     markdown: string,
     attachments: InputAttachmentData[],
-    options?: PromptTurnOptions
+    options?: PromptTurnOptions,
+    delivery?: LibraryDelivery
   ) => void | Promise<boolean>;
   /** An active built-in session whose current model supports the override. */
   turnOptionsSessionId?: string;
@@ -236,6 +239,7 @@ export function AgentInput(props: AgentInputProps) {
   // The same Options panel as the Agents page composer, sharing its options.
   const requestOptions = createComposerRequestOptions({
     key: () => sessionRequestOptionsKey(props.sessionId),
+    owner: () => props.feedbackOwner,
     canKeep: () => true,
     disabled: () => !!(props.disabled || props.readOnly),
     draft: markdown,
@@ -249,10 +253,12 @@ export function AgentInput(props: AgentInputProps) {
   const send = () => {
     if (!canSend()) return;
     const request = requestOptions.compile(markdown().trim(), attachments());
+    const delivery = requestOptions.sent();
     setMarkdown('');
     editor.controls.clear();
-    requestOptions.sent();
-    const sent = props.onSend(request.prompt, request.attachments);
+    const sent = delivery
+      ? props.onSend(request.prompt, request.attachments, undefined, delivery)
+      : props.onSend(request.prompt, request.attachments);
     if (sent) fireAndForget(sent, 'agent-composer');
   };
 

@@ -2,6 +2,7 @@ import { promptActionOf } from '@app/features/block-agent/component/prompt-actio
 import { createRecentAgentSelections } from '@app/features/block-agent/context/recent-agent-selections';
 import { draftAfterFailedSend } from '@app/features/block-agent/primitives/session-composer-draft';
 import { EmptyBotChat } from '@app/features/bot-profile/scenarios/empty-bot-chat';
+import type { LibraryDelivery } from '@app/features/request-builder/core/feedback';
 import { requestRuntimeAccess } from '@app/features/runtime-sharing/core/request-access';
 import { interfaceLanguage, t } from '@app/lib/i18n';
 import {
@@ -42,7 +43,10 @@ import AutoIcon from '@icon/system/regular/sparkle.svg';
 import { useAgentCapabilitiesQuery } from '@queries/agents/capabilities';
 import { chooseAgentMode } from '@queries/agents/mode-choice';
 import { useAiBillingSummaryQuery } from '@queries/auth/ai-billing';
-import type { PromptAttachment } from '@service-agent-harness/generated/schemas';
+import type {
+  PromptAttachment,
+  PromptTurnOptions,
+} from '@service-agent-harness/generated/schemas';
 import { Tabs } from '@ui';
 import { tourTarget } from '@ui/components/Tour';
 import {
@@ -130,6 +134,7 @@ export type StartConversation = {
   /** Pins the conversation to the selected model before the first prompt. */
   processingOverride?: { configId: string; value: string };
   onDelivered?: () => void;
+  onLibraryDelivery?: LibraryDelivery;
   onFailure?: () => void;
 };
 
@@ -645,35 +650,46 @@ export function NewChatPage(props: {
       'agents-view'
     );
 
-  const send = (prompt: string, attachments: InputAttachmentData[]) => {
+  const send = (
+    prompt: string,
+    attachments: InputAttachmentData[],
+    _options?: PromptTurnOptions,
+    delivery?: LibraryDelivery
+  ) => {
     if (
       (!prompt.trim() && attachments.length === 0) ||
       !selected() ||
       blocked() ||
       attachmentTracker().hasPending()
     )
-      return;
-    if (auto()) fireAndForget(sendAuto(prompt, attachments), 'agents-view');
-    else start(prompt, attachments);
+      return delivery?.();
+    if (auto())
+      fireAndForget(sendAuto(prompt, attachments, delivery), 'agents-view');
+    else start(prompt, attachments, delivery);
   };
 
   /** Starts the user's usual coding agent when the prompt needs one, else the chat agent. */
   const sendAuto = async (
     prompt: string,
-    attachments: InputAttachmentData[]
+    attachments: InputAttachmentData[],
+    delivery?: LibraryDelivery
   ) => {
     const coder = preferredAgent('code');
     if (!prompt.trim() || !coder || coder.unavailableReason) {
-      start(prompt, attachments);
+      start(prompt, attachments, delivery);
       return;
     }
     const submittedUserId = userId();
     setChoosingMode(true);
-    const chosen = await chooseAgentMode(prompt);
+    const chosen = await chooseAgentMode(prompt).catch(() => undefined);
     setChoosingMode(false);
     // A different account signed in meanwhile; this prompt was not theirs.
-    if (userId() !== submittedUserId) return;
-    start(prompt, attachments, chosen === 'code' ? coder : undefined);
+    if (userId() !== submittedUserId) return delivery?.();
+    if (!chosen) {
+      setDraft(draftAfterFailedSend(draft(), prompt));
+      return delivery?.();
+    }
+    start(prompt, attachments, delivery, chosen === 'code' ? coder : undefined);
   };
 
   /** The release channel a sent model was picked through, for the create's trace. */
@@ -687,10 +703,11 @@ export function NewChatPage(props: {
   const start = (
     prompt: string,
     attachments: InputAttachmentData[],
+    delivery?: LibraryDelivery,
     coder?: RosterAgent
   ) => {
     const persona = coder ?? selected();
-    if (!persona) return;
+    if (!persona) return delivery?.();
     recentAgents().remember(persona.id);
     const repo = !coder && canSelectRepository() ? repoUrl() : undefined;
     if (repo) repositories.remember(repo);
@@ -710,7 +727,7 @@ export function NewChatPage(props: {
           ? t('agentControls.loadingModels')
           : t('agentControls.modelsUnavailable')
       );
-      return;
+      return delivery?.();
     }
     const channel = coder
       ? selectionChannel(autoCoderSelection(coder))
@@ -730,12 +747,13 @@ export function NewChatPage(props: {
       toast.failure(
         'This model cannot be pinned yet. Wait for its settings or allow helper models.'
       );
-      return;
+      return delivery?.();
     }
     const submittedTracker = attachmentTracker();
     const submittedUserId = userId();
     props.onStart({
       prompt,
+      ...(delivery && { onLibraryDelivery: delivery }),
       onFailure: () => {
         if (userId() === submittedUserId)
           setDraft(draftAfterFailedSend(draft(), prompt));
@@ -1248,6 +1266,7 @@ export function NewChatPage(props: {
           : undefined
       }
       onSend={send}
+      feedbackOwner={userId()}
       optionsKey={optionsKey()}
       onOpenAgentSettings={() => {
         // The editor opens on the selected agent when the viewer manages it.

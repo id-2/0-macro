@@ -20,6 +20,8 @@ import {
 } from 'solid-js';
 import type { RequestMatch } from './core/request-routing';
 import { untouchedRequestTemplate } from './core/templates';
+import type { FeedbackStore } from './feedback-store';
+import { FeedbackSummary } from './RequestFeedback';
 import {
   RequestTemplatePicker,
   requestTemplateTitle,
@@ -216,6 +218,7 @@ export function RequestOptionsPanel(props: {
   request: CompiledRequest;
   draft: string;
   matches: RequestMatch[];
+  feedback: FeedbackStore;
   scope?: string;
   /** Offer keeping the options for this chat's next messages. */
   canKeep: boolean;
@@ -225,16 +228,37 @@ export function RequestOptionsPanel(props: {
   onOpenAgentSettings?: () => void;
 }) {
   let instructions: HTMLTextAreaElement | undefined;
-  // Opening moves focus into the panel, which sits before its trigger.
-  onMount(() => instructions?.focus({ preventScroll: true }));
+  let title: HTMLHeadingElement | undefined;
+  // The first action is inspecting suggestions. Avoid opening the phone
+  // keyboard over them or skipping the controls above the instructions.
+  onMount(() => {
+    const target =
+      props.matches.length || props.options.selection ? title : instructions;
+    target?.focus({ preventScroll: true });
+  });
   return (
     <section
       data-composer-controls
+      onKeyDown={(event) => {
+        if (
+          event.key !== 'Escape' ||
+          event.defaultPrevented ||
+          event.isComposing
+        )
+          return;
+        event.preventDefault();
+        event.stopPropagation();
+        props.onClose();
+      }}
       class="mb-2 flex max-h-[min(32rem,45dvh)] min-w-0 flex-col gap-3 overflow-y-auto overscroll-contain rounded-2xl border border-edge-muted bg-surface p-3"
       aria-label={requestOptionsLabel()}
     >
       <div class="flex items-center gap-2">
-        <h2 class="mr-auto text-sm font-medium text-ink">
+        <h2
+          ref={title}
+          tabIndex={-1}
+          class="mr-auto text-sm font-medium text-ink"
+        >
           {requestOptionsLabel()}
         </h2>
         <Show when={props.onOpenAgentSettings}>
@@ -257,7 +281,9 @@ export function RequestOptionsPanel(props: {
           <X class="size-4 shrink-0 pointer-events-none" />
         </Button>
       </div>
-      <Show when={props.matches.length > 0}>
+      <Show
+        when={props.matches.length > 0 || props.options.libraryStart !== undefined}
+      >
         <ErrorBoundary
           fallback={
             <p class="text-xs text-ink-muted">
@@ -273,6 +299,7 @@ export function RequestOptionsPanel(props: {
             }
           >
             <RequestLibraryPicker
+              feedback={props.feedback}
               draft={props.draft}
               matches={props.matches}
               scope={props.scope}
@@ -282,6 +309,9 @@ export function RequestOptionsPanel(props: {
             />
           </Suspense>
         </ErrorBoundary>
+      </Show>
+      <Show when={props.feedback.owner()} keyed>
+        <FeedbackSummary store={props.feedback} />
       </Show>
       <RequestTemplatePicker
         options={props.options}

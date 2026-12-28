@@ -60,6 +60,8 @@ export function createQueueController(options: {
   sessionId: Accessor<string | undefined>;
   /** The folded transcript: the dedupe source for dispatched entries. */
   messages: Accessor<FoldedMessage[]>;
+  /** A successful edit or removal invalidates the original prompt. */
+  onDiscard?: (sessionId: string, actionId: string) => void;
 }): QueueController {
   const [queued, setQueued] = createSignal<QueuedActionDto[]>([]);
 
@@ -146,6 +148,7 @@ export function createQueueController(options: {
       toast.failure('The queued message could not be edited');
       return false;
     }
+    if (result.isOk()) options.onDiscard?.(sessionId, actionId);
     return true;
   };
 
@@ -158,6 +161,7 @@ export function createQueueController(options: {
     if (result === undefined || (result.isErr() && !isDispatched(result))) {
       toast.failure('The queued message could not be removed');
     }
+    if (result?.isOk()) options.onDiscard?.(sessionId, actionId);
   };
 
   const steer = async (actionId: string) => {
