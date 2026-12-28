@@ -22,11 +22,29 @@ Pinned tab, the same favorites.
   the first that exists in that order. A default never changes a saved own layout;
   saving a layout equal to the default goes back to following it. Team admins and
   the owner also see **Make this the team layout** and **Remove team layout**.
+- **Mail** and **Agent results** are off at first; add them with **Customize**,
+  or ask an agent. The gear beside the title sets what each one shows and how many
+  rows. **Set up with an agent** opens a chat that reads the settings and changes
+  them only after the person agrees.
+  - **Mail** lists the latest inbox mail, letters waiting for a reply and a brief
+    of counts. The last two need `enable-email-focus`, **Draft a reply** needs
+    `enable-email-draft-reply`. The button makes a draft and offers **Open draft**;
+    it never sends. With no mailbox, an expired one or no access, the widget says
+    so and offers the way to connect.
+  - **Agent results** lists sessions that wait for the person and finished ones,
+    with the outcome and the proposed next steps. **OK** sends the agent on with
+    those steps; **Change** asks for a comment and sends both. An agent that asks
+    for a permission or an answer has neither button: the row leads to the session.
+    If the session moved on meanwhile, nothing is sent and the comment stays.
+  - **What Rox remembers for suggestions**: the place and state of widgets always;
+    how often the buttons are used, and the kinds of view and connected apps, only
+    after the person turns each switch on. An agent cannot turn them on.
 - **Disk** counts uploads of the person's own files, the trash included. "At
   least" means files from before counting began are not in the number yet
   ([recount](../runbooks/storage-usage-recount.md)).
 
-Run `tests/functional/home-dashboard.spec.ts` for the dashboard and
+Run `tests/functional/home-dashboard.spec.ts` for the dashboard,
+`tests/functional/home-widgets.spec.ts` for Mail and Agent results, and
 `tests/functional/app-navigation.spec.ts` for the rail.
 
 ## Home — `/app/home`
