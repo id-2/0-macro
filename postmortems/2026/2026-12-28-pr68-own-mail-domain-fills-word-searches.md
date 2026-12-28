@@ -1,7 +1,7 @@
 ---
-pr: 0
+pr: 68
 title: "fix(search): keep the searcher's own mail domain from filling word searches"
-date: 2026-12-27
+date: 2026-12-28
 area: "search"
 crates:
   - "opensearch_client"
@@ -23,7 +23,7 @@ source: written
 
 # fix(search): keep the searcher's own mail domain from filling word searches
 
-[#0](https://github.com/rox-one/rox/pull/0).
+[#68](https://github.com/rox-one/rox/pull/68).
 
 ## Symptom
 
