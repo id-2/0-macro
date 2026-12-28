@@ -1,7 +1,7 @@
 import { formatLocale, t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import UploadIcon from '@icon/system/regular/upload-simple.svg';
-import { Button, Dialog, Panel, Select, SelectFieldTrigger } from '@ui';
+import { Button, Dialog, OptionSelect, Panel } from '@ui';
 import { createSignal, For, Show } from 'solid-js';
 import { PipelineImportFailures } from '../components/pipeline-import-failures';
 import type { CompanyImportPipelines } from '../context/pipelines';
@@ -173,31 +173,16 @@ export function CrmImport(props: {
             )}
           </Show>
           <Show when={props.pipelines && !pipeline() && pipelineData()}>
-            <Select<Choice>
+            <OptionSelect
+              label={t('crmExtra.stageOwnerPipeline')}
               options={choices()}
-              optionValue="value"
-              optionTextValue="label"
-              value={chosen()}
-              onChange={(choice) =>
-                choice && setDestination(choice.destination)
-              }
+              value={chosen()?.value}
+              onChange={(value) => {
+                const choice = choices().find((c) => c.value === value);
+                if (choice) setDestination(choice.destination);
+              }}
               disabled={pending()}
-              modal={false}
-            >
-              <Select.Trigger
-                as={SelectFieldTrigger}
-                aria-label={t('crmExtra.stageOwnerPipeline')}
-                class="h-10 w-full min-w-0 rounded-lg border border-edge bg-surface-2 px-3 text-sm text-ink outline-none focus-visible:ring-2 focus-visible:ring-ink/20 disabled:opacity-50"
-              >
-                <Select.Value<Choice>>
-                  {(state) => state.selectedOption()?.label}
-                </Select.Value>
-                <Select.Icon />
-              </Select.Trigger>
-              <Select.Content>
-                <Select.Listbox />
-              </Select.Content>
-            </Select>
+            />
           </Show>
           <Show when={done()}>
             <p role="status" class="text-sm">

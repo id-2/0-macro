@@ -12,11 +12,10 @@ import {
   TEAM_STORAGE_CONTRIBUTION_OPTIONS,
   type TeamVisibility,
 } from '@queries/team/teams';
-import { Button, ToggleSwitch } from '@ui';
+import { Button, OptionSelect, ToggleSwitch } from '@ui';
 import {
   createMemo,
   createSignal,
-  For,
   type JSX,
   Match,
   Show,
@@ -424,21 +423,20 @@ function TeamForm(props: {
 
           <label class="flex flex-col gap-2 text-sm text-ink-muted">
             Вклад в общий диск организации
-            <select
+            <OptionSelect
+              label={'Вклад в общий диск организации'}
+              class="w-full"
               id="team-storage-contribution"
               disabled={form.pending() || props.finishing}
+              options={TEAM_STORAGE_CONTRIBUTION_OPTIONS.map((option) => ({
+                value: String(option.bytes),
+                label: option.label,
+              }))}
               value={String(storageContributionCapBytes())}
-              onChange={(e) =>
-                setStorageContributionCapBytes(Number(e.currentTarget.value))
+              onChange={(bytes) =>
+                setStorageContributionCapBytes(Number(bytes))
               }
-              class="rounded-lg border border-edge bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-ink"
-            >
-              <For each={TEAM_STORAGE_CONTRIBUTION_OPTIONS}>
-                {(option) => (
-                  <option value={String(option.bytes)}>{option.label}</option>
-                )}
-              </For>
-            </select>
+            />
           </label>
         </div>
 

@@ -598,7 +598,6 @@ export function EventEditor(props: EventEditorProps) {
                     <SelectInput
                       label={t('scheduling.availabilitySchedule')}
                       value={props.draft.scheduleId}
-                      class="h-9 rounded-lg px-3 text-sm"
                       disabled={props.saving || props.step !== 'location'}
                       error={error('scheduleId')}
                       options={props.schedules.map((item) => ({

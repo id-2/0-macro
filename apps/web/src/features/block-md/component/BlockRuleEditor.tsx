@@ -1,7 +1,7 @@
 import { t } from '@app/lib/i18n';
 import { arithmeticField } from '@app/lib/utils/arithmetic';
 import Trash from '@icon/system/regular/trash.svg';
-import { Button, Input } from '@ui';
+import { Button, Input, OptionSelect } from '@ui';
 import { createMemo, createSignal, For, Index, Show } from 'solid-js';
 import { BlockScroll } from './BlockScroll';
 import {
@@ -69,7 +69,7 @@ export function BlockRuleEditor(props: {
   const [active, setActive] = createSignal(0);
   const [error, setError] = createSignal(false);
   const formulaNames: HTMLInputElement[] = [];
-  const conditionColumns: HTMLSelectElement[] = [];
+  const conditionColumns: HTMLButtonElement[] = [];
   let addFormulaButton: HTMLButtonElement | undefined;
   let addConditionButton: HTMLButtonElement | undefined;
   function focusControl(control: () => HTMLElement | undefined) {
@@ -89,6 +89,15 @@ export function BlockRuleEditor(props: {
         label: 'ƒ ' + f.name.trim(),
       })),
   ]);
+  /** The columns, with a chosen one that no longer exists put first. */
+  const columnOptions = (chosen: string) => {
+    const known = columns().map(({ key, label }) => ({ value: key, label }));
+    if (known.some(({ value }) => value === chosen)) return known;
+    const label = chosen.startsWith('draft:')
+      ? t('markdownEditor.rulesColumn')
+      : chosen;
+    return [{ value: chosen, label }, ...known];
+  };
   function comparable(column: string) {
     if (column.startsWith('draft:')) return true;
     if (!column.startsWith('field:')) return false;
@@ -268,30 +277,34 @@ export function BlockRuleEditor(props: {
           </Button>
         </div>
         <Show when={conditions().length > 1}>
-          <select
-            class="min-w-0 max-w-full rounded-md border border-edge-muted bg-surface px-2 py-1 text-sm"
-            aria-label={t('markdownEditor.rulesMatch')}
+          <OptionSelect<'all' | 'any'>
+            label={t('markdownEditor.rulesMatch')}
+            size="row"
+            class="max-w-full"
+            options={[
+              { value: 'all', label: t('markdownEditor.rulesAll') },
+              { value: 'any', label: t('markdownEditor.rulesAny') },
+            ]}
             value={match()}
-            onChange={(e) => {
+            onChange={(next) => {
               setError(false);
-              setMatch(e.currentTarget.value === 'all' ? 'all' : 'any');
+              setMatch(next);
             }}
-          >
-            <option value="all">{t('markdownEditor.rulesAll')}</option>
-            <option value="any">{t('markdownEditor.rulesAny')}</option>
-          </select>
+          />
         </Show>
         <Index each={conditions()}>
           {(condition, i) => (
             <div class="flex flex-wrap items-center gap-2">
-              <select
+              <OptionSelect
                 ref={(element) => {
                   conditionColumns[i] = element;
                 }}
-                class="min-w-0 max-w-full rounded-md border border-edge-muted bg-surface px-2 py-1 text-sm grow basis-28"
-                aria-label={t('markdownEditor.rulesColumn')}
-                onChange={(e) => {
-                  const column = e.currentTarget.value;
+                label={t('markdownEditor.rulesColumn')}
+                size="row"
+                class="max-w-full grow basis-28"
+                options={columnOptions(condition().column)}
+                value={condition().column}
+                onChange={(column) => {
                   const op = condition().op;
                   patchCondition(i, {
                     column,
@@ -301,51 +314,20 @@ export function BlockRuleEditor(props: {
                         : op,
                   });
                 }}
-              >
-                <Show
-                  when={!columns().some((c) => c.key === condition().column)}
-                >
-                  <option selected value={condition().column}>
-                    {condition().column.startsWith('draft:')
-                      ? t('markdownEditor.rulesColumn')
-                      : condition().column}
-                  </option>
-                </Show>
-                <For each={columns()}>
-                  {(column) => (
-                    <option
-                      selected={column.key === condition().column}
-                      value={column.key}
-                    >
-                      {column.label}
-                    </option>
-                  )}
-                </For>
-              </select>
-              <select
-                class="min-w-0 max-w-full rounded-md border border-edge-muted bg-surface px-2 py-1 text-sm grow basis-24"
-                aria-label={t('markdownEditor.rulesOperator')}
-                onChange={(e) => {
-                  const value = e.currentTarget.value;
-                  const op = OPERATORS.find((o) => o === value);
-                  if (op) patchCondition(i, { op });
-                }}
-              >
-                <For
-                  each={OPERATORS.filter(
-                    (op) =>
-                      (op !== 'gt' && op !== 'lt') ||
-                      comparable(condition().column) ||
-                      condition().op === op
-                  )}
-                >
-                  {(op) => (
-                    <option value={op} selected={op === condition().op}>
-                      {t(LABELS[op])}
-                    </option>
-                  )}
-                </For>
-              </select>
+              />
+              <OptionSelect
+                label={t('markdownEditor.rulesOperator')}
+                size="row"
+                class="max-w-full grow basis-24"
+                options={OPERATORS.filter(
+                  (op) =>
+                    (op !== 'gt' && op !== 'lt') ||
+                    comparable(condition().column) ||
+                    condition().op === op
+                ).map((op) => ({ value: op, label: t(LABELS[op]) }))}
+                value={condition().op}
+                onChange={(op) => patchCondition(i, { op })}
+              />
               <Show
                 when={
                   condition().op !== 'empty' && condition().op !== 'present'

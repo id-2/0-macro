@@ -40,6 +40,7 @@ import Ruler from '@icon/system/regular/ruler.svg';
 import ShapesIcon from '@icon/system/regular/shapes.svg';
 import SquaresFour from '@icon/system/regular/squares-four.svg';
 import Stack from '@icon/system/regular/stack.svg';
+import { OptionSelect } from '@ui';
 import { For, Show } from 'solid-js';
 import { boxOf } from '../../core/geometry';
 import { swatchCss } from '../../core/palette';
@@ -440,22 +441,20 @@ export function ViewTab() {
                 <PopoverLabel>Grid settings</PopoverLabel>
                 <label class="flex items-center justify-between gap-2 px-2 py-1">
                   Spacing
-                  <select
-                    class="h-7 rounded-md border border-edge-muted bg-input px-1 text-ink text-xs"
-                    data-testid="pptx-view-grid-spacing"
+                  <OptionSelect
+                    label="Grid spacing"
+                    testId="pptx-view-grid-spacing"
+                    size="sm"
+                    depthOffset={1}
+                    options={GRID_SPACINGS.map((spacing) => ({
+                      value: String(spacing.value),
+                      label: spacing.label,
+                    }))}
                     value={String(view().gridSpacing)}
-                    onChange={(e) =>
-                      env.view.set({
-                        gridSpacing: Number(e.currentTarget.value),
-                      })
+                    onChange={(spacing) =>
+                      env.view.set({ gridSpacing: Number(spacing) })
                     }
-                  >
-                    <For each={GRID_SPACINGS}>
-                      {(s) => (
-                        <option value={String(s.value)}>{s.label}</option>
-                      )}
-                    </For>
-                  </select>
+                  />
                 </label>
                 <PopoverItem
                   label="Display grid on screen"

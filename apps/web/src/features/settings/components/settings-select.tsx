@@ -1,8 +1,8 @@
-import { Select, SelectFieldTrigger } from '@ui';
+import { OptionSelect } from '@ui';
 
 type SettingsOption = { id: string; name: string };
 
-/** A settings field using the app's accessible, styled select menu. */
+/** `OptionSelect` for settings rows, whose options are named entities. */
 export function SettingsSelect(props: {
   label: string;
   options: SettingsOption[];
@@ -11,33 +11,19 @@ export function SettingsSelect(props: {
   disabled?: boolean;
   placeholder?: string;
   class?: string;
-  triggerClass?: string;
 }) {
   return (
-    <Select<SettingsOption>
-      class={props.class ?? 'min-w-0 w-full'}
-      options={props.options}
-      optionValue="id"
-      optionTextValue="name"
-      value={props.options.find((option) => option.id === props.value) ?? null}
-      onChange={(option) => option && props.onChange(option.id)}
+    <OptionSelect
+      label={props.label}
+      options={props.options.map(({ id, name }) => ({
+        value: id,
+        label: name,
+      }))}
+      value={props.value}
+      onChange={props.onChange}
       disabled={props.disabled}
       placeholder={props.placeholder}
-      disallowEmptySelection
-    >
-      <Select.Trigger
-        as={SelectFieldTrigger}
-        aria-label={props.label}
-        class={props.triggerClass ?? 'settings-input w-full'}
-      >
-        <Select.Value<SettingsOption>>
-          {(state) => state.selectedOption().name}
-        </Select.Value>
-        <Select.Icon />
-      </Select.Trigger>
-      <Select.Content class="max-w-[calc(100vw-1rem)]" portalScope="local">
-        <Select.Listbox />
-      </Select.Content>
-    </Select>
+      class={props.class ?? 'w-full'}
+    />
   );
 }

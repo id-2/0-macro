@@ -1,7 +1,14 @@
 import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import XIcon from '@icon/system/regular/x.svg';
-import { Button, Checkbox, Dialog, Dropdown, EntityComposer, Panel } from '@ui';
+import {
+  Button,
+  Checkbox,
+  Dialog,
+  EntityComposer,
+  OptionSelect,
+  Panel,
+} from '@ui';
 import { createSignal, For, Show } from 'solid-js';
 import type { DatabaseViewColumn } from '../../database/core/database-view';
 import { canEditCell } from '../../database/core/table';
@@ -105,50 +112,30 @@ export function StageRequirementsDialog(props: {
                   {t('crm.stageRequirementsDescription')}
                 </p>
                 <div class="flex flex-wrap gap-2">
-                  <Dropdown>
-                    <Dropdown.Trigger
-                      disabled={pending()}
-                      aria-label={t('crm.stageField')}
-                    >
-                      {stageColumn()?.name ?? t('crm.chooseStageField')}
-                    </Dropdown.Trigger>
-                    <Dropdown.Content>
-                      <Dropdown.RadioGroup
-                        value={columnId()}
-                        onChange={selectColumn}
-                      >
-                        <For each={stages()}>
-                          {(column) => (
-                            <Dropdown.RadioItem value={column.id} closeOnSelect>
-                              {column.name}
-                            </Dropdown.RadioItem>
-                          )}
-                        </For>
-                      </Dropdown.RadioGroup>
-                    </Dropdown.Content>
-                  </Dropdown>
-                  <Dropdown>
-                    <Dropdown.Trigger
-                      disabled={pending()}
-                      aria-label={t('crm.requiredStage')}
-                    >
-                      {stage()?.label ?? t('crm.chooseStage')}
-                    </Dropdown.Trigger>
-                    <Dropdown.Content>
-                      <Dropdown.RadioGroup
-                        value={optionId()}
-                        onChange={selectStage}
-                      >
-                        <For each={stageColumn()?.options ?? []}>
-                          {(option) => (
-                            <Dropdown.RadioItem value={option.id} closeOnSelect>
-                              {option.label}
-                            </Dropdown.RadioItem>
-                          )}
-                        </For>
-                      </Dropdown.RadioGroup>
-                    </Dropdown.Content>
-                  </Dropdown>
+                  <OptionSelect
+                    trigger="button"
+                    label={t('crm.stageField')}
+                    placeholder={t('crm.chooseStageField')}
+                    disabled={pending()}
+                    options={stages().map((column) => ({
+                      value: column.id,
+                      label: column.name,
+                    }))}
+                    value={columnId()}
+                    onChange={selectColumn}
+                  />
+                  <OptionSelect
+                    trigger="button"
+                    label={t('crm.requiredStage')}
+                    placeholder={t('crm.chooseStage')}
+                    disabled={pending()}
+                    options={(stageColumn()?.options ?? []).map((option) => ({
+                      value: option.id,
+                      label: option.label,
+                    }))}
+                    value={optionId()}
+                    onChange={selectStage}
+                  />
                 </div>
                 <Show
                   when={stage()}
