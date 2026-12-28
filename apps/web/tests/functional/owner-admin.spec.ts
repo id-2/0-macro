@@ -130,3 +130,25 @@ for (const width of [390, 1280]) {
     ).toBeVisible();
   });
 }
+
+for (const width of [390, 1280]) {
+  test(`says what a plan change does before the check at ${width}px`, async ({
+    page,
+  }) => {
+    await openConsole(page, 'plans', width);
+    const card = page.getByRole('article', { name: 'Тариф Pro' });
+    await expect(card.getByText('не подсчитано')).toBeVisible();
+    await card.getByRole('button', { name: 'Изменить Pro' }).click();
+    const check = card.getByRole('button', { name: 'Проверить изменения' });
+    await expect(check).toBeDisabled();
+
+    await card.getByLabel('Цена помесячно, $ за место').fill('45');
+    await expect(card.getByText('тариф снимается с продажи')).toBeVisible();
+    await check.scrollIntoViewIfNeeded();
+    await expect(check).toBeInViewport();
+    await expect(check).toBeEnabled();
+
+    await card.getByLabel('Хранилище на человека, ТБ').fill('0,5');
+    await expect(check).toBeDisabled();
+  });
+}

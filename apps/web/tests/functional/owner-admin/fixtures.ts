@@ -490,6 +490,66 @@ const allocations = {
   ],
 };
 
+const TB = 1_000_000_000_000;
+const plan = (
+  tier: string,
+  sale: string,
+  prices: [number, number | null],
+  routines: number,
+  ai: number,
+  people: object | null,
+  terms: object = {}
+) => ({
+  tier,
+  sale,
+  built_in: {
+    monthly_price_cents: prices[0],
+    annual_price_per_month_cents: prices[1],
+    max_active_routines: routines,
+    storage_quota_bytes: TB,
+    included_ai_cents: ai,
+  },
+  terms: { revision: 1, sale_closed: false, ...terms },
+  changed_at: null,
+  people,
+});
+const plans = {
+  generated_at: at(0),
+  storage_max_bytes: 100 * TB,
+  people_unknown: null,
+  plans: [
+    plan('free', 'free', [0, null], 10, 100, { total: 96, assigned: 0 }),
+    plan('premium', 'open', [4000, null], 1000, 2000, null),
+    {
+      ...plan(
+        'business',
+        'price_not_charged_yet',
+        [9000, 8000],
+        3000,
+        6000,
+        { total: 9, assigned: 6 },
+        {
+          revision: 3,
+          description: 'Для команд, которым нужен общий счёт и поддержка.',
+          benefits: ['Всё из Pro', 'Единый счёт на команду'],
+          monthly_price_cents: 9900,
+          storage_quota_bytes: 2 * TB,
+        }
+      ),
+      changed_at: at(600),
+    },
+    plan(
+      'max',
+      'closed',
+      [22_000, 20_000],
+      10_000,
+      20_000,
+      { total: 0, assigned: 0 },
+      { revision: 2, sale_closed: true }
+    ),
+  ],
+};
+
 export function answer(
   domain: string,
   query: Record<string, unknown>
@@ -497,6 +557,7 @@ export function answer(
   if (domain === 'overview') return overview;
   if (domain === 'services') return services;
   if (domain === 'supply') return supply;
+  if (domain === 'plans') return plans;
   if (domain === 'policy') return policy(query.version);
   if (domain === 'allocations')
     return query.view === 'presets' ? { presets: [] } : allocations;

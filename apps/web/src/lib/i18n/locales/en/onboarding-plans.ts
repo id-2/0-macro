@@ -53,8 +53,7 @@ export default {
     'Every feature and every AI model. Your first 30 days are on us, then {{price}}/user/month.',
   startTrial: 'Start 30 day trial',
   proTitle: 'Get more with Pro.',
-  proBody:
-    'Every feature and every AI model. {{price}}/user/month.',
+  proBody: 'Every feature and every AI model. {{price}}/user/month.',
   getPro: 'Get Pro',
   priceMonthly: '{{price}}/user/month, billed monthly',
   afterTrial: 'after the trial. Cancel anytime.',

@@ -9,6 +9,7 @@ import {
   CommandRunner,
   OwnerErrorView,
   OwnerLoading,
+  OwnerUnknown,
   useOwnerAdmin,
   useOwnerQuery,
 } from './OwnerAdmin';
@@ -161,10 +162,17 @@ function PlanCard(props: {
         <div>
           <dt>Людей на тарифе</dt>
           <dd>
-            <OwnerNumber
-              value={props.plan.people?.total}
-              note="Подсчёт не уложился в отведённое время"
-            />
+            <Show
+              when={props.plan.people}
+              fallback={
+                <OwnerUnknown
+                  label="не подсчитано"
+                  note="Подсчёт не уложился в отведённое время"
+                />
+              }
+            >
+              {(people) => formatCount(people().total)}
+            </Show>
             <Show when={props.plan.people?.assigned}>
               {(assigned) => (
                 <span class="owner-note">

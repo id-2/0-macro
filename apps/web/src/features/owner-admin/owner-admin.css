@@ -128,7 +128,7 @@
 .owner-app-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 6px; margin-block-start: 8px; }
 .owner-form .owner-app-chip, .owner-app-chip { display: flex; flex-direction: row; align-items: center; gap: 6px; padding: 6px 9px; border: 1px solid var(--owner-edge); border-radius: 8px; background: var(--owner-surface); color: var(--owner-ink); cursor: pointer; }
 .owner-app-chip:hover { background: var(--color-surface-2); }
-.owner-plain-list { margin: 0; padding-inline-start: 18px; }
+.owner-plain-list { list-style: disc; margin: 0; padding-inline-start: 18px; }
 .owner-editor-list { list-style: none; margin: 0; padding: 0; }
 .owner-editor-list li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 8px; border-bottom: 1px solid var(--owner-edge); }
 
