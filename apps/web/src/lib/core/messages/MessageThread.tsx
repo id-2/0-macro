@@ -34,6 +34,7 @@ import {
   useMessageTransport,
   useMessageViewerOverride,
 } from './message-transport';
+import { SuggestedEditsProvider } from './SuggestedEdits';
 import type { MessageActionHandler, MessageData } from './types';
 
 export function threadListItem(thread: ThreadData): MessageListItem {
@@ -67,6 +68,8 @@ type ThreadOptions = {
   replies?: Message[];
   /** Delete comments the caller did not write. Document owners set this. */
   canModerate?: boolean;
+  /** Accept or reject edits agents suggest here. Document editors set this. */
+  canDecideEdits?: boolean;
   buildLink?: (message: MessageData) => string;
   targetId?: string | null;
   /** Change this key to navigate to the same target again. */
@@ -272,62 +275,67 @@ export function MessageThread(
       >
         <confirm.ConfirmationDialog />
         <MessageNotificationIndexProvider parent={props.data.parent}>
-          <ChannelThread
-            data={() => props.data}
-            replies={props.replies ? () => props.replies ?? [] : undefined}
-            parent={() => props.data.parent}
-            getMessageActions={(message) => {
-              const value = actions(message);
-              return props.hideReplyInput && !props.onReply
-                ? { ...value, onReply: undefined }
-                : value;
-            }}
-            messageEditor={props.canWrite ? editor : undefined}
-            isExpanded={() => expanded() || !!props.targetId}
-            setIsExpanded={setExpanded}
-            isReplying={() =>
-              props.canWrite && !props.hideReplyInput && replying()
-            }
-            setIsReplying={setReplying}
-            replyInputState={draft}
-            setReplyInputState={setDraft}
-            replyInputHandle={handle}
-            setReplyInputHandle={setHandle}
-            replyInputFocusRequest={focus}
-            isFindBarOpen={() => false}
-            monorail={props.monorail}
-            hideRail={props.hideRail}
-            messageListScopeId={scopeId}
-            selectedMessageId={() =>
-              props.targetId ? props.data.id : undefined
-            }
-            targetNavigation={{
-              requestKey: () => props.targetRequestKey,
-              targetThreadId: () =>
-                props.targetId ? props.data.id : undefined,
-              targetMessageId: () => props.targetId ?? undefined,
-              targetReplyId: () =>
-                props.targetId && props.targetId !== props.data.id
-                  ? props.targetId
-                  : undefined,
-              activeTargetReplyId: () =>
-                props.targetId && props.targetId !== props.data.id
-                  ? props.targetId
-                  : undefined,
-              positionTarget: (_row, target) => {
-                target.scrollIntoView({ block: 'center' });
-                return true;
-              },
-              onTargetMessageScrolled: () => {},
-              onTargetReplyScrolled: () => {},
-              onClearTarget: () => {
-                // The link expanded the thread; releasing its highlight keeps
-                // the thread open rather than collapsing the replies in view.
-                setExpanded(true);
-                props.onClearTarget?.();
-              },
-            }}
-          />
+          <SuggestedEditsProvider
+            root={props.data}
+            canDecide={props.canDecideEdits ?? false}
+          >
+            <ChannelThread
+              data={() => props.data}
+              replies={props.replies ? () => props.replies ?? [] : undefined}
+              parent={() => props.data.parent}
+              getMessageActions={(message) => {
+                const value = actions(message);
+                return props.hideReplyInput && !props.onReply
+                  ? { ...value, onReply: undefined }
+                  : value;
+              }}
+              messageEditor={props.canWrite ? editor : undefined}
+              isExpanded={() => expanded() || !!props.targetId}
+              setIsExpanded={setExpanded}
+              isReplying={() =>
+                props.canWrite && !props.hideReplyInput && replying()
+              }
+              setIsReplying={setReplying}
+              replyInputState={draft}
+              setReplyInputState={setDraft}
+              replyInputHandle={handle}
+              setReplyInputHandle={setHandle}
+              replyInputFocusRequest={focus}
+              isFindBarOpen={() => false}
+              monorail={props.monorail}
+              hideRail={props.hideRail}
+              messageListScopeId={scopeId}
+              selectedMessageId={() =>
+                props.targetId ? props.data.id : undefined
+              }
+              targetNavigation={{
+                requestKey: () => props.targetRequestKey,
+                targetThreadId: () =>
+                  props.targetId ? props.data.id : undefined,
+                targetMessageId: () => props.targetId ?? undefined,
+                targetReplyId: () =>
+                  props.targetId && props.targetId !== props.data.id
+                    ? props.targetId
+                    : undefined,
+                activeTargetReplyId: () =>
+                  props.targetId && props.targetId !== props.data.id
+                    ? props.targetId
+                    : undefined,
+                positionTarget: (_row, target) => {
+                  target.scrollIntoView({ block: 'center' });
+                  return true;
+                },
+                onTargetMessageScrolled: () => {},
+                onTargetReplyScrolled: () => {},
+                onClearTarget: () => {
+                  // The link expanded the thread; releasing its highlight keeps
+                  // the thread open rather than collapsing the replies in view.
+                  setExpanded(true);
+                  props.onClearTarget?.();
+                },
+              }}
+            />
+          </SuggestedEditsProvider>
         </MessageNotificationIndexProvider>
       </div>
     </MaybeMessageActionDrawerManager>

@@ -1,15 +1,13 @@
 import { LoroManager } from '@rox-one/collaboration/collab/manager';
 import type { RawUpdate } from '@rox-one/collaboration/collab/shared';
 import type { LiveSyncSource } from '@rox-one/collaboration/collab/source';
-import {
-  InMemoryWALStore,
-  WALSyncer,
-} from '@rox-one/collaboration/collab/wal';
+import { InMemoryWALStore, WALSyncer } from '@rox-one/collaboration/collab/wal';
 import type { SyncServiceSource } from '@rox-one/collaboration/sync-service/source';
 import { MARKDOWN_LORO_SCHEMA } from '@rox-one/lexical-core/markdown-loro-schema';
 import { EditingWorkspace } from '../editing-workspace';
 import type { AnchorResult } from './anchor';
 import { $addCommentMark, $removeCommentMark } from './anchor';
+import { $replaceMarkedText, type ReplaceResult } from './replace';
 
 export type CommentMarkChange =
   | {
@@ -18,10 +16,18 @@ export type CommentMarkChange =
       text: string;
       occurrence?: number | null;
     }
-  | { action: 'remove'; markId: string };
+  | { action: 'remove'; markId: string }
+  | {
+      action: 'replace';
+      markId: string;
+      text: string;
+      expected?: string | null;
+      dryRun?: boolean;
+    };
 
 export type CommentMarkChangeResult =
   | AnchorResult
+  | ReplaceResult
   | { ok: true; removed: boolean };
 
 /**
@@ -55,6 +61,24 @@ export async function runCommentMarkChange(
   }
 }
 
+function $applyChange(change: CommentMarkChange): CommentMarkChangeResult {
+  switch (change.action) {
+    case 'add':
+      return $addCommentMark(
+        change.markId,
+        change.text,
+        change.occurrence ?? undefined
+      );
+    case 'remove':
+      return { ok: true, removed: $removeCommentMark(change.markId) };
+    case 'replace':
+      return $replaceMarkedText(change.markId, change.text, {
+        expected: change.expected ?? undefined,
+        dryRun: change.dryRun,
+      });
+  }
+}
+
 /** Apply `change` to the doc `manager` holds and push it out through `source`. */
 export async function applyCommentMarkChange(
   manager: LoroManager<typeof MARKDOWN_LORO_SCHEMA>,
@@ -70,14 +94,7 @@ export async function applyCommentMarkChange(
     let result!: CommentMarkChangeResult;
     workspace.session.editor.update(
       () => {
-        result =
-          change.action === 'add'
-            ? $addCommentMark(
-                change.markId,
-                change.text,
-                change.occurrence ?? undefined
-              )
-            : { ok: true, removed: $removeCommentMark(change.markId) };
+        result = $applyChange(change);
       },
       { discrete: true }
     );

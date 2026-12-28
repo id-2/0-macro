@@ -503,6 +503,8 @@ impl Modify for StableTags {
         documents_inbound::axum_router::markdown_body::get_markdown_handler,
         documents_inbound::axum_router::markdown_body::write_markdown_handler,
         documents_inbound::axum_router::comment_on_text::comment_on_text_handler,
+        documents_inbound::axum_router::suggested_edits::list_suggested_edits_handler,
+        documents_inbound::axum_router::suggested_edits::decide_suggested_edit_handler,
         documents_inbound::axum_router::canvas::canvas_scene_handler,
         documents_inbound::axum_router::canvas::render_canvas_handler,
         documents_inbound::axum_router::canvas::apply_canvas_edits_handler,

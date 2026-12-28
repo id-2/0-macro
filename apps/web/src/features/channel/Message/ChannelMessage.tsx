@@ -13,6 +13,7 @@ import {
   useCollapseLongContent,
   useMessage,
   useMessageActions,
+  useMessageAddition,
 } from './context';
 import type { ChannelMessageListMeta } from './list-meta';
 import { Message } from './Message';
@@ -90,9 +91,11 @@ function MessageContentSlot(props: {
 function MessageFooter(props: { messageEditor?: MessageEditor }) {
   const message = useMessage();
   const actions = useMessageActions();
+  const Addition = useMessageAddition();
 
   return (
     <Show when={!isEditingMessage(props.messageEditor, message().id)}>
+      {Addition && <Addition messageId={message().id} />}
       <Message.Attachments />
       <Message.Reactions />
       <Show when={actions?.extensionPlace}>

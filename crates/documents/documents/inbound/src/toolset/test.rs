@@ -84,6 +84,17 @@ fn test_comment_on_text_schema_validation() {
 }
 
 #[test]
+fn test_suggest_edit_schema() {
+    let validated = generate_validated_input_schema::<SuggestEdit>().unwrap();
+    assert_eq!(validated.name, "SuggestEdit");
+    let schema = schemars::schema_for!(SuggestEdit).to_value();
+    assert_eq!(
+        schema["required"],
+        serde_json::json!(["documentId", "threadId", "replacement", "reason"])
+    );
+}
+
+#[test]
 fn test_comment_on_text_schema_fields() {
     let schema = schemars::schema_for!(CommentOnText).to_value();
     assert_eq!(

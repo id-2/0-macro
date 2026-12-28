@@ -13,6 +13,7 @@ mod read_content;
 mod read_metadata;
 mod rename_document;
 mod spreadsheet;
+mod suggest_edit;
 mod upload_file;
 mod word_document;
 
@@ -35,6 +36,7 @@ use crate::toolset::{
     read_metadata::ReadMetadata,
     rename_document::RenameDocument,
     spreadsheet::{CalculateSpreadsheet, EditSpreadsheet, ReadSpreadsheet},
+    suggest_edit::SuggestEdit,
     upload_file::UploadFile,
     word_document::{EditWordDocument, ReadWordDocument},
 };
@@ -69,7 +71,8 @@ use {
 };
 use {
     messages_core::api::MessageServiceApi, messages_core::models::MessageAttribution,
-    messages_core::ports::MessageError, messages_core::service::MessageWrite,
+    messages_core::ports::MessageError, messages_core::service::MessageView,
+    messages_core::service::MessageWrite,
 };
 
 /// Backend-owned document creation use case for document tools, over the
@@ -413,6 +416,24 @@ impl<
             .map_err(comment_access_error)
     }
 
+    /// Checked access to read `document_id`'s discussions as [`Self::actor`]
+    /// for the requesting user.
+    pub async fn require_comment_view(
+        &self,
+        request_context: &RequestContext,
+        document_id: Uuid,
+    ) -> Result<EntityAccessReceipt<MessageView>, ToolCallError> {
+        self.entity_access_service
+            .generate_bot_entity_access_receipt::<MessageView>(
+                self.actor,
+                BotAccessScope::user(request_context.user_id.clone()),
+                &document_id.to_string(),
+                EntityType::Document,
+            )
+            .await
+            .map_err(comment_access_error)
+    }
+
     /// Who these tools create entities as when acting for `user`.
     pub fn creation_principal(&self, user: RoxUserIdStr<'static>) -> CreationPrincipal {
         CreationPrincipal::BotForUser {
@@ -443,6 +464,7 @@ where
         .add_tool::<ApplyCanvasEdits, DocumentToolContext<DSvc, ESvc, EDSvc, Adapters>>()
         .add_tool::<EditCanvas, DocumentToolContext<DSvc, ESvc, EDSvc, Adapters>>()
         .add_tool::<CommentOnText, DocumentToolContext<DSvc, ESvc, EDSvc, Adapters>>()
+        .add_tool::<SuggestEdit, DocumentToolContext<DSvc, ESvc, EDSvc, Adapters>>()
         .add_tool::<ReadSpreadsheet, DocumentToolContext<DSvc, ESvc, EDSvc, Adapters>>()
         .add_tool::<CalculateSpreadsheet, DocumentToolContext<DSvc, ESvc, EDSvc, Adapters>>()
         .add_tool::<EditSpreadsheet, DocumentToolContext<DSvc, ESvc, EDSvc, Adapters>>()

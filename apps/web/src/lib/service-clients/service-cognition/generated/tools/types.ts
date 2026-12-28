@@ -18535,6 +18535,48 @@ export interface ShareWithChannelResponse {
   summary: string;
 }
 /**
+ * Suggest replacing the text an inline comment thread is on, in a Rox markdown document. The document does not change: the suggestion is posted as a reply in the thread, where a person accepts or rejects it. When a thread is on the passage to improve, rewrite or correct, use this and not EditDocument, unless the person asks to change the document directly. Several suggestions can wait in one thread. Once one is accepted the text has changed, so the others can no longer be accepted; suggest again for the new text. To suggest an edit for text with no thread yet, start one with CommentOnText and pass its threadId.
+ */
+export interface SuggestEdit {
+  /**
+   * The id of the document the thread is in.
+   */
+  documentId: string;
+  /**
+   * The id of the inline comment thread, from CommentOnText or ReadContent.
+   */
+  threadId: string;
+  /**
+   * What the whole marked passage should read instead: plain text on one line, without markdown syntax. Repeat the parts that stay the same; their formatting is kept.
+   */
+  replacement: string;
+  /**
+   * Why the text should change, in a sentence or two of Rox markdown, shown with the suggestion.
+   */
+  reason: string;
+}
+/**
+ * The posted suggestion.
+ */
+export interface SuggestEditResponse {
+  /**
+   * The document the thread is in.
+   */
+  documentId: string;
+  /**
+   * The thread the suggestion was posted in.
+   */
+  threadId: string;
+  /**
+   * The reply that carries the suggestion.
+   */
+  commentId: string;
+  /**
+   * The text the suggestion would replace, as the document reads.
+   */
+  originalText: string;
+}
+/**
  * Change an agent session's link, team, or channel sharing as its owner. Omitted settings remain unchanged; off revokes that grant. Requires an explicit user request to change sharing. Private persona conversations cannot be shared. Returns the resulting settings.
  */
 export interface UpdateAgentSessionSharing {

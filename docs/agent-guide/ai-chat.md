@@ -1882,6 +1882,12 @@ A passage that is missing, spans blocks, or repeats with no occurrence chosen is
 refused with no highlight left behind. The comment is posted as the agent with a
 **from <user>** pill, and needs the user's comment access to the document.
 
+Asked in a thread on selected text to change that text, the agent uses `SuggestEdit`
+with `documentId`, `threadId`, `replacement` and `reason`. The document does not
+change: the reason is posted as the agent's reply with the suggested edit under it,
+and the row reads **Suggested an edit in** the document. Only a person with edit
+access accepts or rejects it (see [documents](documents.md#suggested-edits)).
+
 Project rows include **Find projects**, **Read project**, **Create project <name>**,
 **Update project**, **Add N tasks to project**, and **Remove N tasks from project**.
 The assignment and removal rows show a task count; the caret expands each task id

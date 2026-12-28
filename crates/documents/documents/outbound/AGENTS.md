@@ -15,6 +15,7 @@ Document PostgreSQL, storage, editing-worker, sync and lexical adapters. Family 
 - `mention_tracker`: Outbound adapter for recording the mentions embedded in document content.
 - `pg_document_repo`: PostgreSQL implementation of the `DocumentRepo` port.
 - `pg_released_attachments`: PostgreSQL implementation of the released-attachment queue (`ReleasedAttachmentRepo`).
+- `pg_suggested_edits`: PostgreSQL implementation of the suggested edits (`SuggestedEditRepo`).
 - `s3_document_files`: Files of single-file documents kept as document versions: the newest version's bytes in the document storage b…
 - `s3_markdown_source`: S3 adapter for reading uploaded markdown source bytes.
 - `s3_upload_url`: S3 adapter for generating presigned upload URLs and direct S3 storage operations.

@@ -640,6 +640,7 @@ type ToolParserMap = {
   };
   StopRun: { call: types.StopRun; response: types.SubagentRun };
   Subagent: { call: types.Subagent; response: types.SubagentResponse };
+  SuggestEdit: { call: types.SuggestEdit; response: types.SuggestEditResponse };
   TextEditorCodeExecution: {
     call: types.TextEditorCodeExecution;
     response: types.TextEditorCodeExecutionResponse;
@@ -1385,6 +1386,10 @@ const toolParserMap = {
   },
   StopRun: { call: schemas.StopRun, response: schemas.SubagentRun },
   Subagent: { call: schemas.Subagent, response: schemas.SubagentResponse },
+  SuggestEdit: {
+    call: schemas.SuggestEdit,
+    response: schemas.SuggestEditResponse,
+  },
   TextEditorCodeExecution: {
     call: schemas.TextEditorCodeExecution,
     response: schemas.TextEditorCodeExecutionResponse,
@@ -2078,6 +2083,7 @@ type ToolDataMap = {
   };
   StopRun: { call: types.StopRun; response: types.SubagentRun };
   Subagent: { call: types.Subagent; response: types.SubagentResponse };
+  SuggestEdit: { call: types.SuggestEdit; response: types.SuggestEditResponse };
   TextEditorCodeExecution: {
     call: types.TextEditorCodeExecution;
     response: types.TextEditorCodeExecutionResponse;
