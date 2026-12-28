@@ -3,19 +3,27 @@ import { ruExtensionNamespaces } from './extensions/ru';
 import accountManager from './ru/account-manager';
 import actionFields from './ru/action-fields';
 import activity from './ru/activity';
+import activityYou from './ru/activity-you';
 import agentAssignee from './ru/agent-assignee';
 import agentAutoArchive from './ru/agent-auto-archive';
 import agentCards from './ru/agent-cards';
+import agentChip from './ru/agent-chip';
 import agentControls from './ru/agent-controls';
 import agentCreator from './ru/agent-creator';
 import agentEvidence from './ru/agent-evidence';
+import agentInteractions from './ru/agent-interactions';
 import agentNavigation from './ru/agent-navigation';
 import agentNotificationSettings from './ru/agent-notification-settings';
 import agentObjectAccess from './ru/agent-object-access';
+import agentOrigin from './ru/agent-origin';
+import agentPermissions from './ru/agent-permissions';
+import agentPermissionsChat from './ru/agent-permissions-chat';
 import agentRequests from './ru/agent-requests';
 import agentScreen from './ru/agent-screen';
+import agentSession from './ru/agent-session';
 import agentSessionLoad from './ru/agent-session-load';
 import agentSetup from './ru/agent-setup';
+import agentToolWording from './ru/agent-tool-wording';
 import agentUi from './ru/agent-ui';
 import agentWork from './ru/agent-work';
 import agentsView from './ru/agents-view';
@@ -23,6 +31,7 @@ import aiStudio from './ru/ai-studio';
 import aiToolRows from './ru/ai-tool-rows';
 import aiUsage from './ru/ai-usage';
 import appearance from './ru/appearance';
+import artifacts from './ru/artifacts';
 import bookingPage from './ru/booking-page';
 import botBrowser from './ru/bot-browser';
 import botProfile from './ru/bot-profile';
@@ -41,6 +50,7 @@ import channelLabels from './ru/channel-labels';
 import channelNotificationStacks from './ru/channel-notification-stacks';
 import channelSections from './ru/channel-sections';
 import channelUi from './ru/channel-ui';
+import channelView from './ru/channel-view';
 import channelsUi from './ru/channels-ui';
 import codexConnection from './ru/codex-connection';
 import commandMenu from './ru/command-menu';
@@ -55,17 +65,22 @@ import create from './ru/create';
 import crm from './ru/crm';
 import crmExtra from './ru/crm-extra';
 import crmRecord from './ru/crm-record';
+import dailyBrief from './ru/daily-brief';
 import databaseAnswers from './ru/database-answers';
+import databaseView from './ru/database-view';
 import dictation from './ru/dictation';
 import documentLoading from './ru/document-loading';
 import drive from './ru/drive';
 import emailAccounts from './ru/email-accounts';
 import emailConnect from './ru/email-connect';
 import emailEmpty from './ru/email-empty';
+import emailMessage from './ru/email-message';
+import emailReminder from './ru/email-reminder';
 import emailThread from './ru/email-thread';
 import emailViews from './ru/email-views';
 import entityActions from './ru/entity-actions';
 import entityIcons from './ru/entity-icons';
+import examples from './ru/examples';
 import externalChat from './ru/external-chat';
 import externalConversation from './ru/external-conversation';
 import feed from './ru/feed';
@@ -80,8 +95,10 @@ import mailCompose from './ru/mail-compose';
 import mailImport from './ru/mail-import';
 import mailView from './ru/mail-view';
 import markdownEditor from './ru/markdown-editor';
+import markdownImage from './ru/markdown-image';
 import meetings from './ru/meetings';
 import messageActions from './ru/message-actions';
+import messengerBots from './ru/messenger-bots';
 import mobile from './ru/mobile';
 import modelPicker from './ru/model-picker';
 import myBots from './ru/my-bots';
@@ -93,6 +110,8 @@ import passwords from './ru/passwords';
 import planRaise from './ru/plan-raise';
 import prPage from './ru/pr-page';
 import promptBlock from './ru/prompt-block';
+import propertyPopover from './ru/property-popover';
+import reconnectPrompt from './ru/reconnect-prompt';
 import reviewsView from './ru/reviews-view';
 import routineCatalog from './ru/routine-catalog';
 import routineDrafts from './ru/routine-drafts';
@@ -137,7 +156,9 @@ import settingsTags from './ru/settings-tags';
 import settingsTasks from './ru/settings-tasks';
 import settingsTeam from './ru/settings-team';
 import settingsUsage from './ru/settings-usage';
+import signIn from './ru/sign-in';
 import skills from './ru/skills';
+import slashMenu from './ru/slash-menu';
 import splitMenu from './ru/split-menu';
 import subRoutines from './ru/sub-routines';
 import suggestions from './ru/suggestions';
@@ -151,6 +172,7 @@ import tasksProjects from './ru/tasks-projects';
 import tasksView from './ru/tasks-view';
 import teamAgents from './ru/team-agents';
 import teamBotLimits from './ru/team-bot-limits';
+import teamConsumption from './ru/team-consumption';
 import teamJoin from './ru/team-join';
 import teamMembers from './ru/team-members';
 import teammatePeople from './ru/teammate-people';
@@ -162,6 +184,9 @@ import video from './ru/video';
 import viewMenus from './ru/view-menus';
 import workspaceLayouts from './ru/workspace-layouts';
 export default {
+  databaseView,
+  emailReminder,
+  emailMessage,
   crmExtra,
   schedulingExtra,
   calendarExtra,
@@ -171,12 +196,14 @@ export default {
   agentUi,
   aiStudio,
   channelUi,
+  channelView,
   routinesUi,
   routineCatalog,
   connectorImport,
   channelsUi,
   externalChat,
   externalConversation,
+  messengerBots,
   feed,
   feedCategories,
   changesView,
@@ -184,6 +211,7 @@ export default {
   accountManager,
   actionFields,
   activity,
+  activityYou,
   agentAssignee,
   agentAutoArchive,
   agentCards,
@@ -196,6 +224,13 @@ export default {
   agentSessionLoad,
   agentsView,
   agentScreen,
+  agentSession,
+  agentToolWording,
+  agentInteractions,
+  agentChip,
+  agentPermissions,
+  agentPermissionsChat,
+  agentOrigin,
   agentSetup,
   agentWork,
   aiToolRows,
@@ -210,6 +245,7 @@ export default {
   botSpend,
   calendar,
   calendarPrompt,
+  reconnectPrompt,
   calls,
   callsView,
   channelComposer,
@@ -227,6 +263,7 @@ export default {
   supportDesk,
   crm,
   crmRecord,
+  dailyBrief,
   databaseAnswers,
   dictation,
   documentLoading,
@@ -237,6 +274,7 @@ export default {
   emailThread,
   emailViews,
   entityActions,
+  examples,
   entityIcons,
   githubConnect,
   home,
@@ -300,6 +338,7 @@ export default {
   settingsNativeApp,
   settingsNav,
   settingsTasks,
+  signIn,
   skills,
   splitMenu,
   subRoutines,
@@ -309,6 +348,7 @@ export default {
   taskDates,
   teamAgents,
   teamBotLimits,
+  teamConsumption,
   teamJoin,
   teammatePeople,
   teammateSidebar,
@@ -324,4 +364,8 @@ export default {
   taskProperties,
   tasksProjects,
   tasksView,
+  artifacts,
+  markdownImage,
+  propertyPopover,
+  slashMenu,
 } satisfies PartialDictionary;

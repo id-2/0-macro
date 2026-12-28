@@ -21,6 +21,7 @@
 //! exactly one resolution wins, and the hold wakes on the store's signal to
 //! read which.
 
+use std::convert::Infallible;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
@@ -28,6 +29,7 @@ use std::time::Duration;
 use agent_runtime_protocol_core::tool_approval::ToolApprovalStatus;
 use bytes::Bytes;
 use rox_user_id::user_id::RoxUserIdStr;
+use rox_uuid::Uuid;
 use tokio::sync::mpsc;
 
 use crate::error::EgressError;
@@ -374,6 +376,125 @@ pub struct InProcessCall {
     pub arguments: serde_json::Value,
 }
 
+/// The JSON-RPC request id a hold of `question` is recorded under.
+fn question_request_id(question: Uuid) -> serde_json::Value {
+    serde_json::Value::String(question.to_string())
+}
+
+/// Questions that are kept, and can be answered, outside the approvals: what
+/// a personal bot asks its owner. Each hold of one is recorded under the
+/// question's id, so an answer given there reaches the call that waits here.
+impl<Store, Signals, Announcer> ToolApprovalService<Store, Signals, Announcer>
+where
+    Store: ToolApprovalStore,
+    Signals: ToolApprovalSignals,
+    Announcer: ToolApprovalAnnouncer,
+{
+    /// [`OwnerApprovals::hold_in_process`] for a call that waits on
+    /// `question`. `answered` reads how the question ended. It is asked once
+    /// the hold is recorded and before anyone is told, so an answer given
+    /// meanwhile either finds the hold ([`Self::answer_question`]) or is seen
+    /// here, and again every [`KEEPALIVE_EVERY`], so one that was recorded but
+    /// never passed on ends the hold too.
+    pub async fn hold_question<E, Answered>(
+        &self,
+        call: InProcessCall,
+        question: Uuid,
+        answered: impl Fn() -> Answered + Send + Sync,
+    ) -> Result<ToolApprovalStatus, E>
+    where
+        E: From<EgressError> + std::fmt::Debug + Send,
+        Answered: Future<Output = Result<Option<ToolApprovalStatus>, E>> + Send,
+    {
+        if self
+            .inner
+            .is_standing(
+                call.session,
+                &call.prompter,
+                &call.server_slug,
+                &call.tool_name,
+            )
+            .await?
+        {
+            return Ok(ToolApprovalStatus::Approved);
+        }
+        let prompter = call.prompter.clone();
+        let approval = ToolApproval {
+            id: ToolApprovalId::mint(),
+            session: call.session,
+            turn_action_id: call.prompter.action_id,
+            request_id: question_request_id(question),
+            owner: call.owner.clone(),
+            requested_by: call.prompter.acting_user().cloned(),
+            server_slug: call.server_slug,
+            server_name: call.server_name,
+            tool_name: call.tool_name,
+            arguments: call.arguments,
+            status: ToolApprovalStatus::Pending,
+            resolved_by: None,
+            remembered: false,
+        };
+        self.inner.store.insert(&approval).await?;
+        let guard = CancelOnDrop {
+            inner: Some(Arc::clone(&self.inner)),
+            id: approval.id,
+        };
+        if self.inner.settled_by_standing(&approval, &prompter).await? {
+            guard.disarm();
+            return Ok(ToolApprovalStatus::Approved);
+        }
+        if let Some(status) = answered().await? {
+            // Quietly: nobody was told it waits.
+            self.inner
+                .store
+                .resolve(approval.id, status, None, false)
+                .await?;
+            guard.disarm();
+            return Ok(status);
+        }
+        tracing::info!(
+            approval = %approval.id,
+            session = %approval.session,
+            tool = %approval.tool_name,
+            %question,
+            "holding an in-process tool call for the owner's approval"
+        );
+        self.inner.announcer.requested(&approval, &call.owner).await;
+
+        let resolved = tokio::select! {
+            resolved = self
+                .inner
+                .await_resolution(&approval, None, call.owner.email_str(), None) => resolved,
+            never = self.inner.catch_up(approval.id, answered) => match never {},
+        };
+        guard.disarm();
+        Ok(resolved?.status)
+    }
+
+    /// Resolve every call of `session` that waits on `question` the way its
+    /// owner `by` answered it elsewhere. Nothing happens when none does.
+    pub async fn answer_question(
+        &self,
+        session: AgentSessionId,
+        question: Uuid,
+        status: ToolApprovalStatus,
+        by: &RoxUserIdStr<'static>,
+    ) -> Result<(), EgressError> {
+        let request_id = question_request_id(question);
+        // The same call made twice at once waits twice on one question. Each
+        // pass leaves one fewer pending, whoever resolves it.
+        while let Some(id) = self
+            .inner
+            .store
+            .pending_for_request(session, &request_id)
+            .await?
+        {
+            self.inner.resolve(id, status, Some(by)).await?;
+        }
+        Ok(())
+    }
+}
+
 /// Cancels a held call whose waiter went away before it was resolved.
 struct CancelOnDrop<Store, Signals, Announcer>
 where
@@ -629,6 +750,35 @@ where
         Ok(approved)
     }
 
+    /// Resolve `id` the way its question was `answered`, should whoever took
+    /// the answer have failed to. Runs beside [`Self::await_resolution`], which
+    /// sees the row change.
+    async fn catch_up<E, Answered>(
+        &self,
+        id: ToolApprovalId,
+        answered: impl Fn() -> Answered + Send + Sync,
+    ) -> Infallible
+    where
+        E: From<EgressError> + std::fmt::Debug + Send,
+        Answered: Future<Output = Result<Option<ToolApprovalStatus>, E>> + Send,
+    {
+        loop {
+            tokio::time::sleep(self.timing.keepalive_every).await;
+            let caught_up = async {
+                if let Some(status) = answered().await?
+                    && self.resolve(id, status, None).await?.is_some()
+                {
+                    tracing::warn!(approval = %id, "a held tool call had missed its answer");
+                }
+                Ok::<_, E>(())
+            };
+            if let Err(error) = caught_up.await {
+                // The next pass tries again; the hold's deadline still stands.
+                tracing::warn!(error = ?error, approval = %id, "could not read how a held tool call's question ended");
+            }
+        }
+    }
+
     /// Wait until `id` is no longer pending, keeping the client alive on
     /// `keepalive`, and resolve it as expired at the limit or cancelled when
     /// the client goes away first. The approval as it was resolved.
@@ -850,57 +1000,10 @@ where
         &self,
         call: InProcessCall,
     ) -> Result<ToolApprovalStatus, EgressError> {
-        if self
-            .inner
-            .is_standing(
-                call.session,
-                &call.prompter,
-                &call.server_slug,
-                &call.tool_name,
-            )
-            .await?
-        {
-            return Ok(ToolApprovalStatus::Approved);
-        }
-        let prompter = call.prompter.clone();
-        let approval = ToolApproval {
-            id: ToolApprovalId::mint(),
-            session: call.session,
-            turn_action_id: call.prompter.action_id,
-            // No JSON-RPC request to name; unique so nothing withdraws it.
-            request_id: serde_json::Value::String(rox_uuid::generate_uuid_v7().to_string()),
-            owner: call.owner.clone(),
-            requested_by: call.prompter.acting_user().cloned(),
-            server_slug: call.server_slug,
-            server_name: call.server_name,
-            tool_name: call.tool_name,
-            arguments: call.arguments,
-            status: ToolApprovalStatus::Pending,
-            resolved_by: None,
-            remembered: false,
-        };
-        self.inner.store.insert(&approval).await?;
-        if self.inner.settled_by_standing(&approval, &prompter).await? {
-            return Ok(ToolApprovalStatus::Approved);
-        }
-        tracing::info!(
-            approval = %approval.id,
-            session = %approval.session,
-            tool = %approval.tool_name,
-            "holding an in-process tool call for the owner's approval"
-        );
-        self.inner.announcer.requested(&approval, &call.owner).await;
-
-        let guard = CancelOnDrop {
-            inner: Some(Arc::clone(&self.inner)),
-            id: approval.id,
-        };
-        let resolved = self
-            .inner
-            .await_resolution(&approval, None, call.owner.email_str(), None)
-            .await;
-        guard.disarm();
-        Ok(resolved?.status)
+        // No JSON-RPC request to name; unique so nothing withdraws it.
+        let question = rox_uuid::generate_uuid_v7();
+        self.hold_question(call, question, || async { Ok(None) })
+            .await
     }
 }
 

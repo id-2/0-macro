@@ -336,7 +336,7 @@ harnesses_inbound = {workspace = true,  default-features = true}
 harnesses_outbound = {workspace = true, features = ["schema"], default-features = true}
 kb_core = { workspace = true }
 kb_inbound = { workspace = true }
-kb_outbound = { workspace = true, features = ["postgres", "routines", "s3"] }
+kb_outbound = { workspace = true, features = ["events", "postgres", "routines", "s3"] }
 routines_outbound = { workspace = true, default-features = false }
 skills_registry_core = { workspace = true }
 skills_registry_inbound = { workspace = true }
@@ -380,6 +380,9 @@ whatsapp_linked_outbound = {workspace = true, features = ["schema"], default-fea
 external_chat_core = {workspace = true, features = ["schema"], default-features = false}
 external_chat_inbound = {workspace = true,  default-features = false}
 external_chat_outbound = {workspace = true,  default-features = false}
+messenger_bot_core = {workspace = true, features = ["schema"], default-features = false}
+messenger_bot_inbound = {workspace = true, default-features = false}
+messenger_bot_outbound = {workspace = true, default-features = false}
 slack_integration_core = {workspace = true,  default-features = false}
 slack_integration_inbound = {workspace = true, features = ["postgres", "s3"], default-features = false}
 slack_integration_outbound = {workspace = true, features = ["gateway", "ledger", "postgres", "s3"], default-features = false}

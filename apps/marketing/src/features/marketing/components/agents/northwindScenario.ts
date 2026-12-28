@@ -139,7 +139,7 @@ export function seedNorthwind(w: DummyWorkspace, completed = true) {
     ...emails,
     {
       id: 'northwind-email',
-      sender: 'Marcus <marcus@coparse.com>',
+      sender: 'Marcus <marcus@fernhill.example>',
       subject: 'Northwind rollout requirements',
       snippet:
         'We need 40 seats, and everyone must use managed sign-in before joining.',

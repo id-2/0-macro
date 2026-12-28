@@ -47,7 +47,7 @@ export function SectionExtensibility() {
           style={{
             'font-family': 'display',
             'font-size': breakpoint() ? '24px' : '32px',
-            'font-weight': 'calc(315 + var(--cream-slab-weight-increase, 0))',
+            'font-weight': 'var(--site-heading-weight)',
             'letter-spacing': '-0.02em',
             'line-height': breakpoint() ? '28px' : '36px',
           }}
@@ -98,8 +98,7 @@ export function SectionExtensibility() {
                   color: 'var(--a0)',
                   'font-family': 'display',
                   'font-size': '18px',
-                  'font-weight':
-                    'calc(315 + var(--cream-slab-weight-increase, 0))',
+                  'font-weight': 'var(--site-heading-weight)',
                   'letter-spacing': '-0.01em',
                 }}
               >
@@ -117,7 +116,7 @@ export function SectionExtensibility() {
               </div>
               {item.label === 'Source available' ? (
                 <a
-                  href="https://github.com/macro-inc/macro"
+                  href="https://github.com/rox-one/rox"
                   target="_blank"
                   style={{
                     'align-items': 'center',

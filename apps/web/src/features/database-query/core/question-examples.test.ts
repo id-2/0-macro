@@ -1,3 +1,4 @@
+import '@app/lib/i18n/vitest.setup';
 import { describe, expect, it } from 'vitest';
 import { questionExamples } from './question-examples';
 

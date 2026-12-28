@@ -35,7 +35,7 @@ export type DemoPullRequest = {
 export const signInPr: DemoPullRequest = {
   id: 'pr-491',
   title: 'Fix mobile sign-in',
-  repo: 'macro-inc/website',
+  repo: 'rox-one/website',
   number: 491,
   status: 'open',
   author: 'teo',
@@ -70,7 +70,7 @@ export const signInPr: DemoPullRequest = {
 export const onboardingPr: DemoPullRequest = {
   id: 'pr-479',
   title: 'Shorten the onboarding checklist',
-  repo: 'macro-inc/website',
+  repo: 'rox-one/website',
   number: 479,
   status: 'merged',
   author: 'jacob',

@@ -2,8 +2,19 @@ import { type RoxStage, roxOverview } from '@core/rox-activity';
 import art from '@core/rox-activity/artwork.json';
 import { roxStages } from '@core/rox-activity/overview';
 import { roxPalettes } from '@core/rox-activity/palettes';
-import { roxMarkPreferences } from '@theme/signals/rox-mark';
-import { createEffect, createMemo, on, onCleanup } from 'solid-js';
+import { roxMarkChoice, roxMarkPreferences } from '@theme/signals/rox-mark';
+import {
+  createEffect,
+  createMemo,
+  createUniqueId,
+  on,
+  onCleanup,
+  Show,
+} from 'solid-js';
+import { finishes } from '../identity/finish';
+import { markMaterial } from '../identity/material';
+import { MarkSurface } from './MarkSurface';
+import { RoxMark } from './RoxMark';
 import './rox-live-mark.css';
 
 function handoff(layer: SVGGElement, path: number[][], remove: boolean) {
@@ -37,8 +48,16 @@ export function RoxLiveMark(props: {
   stage?: RoxStage;
   class?: string;
 }) {
+  const id = createUniqueId();
+  const followsMaterial = () => roxMarkChoice().palette === 'material';
   const theme = createMemo(() => roxPalettes[roxMarkPreferences().palette]);
   const stage = createMemo(() => props.stage ?? roxOverview().stage);
+  function signalColor(next: RoxStage) {
+    if (!followsMaterial()) return theme().colors[roxStages.indexOf(next)];
+    if (next === 'error') return '#A33957';
+    if (next === 'approval') return '#844278';
+    return finishes[markMaterial()].ink;
+  }
   let cell!: SVGGElement;
   createEffect(
     on(stage, (next, previous) => {
@@ -48,7 +67,7 @@ export function RoxLiveMark(props: {
         'g'
       );
       incoming.innerHTML = art.signals[next];
-      incoming.style.color = theme().colors[roxStages.indexOf(next)];
+      incoming.style.color = signalColor(next);
       cell.append(incoming);
       if (
         !(outgoing instanceof SVGGElement) ||
@@ -69,7 +88,7 @@ export function RoxLiveMark(props: {
     })
   );
   createEffect(() => {
-    const color = theme().colors[roxStages.indexOf(stage())];
+    const color = signalColor(stage());
     const current = cell.lastElementChild;
     if (current instanceof SVGGElement) current.style.color = color;
   });
@@ -82,10 +101,27 @@ export function RoxLiveMark(props: {
       class={`rox-live-mark shrink-0 ${props.class ?? ''}`}
       data-rox-state={stage()}
       data-motion={roxMarkPreferences().motion}
-      color={theme().ink}
+      color={followsMaterial() ? finishes[markMaterial()].ink : theme().ink}
     >
-      <rect width="256" height="256" rx="55" fill={theme().bg} />
-      <g transform="translate(38 38) scale(.76)" innerHTML={art.r} />
+      <Show
+        when={followsMaterial()}
+        fallback={<rect width="256" height="256" rx="55" fill={theme().bg} />}
+      >
+        <MarkSurface
+          id={id}
+          material={markMaterial()}
+          size={256}
+          still={roxMarkPreferences().motion === 'static'}
+        />
+      </Show>
+      <Show
+        when={roxMarkPreferences().motion === 'loop'}
+        fallback={<g transform="translate(38 38) scale(.76)" innerHTML={art.r} />}
+      >
+        <g transform="translate(27 27)">
+          <RoxMark size={98} monochrome />
+        </g>
+      </Show>
       <g transform="translate(142 38) scale(.76)" innerHTML={art.o} />
       <g
         transform="translate(38 142) scale(.76)"

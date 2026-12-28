@@ -19,6 +19,7 @@ files:
   - apps/web/src/features/time-tracking/primitives/**
   - apps/web/src/features/task-templates/queries/**
   - apps/web/src/features/task-templates/primitives/**
+  - apps/web/src/features/examples/primitives/**
   - apps/web/src/features/entity-appearance/queries/**
   - apps/web/src/features/entity-appearance/primitives/**
   - apps/web/src/features/passwords/queries/**
@@ -80,8 +81,10 @@ files:
   - 'apps/web/src/features/{block-spreadsheet,property/tags}/queries/**'
   - 'apps/web/src/features/{block-spreadsheet,property/tags}/primitives/**'
   - apps/web/src/features/activity/queries/**
+  - apps/web/src/features/daily-brief/queries/**
   - apps/web/src/features/drive-view/queries/**
   - apps/web/src/features/activity/primitives/**
+  - apps/web/src/features/daily-brief/primitives/**
   - apps/web/src/features/drive-view/primitives/**
   - apps/web/src/features/email-message/queries/**
   - apps/web/src/features/email-message/primitives/**

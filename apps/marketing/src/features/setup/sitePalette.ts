@@ -1,7 +1,10 @@
 import { createSignal } from 'solid-js';
 import { isServer } from 'solid-js/web';
 
-/** The website's two palettes: dark, and the cream light theme. */
+/**
+ * The website's two palettes: dark, and light. The light one keeps the id
+ * 'cream', because visitors' stored choices and every style rule use it.
+ */
 export type SitePalette = 'cream' | 'dark';
 
 /**
@@ -11,7 +14,7 @@ export type SitePalette = 'cream' | 'dark';
 export const SITE_PALETTE_STORAGE_KEY = 'macro-site-palette';
 
 const THEME_COLOR: Record<SitePalette, string> = {
-  cream: '#f3efe8',
+  cream: '#ffffff',
   dark: '#000000',
 };
 
@@ -37,14 +40,18 @@ function storedPalette(): SitePalette | undefined {
   }
 }
 
+/** Pages that are designed for a light background only. */
+export const LIGHT_PATHS = /^\/(?:changelog|directory|plugins(?:\/[^/]+)?)\/?$/;
+
 /**
- * Dark unless the visitor chose otherwise. The OS color scheme is deliberately
+ * Light unless the visitor chose otherwise. The OS color scheme is deliberately
  * not consulted; to follow it, fall back to a `prefers-color-scheme` check here
- * and in the first-paint scripts instead of to 'dark'.
+ * and in the first-paint scripts instead of to 'cream'.
  */
-export function preferredPalette(): SitePalette {
-  if (isServer) return 'dark';
-  return pinnedPalette() ?? storedPalette() ?? 'dark';
+export function preferredPalette(pathname?: string): SitePalette {
+  if (isServer) return 'cream';
+  if (LIGHT_PATHS.test(pathname ?? window.location.pathname)) return 'cream';
+  return pinnedPalette() ?? storedPalette() ?? 'cream';
 }
 
 const [sitePalette, setSitePalette] = createSignal(preferredPalette());

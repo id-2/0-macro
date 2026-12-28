@@ -12,7 +12,11 @@ type MarkChoice = {
 
 // Store names, not positions in the palette list. Updating the artwork or
 // changing the order of the picker must not change an explicit selection.
-const automatic: MarkChoice = { palette: 'auto', motion: 'hover', x: 'auto' };
+const automatic: MarkChoice = {
+  palette: 'material',
+  motion: 'loop',
+  x: 'auto',
+};
 
 function readChoice(value: string): MarkChoice {
   const data: unknown = JSON.parse(value);
@@ -21,8 +25,11 @@ function readChoice(value: string): MarkChoice {
   const motion = 'motion' in data ? data.motion : null;
   const x = 'x' in data ? data.x : null;
   return {
-    palette: roxPalettes.find((p) => p.name === palette)?.name ?? 'auto',
-    motion: motion === 'loop' || motion === 'static' ? motion : 'hover',
+    palette:
+      palette === 'material'
+        ? 'material'
+        : (roxPalettes.find((p) => p.name === palette)?.name ?? 'auto'),
+    motion: motion === 'hover' || motion === 'static' ? motion : 'loop',
     x: x === 19 || x === 86 || x === 113 || x === 117 ? x : 'auto',
   };
 }
@@ -69,7 +76,12 @@ export function automaticRoxPalette() {
 
 export function roxMarkPreferences() {
   const { palette: choice, motion, x } = roxMarkChoice();
-  const name = choice === 'auto' ? automaticRoxPalette() : choice;
+  const name =
+    choice === 'material'
+      ? 'Index'
+      : choice === 'auto'
+        ? automaticRoxPalette()
+        : choice;
   const selected = roxPalettes.findIndex((p) => p.name === name);
   const palette =
     selected >= 0

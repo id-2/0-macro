@@ -6,6 +6,7 @@ import {
 } from '@app/features/next-soup/actions';
 import { useMaybeSoup } from '@app/features/next-soup/soup-context';
 import { openEntityInSplitFromUnifiedList } from '@app/features/next-soup/utils';
+import { t } from '@app/lib/i18n';
 import { useGlobalNotificationSource } from '@components/app/GlobalAppState';
 import { useSplitPanel } from '@components/app/split-layout/layoutUtils';
 import { toast } from '@core/component/Toast/Toast';
@@ -61,7 +62,9 @@ export function createThreadCompletionAdapter(
   const archiveMutation = useUndoableArchiveThreadMutation({
     onPushed: (handle, params) => {
       params.onUndoHandle?.(handle);
-      const message = params.archive ? 'Marked as done' : 'Marked as not done';
+      const message = params.archive
+        ? t('emailThread.markedDone')
+        : t('emailThread.markedNotDone');
       let toastId: number | undefined;
 
       const showToast = () => {
@@ -71,12 +74,12 @@ export function createThreadCompletionAdapter(
           actionLayout: 'inline',
           actions: [
             {
-              label: 'Undo',
+              label: t('emailThread.undo'),
               icon: ArrowCounterClockwise,
               onClick: () => {
                 fireAndForget(
                   handle.undo({
-                    onError: () => toast.failure('Failed to undo'),
+                    onError: () => toast.failure(t('emailThread.undoFailed')),
                   }),
                   'email-thread'
                 );
@@ -119,7 +122,9 @@ export function createThreadCompletionAdapter(
     },
     onError: (params) => {
       toast.failure(
-        params.archive ? 'Failed to mark as done' : 'Failed to mark as not done'
+        params.archive
+          ? t('emailThread.markDoneFailed')
+          : t('emailThread.markNotDoneFailed')
       );
     },
   });
@@ -197,7 +202,7 @@ export function createThreadCompletionAdapter(
                 // The unarchive itself succeeded, so keep that outcome and
                 // let the override fall back to the server's done state.
                 setDoneOverride(allIds, undefined);
-                toast.failure('Failed to mark as not done');
+                toast.failure(t('emailThread.markNotDoneFailed'));
               }
             }
           },
@@ -231,7 +236,7 @@ export function createThreadCompletionAdapter(
       buildEntityData({
         blockName: 'email',
         id: thread.db_id,
-        name: thread.messages.at(-1)?.subject || 'Email Thread',
+        name: thread.messages.at(-1)?.subject || t('emailThread.noSubject'),
         isRead: thread.is_read,
         done: !thread.inbox_visible,
       });

@@ -16,7 +16,7 @@ export const scheduleTriggerSchema = z.object({
   cron: z.string(),
 });
 /** One exact test on an external delivery's JSON payload, as the editor holds it. */
-export const payloadTestSchema = z.object({
+const payloadTestSchema = z.object({
   /** Keys from the payload's root, joined with dots; `*` steps into every array item. */
   path: z.string(),
   op: z.enum(['equals', 'in', 'notIn', 'glob', 'exists', 'missing']),

@@ -59,6 +59,7 @@ export type AccountRow = {
   connected?: boolean;
   handle?: string | null;
   display_name?: string | null;
+  profiles?: Array<{ email_hint?: string | null; primary?: boolean }>;
   entitlement?: {
     plan_tier?: string;
     subscribed?: boolean;

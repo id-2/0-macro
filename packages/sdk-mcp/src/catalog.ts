@@ -10,6 +10,7 @@ import type { Effect } from './policy';
 export type Schema =
   | { type: 'string' }
   | { type: 'number' }
+  | { type: 'integer'; minimum: number; maximum: number }
   | { type: 'boolean' }
   | { type: 'null' }
   | { type: 'json' }
@@ -117,3 +118,41 @@ export type Catalog = {
   handles: Readonly<Record<string, HandleReference>>;
   definitions: Readonly<Record<string, Schema>>;
 };
+
+/** The input that selects an operation in an entity tool. */
+export const OPERATION_INPUT = 'op';
+
+/** The input capping how many items an iterating operation collects. */
+export const MAX_ITEMS_INPUT = 'maxItems';
+export const DEFAULT_MAX_ITEMS = 50;
+
+/** The call inputs shared by tool schemas and runtime validation. */
+export function operationInputFields(
+  operation: Operation
+): (Property & { name: string })[] {
+  const fields: (Property & { name: string })[] = [];
+  if (operation.receiver.kind === 'handle') {
+    fields.push({
+      name: operation.receiver.property,
+      schema: { type: 'handle', class: operation.receiver.class },
+      optional: false,
+    });
+  }
+  for (const parameter of operation.parameters) {
+    fields.push({
+      ...parameter,
+      schema: parameter.rest
+        ? { type: 'array', items: parameter.schema }
+        : parameter.schema,
+    });
+  }
+  if (operation.iterable) {
+    fields.push({
+      name: MAX_ITEMS_INPUT,
+      schema: { type: 'integer', minimum: 1, maximum: 200 },
+      optional: true,
+      description: `Most items to return (default ${DEFAULT_MAX_ITEMS}).`,
+    });
+  }
+  return fields;
+}

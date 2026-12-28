@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE bot_background_initiative AS initiative\n            SET last_day = $2\n            FROM bots AS bot\n            WHERE initiative.bot_id = $1 AND bot.id = initiative.bot_id\n              AND initiative.enabled AND bot.deleted_at IS NULL AND bot.paused_at IS NULL\n              AND (initiative.last_day IS NULL OR initiative.last_day < $2)\n              AND NOT EXISTS (\n                  SELECT 1 FROM account_user_links link JOIN accounts account ON account.id = link.account_id\n                  WHERE account.status = 'closed'\n                    AND (link.user_profile_id = bot.owner_user_id\n                         OR link.rox_user_id = (SELECT p.rox_user_id FROM \"User\" p WHERE p.id = bot.owner_user_id))\n              )\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "17944bc356d0eeffe63c21145a4bfadcc7dd4c32f1864302a10f8edaf58082d3"
+}

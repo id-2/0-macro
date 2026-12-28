@@ -3,7 +3,10 @@
 The native macOS app reserves 40 px above the app layout for the inset overlay
 title bar's traffic-light controls. Drag this top strip to move the window, or
 double-click it to toggle zoom. The loading shell uses the same inset; browser,
-Windows, Linux, and mobile layouts do not add this space.
+Windows, Linux, and mobile layouts do not add this space. Pages outside the app
+(sign-in, onboarding, invites) show no title bar controls; sign-in, onboarding,
+and invites draw their background up to the window's top edge, and the same strip
+still moves the window.
 
 On macOS, Back and Forward arrows beside the traffic lights navigate the active
 split's history. Each arrow is
@@ -697,7 +700,10 @@ any other app; a hidden Home stays in More, and `g h` and `/app/home` still open
 it. The top app shown on the rail is the default page: `/app` (launch, sign-in,
 invites), a new desktop tab, the new-split controls, finishing onboarding, and
 closing Settings when nothing came before it all open it. Home is the default
-page until the person changes the order, and again when every app is hidden. A
+page until the person changes the order, and again when every app is hidden. An
+app the platform owner hid for everyone (owner console, **Настройки по
+умолчанию**) is in neither the rail, More, Customize sidebar, nor the dock, even
+if it was pinned; its direct link still opens. A
 flag that has not loaded yet counts as on. The preferences live in this
 browser's storage (`macro:sidebar:prefs`) and do not sync. Touch devices use the
 mobile dock: an authenticated visit to `/app` opens Notifications (`TOUCH_LAUNCH_ROUTE`), and the other default-page entries open Home. Verify that hovering within a destination row keeps the drag
@@ -711,7 +717,7 @@ its checkbox to place it on the rail, then reorder or hide it like other apps.
 Showing Scheduling removes its duplicate from More; the choice survives reload.
 Activity appears in Customize sidebar only when the `enable-activity-feed` flag
 is on and, like Scheduling, starts hidden in More (also for existing preferences)
-until enabled on the rail.
+until enabled on the rail. Examples ([guide](examples.md)) also starts hidden in More.
 Notifications (bell, `g i`) follows Home in the default order and is shown on
 the rail by default; Home answers `g h`. Its unread dot follows Home's unread dot.
 
@@ -1491,9 +1497,14 @@ is refused with a note to start follow-up routines with
 `macro.routines.create` instead. A routine that already defines sub-routines
 saves its edits either way.
 
-On desktop, the list's top bar has **Routines** on the left, with **All** and **Discover**
-when suggestions are enabled. **Create routine** and search are on the right.
+On desktop, the list's top bar has **Routines** on the left, with **All**, **Runs**
+and, when suggestions are enabled, **Discover**. **Create routine** and search are on the right.
 **Cmd/Ctrl+F** focuses search, which matches name, Trigger and Steps.
+
+**Runs** (`?s0.routines.tab=runs`) lists each routine's last run, newest first,
+with its result and, when it failed or was skipped, the reason. A row opens
+that routine on its own history (`?s0.routine.tab=history`). The Agents view's
+quick action for run logs opens this tab.
 
 With a pointer, **All** and **Discover** center their content in a
 width-constrained column. Use the **On only** switch at the right of **Your routines**
@@ -1547,7 +1558,7 @@ violet dot while it has AI picks this browser hasn't shown there. Opening or lea
 marks them seen. The [sidebar dialog cards](setup-cards.md#suggested-routines)
 show more details and support edits inside the cards.
 
-On touch devices, **All** and **Discover** use the same pill row as Inbox.
+On touch devices, **All**, **Runs** and **Discover** use the same pill row as Inbox.
 **All** shows the saved cards in one column, grouped under **When something
 happens** and **On a schedule**. Tap a card to open it or use its switch to
 turn it on or off. **Discover** holds the template library and suggestions.

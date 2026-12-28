@@ -9,9 +9,9 @@ import { featureScreens, phoneScreens } from '../core/feature-screens';
 
 export function RouteChannels() {
   setPageSeo({
-    title: 'Macro Chat — Focused team chat',
+    title: 'Rox Chat — Focused team chat',
     description:
-      'Macro channels are filed into Signal or Noise with an actual inbox like email. Mention work to share it with the channel or create tasks from the conversation.',
+      'Rox channels are filed into Signal or Noise with an actual inbox like email. Mention work to share it with the channel or create tasks from the conversation.',
     path: '/channels',
   });
   return (
@@ -26,7 +26,7 @@ export function RouteChannels() {
       <FeaturePageSection
         id="shared-work"
         title="Integrated with everything else."
-        description="Channels are already where work happens. Mention Macro Mail, Macro Docs, or Macro Tasks right in the thread. Turn any message into a task or bring in Macro Agents without leaving the conversation."
+        description="Channels are already where work happens. Mention Rox Mail, Rox Docs, or Rox Tasks right in the thread. Turn any message into a task or bring in Rox Agents without leaving the conversation."
         screen={featureScreens['shared-work']}
       />
       <FeaturePageSection
@@ -37,8 +37,8 @@ export function RouteChannels() {
       />
       <FeaturePageSection
         id="channel-agents"
-        title="Macro Agents are first-class like humans."
-        description="Tag Macro Agents in a thread and they read the full conversation plus every linked file, email, and task. You can also let them chime in automatically when they can help."
+        title="Rox Agents are first-class like humans."
+        description="Tag Rox Agents in a thread and they read the full conversation plus every linked file, email, and task. You can also let them chime in automatically when they can help."
         screen={featureScreens['channel-agents']}
       />
       <FeaturePageSection
@@ -49,8 +49,8 @@ export function RouteChannels() {
       />
       <FeaturePageSection
         id="chat-inbox"
-        title="A real inbox like Macro Mail."
-        description="Slack has no real inbox, only read and unread. Macro keeps messages waiting for later so you don’t have to remember to reply and you mark them done as you go. Mark a channel as Signal or Noise to decide what reaches your main inbox."
+        title="A real inbox like Rox Mail."
+        description="Slack has no real inbox, only read and unread. Rox keeps messages waiting for later so you don’t have to remember to reply and you mark them done as you go. Mark a channel as Signal or Noise to decide what reaches your main inbox."
         screen={featureScreens['chat-inbox']}
       />
       <FeaturePhoneScreens screens={phoneScreens['channels']} product="Chat" />
@@ -59,9 +59,9 @@ export function RouteChannels() {
         comparisons={chatComparisons}
       />
       <FeaturePageFaq
-        guide={{ href: '/channels#guide', label: 'chat' }}
+        guide={{ href: '/docs/product/channels', label: 'chat' }}
         id="channels-faq-title"
-        title="Questions about Macro Chat"
+        title="Questions about Rox Chat"
         items={[
           {
             q: 'How do I start a channel with my team?',
@@ -94,7 +94,7 @@ export function RouteChannels() {
               <>
                 Yes. Mention an available agent to answer questions, draft work,
                 or create and update tasks from the conversation. See{' '}
-                <a href="/agents">Macro Agents</a>.
+                <a href="/agents">Rox Agents</a>.
               </>
             ),
           },
@@ -107,10 +107,10 @@ export function RouteChannels() {
             a: 'Yes. Mute or snooze its notifications from the channel menu without leaving the conversation.',
           },
           {
-            q: 'Can I try Macro for free?',
+            q: 'Can I try Rox for free?',
             a: (
               <>
-                Yes. Macro has a free plan with usage limits. See{' '}
+                Yes. Rox has a free plan with usage limits. See{' '}
                 <a href="/pricing">plans and limits</a> for details.
               </>
             ),

@@ -29,7 +29,9 @@ migration, sharing, and product rollout.
 3. Extend collaboration with character-level rich text, gesture rebasing, and measured multi-user capacity.
 4. Add high-value whiteboard gaps such as snapping, touch, crop, frames, export,
    and libraries as separate checkpoints.
-5. Measure mixed-content scenes before adding broad indexing or culling systems.
+5. Speed up what still grows with the whole scene: dragging a very large
+   selection, and checking a shared scene again after each remote edit
+   (`apps/web/tests/engines/canvas-scale` measures a mixed board).
 
 Do not block production integration on every optional parity feature, and do not
 copy the legacy or Excalidraw data model into the new transform tree. Each new

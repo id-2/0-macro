@@ -42,6 +42,17 @@ export type Entity = {
  */
 export type EntityType = 'user' | 'chat' | 'channel' | 'channel_message' | 'document' | 'project' | 'email_thread' | 'calendar_event' | 'team' | 'call' | 'foreign_entity' | 'static_file' | 'crm_company' | 'crm_contact' | 'crm_pipeline' | 'reminder' | 'harness' | 'skill' | 'agent_session' | 'scheduled_action' | 'initiative' | 'database' | 'database_row' | 'form' | 'external_chat';
 
+/**
+ * A plain old json error response for use with axum.
+ * yup, thats it.
+ */
+export type ErrorResponse = {
+    /**
+     * Message to explain failure
+     */
+    message: string;
+};
+
 export type GenericErrorResponse = {
     /**
      * Indicates if an error occurred
@@ -153,6 +164,39 @@ export type StringIdResponse = {
     id: string;
 };
 
+/**
+ * One team member's presence.
+ */
+export type TeamMemberPresence = {
+    /**
+     * When a signed-in client of theirs was last connected. This is not the
+     * time of a login. Absent when none has been recorded.
+     */
+    lastSeenAt?: string | null;
+    /**
+     * Whether a signed-in client of theirs is connected now.
+     */
+    online: boolean;
+    /**
+     * The member.
+     */
+    userId: string;
+};
+
+/**
+ * The presence of a team's people. Agents are left out.
+ */
+export type TeamPresence = {
+    /**
+     * When this was read.
+     */
+    checkedAt: string;
+    /**
+     * Every person on the team, in no particular order.
+     */
+    members: Array<TeamMemberPresence>;
+};
+
 export type ToWebsocketMessage = (TrackEntityMessage & {
     type: 'track_entity';
 }) | (StreamEvents & {
@@ -259,6 +303,26 @@ export type SendMessageHandlerResponses = {
 };
 
 export type SendMessageHandlerResponse = SendMessageHandlerResponses[keyof SendMessageHandlerResponses];
+
+export type GetTeamPresenceData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/team/presence';
+};
+
+export type GetTeamPresenceErrors = {
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type GetTeamPresenceError = GetTeamPresenceErrors[keyof GetTeamPresenceErrors];
+
+export type GetTeamPresenceResponses = {
+    200: TeamPresence;
+};
+
+export type GetTeamPresenceResponse = GetTeamPresenceResponses[keyof GetTeamPresenceResponses];
 
 export type GetEntityHandlerData = {
     body?: never;

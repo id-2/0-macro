@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH caller_teams AS (\n                SELECT team_id FROM team_user WHERE user_id = $1\n            )\n            SELECT s.id\n            FROM skills s\n            LEFT JOIN owner_global_defaults d\n                ON d.area = 'skills' AND s.scope_kind IN ('system', 'extension')\n            WHERE s.slug = $2\n              AND s.archived_at IS NULL\n              AND COALESCE(NOT d.value -> 'unavailable' ? s.id::text, TRUE)\n              AND (\n                  s.scope_kind IN ('system', 'extension')\n                  OR (s.scope_kind = 'personal' AND s.owner_user_id = $1)\n                  OR (s.scope_kind = 'team' AND s.owner_team_id IN (SELECT team_id FROM caller_teams))\n              )\n            ORDER BY\n                CASE s.scope_kind\n                    WHEN 'personal' THEN 0\n                    WHEN 'team' THEN 1\n                    WHEN 'extension' THEN 2\n                    ELSE 3\n                END ASC,\n                s.updated_at DESC\n            LIMIT 1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "62891f7ba1dd6b28d6611a758aadfe897ceb1fc546c722cd14bbc820b3b7c353"
+}

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en" style="overscroll-behavior: none; scrollbar-width: none; background-color: var(--b0, #000);">
+<html lang="en" data-palette="cream" data-theme-light="true" style="overscroll-behavior: none; scrollbar-width: none; background-color: var(--b0, #fff);">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#ffffff" />
     <script>
       // First-paint palette. Keep in sync with src/features/setup/sitePalette.ts.
       (function () {
@@ -15,18 +15,21 @@
             theme = null;
           }
         }
-        var light = theme === 'cream';
+        // Pages designed for a light background only.
+        if (/^\/(?:changelog|directory|plugins(?:\/[^/]+)?)\/?$/.test(location.pathname)) theme = 'cream';
+        var light = theme !== 'dark';
         var root = document.documentElement;
         root.dataset.themeLight = String(light);
         root.style.colorScheme = light ? 'light' : 'dark';
         if (location.pathname === '/') root.setAttribute('data-homepage', '');
-        if (light) root.dataset.palette = 'cream';
-        document.querySelector('meta[name="theme-color"]').content = light ? '#f3efe8' : '#000000';
+        if (!light) delete root.dataset.palette;
+        document.querySelector('meta[name="theme-color"]').content = light ? '#ffffff' : '#000000';
       })();
     </script>
     <!-- The light page color for the first paint, before the stylesheet that
-         defines the palette arrives. <html> paints var(--b0). -->
-    <style>html[data-palette=cream]{--b0:#f3efe8}</style>
+         defines the palette arrives. <html> paints var(--b0). The light palette
+         is the default, so it is also what a reader without scripts gets. -->
+    <style>html[data-palette=cream]{--b0:#ffffff}</style>
     <title>Rox — The Unified System for Work</title>
     <!-- Default SEO tags. Tags marked data-seo are replaced per-route by the
          prerender step (scripts/prerender.ts) and updated at runtime by
@@ -47,10 +50,11 @@
     <meta data-seo name="twitter:site" content="@roxdotone" />
     <!-- First-paint fonts download in parallel with the JS bundle instead of
          after it executes (the SPA renders no text until then). -->
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/roboto-slab-variable.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/inter-cyrillic-variable.woff2" />
     <link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/inter-variable.woff2" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <link id="favicon" rel="icon" href="/rox-mark.png" type="image/png"/>
+    <link id="favicon" rel="icon" href="/rox-intro.svg?v=311d42b2e31e" type="image/svg+xml" />
+    <script defer src="/rox-favicon.js"></script>
   </head>
   <body>
     <!-- For AI agents reading the DOM: hidden from sight, kept in page text and

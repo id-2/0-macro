@@ -32,7 +32,7 @@ export function createCrmDemoWorkspace() {
     if (name) sampleData = sampleData.replaceAll(entry.name, name);
   }
   sampleData = sampleData
-    .replaceAll('Austin Barron', 'Ava Chen')
+    .replaceAll('Austin Baker', 'Ava Chen')
     .replaceAll('austin@example.com', 'ava@parlorstudio.example');
   w.setData(JSON.parse(sampleData));
   w.setData('companies', (entries) =>

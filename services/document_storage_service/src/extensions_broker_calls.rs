@@ -381,7 +381,9 @@ async fn handle_sessions_start(
         None
     };
 
-    let session_id = Uuid::new_v5(&install_id, idempotency_key.as_bytes());
+    // A team install serves several people who can send the same key.
+    let person = Uuid::new_v5(&install_id, user_id.as_bytes());
+    let session_id = Uuid::new_v5(&person, idempotency_key.as_bytes());
     let target = Target::Entity {
         object: ObjectKind::AgentSession,
         id: session_id.to_string(),

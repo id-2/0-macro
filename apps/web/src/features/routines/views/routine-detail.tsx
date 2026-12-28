@@ -12,7 +12,14 @@ import SparkleIcon from '@icon/system/regular/sparkle.svg';
 import TrashIcon from '@icon/system/regular/trash-simple.svg';
 import { Button, cn, Dropdown, ToggleSwitch, Tooltip } from '@ui';
 import type { ComponentProps } from 'solid-js';
-import { type Accessor, createSignal, type JSX, Show } from 'solid-js';
+import {
+  type Accessor,
+  createSignal,
+  type JSX,
+  lazy,
+  Show,
+  Suspense,
+} from 'solid-js';
 import { RoutineBlockNotice } from '../components/routine-block-notice';
 import { CodeReviewNotice } from '../components/routine-code-review';
 import { RoutineDryRun } from '../components/routine-dry-run';
@@ -38,6 +45,7 @@ import {
 import {
   createEmptyDraft,
   draftPrompt,
+  draftSteps,
   getErrorMessage,
   withDraftSteps,
 } from '../core/routine-draft';
@@ -54,8 +62,11 @@ import {
   createRoutineDetail,
   RoutineConflictError,
 } from '../primitives/routine-detail';
+import type { RoutineFlowApi } from '../queries/routine-flow';
 import { RoutineHistory } from './routine-history';
 import { routineSections } from './routine-sections';
+
+const FlowBoard = lazy(() => import('../flow/routine-board'));
 
 /** When the latest run started: its time today, else its day. */
 function lastRunTime(records: readonly HistoryRecord[]): string | undefined {
@@ -88,7 +99,8 @@ function SaveState(props: {
     <span
       title={props.invalid}
       class={cn(
-        'px-1.5 text-xs @max-[600px]/routine:hidden',
+        // On a phone the header is outside the routine's container.
+        'px-1.5 text-xs @max-[600px]/routine:hidden max-[600px]:hidden',
         props.failed || props.invalid ? 'text-failure' : 'text-ink-extra-muted'
       )}
     >
@@ -128,6 +140,7 @@ function subRoutineItems(
 
 export function RoutineDetailView(props: {
   source: RoutineDetailSource;
+  flowApi?: RoutineFlowApi;
   mobileHeader?: ComponentProps<typeof RoutineEditor>['mobileHeader'];
   userId: Accessor<string | undefined>;
   defaultModel: string;
@@ -176,7 +189,116 @@ export function RoutineDetailView(props: {
     connectedApps,
     onRename: (name) => props.onRename(name),
   });
-  const [tab, setTab] = createSignal(props.initialTab ?? 'settings');
+  const [tab, setTab] = createSignal<'settings' | 'flow' | 'history'>(
+    props.initialTab ?? 'settings'
+  );
+  const [runOnBoard, setRunOnBoard] = createSignal<{
+    scheduleId: string;
+    record: HistoryRecord;
+  }>();
+  const hasFlow = () =>
+    Boolean(isOwned() && props.flowApi && schedule()?.draft);
+  const activeTab = () => (tab() === 'flow' && !hasFlow() ? 'settings' : tab());
+  // Keep the editor on its current snapshot until a permutation has been
+  // saved and the detail query has been refreshed.
+  const [ordering, setOrdering] = createSignal(false);
+  let boardHost: HTMLDivElement | undefined;
+  function openStep(index: number) {
+    const panel = boardHost?.closest('[data-routine-owner]');
+    const draft = state();
+    // A nested sub-routine inserts its own StepCards between root cards.
+    // A pending list edit can also reorder the draft relative to the saved board.
+    const id =
+      draft && !autosave.dirty() && !autosave.saving()
+        ? draftSteps(draft)[index]?.id
+        : undefined;
+    setTab('settings');
+    requestAnimationFrame(() => {
+      if (!panel?.isConnected || activeTab() !== 'settings') return;
+      const target = id
+        ? Array.from(
+            panel.querySelectorAll<HTMLElement>('[data-routine-step]')
+          ).find((el) => el.dataset.routineStep === id)
+        : undefined;
+      const focus =
+        target && !target.closest('[inert]')
+          ? target
+          : panel.querySelector<HTMLElement>(
+              '[role="tab"][aria-selected="true"]'
+            );
+      focus?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: 'nearest' });
+    });
+  }
+  function showRun(record: HistoryRecord) {
+    const current = schedule();
+    if (!current || !hasFlow() || record.revision === undefined) return;
+    setRunOnBoard({ scheduleId: current.id, record });
+    setTab('flow');
+    // The originating history button unmounts when Kobalte switches panels.
+    requestAnimationFrame(() => {
+      if (activeTab() === 'flow' && boardHost?.isConnected)
+        boardHost.focus({ preventScroll: true });
+    });
+  }
+  const flowPanel = () => (
+    <Show when={props.flowApi}>
+      {(api) => (
+        <Show when={schedule()}>
+          {(routine) => {
+            const saved = () => routine().draft;
+            const steps = () => {
+              const draft = saved();
+              return draft ? draftSteps(draft) : [];
+            };
+            return (
+              <div
+                class="flex min-h-0 flex-1 flex-col focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+                ref={boardHost}
+                tabIndex={-1}
+                role="group"
+                aria-label={t('routinesUi.flowBoard')}
+              >
+                <Suspense
+                  fallback={<p role="status">{t('routinesUi.flowLoading')}</p>}
+                >
+                  <FlowBoard
+                    api={api()}
+                    scheduleId={routine().id}
+                    revision={routine().revision}
+                    steps={steps()}
+                    invalid={formError()}
+                    busy={autosave.saving() || autosave.dirty() || isRunning()}
+                    enabled={isActive()}
+                    trialSupported={
+                      !!routine().bot &&
+                      steps().length === 1 &&
+                      steps()[0]?.kind === 'agent'
+                    }
+                    trialDisabled={dryRunDisabled() || paymentMissing()}
+                    history={props.source.history()}
+                    chosen={
+                      runOnBoard()?.scheduleId === routine().id
+                        ? runOnBoard()?.record
+                        : undefined
+                    }
+                    onCurrent={() => setRunOnBoard(undefined)}
+                    onOrdering={setOrdering}
+                    onStep={openStep}
+                    onHistory={() => setTab('history')}
+                    onResult={(run) => {
+                      if (run.resource) props.onOpenRun(run.resource, false);
+                    }}
+                    refreshHistory={() => props.source.refreshHistory()}
+                  />
+                </Suspense>
+              </div>
+            );
+          }}
+        </Show>
+      )}
+    </Show>
+  );
   const plan = createPlanConfirmation({
     configurationKey: () => schedule()?.configurationKey,
     history: () => props.source.history(),
@@ -278,10 +400,15 @@ export function RoutineDetailView(props: {
             }
           }
           onChange={setState}
-          disabled={!isOwned() || isRunning() || !state()}
-          tab={isOwned() ? tab() : 'settings'}
+          disabled={ordering() || !isOwned() || isRunning() || !state()}
+          tab={isOwned() ? activeTab() : 'settings'}
+          flow={hasFlow() ? flowPanel : undefined}
           showHistory={isOwned()}
-          onTab={setTab}
+          onTab={(value) => {
+            if (ordering()) return;
+            setRunOnBoard(undefined);
+            setTab(value);
+          }}
           onBack={back}
           runCount={props.source.history().length}
           headerActions={
@@ -300,15 +427,17 @@ export function RoutineDetailView(props: {
                     }
                   />
                 </Show>
-                <RoutineRunButton
-                  enabled={isActive()}
-                  runDisabled={runDisabled()}
-                  activationDisabled={activationDisabled()}
-                  copyDisabled={!prompt()}
-                  onRun={runNow}
-                  onEnabled={(enabled) => props.source.setEnabled(enabled)}
-                  onCopyPrompt={copyPrompt}
-                />
+                <Show when={activeTab() !== 'flow'}>
+                  <RoutineRunButton
+                    enabled={isActive()}
+                    runDisabled={ordering() || runDisabled()}
+                    activationDisabled={ordering() || activationDisabled()}
+                    copyDisabled={!prompt()}
+                    onRun={runNow}
+                    onEnabled={(enabled) => props.source.setEnabled(enabled)}
+                    onCopyPrompt={copyPrompt}
+                  />
+                </Show>
               </>
             )
           }
@@ -398,7 +527,7 @@ export function RoutineDetailView(props: {
                   label={t('routinesUi.enabled')}
                   labelClass="text-sm font-medium text-ink"
                   checked={isActive()}
-                  disabled={activationDisabled()}
+                  disabled={ordering() || activationDisabled()}
                   onChange={(enabled) => props.source.setEnabled(enabled)}
                 />
               </Tooltip>
@@ -504,7 +633,7 @@ export function RoutineDetailView(props: {
               >
                 <RoutineBlockNotice
                   reasons={routine().blockReasons ?? []}
-                  resumeDisabled={activationDisabled()}
+                  resumeDisabled={ordering() || activationDisabled()}
                   onResume={() => props.source.setEnabled(true)}
                 />
               </Show>
@@ -516,7 +645,7 @@ export function RoutineDetailView(props: {
                       required={awaitsDryRun(routine())}
                       enabled={isActive()}
                       DraftLine={props.slots.DraftLine}
-                      disabled={dryRunDisabled()}
+                      disabled={ordering() || dryRunDisabled()}
                       onStart={() => props.source.startDryRun?.()}
                       onOpenRun={(id) =>
                         props.onOpenRun({ type: 'agent', id }, false)
@@ -536,7 +665,7 @@ export function RoutineDetailView(props: {
                   state={plan.state()}
                   outdated={plan.outdated()}
                   run={plan.run()}
-                  disabled={runDisabled()}
+                  disabled={ordering() || runDisabled()}
                   onShowPayment={paymentMissing() ? showPayment : undefined}
                   onReview={plan.review}
                   onConfirm={plan.confirm}
@@ -648,6 +777,7 @@ export function RoutineDetailView(props: {
               </Show>
               <RoutineHistory
                 records={props.source.history()}
+                onCanvas={hasFlow() ? showRun : undefined}
                 describeStart={(record) =>
                   record.run &&
                   runStartLine(

@@ -5,15 +5,15 @@ export const meetingEmail = {
   ...demoEmails[0],
   subject: 'Thursday demo',
   snippet: 'Thursday at 9 works. Could you send the setup plan?',
-  body: 'Hi Jacob,\n\nThursday at 9 works for me. Could you send the setup plan before we meet?\n\nThanks,\nAustin Barron',
+  body: 'Hi Jacob,\n\nThursday at 9 works for me. Could you send the setup plan before we meet?\n\nThanks,\nAustin Baker',
 };
 export const meetingReply =
   'Could you also send a short setup guide? I’ll read it before Thursday.';
 export const meetingDraft = {
   subject: 'Re: Thursday demo',
-  to: 'Austin Barron <austin@example.com>',
+  to: 'Austin Baker <austin@example.com>',
   cc: 'Julia <julia@rox.one>',
-  body: 'Hi Austin Barron,\n\nThursday at 9 works. Here’s the setup plan and Macro overview. I’ve copied Julia, who can help with setup.\n\nSee you Thursday,\nJacob',
+  body: 'Hi Austin Baker,\n\nThursday at 9 works. Here’s the setup plan and Rox overview. I’ve copied Julia, who can help with setup.\n\nSee you Thursday,\nJacob',
 };
 
 /** Three populated, fictional inboxes, isolated to the Mail page. */
@@ -114,7 +114,7 @@ export const emailPageInbox: readonly (DemoEmail & { body?: string })[] = [
   },
   {
     id: 'pilot-feedback',
-    sender: 'Austin Barron',
+    sender: 'Austin Baker',
     subject: 'First-week feedback',
     snippet: 'Here are a few things we noticed this week.',
     time: 'Yesterday',
@@ -238,7 +238,7 @@ export const emailPageInbox: readonly (DemoEmail & { body?: string })[] = [
   },
   {
     id: 'feedback-followup',
-    sender: 'Austin Barron',
+    sender: 'Austin Baker',
     subject: 'Re: Shared email permissions',
     snippet: 'That answers our question. Thanks for walking us through it.',
     time: 'Yesterday',

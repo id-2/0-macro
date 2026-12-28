@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { Spinner } from '@ui/components/Spinner';
 import type { JSX } from 'solid-js';
 import { createSignal, createUniqueId, Show } from 'solid-js';
@@ -98,7 +99,7 @@ export function DeleteDialog(props: DeleteDialogProps) {
             disabled={props.pending}
             onClick={close}
           >
-            {props.cancelLabel ?? 'Cancel'}
+            {props.cancelLabel ?? t('common.cancel')}
           </Button>
           <Button
             type="button"
@@ -106,9 +107,14 @@ export function DeleteDialog(props: DeleteDialogProps) {
             disabled={!canDelete()}
             onClick={deleteItem}
           >
-            <Show when={props.pending} fallback={props.deleteLabel ?? 'Delete'}>
+            <Show
+              when={props.pending}
+              fallback={props.deleteLabel ?? t('common.delete')}
+            >
               <Spinner decorative class="size-4" />
-              <span class="sr-only">{props.deleteLabel ?? 'Delete'}</span>
+              <span class="sr-only">
+                {props.deleteLabel ?? t('common.delete')}
+              </span>
             </Show>
           </Button>
         </ActionDialogShell.Footer>

@@ -1,14 +1,15 @@
+import { finishes, type Material } from './finish';
 import {
   frame,
   holdMs,
   ink,
   inkFor,
-  introMs,
   type MarkState,
   pen,
   still,
   tile,
 } from './motion';
+import { spatial } from './spatial';
 
 // Some embedded engines can composite a PNG, but lack SVG path drawing.
 // Reuse the installed artwork so that unread alerts survive that downgrade.
@@ -43,6 +44,9 @@ function badgeOnly(link: HTMLLinkElement, ctx: CanvasRenderingContext2D) {
   };
   image.src = src;
   return {
+    setMaterial(_material: Material) {
+      /* PNG fallback retains the installed icon. */
+    },
     setState(_state: MarkState) {
       // The static tab only tracks unread notifications.
     },
@@ -70,40 +74,52 @@ export function attachFavicon(link: HTMLLinkElement) {
     return badgeOnly(link, ctx);
   const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   let timer: number | undefined;
-  let state: MarkState = 'intro';
-  let start = performance.now();
+  let material: Material = 'clear';
+  let state: MarkState = 'idle';
   let badge: string | undefined;
   let previous = '';
   function draw() {
     window.clearTimeout(timer);
     if (!ctx) return;
-    const elapsed = performance.now() - start;
-    if (state === 'intro' && (elapsed >= introMs || motion?.matches))
-      state = 'idle';
-    const moving =
-      !document.hidden &&
-      !motion?.matches &&
-      (state === 'intro' || state === 'upload' || state === 'download');
-    const d = moving ? frame(state, elapsed) : still(state);
-    const stroke = inkFor(state);
-    const key = d + stroke + (badge ?? '');
+    const elapsed = performance.now();
+    const moving = !motion?.matches;
+    const d = moving ? frame('idle', elapsed) : still('idle');
+    const signal = state === 'success' || state === 'error' ||
+      state === 'upload' || state === 'download' ? still(state) : '';
+    const stroke = state === 'error' ? inkFor(state) : finishes[material].ink;
+    const paper = finishes[material].sky;
+    const key = d + signal + paper + stroke + (badge ?? '');
     if (key !== previous) {
       previous = key;
       ctx.setTransform(0.48, 0, 0, 0.48, 0, 0);
       ctx.clearRect(0, 0, 100, 100);
-      ctx.fillStyle = tile;
+      ctx.fillStyle = paper;
       ctx.beginPath();
-      ctx.roundRect(0, 0, 100, 100, 20);
+      ctx.roundRect(0, 0, 100, 100, spatial.radius);
       ctx.fill();
       ctx.strokeStyle = stroke;
       ctx.lineWidth = pen;
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
       ctx.stroke(new Path2D(d));
+      if (signal) {
+        // The bottom-right signal and the unread dot never obscure one another.
+        ctx.beginPath();
+        ctx.arc(80, 80, 20, 0, 2 * Math.PI);
+        ctx.fillStyle = stroke;
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = paper;
+        ctx.stroke();
+        ctx.fill();
+        ctx.setTransform(0.21, 0, 0, 0.21, 27.9, 27.9);
+        ctx.lineWidth = 14;
+        ctx.stroke(new Path2D(signal));
+        ctx.setTransform(0.48, 0, 0, 0.48, 0, 0);
+      }
       if (badge) {
         ctx.beginPath();
         ctx.arc(84, 16, 13, 0, 2 * Math.PI);
-        ctx.strokeStyle = tile;
+        ctx.strokeStyle = paper;
         ctx.lineWidth = 6;
         ctx.stroke();
         ctx.fillStyle = ink;
@@ -113,12 +129,10 @@ export function attachFavicon(link: HTMLLinkElement) {
       link.type = 'image/png';
       link.href = canvas.toDataURL();
     }
-    // A single, bounded intro. No timer for idle tabs or background transfers.
+    // The tab is still visible when its document is in the background.
+    // Skip identical poses and let the browser throttle background timers.
     if (moving) {
-      const delay =
-        state === 'intro'
-          ? Math.min(introMs - elapsed, Math.max(83, holdMs(state, elapsed)))
-          : 125;
+      const delay = Math.max(document.hidden ? 250 : 66, holdMs('idle', elapsed));
       timer = window.setTimeout(draw, Math.ceil(delay));
     }
   }
@@ -126,10 +140,15 @@ export function attachFavicon(link: HTMLLinkElement) {
   motion?.addEventListener?.('change', draw);
   draw();
   return {
+    setMaterial(next: Material) {
+      if (material !== next) {
+        material = next;
+        draw();
+      }
+    },
     setState(next: MarkState) {
       if (state === next) return;
       state = next;
-      start = performance.now();
       draw();
     },
     setBadge(color: string | undefined) {

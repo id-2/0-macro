@@ -392,13 +392,6 @@ pub async fn build_tool_service_context_from_env(
         service_urls::ConvertServiceUrl::new()?.to_string(),
         env.internal_api_key.to_string(),
     )?;
-    let kb_tool_context = crate::tool_context::build_kb_tool_context(
-        pool.clone(),
-        s3_client.clone(),
-        env.document_storage_bucket.to_string(),
-        env.openai_api_key.to_string(),
-        env.internal_api_key.as_ref(),
-    )?;
     let s3_upload_adapter = S3UploadUrlAdapter::new(
         s3_client.clone(),
         env.document_storage_bucket.to_string(),
@@ -422,7 +415,7 @@ pub async fn build_tool_service_context_from_env(
         ),
         office_assets_core::OfficeAssetOrchestrator::new(
             office_assets_outbound::DocumentS3AssetBlobStore::new(
-                s3_client,
+                s3_client.clone(),
                 env.document_storage_bucket.to_string(),
             ),
         ),
@@ -461,6 +454,14 @@ pub async fn build_tool_service_context_from_env(
         .context("failed to create kafka event publisher")?,
         rox_event_broker_outbound::spawner::TrackedSpawner::new(event_task_tracker),
     );
+    let kb_tool_context = crate::tool_context::build_kb_tool_context(
+        pool.clone(),
+        s3_client.clone(),
+        env.document_storage_bucket.to_string(),
+        env.openai_api_key.to_string(),
+        env.internal_api_key.as_ref(),
+        rox_event_broker.clone(),
+    )?;
     let properties_service = crate::tool_context::build_properties_service_with_broker(
         pool.clone(),
         entity_access_service.clone(),
@@ -548,6 +549,7 @@ pub async fn build_tool_service_context_from_env(
         documents_outbound::adapters::ClientDocumentAdapters::new(
             lexical_client.clone(),
             sync_client.clone(),
+            pool.clone(),
         ),
     )
     .with_presentation_files(

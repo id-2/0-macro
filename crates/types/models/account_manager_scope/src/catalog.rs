@@ -751,6 +751,17 @@ pub(crate) const CATALOG: &[(&str, &str, Requirement)] = &[
         "/documents/{document_id}/comments/text",
         DOCUMENTS_OR_TASKS,
     ),
+    (
+        "GET",
+        "/documents/{document_id}/discussions/{thread_id}/suggested-edits",
+        DOCUMENTS_OR_TASKS,
+    ),
+    // Only the person decides on an edit.
+    (
+        "POST",
+        "/documents/{document_id}/suggested-edits/{message_id}/decision",
+        NEVER,
+    ),
     ("POST", "/documents/{document_id}/copy", DOCUMENTS_OR_TASKS),
     ("GET", "/documents/{document_id}/design", DOCUMENTS_OR_TASKS),
     ("GET", "/documents/{document_id}/export", DOCUMENTS_OR_TASKS),
@@ -1742,6 +1753,7 @@ pub(crate) const CATALOG: &[(&str, &str, Requirement)] = &[
         "/team/computers/{computer_id}/setup-complete",
         NEVER,
     ),
+    ("GET", "/team/consumption", NEVER),
     ("PATCH", "/team/crm", NEVER),
     ("POST", "/team/domain-notice", NEVER),
     ("POST", "/team/invite", NEVER),
@@ -1757,6 +1769,7 @@ pub(crate) const CATALOG: &[(&str, &str, Requirement)] = &[
     ("PATCH", "/team/members/{member_user_id}/plan", NEVER),
     ("POST", "/team/non-admin-invites/toggle", NEVER),
     ("DELETE", "/team/remove/{remove_user_id}", NEVER),
+    ("GET", "/team/usage", NEVER),
     ("GET", "/team/user", NEVER),
     ("GET", "/team/user/invites", NEVER),
     // team-sharing
@@ -2207,4 +2220,7 @@ pub(crate) const CATALOG: &[(&str, &str, Requirement)] = &[
     ("DELETE", "/user/home-layout", NEVER),
     ("PUT", "/team/home-layout", NEVER),
     ("DELETE", "/team/home-layout", NEVER),
+    ("GET", "/user/daily-brief", NEVER),
+    ("PUT", "/user/daily-brief", NEVER),
+    ("POST", "/user/daily-brief/shown", NEVER),
 ];

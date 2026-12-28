@@ -18,7 +18,7 @@
         document.documentElement.dataset.siteColorScheme = siteColorScheme;
       }
     </script>
-    <link rel="icon" href="/rox-mark.png" type="image/png" />
+    <link rel="icon" href="/rox-mark.svg?v=a82a6ec3a64f" type="image/svg+xml" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.json" />
     <!-- The first API calls wait for the bundle; open their connection meanwhile. -->
@@ -36,7 +36,10 @@
     -->
     <style>
       #boot-shell {
-        --bs-page: #15191E;
+        /* Rox Dark, and Rox Light below; a saved theme replaces both. */
+        --bs-page: #0e0e0e;
+        --bs-top: transparent;
+        --bs-bottom: transparent;
         --bs-panel: #121212;
         --bs-ink: oklch(1 0 0);
         --bs-edge: color-mix(in oklch, var(--bs-ink) 8%, transparent);
@@ -45,7 +48,9 @@
         z-index: 2147483000;
         display: flex;
         box-sizing: border-box;
-        background: var(--bs-page);
+        /* Apart from the gradient, so one the browser rejects leaves the color. */
+        background-color: var(--bs-page);
+        background-image: linear-gradient(var(--bs-top), var(--bs-bottom));
         color: var(--bs-ink);
         transition: opacity 180ms ease-out;
         pointer-events: none;
@@ -95,13 +100,6 @@
         position: absolute;
         inset: 0;
       }
-      @media (prefers-reduced-motion: no-preference) {
-        .bs-mark path { animation: bs-trace 1.8s ease-in-out infinite; }
-        @keyframes bs-trace {
-          0%, 100% { stroke-dashoffset: 0; }
-          50% { stroke-dashoffset: .32; }
-        }
-      }
       @media (prefers-reduced-motion: reduce) {
         #boot-shell { transition: none; }
       }
@@ -120,38 +118,7 @@
   <body>
     <noscript>You need to enable JavaScript to run this app.</noscript>
     <div id="boot-shell" aria-hidden="true">
-      <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="bs-mark" viewBox="0 0 100 100" aria-hidden="true">
-        <defs>
-          <linearGradient id="bs-ice" x1="0" y1="0" x2="0" y2="1">
-            <stop stop-color="#FFFFFF"/>
-            <stop offset=".45" stop-color="#EEF7FF"/>
-            <stop offset=".89" stop-color="#D2E9FA"/>
-            <stop offset="1" stop-color="#BEDBF0"/>
-          </linearGradient>
-          <linearGradient id="bs-rim" x1="0" y1="0" x2="0" y2="1">
-            <stop stop-color="#AFC6D9"/>
-            <stop offset=".17" stop-color="#D0E0EE"/>
-            <stop offset=".7" stop-color="#A1BFD5"/>
-            <stop offset="1" stop-color="#7196B2"/>
-          </linearGradient>
-          <linearGradient id="bs-titanium" gradientUnits="userSpaceOnUse" x1="29" y1="16" x2="63" y2="85">
-            <stop stop-color="#425D76"/>
-            <stop offset=".21" stop-color="#849EB3"/>
-            <stop offset=".32" stop-color="#506C82"/>
-            <stop offset=".51" stop-color="#324F68"/>
-            <stop offset=".7" stop-color="#6D889F"/>
-            <stop offset=".81" stop-color="#89A2B5"/>
-            <stop offset="1" stop-color="#435E76"/>
-          </linearGradient>
-          <path pathLength="1" stroke-dasharray="1 1" id="bs-form" fill="none" stroke="inherit" stroke-width="10.2" stroke-linecap="round" stroke-linejoin="round" d="M25.1 25.1V74.9M25.1 25.1H61.08C68.71 25.1 74.9 31.29 74.9 38.92S68.71 52.74 61.08 52.74H25.1M52.12 52.74L74.9 74.9"/>
-        </defs>
-        <rect width="100" height="100" rx="21.5" fill="url(#bs-ice)"/>
-        <rect x=".36" y=".36" width="99.28" height="99.28" rx="21.14" fill="none" stroke="url(#bs-rim)" stroke-width=".72"/>
-        <use xlink:href="#bs-form" y="2.15" stroke="#345978" opacity=".12"/>
-        <use xlink:href="#bs-form" y=".92" stroke="#304F68"/>
-        <use xlink:href="#bs-form" y="-.55" stroke="#FFFFFF"/>
-        <use xlink:href="#bs-form" stroke="url(#bs-titanium)"/>
-      </svg>
+      <img class="bs-mark" src="/rox-mark.svg?v=a82a6ec3a64f" fetchpriority="high" alt="" />
     </div>
     <script>
       // Paint the boot shell in the saved theme. Signed-out visitors land on a
@@ -172,6 +139,8 @@
           document.body.style.backgroundColor = theme.color;
           shell.style.setProperty("--bs-page", theme.color);
           shell.style.setProperty("--bs-panel", theme.panel || theme.color);
+          shell.style.setProperty("--bs-top", theme.backdropTop || "transparent");
+          shell.style.setProperty("--bs-bottom", theme.backdropBottom || "transparent");
           // Saves from older builds have no ink; infer it from page lightness.
           const lightness = parseFloat(/oklch\(\s*([\d.]+)/.exec(theme.color)?.[1]);
           const ink = theme.ink || (lightness > 0.6 ? "oklch(0.16 0 0)" : lightness >= 0 ? "oklch(1 0 0)" : "");

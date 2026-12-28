@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO skills (id, slug, scope_kind, title) VALUES ($1, $2, 'system', $3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "12c729ea382acb14e66ec91703c17513f2db62f757e0dae142eb3da568ca5f65"
+}

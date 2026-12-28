@@ -7,6 +7,8 @@ import {
   useOwnerAdmin,
   useOwnerQuery,
 } from './OwnerAdmin';
+import { OwnerSelect, pairOptions } from './OwnerSelect';
+import { formatDateTime } from './present';
 
 const REASONS = Object.entries(REASON_LABELS) as [OwnerReason, string][];
 
@@ -16,23 +18,13 @@ export function ReasonSelect(props: {
   onChange: (next: OwnerReason) => void;
 }) {
   return (
-    <label>
-      Основание, попадёт в журнал
-      <select
-        aria-label="Основание команды"
-        value={props.value}
-        onChange={(event) => {
-          const reason = REASONS.find(
-            ([name]) => name === event.currentTarget.value
-          );
-          if (reason) props.onChange(reason[0]);
-        }}
-      >
-        <For each={REASONS}>
-          {([name, label]) => <option value={name}>{label}</option>}
-        </For>
-      </select>
-    </label>
+    <OwnerSelect
+      label="Основание, попадёт в журнал"
+      name="Основание команды"
+      options={pairOptions(REASONS)}
+      value={props.value}
+      onChange={(reason) => props.onChange(reason)}
+    />
   );
 }
 
@@ -44,18 +36,15 @@ export function PlanSelect(props: {
   onChange: (next: string) => void;
 }) {
   return (
-    <label>
-      Тариф
-      <select
-        aria-label="Тариф"
-        value={props.value}
-        onChange={(event) => props.onChange(event.currentTarget.value)}
-      >
-        <For each={GRANTABLE_PLANS}>
-          {(tier) => <option value={tier}>{planName(tier)}</option>}
-        </For>
-      </select>
-    </label>
+    <OwnerSelect
+      label="Тариф"
+      options={GRANTABLE_PLANS.map((tier) => ({
+        value: tier,
+        label: planName(tier),
+      }))}
+      value={props.value}
+      onChange={(tier) => props.onChange(tier)}
+    />
   );
 }
 
@@ -93,6 +82,14 @@ export function MomentInput(props: {
         min={props.min}
         onInput={(event) => props.onChange(event.currentTarget.value)}
       />
+      {/* The field itself follows the browser's language, not the console's. */}
+      <Show when={fromLocalInput(props.value)}>
+        {(at) => (
+          <span class="owner-note">
+            {formatDateTime(at(), owner.timezone())}
+          </span>
+        )}
+      </Show>
     </label>
   );
 }
@@ -151,15 +148,35 @@ export function personName(person: {
   return name ?? (username ? `@${username}` : undefined);
 }
 
-/** A display name with its username, or a plain note when there is neither. */
+/**
+ * A display name with its username. Without either, the masked address or the
+ * end of the ID keeps nameless rows of a list apart.
+ */
 export function PersonName(props: {
-  person: Parameters<typeof personName>[0];
+  person: Parameters<typeof personName>[0] & {
+    account_id?: string | null;
+    profiles?: Array<{ email_hint?: string | null; primary?: boolean }>;
+  };
 }) {
+  const mark = () => {
+    const profiles = props.person.profiles ?? [];
+    const profile = profiles.find(({ primary }) => primary) ?? profiles[0];
+    if (profile?.email_hint) return profile.email_hint;
+    const id = props.person.account_id;
+    return id ? `ID …${id.slice(-8)}` : undefined;
+  };
   const username = () => props.person.handle ?? props.person.username;
   return (
     <Show
       when={props.person.display_name ?? username()}
-      fallback="Без имени и username"
+      fallback={
+        <>
+          <span>Без имени</span>
+          <Show when={mark()}>
+            {(text) => <span class="owner-note"> · {text()}</span>}
+          </Show>
+        </>
+      }
     >
       {(name) => (
         <>

@@ -252,6 +252,9 @@ its directory name. Run each affected package's tests before committing:
 just rust-test -p <package>
 ```
 
+[`cargo x code-graph tests`](code-graph.md) lists the packages and tests a
+committed change reaches, with the reason for each.
+
 `just rust-test` unsets `SQLX_OFFLINE` for the run. There is no
 workspace-wide test recipe. Tests use the live local schema, not offline
 query metadata. If a test reports missing SQLx cache data, follow the

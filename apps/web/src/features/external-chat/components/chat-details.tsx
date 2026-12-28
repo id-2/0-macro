@@ -6,6 +6,7 @@ import { Badge, Button, ConfirmDialog, InputGroup } from '@ui';
 import { createMemo, createSignal, For, Show } from 'solid-js';
 import { phoneFromJid } from '../../whatsapp-linked/core/account';
 import type { ChatDetail } from '../core/chat';
+import { chatProvider } from '../providers';
 import { providerIdentity } from '../providers/identity';
 import { ProviderPicture } from './provider-picture';
 
@@ -140,6 +141,7 @@ export function ChatDetails(props: {
   onStopSync: () => Promise<boolean>;
 }) {
   const label = () => providerIdentity(props.chat.provider).label;
+  const viaBot = () => chatProvider(props.chat.provider).sendsAs === 'bot';
   const [confirming, setConfirming] = createSignal(false);
   const [stopping, setStopping] = createSignal(false);
   const stop = async () => {
@@ -150,7 +152,7 @@ export function ChatDetails(props: {
   };
   return (
     <>
-      <Show when={props.chat.kind !== 'direct'}>
+      <Show when={props.chat.kind !== 'direct' && !props.chat.membersUnknown}>
         <SidePanel.Section
           id="chat-members"
           title={
@@ -165,6 +167,18 @@ export function ChatDetails(props: {
           <Members chat={props.chat} />
         </SidePanel.Section>
       </Show>
+      <Show when={props.chat.membersUnknown}>
+        <SidePanel.Section
+          id="chat-members"
+          title={t('externalConversation.members')}
+          defaultOpen
+          order={10}
+        >
+          <p class="px-1 text-xs text-ink-muted">
+            {t('externalConversation.membersUnknown', { provider: label() })}
+          </p>
+        </SidePanel.Section>
+      </Show>
       <SidePanel.Section
         id="chat-sharing"
         title={t('externalConversation.sharing')}
@@ -173,7 +187,7 @@ export function ChatDetails(props: {
       >
         <div class="flex flex-col items-start gap-2 px-1">
           <p class="text-xs text-ink-muted">
-            {props.chat.kind === 'direct'
+            {props.chat.kind === 'direct' || viaBot()
               ? t('externalConversation.sharingDirect')
               : t('externalConversation.sharingGroup', { provider: label() })}
           </p>
@@ -197,9 +211,15 @@ export function ChatDetails(props: {
               >
                 <Show
                   when={props.chat.phone}
-                  fallback={t('externalConversation.syncFrom', {
-                    provider: label(),
-                  })}
+                  fallback={
+                    viaBot()
+                      ? t('externalConversation.syncFromBot', {
+                          provider: label(),
+                        })
+                      : t('externalConversation.syncFrom', {
+                          provider: label(),
+                        })
+                  }
                 >
                   {(phone) => (
                     <span class="ph-no-capture">

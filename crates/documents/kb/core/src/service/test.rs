@@ -14,10 +14,13 @@ use crate::{
         CaptureSource, CreateKbReplicantCommand, CreateKbSmartRuleCommand, ExtractedPayload,
         InboxState, KbDatabase, KbGroup, KbRecordBlobMeta, KbRecordDetail, KbRecordSummary,
         KbSmartGroup, KbSmartGroupConfig, KbSmartGroupRunResult, KbSmartRule, KbSmartRuleAction,
-        KbSmartRuleRunResult, KbSmartRuleTrigger, KbTagCount, KbTriggeredSmartRules,
-        UpdateKbSmartRuleCommand, kb_record_uri,
+        KbSmartRuleRun, KbSmartRuleRunResult, KbSmartRuleTrigger, KbTagCount,
+        KbTriggeredSmartRules, UpdateKbSmartRuleCommand, kb_record_uri,
     },
-    ports::{InMemoryKbBlobStore, InMemoryKbRoutineRunner, KbEmbedder, NoopKbEmbedder},
+    ports::{
+        InMemoryKbBlobStore, InMemoryKbRoutineRunner, KbEmbedder, KbFolderCreated, KbFolderEvents,
+        NoopKbEmbedder,
+    },
 };
 
 #[derive(Clone)]
@@ -34,6 +37,30 @@ struct FakeRepo {
     rules: Arc<Mutex<Vec<KbSmartRule>>>,
     last_search_embedding: Arc<Mutex<Option<Vec<f32>>>>,
     triggers_fail: Arc<Mutex<bool>>,
+    inboxes: Arc<Mutex<Vec<String>>>,
+}
+
+#[derive(Default)]
+struct RecordedFolders(Mutex<Vec<KbFolderCreated>>);
+
+impl KbFolderEvents for RecordedFolders {
+    fn folder_created(&self, folder: KbFolderCreated) {
+        self.0.lock().unwrap().push(folder);
+    }
+}
+
+fn inbox_of(user_id: &str) -> KbDatabase {
+    KbDatabase {
+        id: Uuid::nil(),
+        user_id: user_id.to_string(),
+        team_id: None,
+        root_project_id: "proj-root".to_string(),
+        name: "Inbox".to_string(),
+        description: String::new(),
+        is_default_inbox: true,
+        created_at: Utc::now(),
+        updated_at: Utc::now(),
+    }
 }
 
 impl FakeRepo {
@@ -100,20 +127,19 @@ impl KbRepository for FakeRepo {
         Ok(KbBootstrapResponse {
             default_database_id: Uuid::nil(),
             inbox_count: 0,
-            databases: vec![KbDatabase {
-                id: Uuid::nil(),
-                user_id: user_id.to_string(),
-                team_id: None,
-                root_project_id: "proj-root".to_string(),
-                name: "Inbox".to_string(),
-                description: String::new(),
-                is_default_inbox: true,
-                created_at: Utc::now(),
-                updated_at: Utc::now(),
-            }],
+            databases: vec![inbox_of(user_id)],
             groups: self.groups.lock().unwrap().clone(),
             smart_groups: vec![],
         })
+    }
+
+    async fn ensure_default_inbox(&self, user_id: &str) -> Result<Option<KbDatabase>, KbError> {
+        let mut inboxes = self.inboxes.lock().unwrap();
+        if inboxes.iter().any(|owner| owner == user_id) {
+            return Ok(None);
+        }
+        inboxes.push(user_id.to_owned());
+        Ok(Some(inbox_of(user_id)))
     }
 
     async fn create_database(
@@ -670,11 +696,7 @@ impl KbRepository for FakeRepo {
         Ok(())
     }
 
-    async fn run_smart_rule(
-        &self,
-        _: &str,
-        rule_id: Uuid,
-    ) -> Result<KbSmartRuleRunResult, KbError> {
+    async fn run_smart_rule(&self, _: &str, rule_id: Uuid) -> Result<KbSmartRuleRun, KbError> {
         let rule = self
             .rules
             .lock()
@@ -706,12 +728,15 @@ impl KbRepository for FakeRepo {
                 }
             }
         }
-        Ok(KbSmartRuleRunResult {
-            rule,
-            matched_count,
-            modified_record_ids,
-            started_routine_ids: Vec::new(),
-            failed_routine_ids: Vec::new(),
+        Ok(KbSmartRuleRun {
+            error: None,
+            result: KbSmartRuleRunResult {
+                rule,
+                matched_count,
+                modified_record_ids,
+                started_routine_ids: Vec::new(),
+                failed_routine_ids: Vec::new(),
+            },
         })
     }
 
@@ -1830,6 +1855,69 @@ async fn a_routine_that_fails_to_start_is_reported_without_undoing_record_action
     assert_eq!(run.failed_routine_ids, vec![routine_id]);
     let after = svc.get_record(user, &note.id).await.unwrap();
     assert!(after.tags.iter().any(|t| t.name == "vector-db"));
+}
+
+#[tokio::test]
+async fn each_folder_is_announced_once_when_it_is_created() {
+    const USER: &str = "macro|folders@example.com";
+    let folders = Arc::new(RecordedFolders::default());
+    let svc = KbServiceImpl::in_memory(FakeRepo::default()).with_folder_events(folders.clone());
+
+    // The first capture creates the Inbox; opening the app later must not repeat it.
+    svc.create_record(
+        USER,
+        CreateKbRecordCommand {
+            title: Some("note.txt".into()),
+            content: Some("text".into()),
+            ..serde_json::from_str("{}").unwrap()
+        },
+    )
+    .await
+    .unwrap();
+    svc.bootstrap(USER).await.unwrap();
+    let database = svc
+        .create_database(
+            USER,
+            CreateKbDatabaseCommand {
+                name: "Research".into(),
+                ..serde_json::from_str(r#"{"name":""}"#).unwrap()
+            },
+        )
+        .await
+        .unwrap();
+    let group = svc
+        .create_group(
+            USER,
+            serde_json::from_value(serde_json::json!({
+                "databaseId": database.id,
+                "parentGroupId": "parent-1",
+                "name": "Papers",
+            }))
+            .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    let announced = folders.0.lock().unwrap().clone();
+    let summary: Vec<_> = announced
+        .iter()
+        .map(|folder| {
+            assert_eq!(folder.owner_user_id, USER);
+            (
+                folder.project_id.as_str(),
+                folder.name.as_str(),
+                folder.parent_project_id.as_deref(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        summary,
+        [
+            ("proj-root", "Inbox", None),
+            (database.root_project_id.as_str(), "Research", None),
+            (group.project_id.as_str(), "Papers", Some("parent-1")),
+        ]
+    );
 }
 
 #[tokio::test]

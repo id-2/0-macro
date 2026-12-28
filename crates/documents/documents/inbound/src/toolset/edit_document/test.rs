@@ -727,6 +727,18 @@ impl EditingWorkerService for FakeEditingWorker {
         })
     }
 
+    async fn replace_marked_text<'a>(
+        &self,
+        _document_id: &str,
+        _document_token: &DocumentPermissionToken,
+        _mark_id: Uuid,
+        _text: &str,
+        _expected: Option<&'a str>,
+        _dry_run: bool,
+    ) -> anyhow::Result<documents_core::ports::editing::MarkedTextReplacement> {
+        anyhow::bail!("no test here replaces marked text")
+    }
+
     async fn remove_comment_mark(
         &self,
         _document_id: &str,
@@ -806,6 +818,7 @@ pub(in crate::toolset) fn tool_context(
         ClientDocumentAdapters::new(
             LexicalClient::new("unused".to_owned(), "http://localhost/lexical".to_owned()),
             SyncServiceClient::new("unused".to_owned(), "http://localhost/sync".to_owned()),
+            sqlx::PgPool::connect_lazy("postgres://localhost/unused").expect("lazy pool"),
         ),
     ))
 }
@@ -1025,8 +1038,8 @@ async fn edit_by_an_unnamed_custom_bot_presents_no_editor() {
     assert_eq!(presented_editor(&editing), None);
 }
 
-#[test]
-fn a_blank_actor_name_is_no_name() {
+#[tokio::test]
+async fn a_blank_actor_name_is_no_name() {
     let context = tool_context(FakeDocumentService::new("md"), FakeEditingWorker::default());
 
     let named = context.0.clone().with_actor_name("   ");
@@ -1041,8 +1054,8 @@ fn a_blank_actor_name_is_no_name() {
 
 /// The host's name wins over the first-party constant, and every first-party
 /// bot presents under its own name.
-#[test]
-fn actor_editor_name_prefers_the_host_name_then_the_first_party_name() {
+#[tokio::test]
+async fn actor_editor_name_prefers_the_host_name_then_the_first_party_name() {
     let context = tool_context(FakeDocumentService::new("md"), FakeEditingWorker::default());
 
     let cursor = context.0.clone().with_actor(bot_id::CURSOR_BOT_ID);
@@ -1062,8 +1075,8 @@ fn editor_name_is_trimmed_and_never_blank() {
     assert_eq!(editor_name(""), None);
 }
 
-#[test]
-fn tool_creations_are_made_by_the_context_actor_for_the_requesting_user() {
+#[tokio::test]
+async fn tool_creations_are_made_by_the_context_actor_for_the_requesting_user() {
     let user = RoxUserIdStr::try_from(TEST_USER_ID.to_string()).expect("valid user");
     let default_context =
         tool_context(FakeDocumentService::new("md"), FakeEditingWorker::default());

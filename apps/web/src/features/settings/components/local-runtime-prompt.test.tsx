@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { MacrodPhase } from '@macro/tauri/macrod';
 import {
   cleanup,
@@ -9,11 +10,22 @@ import {
   waitFor,
 } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {
   type LocalRuntimeBridge,
   LocalRuntimeInvitation,
 } from './local-runtime-prompt';
+
+// The default language is Russian; these tests read the English text.
+beforeAll(() => setInterfaceLanguage('en'));
 
 const mocks = {
   supported: true,
@@ -84,7 +96,7 @@ describe('local runtime invitation', () => {
     await waitFor(() =>
       expect(
         screen.getAllByRole('button', { name: /Run agents on this computer/ })
-      ).toHaveLength(4)
+      ).toHaveLength(2)
     );
 
     fireEvent.click(screen.getAllByText('Set up')[0]);
@@ -98,7 +110,7 @@ describe('local runtime invitation', () => {
 
     fireEvent.click(
       screen.getAllByRole('button', {
-        name: 'Dismiss Run agents on this computer',
+        name: 'Hide this suggestion',
       })[0]
     );
     // Both mounted invitations go away together.
@@ -117,7 +129,7 @@ describe('local runtime invitation', () => {
     await screen.findByText('Run agents on this computer');
     fireEvent.click(
       screen.getByRole('button', {
-        name: 'Dismiss Run agents on this computer',
+        name: 'Hide this suggestion',
       })
     );
     expect(screen.queryByText('Run agents on this computer')).toBeNull();

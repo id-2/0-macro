@@ -181,6 +181,7 @@ const TOOLS: &[(ActionClass, &[&str])] = &[
             "ReactToChannelMessage",
             "ResolveComment",
             "SendChannelMessage",
+            "SuggestEdit",
         ],
     ),
     (

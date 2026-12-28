@@ -88,11 +88,7 @@ for (const previous of indexedRoutes) {
   if (previous.path !== '/') {
     const expectedTitle =
       updatedTitles[previous.path] ?? renamed(previous.title);
-    // Articles keep the company name they were written with.
-    const title = previous.path.startsWith('/posts/')
-      ? renamed(doc.title)
-      : doc.title;
-    assert.equal(title, expectedTitle, `${previous.path}: title changed`);
+    assert.equal(doc.title, expectedTitle, `${previous.path}: title changed`);
   }
   for (const type of previous.schemaTypes)
     assert(
@@ -153,13 +149,14 @@ for (const route of routes.filter(
     `${route}: expected one H1`
   );
   assert(
-    (doc.querySelector('.documentation-body')?.textContent.length ?? 0) > 40,
+    (doc.querySelector('.documentation-body, .docs-home')?.textContent.length ??
+      0) > 40,
     `${route}: missing guide content`
   );
   assert(
     !doc
       .querySelector('.documentation-body')
-      ?.textContent.includes('Loading guide…'),
+      ?.textContent.includes('Загружаем страницу…'),
     `${route}: unresolved guide`
   );
   assert.equal(
@@ -185,11 +182,28 @@ for (const route of routes) {
   );
 }
 
+// The signup shell bypasses the public router. Both entry points need a
+// single favicon owner, including all pages emitted by the prerenderer.
+function verifyTabIcon(route: string, doc: ReturnType<typeof parse>) {
+  assert.equal(doc.querySelectorAll('link[rel="icon"]').length, 1, route);
+  assert.equal(
+    doc.querySelector('link[rel="icon"]')?.getAttribute('href'),
+    '/rox-intro.svg?v=311d42b2e31e',
+    `${route}: missing animated tab icon`
+  );
+  assert.equal(
+    doc.querySelectorAll('script[src="/rox-favicon.js"]').length,
+    1,
+    `${route}: missing or duplicate tab animation`
+  );
+}
+
 // Check destinations as well as reachability: a link to an unknown page or a
 // removed fragment can be crawlable while still sending readers to a dead end.
 let internalLinks = 0;
 let localAssets = 0;
 for (const [route, doc] of documentsByRoute) {
+  verifyTabIcon(route, doc);
   for (const link of doc.querySelectorAll('a[href]')) {
     const url = new URL(link.getAttribute('href')!, `${origin}${route}`);
     if (url.origin !== origin) continue;
@@ -219,7 +233,7 @@ for (const [route, doc] of documentsByRoute) {
     }
   }
   for (const element of doc.querySelectorAll(
-    'img[src], script[src], link[rel="stylesheet"], link[rel="preload"], link[rel="modulepreload"], video[src], source[src]'
+    'img[src], script[src], link[rel="icon"], link[rel="stylesheet"], link[rel="preload"], link[rel="modulepreload"], video[src], source[src]'
   )) {
     const reference =
       element.getAttribute('src') ?? element.getAttribute('href');
@@ -283,7 +297,6 @@ for (const route of [
   '/github',
   '/pricing',
   '/partners',
-  '/posts',
   '/docs/switch-to-macro',
 ]) {
   assert(
@@ -301,8 +314,10 @@ for (const route of [
     !routes.includes(route),
     `Noindex route leaked into sitemap: ${route}`
   );
+  const doc = parse(htmlFor(route));
+  verifyTabIcon(route, doc);
   assert(
-    parse(htmlFor(route))
+    doc
       .querySelector('meta[name="robots"]')
       ?.getAttribute('content')
       ?.includes('noindex'),

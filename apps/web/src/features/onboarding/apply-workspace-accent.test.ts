@@ -1,3 +1,4 @@
+import { getOklch } from '@theme/utils/colorUtil';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -18,6 +19,7 @@ vi.mock('@theme/constants', () => ({
 }));
 vi.mock('@theme/signals/themeSignals', () => ({
   currentThemeId: () => mocks.id,
+  resolvedThemeColors: () => ({ page: { l: 0.96, c: 0.02, h: 240, alpha: 1 } }),
   themeMode: () => mocks.mode,
   systemMode: () => mocks.system,
   userThemes: () => mocks.themes,
@@ -42,15 +44,14 @@ beforeEach(() => {
 });
 describe('workspace palette', () => {
   it.each(['light', 'dark'])(
-    'forks the default %s theme and pins the chosen accent',
+    'forks the default %s theme and saves the fork for that mode',
     (mode) => {
       mocks.system = mode;
       applyWorkspaceAccent('#65d8ac', 'person');
       expect(mocks.apply).toHaveBeenNthCalledWith(
         1,
-        `Macro ${mode === 'dark' ? 'Dark' : 'Light'}`
+        mode === 'dark' ? 'Macro Dark' : 'Macro Light'
       );
-      expect(mocks.token).toHaveBeenCalledWith('accent', '#65d8ac');
       expect(mocks.save).toHaveBeenCalledOnce();
       expect(mode === 'dark' ? mocks.dark : mocks.light).toHaveBeenCalledWith(
         'new-theme'
@@ -58,6 +59,14 @@ describe('workspace palette', () => {
       expect(mocks.apply).toHaveBeenLastCalledWith('new-theme');
     }
   );
+  it('pins the swatch as it is in dark mode and a darker shade in light mode', () => {
+    applyWorkspaceAccent('#65d8ac', 'person');
+    expect(mocks.token).toHaveBeenLastCalledWith('accent', '#65d8ac');
+    mocks.system = 'light';
+    applyWorkspaceAccent('#65d8ac', 'person');
+    const [, shade] = mocks.token.mock.lastCall ?? [];
+    expect(getOklch(shade).l).toBeLessThan(getOklch('#65d8ac').l);
+  });
   it('updates the same fork on back/forward instead of accumulating themes', () => {
     mocks.themes = [{ id: 'new-theme' }];
     sessionStorage.setItem('onboarding-theme:person:dark', 'new-theme');

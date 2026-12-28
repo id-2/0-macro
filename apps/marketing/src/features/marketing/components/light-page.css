@@ -1,0 +1,67 @@
+/* Pages that are always light (see LIGHT_PATHS in sitePalette.ts) and white or
+   gray, not cream. A page sets another background with --light-page. The build
+   may load this file after the styles of the page, so what a page can change is
+   in :where(). */
+:where(html:has(.light-page)) {
+	--light-page: #fff;
+	--light-ink: #0b0f14;
+	--light-muted: #56616d;
+	--light-line: #e1e7ed;
+	--light-raised: #f3f6f9;
+	--light-accent: #2f5f86;
+}
+html[data-palette="cream"]:has(.light-page) {
+	--b0: var(--light-page);
+	--color-surface-0: var(--light-page);
+}
+html[data-palette="cream"]:has(.light-page),
+html[data-palette="cream"]:has(.light-page)
+	:is(body, #root, #app-scroll-root) {
+	background: var(--light-page);
+}
+.marketing-content:has(.light-page)::before,
+.marketing-content:has(.light-page)::after {
+	content: none;
+}
+
+/* There is no second theme to switch to on these pages. */
+html:has(.light-page) .site-theme-toggle {
+	display: none;
+}
+
+.light-page {
+	box-sizing: border-box;
+	color: var(--light-ink);
+	font:
+		400 16px / 1.6 "Inter Variable",
+		sans-serif;
+}
+:where(.light-page) :is(h1, h2, h3) {
+	margin: 0;
+	font-family: inherit;
+	font-weight: 400;
+	text-wrap: balance;
+}
+:where(.light-page) p {
+	margin: 0;
+}
+
+/* The site colors links and fields from rules with a long :not(), hence the
+   id. */
+#app-scroll-root .light-page :is(input, select) {
+	color: var(--light-ink);
+}
+#app-scroll-root .light-page input::placeholder {
+	color: var(--light-muted);
+	opacity: 1;
+}
+#app-scroll-root .light-page a {
+	color: var(--light-accent);
+}
+#app-scroll-root .light-page a:hover {
+	text-decoration: underline;
+}
+.light-page :is(a, button, input, select):focus-visible {
+	outline: 2px solid var(--light-accent);
+	outline-offset: 2px;
+}

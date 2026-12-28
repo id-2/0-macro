@@ -220,6 +220,12 @@ document is left untouched, so a mark is never guessed into place. The
 backend `CommentOnText` tool places the mark first and then posts the
 thread anchored to it, removing the mark again if the post fails.
 
+The same endpoint replaces the text under a mark (`src/comment-mark/replace.ts`) for
+a suggested edit a person accepted. It changes only the part that differs, and only
+while the text still reads as the caller expects. Changed or missing text, a mark
+over several blocks, and a change to a mention are refused with a 422. Text that
+already reads as asked succeeds, so a repeated accept is safe.
+
 ## Canvas
 
 `POST /canvas` reads an initialized Canvas room or performs a natural-language

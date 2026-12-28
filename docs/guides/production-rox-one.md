@@ -214,7 +214,9 @@ defaults:
 - Give `convert-service-queue` a visibility timeout above the longest conversion
   and a short retention, so a file that can't be converted is given up.
 - `document_upload_finalizer` needs `OVERRIDE_SYNC_SERVICE_URL`, or Markdown
-  uploads stay in "processing".
+  uploads stay in "processing". It also reports each finished upload to document
+  storage for search, so it needs `DOCUMENT_STORAGE_SERVICE_AUTH_KEY` (it does
+  not start without it) and `OVERRIDE_DOCUMENT_STORAGE_SERVICE_URL`.
 - After a change, upload and open a file in Drive, then record a call with two
   participants and play it back. A call where nobody publishes sound or picture
   leaves no recording.
@@ -285,6 +287,8 @@ origin and `VITE_LOCAL_STACK`, `VITE_LOCAL_SERVERS`, and `VITE_LOCAL_ONLY` flags
 `VITE_AI_EDITING_WORKER_URL=/ai-editing` keeps AI document edits on the same
 origin; without it the web client calls a worker outside the deployment.
 This self-hosted mode deliberately differs from the upstream SaaS build.
+Product events are off unless the build gets `--posthog-key`; see the
+[PostHog runbook](../runbooks/posthog.md).
 The package recipe produces the hashed cache JavaScript, Wasm, and compressed
 sidecar together; do not copy a separate legacy Wasm directory over it. The
 icon alias is checked as part of the same artifact.

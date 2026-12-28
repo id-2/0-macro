@@ -34,6 +34,8 @@ Billing: the [Stripe event inbox](architecture/stripe-event-inbox.md).
 
 Code mode: [code execution](architecture/code-execution.md) (the separate service, its bubblewrap sandbox, limits and pool).
 
+RoxD storage modes: [local, cloud and hybrid design](design/roxd-modes.md) (proposal).
+
 Macro computers: [architecture](architecture/macro-computers.md), the
 [setup trace runbook](runbooks/computer-setup-traces.md), the
 [Firecracker security model](architecture/firecracker-computers-security.md), the
@@ -55,6 +57,9 @@ Agent permissions: [the code-mode gate](architecture/agent-permissions-gate.md)
 
 MCP servers: [public MCP and the ChatGPT server](architecture/mcp-surfaces.md).
 
+Dependency graph: [which tests a change needs, where branches meet, what a
+permission opens](development/code-graph.md).
+
 Observability: [Grafana for Datadog users](guides/grafana-for-datadog-users.md)
 (service pages, traces, logs and queries in Grafana).
 
@@ -68,6 +73,8 @@ Agent session activity: [correlation and visibility](architecture/agent-activity
 
 Agent teammates control plane: [one typed admin endpoint and reconcilers](design/teammates-control-plane.md) (proposed).
 
+RoxD on a person's computer: [local installation, modules, addresses and status](design/roxd-local-install.md) (core and commands built, installer not).
+
 Agent screens: [watch and take over an agent teammate's desktop](design/agent-screen.md).
 
 CAPTCHA vision lab: [Kimi vision smoke test on loopback challenge families](design/kimi-vision-captcha-lab.md) (lab only).
@@ -75,5 +82,7 @@ CAPTCHA vision lab: [Kimi vision smoke test on loopback challenge families](desi
 CRM: [selective email contribution design](design/crm-selective-email-contribution.md).
 
 Routines: [redesign from the bug history](design/routines-redesign.md) (proposed).
+
+AI usage level: [what a person's use of AI has reached and the next step](design/ai-usage-level.md) (proposed).
 
 Artifacts: [platform design](design/artifacts-platform.md) (concept agreed; implementation in progress).

@@ -299,6 +299,130 @@ async fn an_approval_expiring_while_waiting_for_its_lock_cannot_be_spent(pool: P
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn concurrent_answers_commit_one_decision_and_one_outbox_event(pool: PgPool) {
+    let repository = PgApprovalRepository::new(pool.clone());
+    let team = team(&pool).await;
+    let ApprovalOpened::Created(request) = repository
+        .open(ask(team, Utc::now() + TimeDelta::hours(1)))
+        .await
+        .expect("open")
+    else {
+        panic!("expected a new request");
+    };
+    let owner = owner();
+
+    let (approved, declined) = tokio::join!(
+        repository.answer(request.id, Answer::Approve, &owner),
+        repository.answer(request.id, Answer::Decline, &owner),
+    );
+    let approved = approved.expect("approve request");
+    let declined = declined.expect("decline request");
+    assert_ne!(approved.is_some(), declined.is_some());
+    if let Some(row) = &approved {
+        assert_eq!(row.status, ApprovalStatus::Approved);
+    }
+    if let Some(row) = &declined {
+        assert_eq!(row.status, ApprovalStatus::Declined);
+    }
+
+    let stored = repository
+        .request(request.id)
+        .await
+        .expect("read")
+        .expect("stored request");
+    let winner = approved.or(declined).expect("one recorded decision");
+    assert_eq!(stored.status, winner.status);
+    assert_eq!(stored.answered_by, Some(owner));
+    assert!(stored.answered_at.is_some());
+    assert_eq!(stored.used_at, None);
+    assert_eq!(
+        event_kinds(&pool, request.id).await,
+        vec!["created", "answered"]
+    );
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn concurrent_spends_commit_only_one_use(pool: PgPool) {
+    let repository = PgApprovalRepository::new(pool.clone());
+    let team = team(&pool).await;
+    let ApprovalOpened::Created(request) = repository
+        .open(ask(team, Utc::now() + TimeDelta::hours(1)))
+        .await
+        .expect("open")
+    else {
+        panic!("expected a new request");
+    };
+    repository
+        .answer(request.id, Answer::Approve, &owner())
+        .await
+        .expect("answer")
+        .expect("approved");
+
+    let (first, second) = tokio::join!(
+        repository.mark_used(request.id, AgentApprovalDanger::Payment),
+        repository.mark_used(request.id, AgentApprovalDanger::Payment),
+    );
+    let first = first.expect("first spend");
+    let second = second.expect("second spend");
+    assert_ne!(first.is_some(), second.is_some());
+
+    let winning_use = first.or(second).expect("one successful spend");
+    assert!(winning_use.used_at.is_some());
+    let stored = repository
+        .request(request.id)
+        .await
+        .expect("read")
+        .expect("stored request");
+    assert_eq!(stored.used_at, winning_use.used_at);
+    assert!(
+        repository
+            .mark_used(request.id, AgentApprovalDanger::Payment)
+            .await
+            .expect("retry")
+            .is_none()
+    );
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn expired_approval_cannot_be_spent(pool: PgPool) {
+    let repository = PgApprovalRepository::new(pool.clone());
+    let team = team(&pool).await;
+    let ApprovalOpened::Created(request) = repository
+        .open(ask(team, Utc::now() + TimeDelta::hours(1)))
+        .await
+        .expect("open")
+    else {
+        panic!("expected a new request");
+    };
+    repository
+        .answer(request.id, Answer::Approve, &owner())
+        .await
+        .expect("answer")
+        .expect("approved");
+    sqlx::query!(
+        "UPDATE agent_approval_requests SET expires_at=now()-interval '1 second' WHERE id=$1",
+        request.id
+    )
+    .execute(&pool)
+    .await
+    .expect("lapse");
+
+    assert!(
+        repository
+            .mark_used(request.id, AgentApprovalDanger::Payment)
+            .await
+            .expect("expired spend")
+            .is_none()
+    );
+    let stored = repository
+        .request(request.id)
+        .await
+        .expect("read")
+        .expect("stored request");
+    assert_eq!(stored.used_at, None);
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn an_expired_request_cannot_be_answered(pool: PgPool) {
     let repository = PgApprovalRepository::new(pool.clone());
     let team = team(&pool).await;

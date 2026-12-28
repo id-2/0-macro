@@ -1,15 +1,12 @@
-import {
-  frame,
-  holdMs,
-  initial,
-  introMs,
-  type MarkState,
-  still,
-} from './motion';
+import { type Flow, flowFrame, presets, type Step } from './flow';
+import { frame, holdMs, type MarkState, still } from './motion';
 
 // Repeated loaders share one clock and one path calculation per state.
 function createPlayer() {
-  const active = new Map<SVGPathElement, { state: MarkState; start: number }>();
+  const active = new Map<
+    SVGPathElement,
+    { state: MarkState; flow?: Flow }
+  >();
   const visible = new Set<SVGPathElement>();
   const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   let request: number | undefined;
@@ -40,21 +37,27 @@ function createPlayer() {
     if (slot === lastSlot) return schedule();
     lastSlot = slot;
     const paths = new Map<MarkState, string>();
+    const flows = new Map<Step[], ReturnType<typeof flowFrame>>();
     let delay = Infinity;
     for (const path of visible) {
       const item = active.get(path);
       if (!item) continue;
-      const { state, start } = item;
-      const ms = state === 'intro' ? Math.max(0, now - start) : now;
-      if (state === 'intro' && ms >= introMs) {
-        path.setAttribute('d', initial);
-        remove(path);
+      const { state, flow } = item;
+      const ms = now;
+      if (state === 'loading' || state === 'sync') {
+        const steps =
+          state === 'sync' ? presets.Bubble : (flow?.steps ?? presets.Play);
+        const sample = flows.get(steps) ?? flowFrame(steps, ms);
+        flows.set(steps, sample);
+        if (path.getAttribute('d') !== sample.path)
+          path.setAttribute('d', sample.path);
+        delay = Math.min(delay, Math.max(0, sample.delay));
         continue;
       }
       let d = paths.get(state);
       if (!d) {
         d = frame(state, ms);
-        if (state !== 'intro') paths.set(state, d);
+        paths.set(state, d);
         if (delay > 0) delay = Math.min(delay, holdMs(state, ms));
       }
       if (path.getAttribute('d') !== d) path.setAttribute('d', d);
@@ -95,19 +98,17 @@ function createPlayer() {
     if (motion?.matches) {
       for (const [path, { state }] of active) {
         path.setAttribute('d', still(state));
-        if (state === 'intro') remove(path);
       }
     }
     schedule();
   }
 
-  return (path: SVGPathElement, state: MarkState) => {
-    if (state === 'intro' && motion?.matches) return;
+  return (path: SVGPathElement, state: MarkState, flow?: Flow) => {
     if (!active.size) {
       motion?.addEventListener?.('change', resume);
       document.addEventListener('visibilitychange', resume);
     }
-    active.set(path, { state, start: performance.now() });
+    active.set(path, { state: state === 'intro' ? 'idle' : state, flow });
     if (observer) observer.observe(path);
     else visible.add(path);
     schedule();
@@ -115,15 +116,18 @@ function createPlayer() {
   };
 }
 let player: ReturnType<typeof createPlayer> | undefined;
-export function animateMark(path: SVGPathElement, state: MarkState) {
+export function animateMark(
+  path: SVGPathElement,
+  state: MarkState,
+  flow?: Flow
+) {
   path.setAttribute('d', still(state));
   if (
-    state === 'idle' ||
     state === 'error' ||
     state === 'success' ||
     typeof requestAnimationFrame === 'undefined'
   )
     return;
   player ??= createPlayer();
-  return player(path, state);
+  return player(path, state, flow);
 }

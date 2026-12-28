@@ -1,0 +1,29 @@
+id: tsx-no-native-select
+language: tsx
+severity: warning
+message: Pick one value from a fixed list with `OptionSelect` from @ui, not a native `<select>`.
+note: |-
+  Rule FE-60, role table in apps/web/docs/design-system-reference.md. A native
+  list ignores the theme, the caret, the check mark, and the touch rows of every
+  other list. Exceptions: the time zone in quiet hours has hundreds of rows, and
+  Quill binds to the native element in the signature editor. The owner panel and
+  the account scope switcher still use native lists; replace them, drop their
+  lines here, then raise the severity to error.
+files:
+  - apps/web/src/**/*.tsx
+ignores:
+  - apps/web/src/**/*.test.tsx
+  - apps/web/src/**/debug/**
+  - apps/web/src/extensions/**
+  - apps/web/src/features/notification-sounds/components/QuietHoursSection.tsx
+  - apps/web/src/features/settings/SignatureEditor.tsx
+  - apps/web/src/features/settings/views/billing-preview.tsx
+  - apps/web/src/features/owner-admin/**
+  - apps/web/src/features/settings/rox-account/AccountScopeContext.tsx
+rule:
+  any:
+    - kind: jsx_opening_element
+    - kind: jsx_self_closing_element
+  has:
+    field: name
+    regex: ^select$

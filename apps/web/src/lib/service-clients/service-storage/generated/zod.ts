@@ -6959,6 +6959,12 @@ export const GuestCallChatReadThreadResponse = zod
                   .describe(
                     'Explicit deletion of the entire thread, distinct from root deletion.'
                   ),
+                detached_text: zod
+                  .string()
+                  .nullish()
+                  .describe(
+                    'The text this discussion was on before that text was deleted from its\ndocument; empty when no copy of it was kept. Absent while anchored and\nfor discussions that were always about the whole parent.'
+                  ),
                 resolved: zod
                   .boolean()
                   .describe('Whether this discussion has been resolved.'),
@@ -36895,6 +36901,51 @@ export const ReadDesignResponse = zod
   .describe('A design file described as text.');
 
 /**
+ * @summary The edits suggested in a discussion, for anyone who can read the document.
+ */
+export const ListSuggestedEditsParams = zod.object({
+  document_id: zod.string().describe('Document identity'),
+  thread_id: zod.uuid().describe('Root message of the discussion'),
+});
+
+export const ListSuggestedEditsResponse = zod
+  .object({
+    items: zod
+      .array(
+        zod
+          .object({
+            createdAt: zod.iso
+              .datetime({ offset: true })
+              .describe('When it was suggested.'),
+            decidedAt: zod.iso
+              .datetime({ offset: true })
+              .nullish()
+              .describe('When it was accepted or rejected.'),
+            decidedBy: zod
+              .string()
+              .nullish()
+              .describe('Who accepted or rejected it.'),
+            messageId: zod
+              .uuid()
+              .describe('The reply that carries the suggestion.'),
+            originalText: zod
+              .string()
+              .describe('The text as it read when the edit was suggested.'),
+            replacementText: zod
+              .string()
+              .describe('What the text would read instead.'),
+            status: zod
+              .enum(['pending', 'applying', 'accepted', 'rejected'])
+              .describe('Where it stands.'),
+            threadId: zod.uuid().describe('The discussion it was made in.'),
+          })
+          .describe('An edit suggested in a discussion.')
+      )
+      .describe('Oldest first.'),
+  })
+  .describe('The edits suggested in a discussion.');
+
+/**
  * @summary Generates a presigned url to download the raw content of the document
 For files with modification layers, they will not be applied in the downloaded file.
  */
@@ -49825,6 +49876,46 @@ export const ReadSpreadsheetResponse = zod
   .describe('Structured output from a deterministic workbook operation.');
 
 /**
+ * @summary Accept or reject a suggested edit. Only a signed-in person decides: an agent
+acting for one, an API key or an account manager is refused, so an agent
+cannot accept its own edit. Accepting replaces the text the discussion is on
+only while it still reads as it did when the edit was suggested. Repeating a
+decision succeeds.
+ */
+export const DecideSuggestedEditParams = zod.object({
+  document_id: zod.string().describe('Document identity'),
+  message_id: zod.uuid().describe('The reply that carries the suggestion'),
+});
+
+export const DecideSuggestedEditBody = zod
+  .object({
+    decision: zod.enum(['accept', 'reject']).describe('Accept or reject.'),
+  })
+  .describe('A decision on a suggested edit.');
+
+export const DecideSuggestedEditResponse = zod
+  .object({
+    createdAt: zod.iso
+      .datetime({ offset: true })
+      .describe('When it was suggested.'),
+    decidedAt: zod.iso
+      .datetime({ offset: true })
+      .nullish()
+      .describe('When it was accepted or rejected.'),
+    decidedBy: zod.string().nullish().describe('Who accepted or rejected it.'),
+    messageId: zod.uuid().describe('The reply that carries the suggestion.'),
+    originalText: zod
+      .string()
+      .describe('The text as it read when the edit was suggested.'),
+    replacementText: zod.string().describe('What the text would read instead.'),
+    status: zod
+      .enum(['pending', 'applying', 'accepted', 'rejected'])
+      .describe('Where it stands.'),
+    threadId: zod.uuid().describe('The discussion it was made in.'),
+  })
+  .describe('An edit suggested in a discussion.');
+
+/**
  * @summary Gets the team-share state of a document. The team is resolved from the
 document owner's team membership; `teamId` is omitted when the owner does
 not belong to a team.
@@ -52574,7 +52665,9 @@ export const ExternalChatsResponseItem = zod
       .describe(
         "The group's picture, or a direct chat's person's, as the owner's\naccount sees it: a static file id; `null` when hidden, unset or not\nfetched yet."
       ),
-    provider: zod.enum(['whatsapp']).describe('The service the chat lives in.'),
+    provider: zod
+      .enum(['whatsapp', 'telegram', 'max', 'vk_teams', 'bitrix24', 'lark'])
+      .describe('The service the chat lives in.'),
     sendReason: zod
       .union([
         zod.null(),
@@ -52607,7 +52700,9 @@ export const ExternalChatAddBody = zod
     kind: zod
       .enum(['group', 'direct'])
       .describe('Group or direct chat; must match what `remote_id` is.'),
-    provider: zod.enum(['whatsapp']).describe('The service the chat lives in.'),
+    provider: zod
+      .enum(['whatsapp', 'telegram', 'max', 'vk_teams', 'bitrix24', 'lark'])
+      .describe('The service the chat lives in.'),
     remoteId: zod
       .string()
       .describe(
@@ -52637,11 +52732,15 @@ export const externalChatResponseTwoDisappearingSecondsMin = 0;
 
 export const externalChatResponseTwoLimitsAttachmentLimitBytesMin = 0;
 
+export const externalChatResponseTwoLimitsCaptionLimitCharsMin = 0;
+
 export const externalChatResponseTwoLimitsMaxAttachmentsMin = 0;
 
 export const externalChatResponseTwoLimitsMutationWindowSecondsMin = 0;
 
 export const externalChatResponseTwoLimitsTextLimitBytesMin = 0;
+
+export const externalChatResponseTwoLimitsTextLimitCharsMin = 0;
 
 export const ExternalChatResponse = zod
   .object({
@@ -52710,7 +52809,9 @@ export const ExternalChatResponse = zod
       .describe(
         "The group's picture, or a direct chat's person's, as the owner's\naccount sees it: a static file id; `null` when hidden, unset or not\nfetched yet."
       ),
-    provider: zod.enum(['whatsapp']).describe('The service the chat lives in.'),
+    provider: zod
+      .enum(['whatsapp', 'telegram', 'max', 'vk_teams', 'bitrix24', 'lark'])
+      .describe('The service the chat lives in.'),
     sendReason: zod
       .union([
         zod.null(),
@@ -52754,6 +52855,13 @@ export const ExternalChatResponse = zod
           attachmentTypes: zod
             .array(zod.string())
             .describe('Supported attachment MIME types.'),
+          captionLimitChars: zod
+            .int()
+            .min(externalChatResponseTwoLimitsCaptionLimitCharsMin)
+            .nullish()
+            .describe(
+              'Maximum characters under a file, counted the same way; `null` when the\ntext limits apply.'
+            ),
           maxAttachments: zod
             .int()
             .min(externalChatResponseTwoLimitsMaxAttachmentsMin)
@@ -52773,6 +52881,13 @@ export const ExternalChatResponse = zod
             .int()
             .min(externalChatResponseTwoLimitsTextLimitBytesMin)
             .describe('Maximum UTF-8 bytes per text send.'),
+          textLimitChars: zod
+            .int()
+            .min(externalChatResponseTwoLimitsTextLimitCharsMin)
+            .nullish()
+            .describe(
+              'Maximum characters per text send, in UTF-16 code units, for a provider\nthat counts characters; `null` when only the byte limit applies.'
+            ),
         })
         .describe('Size and mutation limits.'),
       members: zod
@@ -96934,6 +97049,12 @@ export const KbSearchBody = zod
       .array(zod.number())
       .nullish()
       .describe('Optional 1536-dim query embedding for hybrid cosine rerank.'),
+    quotes: zod
+      .boolean()
+      .nullish()
+      .describe(
+        "`true` finds only quote cards, the records saved from a document's block;\n`false` leaves them out."
+      ),
     sort: zod
       .union([
         zod.null(),
@@ -98518,6 +98639,12 @@ export const MessageTimelineResponse = zod
                     .nullish()
                     .describe(
                       'Explicit deletion of the entire thread, distinct from root deletion.'
+                    ),
+                  detached_text: zod
+                    .string()
+                    .nullish()
+                    .describe(
+                      'The text this discussion was on before that text was deleted from its\ndocument; empty when no copy of it was kept. Absent while anchored and\nfor discussions that were always about the whole parent.'
                     ),
                   resolved: zod
                     .boolean()
@@ -100743,6 +100870,12 @@ export const EntityMessageGetThreadResponse = zod
           .describe(
             'Explicit deletion of the entire thread, distinct from root deletion.'
           ),
+        detached_text: zod
+          .string()
+          .nullish()
+          .describe(
+            'The text this discussion was on before that text was deleted from its\ndocument; empty when no copy of it was kept. Absent while anchored and\nfor discussions that were always about the whole parent.'
+          ),
         resolved: zod
           .boolean()
           .describe('Whether this discussion has been resolved.'),
@@ -100926,6 +101059,217 @@ export const EntityMessageDeleteThreadResponse = zod
       .nullish()
       .describe(
         'Explicit deletion of the entire thread, distinct from root deletion.'
+      ),
+    detached_text: zod
+      .string()
+      .nullish()
+      .describe(
+        'The text this discussion was on before that text was deleted from its\ndocument; empty when no copy of it was kept. Absent while anchored and\nfor discussions that were always about the whole parent.'
+      ),
+    resolved: zod
+      .boolean()
+      .describe('Whether this discussion has been resolved.'),
+    root_id: zod
+      .uuid()
+      .describe('Root message UUID; there is no separate thread identity.'),
+    updated_at: zod.iso
+      .datetime({ offset: true })
+      .describe('Last state change.'),
+    user_id: zod
+      .string()
+      .describe(
+        'User who owns this discussion, including imported discussions.'
+      ),
+  })
+  .describe('State belonging to a whole thread, keyed by its root message.');
+
+/**
+ * @summary Update a discussion's lifecycle and placement.
+ */
+export const EntityMessagePatchThreadParams = zod.object({
+  parent_type: zod.string(),
+  parent_id: zod.string(),
+  id: zod.uuid(),
+});
+
+export const EntityMessagePatchThreadBody = zod
+  .object({
+    detach_anchor: zod
+      .boolean()
+      .optional()
+      .describe(
+        'Move a Markdown discussion to the document when its marked text is removed.'
+      ),
+    nonce: zod
+      .string()
+      .nullish()
+      .describe('Client nonce for the shared thread update event.'),
+    resolved: zod
+      .boolean()
+      .nullish()
+      .describe(
+        'Resolve or reopen the discussion; absent preserves its state.'
+      ),
+  })
+  .describe(
+    'Partial changes to discussion lifecycle or document anchor placement.'
+  );
+
+export const entityMessagePatchThreadResponseAnchorTwoSixTimeMsMin = 0;
+
+export const EntityMessagePatchThreadResponse = zod
+  .object({
+    anchor: zod
+      .union([
+        zod.null(),
+        zod
+          .union([
+            zod
+              .object({
+                mark_id: zod
+                  .uuid()
+                  .describe('Mark UUID serialized in the document.'),
+                marked_text: zod
+                  .string()
+                  .nullish()
+                  .describe(
+                    'The marked text as it read when the discussion was created, already\ntrimmed and bounded. Absent on threads created or imported before\nsnapshots were captured: the text a mark covers cannot be recovered\nfrom the mark id alone.'
+                  ),
+                type: zod.enum(['markdown']),
+              })
+              .describe(
+                'Stable Lexical mark identity, independent of transient node keys.'
+              ),
+            zod
+              .object({
+                anchor_id: zod.uuid().describe('Highlight annotation UUID.'),
+                marked_text: zod
+                  .string()
+                  .nullish()
+                  .describe(
+                    'The text the highlight covers, trimmed and bounded like a markdown\nsnapshot. The highlight owns it and it can be edited there, so it is\nread from the highlight whenever the thread is, never stored on the\nthread. Absent when the highlight carries no text.'
+                  ),
+                type: zod.enum(['pdf_highlight']),
+              })
+              .describe('An independently existing PDF highlight.'),
+            zod
+              .object({
+                anchor_id: zod.uuid().describe('Placeable annotation UUID.'),
+                type: zod.enum(['pdf_placeable']),
+              })
+              .describe(
+                'A comment-only placeable PDF annotation. It marks a point on a page,\nnot a span of text, so it has no marked text.'
+              ),
+            zod
+              .object({
+                range: zod
+                  .string()
+                  .describe('A1 cell or range, such as B4 or B4:C9.'),
+                sheetId: zod
+                  .string()
+                  .describe('Stable sheet identity within the workbook.'),
+                sheetName: zod
+                  .string()
+                  .describe('Sheet name when the discussion was created.'),
+                type: zod.enum(['spreadsheet']),
+              })
+              .describe('A cell or rectangular range in a native spreadsheet.'),
+            zod
+              .object({
+                nodeId: zod
+                  .string()
+                  .nullish()
+                  .describe(
+                    'Layer the pin follows; absent for a pin on the bare canvas.'
+                  ),
+                pageId: zod.string().describe('Page (canvas) the pin is on.'),
+                type: zod.enum(['fig']),
+                x: zod
+                  .number()
+                  .describe(
+                    "Horizontal offset from the layer's origin, or the page's when\nthe pin is on no layer, in design units."
+                  ),
+                y: zod.number().describe('Vertical offset, measured like `x`.'),
+              })
+              .describe(
+                'A point pinned on a design (`.fig`): on a layer, or on the page\ncanvas when no layer was under it.'
+              ),
+            zod
+              .object({
+                region: zod
+                  .union([
+                    zod.null(),
+                    zod
+                      .object({
+                        height: zod
+                          .number()
+                          .describe(
+                            'Height, as a fraction of the frame height.'
+                          ),
+                        width: zod
+                          .number()
+                          .describe('Width, as a fraction of the frame width.'),
+                        x: zod
+                          .number()
+                          .describe(
+                            'Left edge, as a fraction of the frame width.'
+                          ),
+                        y: zod
+                          .number()
+                          .describe(
+                            'Top edge, as a fraction of the frame height.'
+                          ),
+                      })
+                      .describe(
+                        'The part of the frame the thread is about; absent for a thread on\nthe whole frame.'
+                      ),
+                  ])
+                  .optional(),
+                timeMs: zod
+                  .int()
+                  .min(entityMessagePatchThreadResponseAnchorTwoSixTimeMsMin)
+                  .describe(
+                    'Playback position, in milliseconds from the start.'
+                  ),
+                type: zod.enum(['video']),
+              })
+              .describe(
+                'A moment in a video, and optionally a region of the frame shown then.'
+              ),
+            zod
+              .object({
+                block_id: zod
+                  .string()
+                  .describe('Durable editor node identifier.'),
+                block_type: zod
+                  .string()
+                  .nullish()
+                  .describe(
+                    'The block type captured by the editor, trimmed and bounded.'
+                  ),
+                type: zod.enum(['markdown_block']),
+              })
+              .describe('A whole block in a Markdown document.'),
+          ])
+          .describe(
+            'No anchor means a discussion on the entire parent. Deleted Markdown\nthreads retain their mark identity so closed documents can reconcile it.'
+          ),
+      ])
+      .optional(),
+    created_at: zod.iso
+      .datetime({ offset: true })
+      .describe('Creation time of the discussion.'),
+    deleted_at: zod.iso
+      .datetime({ offset: true })
+      .nullish()
+      .describe(
+        'Explicit deletion of the entire thread, distinct from root deletion.'
+      ),
+    detached_text: zod
+      .string()
+      .nullish()
+      .describe(
+        'The text this discussion was on before that text was deleted from its\ndocument; empty when no copy of it was kept. Absent while anchored and\nfor discussions that were always about the whole parent.'
       ),
     resolved: zod
       .boolean()
@@ -101133,204 +101477,11 @@ export const EntityMessageMoveThreadResponse = zod
       .describe(
         'Explicit deletion of the entire thread, distinct from root deletion.'
       ),
-    resolved: zod
-      .boolean()
-      .describe('Whether this discussion has been resolved.'),
-    root_id: zod
-      .uuid()
-      .describe('Root message UUID; there is no separate thread identity.'),
-    updated_at: zod.iso
-      .datetime({ offset: true })
-      .describe('Last state change.'),
-    user_id: zod
-      .string()
-      .describe(
-        'User who owns this discussion, including imported discussions.'
-      ),
-  })
-  .describe('State belonging to a whole thread, keyed by its root message.');
-
-/**
- * @summary Update a discussion's lifecycle and placement.
- */
-export const EntityMessagePatchThreadParams = zod.object({
-  parent_type: zod.string(),
-  parent_id: zod.string(),
-  id: zod.uuid(),
-});
-
-export const EntityMessagePatchThreadBody = zod
-  .object({
-    detach_anchor: zod
-      .boolean()
-      .optional()
-      .describe(
-        'Move a Markdown discussion to the document when its marked text is removed.'
-      ),
-    nonce: zod
+    detached_text: zod
       .string()
       .nullish()
-      .describe('Client nonce for the shared thread update event.'),
-    resolved: zod
-      .boolean()
-      .nullish()
       .describe(
-        'Resolve or reopen the discussion; absent preserves its state.'
-      ),
-  })
-  .describe(
-    'Partial changes to discussion lifecycle or document anchor placement.'
-  );
-
-export const entityMessagePatchThreadResponseAnchorTwoSixTimeMsMin = 0;
-
-export const EntityMessagePatchThreadResponse = zod
-  .object({
-    anchor: zod
-      .union([
-        zod.null(),
-        zod
-          .union([
-            zod
-              .object({
-                mark_id: zod
-                  .uuid()
-                  .describe('Mark UUID serialized in the document.'),
-                marked_text: zod
-                  .string()
-                  .nullish()
-                  .describe(
-                    'The marked text as it read when the discussion was created, already\ntrimmed and bounded. Absent on threads created or imported before\nsnapshots were captured: the text a mark covers cannot be recovered\nfrom the mark id alone.'
-                  ),
-                type: zod.enum(['markdown']),
-              })
-              .describe(
-                'Stable Lexical mark identity, independent of transient node keys.'
-              ),
-            zod
-              .object({
-                anchor_id: zod.uuid().describe('Highlight annotation UUID.'),
-                marked_text: zod
-                  .string()
-                  .nullish()
-                  .describe(
-                    'The text the highlight covers, trimmed and bounded like a markdown\nsnapshot. The highlight owns it and it can be edited there, so it is\nread from the highlight whenever the thread is, never stored on the\nthread. Absent when the highlight carries no text.'
-                  ),
-                type: zod.enum(['pdf_highlight']),
-              })
-              .describe('An independently existing PDF highlight.'),
-            zod
-              .object({
-                anchor_id: zod.uuid().describe('Placeable annotation UUID.'),
-                type: zod.enum(['pdf_placeable']),
-              })
-              .describe(
-                'A comment-only placeable PDF annotation. It marks a point on a page,\nnot a span of text, so it has no marked text.'
-              ),
-            zod
-              .object({
-                range: zod
-                  .string()
-                  .describe('A1 cell or range, such as B4 or B4:C9.'),
-                sheetId: zod
-                  .string()
-                  .describe('Stable sheet identity within the workbook.'),
-                sheetName: zod
-                  .string()
-                  .describe('Sheet name when the discussion was created.'),
-                type: zod.enum(['spreadsheet']),
-              })
-              .describe('A cell or rectangular range in a native spreadsheet.'),
-            zod
-              .object({
-                nodeId: zod
-                  .string()
-                  .nullish()
-                  .describe(
-                    'Layer the pin follows; absent for a pin on the bare canvas.'
-                  ),
-                pageId: zod.string().describe('Page (canvas) the pin is on.'),
-                type: zod.enum(['fig']),
-                x: zod
-                  .number()
-                  .describe(
-                    "Horizontal offset from the layer's origin, or the page's when\nthe pin is on no layer, in design units."
-                  ),
-                y: zod.number().describe('Vertical offset, measured like `x`.'),
-              })
-              .describe(
-                'A point pinned on a design (`.fig`): on a layer, or on the page\ncanvas when no layer was under it.'
-              ),
-            zod
-              .object({
-                region: zod
-                  .union([
-                    zod.null(),
-                    zod
-                      .object({
-                        height: zod
-                          .number()
-                          .describe(
-                            'Height, as a fraction of the frame height.'
-                          ),
-                        width: zod
-                          .number()
-                          .describe('Width, as a fraction of the frame width.'),
-                        x: zod
-                          .number()
-                          .describe(
-                            'Left edge, as a fraction of the frame width.'
-                          ),
-                        y: zod
-                          .number()
-                          .describe(
-                            'Top edge, as a fraction of the frame height.'
-                          ),
-                      })
-                      .describe(
-                        'The part of the frame the thread is about; absent for a thread on\nthe whole frame.'
-                      ),
-                  ])
-                  .optional(),
-                timeMs: zod
-                  .int()
-                  .min(entityMessagePatchThreadResponseAnchorTwoSixTimeMsMin)
-                  .describe(
-                    'Playback position, in milliseconds from the start.'
-                  ),
-                type: zod.enum(['video']),
-              })
-              .describe(
-                'A moment in a video, and optionally a region of the frame shown then.'
-              ),
-            zod
-              .object({
-                block_id: zod
-                  .string()
-                  .describe('Durable editor node identifier.'),
-                block_type: zod
-                  .string()
-                  .nullish()
-                  .describe(
-                    'The block type captured by the editor, trimmed and bounded.'
-                  ),
-                type: zod.enum(['markdown_block']),
-              })
-              .describe('A whole block in a Markdown document.'),
-          ])
-          .describe(
-            'No anchor means a discussion on the entire parent. Deleted Markdown\nthreads retain their mark identity so closed documents can reconcile it.'
-          ),
-      ])
-      .optional(),
-    created_at: zod.iso
-      .datetime({ offset: true })
-      .describe('Creation time of the discussion.'),
-    deleted_at: zod.iso
-      .datetime({ offset: true })
-      .nullish()
-      .describe(
-        'Explicit deletion of the entire thread, distinct from root deletion.'
+        'The text this discussion was on before that text was deleted from its\ndocument; empty when no copy of it was kept. Absent while anchored and\nfor discussions that were always about the whole parent.'
       ),
     resolved: zod
       .boolean()
@@ -101768,6 +101919,12 @@ export const MessageTimelineEntriesResponse = zod
                             .nullish()
                             .describe(
                               'Explicit deletion of the entire thread, distinct from root deletion.'
+                            ),
+                          detached_text: zod
+                            .string()
+                            .nullish()
+                            .describe(
+                              'The text this discussion was on before that text was deleted from its\ndocument; empty when no copy of it was kept. Absent while anchored and\nfor discussions that were always about the whole parent.'
                             ),
                           resolved: zod
                             .boolean()
@@ -102482,6 +102639,12 @@ export const MessageTimelineEntriesResponse = zod
                             .nullish()
                             .describe(
                               'Explicit deletion of the entire thread, distinct from root deletion.'
+                            ),
+                          detached_text: zod
+                            .string()
+                            .nullish()
+                            .describe(
+                              'The text this discussion was on before that text was deleted from its\ndocument; empty when no copy of it was kept. Absent while anchored and\nfor discussions that were always about the whole parent.'
                             ),
                           resolved: zod
                             .boolean()
@@ -115843,6 +116006,11 @@ export const listSlackImportsResponseLimitsZipEntriesMin = 0;
 
 export const ListSlackImportsResponse = zod
   .object({
+    importEnabled: zod
+      .boolean()
+      .describe(
+        'Whether this team may start an import; existing receipts stay readable.'
+      ),
     jobs: zod
       .array(
         zod
@@ -126135,3 +126303,322 @@ export const GetOfficeProjectionResponse = zod
   .describe(
     'Response body for `GET /documents/{document_id}/office/projection`.'
   );
+
+/**
+ * @summary The messengers that are on, what each allows, and the caller's bots.
+ */
+export const messengerBotsResponseMessengersItemCapabilitiesAttachmentLimitBytesMin = 0;
+
+export const messengerBotsResponseMessengersItemCapabilitiesCaptionLimitCharsMin = 0;
+
+export const messengerBotsResponseMessengersItemCapabilitiesMaxAttachmentsMin = 0;
+
+export const messengerBotsResponseMessengersItemCapabilitiesMutationWindowSecondsMin = 0;
+
+export const messengerBotsResponseMessengersItemCapabilitiesTextLimitBytesMin = 0;
+
+export const messengerBotsResponseMessengersItemCapabilitiesTextLimitCharsMin = 0;
+
+export const MessengerBotsResponse = zod
+  .object({
+    accounts: zod
+      .array(
+        zod
+          .object({
+            botId: zod.string().describe("The bot's id at the messenger."),
+            connectedAt: zod.iso
+              .datetime({ offset: true })
+              .describe('When it was last connected.'),
+            generation: zod
+              .int()
+              .describe(
+                'Changes with every connect and disconnect; a disconnect names it.'
+              ),
+            id: zod.uuid().describe('Account id.'),
+            lastError: zod
+              .string()
+              .nullish()
+              .describe(
+                'Why reading does not work now: a stable code, `null` while it works.'
+              ),
+            lastSyncedAt: zod.iso
+              .datetime({ offset: true })
+              .nullish()
+              .describe(
+                'The last time its events were read; `null` before the first read.'
+              ),
+            name: zod.string().describe('Its name.'),
+            provider: zod
+              .enum([
+                'whatsapp',
+                'telegram',
+                'max',
+                'vk_teams',
+                'bitrix24',
+                'lark',
+              ])
+              .describe('The messenger.'),
+            readsAllMessages: zod
+              .boolean()
+              .nullish()
+              .describe(
+                'It receives every message of its groups; `null` when the messenger\ndoes not say.'
+              ),
+            server: zod
+              .string()
+              .describe(
+                "Address of the messenger's server the bot belongs to."
+              ),
+            state: zod
+              .enum(['connected', 'signed_out', 'disconnected'])
+              .describe('Current state.'),
+            userId: zod
+              .string()
+              .describe(
+                'The person who connected it, the only one who sends with it.'
+              ),
+            username: zod
+              .string()
+              .nullish()
+              .describe('Its public handle, without `@`.'),
+          })
+          .describe('A bot a person connected.')
+      )
+      .describe("The caller's newest bot of each messenger, in any state."),
+    messengers: zod
+      .array(
+        zod
+          .object({
+            capabilities: zod
+              .object({
+                attachmentLimitBytes: zod
+                  .int()
+                  .min(
+                    messengerBotsResponseMessengersItemCapabilitiesAttachmentLimitBytesMin
+                  )
+                  .describe('Largest attachment in bytes.'),
+                attachmentTypes: zod
+                  .array(zod.string())
+                  .describe('Supported attachment MIME types.'),
+                captionLimitChars: zod
+                  .int()
+                  .min(
+                    messengerBotsResponseMessengersItemCapabilitiesCaptionLimitCharsMin
+                  )
+                  .nullish()
+                  .describe(
+                    'Maximum characters under a file, counted the same way; `null` when the\ntext limits apply.'
+                  ),
+                maxAttachments: zod
+                  .int()
+                  .min(
+                    messengerBotsResponseMessengersItemCapabilitiesMaxAttachmentsMin
+                  )
+                  .describe('Attachments per send.'),
+                mutationWindowSeconds: zod
+                  .int()
+                  .min(
+                    messengerBotsResponseMessengersItemCapabilitiesMutationWindowSecondsMin
+                  )
+                  .describe(
+                    'Edits and deletes are offered this long after sending.'
+                  ),
+                mutations: zod
+                  .array(
+                    zod
+                      .enum(['reaction', 'edit', 'delete'])
+                      .describe('Deliberate operations on an existing message.')
+                  )
+                  .describe('Supported message operations.'),
+                textLimitBytes: zod
+                  .int()
+                  .min(
+                    messengerBotsResponseMessengersItemCapabilitiesTextLimitBytesMin
+                  )
+                  .describe('Maximum UTF-8 bytes per text send.'),
+                textLimitChars: zod
+                  .int()
+                  .min(
+                    messengerBotsResponseMessengersItemCapabilitiesTextLimitCharsMin
+                  )
+                  .nullish()
+                  .describe(
+                    'Maximum characters per text send, in UTF-16 code units, for a provider\nthat counts characters; `null` when only the byte limit applies.'
+                  ),
+              })
+              .describe('Limits of a send.'),
+            fields: zod
+              .array(
+                zod
+                  .object({
+                    name: zod
+                      .string()
+                      .describe(
+                        'Key in the connect request; the app words its label from it.'
+                      ),
+                    secret: zod
+                      .boolean()
+                      .describe(
+                        'Hide it while typing; it is sealed and never shown again.'
+                      ),
+                  })
+                  .describe('A value the person enters to connect their bot.')
+              )
+              .describe('What the person enters.'),
+            listsChats: zod
+              .boolean()
+              .describe(
+                "The messenger lists the bot's chats. Otherwise a chat appears once\nsomething happens in it after the bot joined."
+              ),
+            provider: zod
+              .enum([
+                'whatsapp',
+                'telegram',
+                'max',
+                'vk_teams',
+                'bitrix24',
+                'lark',
+              ])
+              .describe('The messenger.'),
+            reportsDeletions: zod
+              .boolean()
+              .describe('Deletions made in the messenger reach Macro.'),
+            reportsEdits: zod
+              .boolean()
+              .describe('Edits made in the messenger reach Macro.'),
+          })
+          .describe(
+            "What a messenger's official bot API allows, for the person to read before\nconnecting."
+          )
+      )
+      .describe('Messengers this deployment turned on; empty when none is.'),
+  })
+  .describe("The messengers that are on, and the caller's bots.");
+
+/**
+ * @summary The chats the caller's connected bot is in.
+ */
+export const MessengerBotChatsParams = zod.object({
+  provider: zod.enum([
+    'whatsapp',
+    'telegram',
+    'max',
+    'vk_teams',
+    'bitrix24',
+    'lark',
+  ]),
+});
+
+export const MessengerBotChatsResponseItem = zod
+  .object({
+    canPost: zod.boolean().describe('The bot may write in it.'),
+    chatId: zod.uuid().nullish().describe('The external chat, once added.'),
+    kind: zod.enum(['group', 'direct']).describe('Group or direct chat.'),
+    lastActivityAt: zod.iso
+      .datetime({ offset: true })
+      .describe('When something last happened in it.'),
+    member: zod.boolean().describe('The bot is in it.'),
+    name: zod.string().describe('Its name at the messenger.'),
+    remoteId: zod.string().describe('`remoteId` to add it with.'),
+  })
+  .describe("A chat the caller's bot is or was in.");
+export const MessengerBotChatsResponse = zod.array(
+  MessengerBotChatsResponseItem
+);
+
+/**
+ * @summary Check the caller's bot with its messenger and connect it.
+ */
+export const MessengerBotConnectParams = zod.object({
+  provider: zod.enum([
+    'whatsapp',
+    'telegram',
+    'max',
+    'vk_teams',
+    'bitrix24',
+    'lark',
+  ]),
+});
+
+export const MessengerBotConnectBody = zod
+  .object({
+    fields: zod
+      .record(zod.string(), zod.string())
+      .describe(
+        'Values by field name, as `GET /messenger-bots` lists the fields. A\ntoken is sealed at once and never returned.'
+      ),
+  })
+  .describe('What the owner entered to connect their bot.');
+
+export const MessengerBotConnectResponse = zod
+  .object({
+    botId: zod.string().describe("The bot's id at the messenger."),
+    connectedAt: zod.iso
+      .datetime({ offset: true })
+      .describe('When it was last connected.'),
+    generation: zod
+      .int()
+      .describe(
+        'Changes with every connect and disconnect; a disconnect names it.'
+      ),
+    id: zod.uuid().describe('Account id.'),
+    lastError: zod
+      .string()
+      .nullish()
+      .describe(
+        'Why reading does not work now: a stable code, `null` while it works.'
+      ),
+    lastSyncedAt: zod.iso
+      .datetime({ offset: true })
+      .nullish()
+      .describe(
+        'The last time its events were read; `null` before the first read.'
+      ),
+    name: zod.string().describe('Its name.'),
+    provider: zod
+      .enum(['whatsapp', 'telegram', 'max', 'vk_teams', 'bitrix24', 'lark'])
+      .describe('The messenger.'),
+    readsAllMessages: zod
+      .boolean()
+      .nullish()
+      .describe(
+        'It receives every message of its groups; `null` when the messenger\ndoes not say.'
+      ),
+    server: zod
+      .string()
+      .describe("Address of the messenger's server the bot belongs to."),
+    state: zod
+      .enum(['connected', 'signed_out', 'disconnected'])
+      .describe('Current state.'),
+    userId: zod
+      .string()
+      .describe('The person who connected it, the only one who sends with it.'),
+    username: zod
+      .string()
+      .nullish()
+      .describe('Its public handle, without `@`.'),
+  })
+  .describe('A bot a person connected.');
+
+/**
+ * @summary Forget the bot's token and stop reading. Added chats and their messages
+stay; the token itself is revoked at the messenger.
+ */
+export const MessengerBotDisconnectParams = zod.object({
+  provider: zod.enum([
+    'whatsapp',
+    'telegram',
+    'max',
+    'vk_teams',
+    'bitrix24',
+    'lark',
+  ]),
+});
+
+export const MessengerBotDisconnectBody = zod
+  .object({
+    generation: zod.int().describe('Fences a retry against a later reconnect.'),
+  })
+  .describe('The connection the owner deliberately ends.');
+
+export const MessengerBotDisconnectResponse = zod.void();

@@ -3,6 +3,8 @@
 #[cfg(test)]
 mod test;
 
+use std::sync::Arc;
+
 use uuid::Uuid;
 
 use super::{
@@ -14,13 +16,16 @@ use super::{
         DEFAULT_KB_LIMIT, KB_EMBEDDING_DIMS, KbBlobPayload, KbBootstrapResponse,
         KbClassifyResponse, KbDatabase, KbError, KbGroup, KbRecordDetail, KbRecordSummary,
         KbSearchQuery, KbSearchResult, KbSmartGroup, KbSmartGroupPredicate, KbSmartGroupRunResult,
-        KbSmartRule, KbSmartRuleAction, KbSmartRuleRunResult, KbSmartRuleTrigger, KbTag,
-        KbTagCount, MAX_KB_LIMIT, MAX_KB_PAYLOAD_BYTES, MAX_KB_SMART_RULE_ACTIONS,
+        KbSmartRule, KbSmartRuleAction, KbSmartRuleRun, KbSmartRuleRunResult, KbSmartRuleTrigger,
+        KbTag, KbTagCount, MAX_KB_LIMIT, MAX_KB_PAYLOAD_BYTES, MAX_KB_SMART_RULE_ACTIONS,
         MAX_KB_TAG_BATCH, UpdateKbRecordCommand, UpdateKbRecordTagsCommand,
         UpdateKbSmartGroupCommand, UpdateKbSmartRuleCommand, kb_blob_key, parse_kb_record_id,
         resolve_smart_rule_interval,
     },
-    ports::{KbBlobStore, KbEmbedder, KbRepository, KbRoutineRunner, KbService},
+    ports::{
+        KbBlobStore, KbEmbedder, KbFolderCreated, KbFolderEvents, KbRepository, KbRoutineRunner,
+        KbService,
+    },
 };
 
 /// Domain service orchestrating Knowledge Base validation, extraction, blob deduplication,
@@ -31,6 +36,7 @@ pub struct KbServiceImpl<R, B, E, X> {
     blob_store: B,
     embedder: E,
     routine_runner: X,
+    folder_events: Option<Arc<dyn KbFolderEvents>>,
 }
 
 #[cfg(any(test, feature = "testing"))]
@@ -50,6 +56,7 @@ impl<R>
             blob_store: crate::ports::InMemoryKbBlobStore::new(),
             embedder: crate::ports::NoopKbEmbedder,
             routine_runner: crate::ports::InMemoryKbRoutineRunner::default(),
+            folder_events: None,
         }
     }
 }
@@ -63,7 +70,36 @@ impl<R, B, E, X> KbServiceImpl<R, B, E, X> {
             blob_store,
             embedder,
             routine_runner,
+            folder_events: None,
         }
+    }
+
+    /// Announce created folders through the host's shared broker.
+    pub fn with_folder_events(mut self, events: Arc<dyn KbFolderEvents>) -> Self {
+        self.folder_events = Some(events);
+        self
+    }
+
+    fn announce_database_folder(&self, database: &KbDatabase) {
+        if let Some(events) = &self.folder_events {
+            events.folder_created(KbFolderCreated {
+                project_id: database.root_project_id.clone(),
+                owner_user_id: database.user_id.clone(),
+                name: database.name.clone(),
+                parent_project_id: None,
+                created_at: database.created_at,
+            });
+        }
+    }
+}
+
+impl<R: KbRepository, B, E, X> KbServiceImpl<R, B, E, X> {
+    /// Create the caller's Inbox if it is missing, and announce its folder.
+    async fn ensure_default_inbox(&self, user_id: &str) -> Result<(), KbError> {
+        if let Some(inbox) = self.repo.ensure_default_inbox(user_id).await? {
+            self.announce_database_folder(&inbox);
+        }
+        Ok(())
     }
 }
 
@@ -122,12 +158,18 @@ impl<R: KbRepository, B, E, X: KbRoutineRunner> KbServiceImpl<R, B, E, X> {
     }
 
     /// Run one Smart Rule over its database, then start its routines when it matched.
+    ///
+    /// Routines start before a failure is reported: the records it did handle may
+    /// not match again, so a repeated run could never start them.
     async fn execute_smart_rule(
         &self,
         user_id: &str,
         rule_id: Uuid,
     ) -> Result<KbSmartRuleRunResult, KbError> {
-        let mut res = self.repo.run_smart_rule(user_id, rule_id).await?;
+        let KbSmartRuleRun {
+            result: mut res,
+            error,
+        } = self.repo.run_smart_rule(user_id, rule_id).await?;
         if res.matched_count > 0 {
             // Anyone who edits the database may run the rule, but only its creator
             // may start their own routines by hand.
@@ -138,7 +180,7 @@ impl<R: KbRepository, B, E, X: KbRoutineRunner> KbServiceImpl<R, B, E, X> {
                 res.failed_routine_ids = res.rule.routine_ids().collect();
             }
         }
-        Ok(res)
+        error.map_or(Ok(res), Err)
     }
 
     /// Evaluate `trigger` rules against one record, start the routines of every rule that
@@ -424,6 +466,7 @@ where
     X: KbRoutineRunner,
 {
     async fn bootstrap(&self, user_id: &str) -> Result<KbBootstrapResponse, KbError> {
+        self.ensure_default_inbox(user_id).await?;
         self.repo.bootstrap(user_id).await
     }
 
@@ -439,6 +482,7 @@ where
             database_id = %db.id,
             "created kb database"
         );
+        self.announce_database_folder(&db);
         Ok(db)
     }
 
@@ -455,6 +499,15 @@ where
             group_id = %group.project_id,
             "created kb group"
         );
+        if let Some(events) = &self.folder_events {
+            events.folder_created(KbFolderCreated {
+                project_id: group.project_id.clone(),
+                owner_user_id: user_id.to_owned(),
+                name: group.name.clone(),
+                parent_project_id: group.parent_project_id.clone(),
+                created_at: group.created_at,
+            });
+        }
         Ok(group)
     }
 
@@ -488,6 +541,9 @@ where
             cmd.embedding = try_embed(&self.embedder, &embed_input).await;
         }
 
+        if cmd.database_id.is_none() && cmd.group_id.is_none() {
+            self.ensure_default_inbox(user_id).await?;
+        }
         let mut summary = self.repo.create_record(user_id, &cmd, &extracted).await?;
 
         if self

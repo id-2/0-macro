@@ -8831,6 +8831,16 @@ export type DateRange = {
 export type DateRangeOperator = 'contains' | 'doesNotContain' | 'endsBefore' | 'endsOnOrAfter' | 'startsAfter' | 'startsOnOrBefore';
 
 /**
+ * A decision on a suggested edit.
+ */
+export type DecideSuggestedEditRequest = {
+    /**
+     * Accept or reject.
+     */
+    decision: SuggestedEditDecision;
+};
+
+/**
  * How far a user's default bot has come.
  */
 export type DefaultBotState = 'creating' | 'ready';
@@ -14512,6 +14522,11 @@ export type ExternalChatCapabilities = {
      */
     attachmentTypes: Array<string>;
     /**
+     * Maximum characters under a file, counted the same way; `null` when the
+     * text limits apply.
+     */
+    captionLimitChars?: number | null;
+    /**
      * Attachments per send.
      */
     maxAttachments: number;
@@ -14527,6 +14542,11 @@ export type ExternalChatCapabilities = {
      * Maximum UTF-8 bytes per text send.
      */
     textLimitBytes: number;
+    /**
+     * Maximum characters per text send, in UTF-16 code units, for a provider
+     * that counts characters; `null` when only the byte limit applies.
+     */
+    textLimitChars?: number | null;
 };
 
 /**
@@ -14922,7 +14942,7 @@ export type ExternalChatPollOption = {
 /**
  * The messaging service an external chat lives in.
  */
-export type ExternalChatProvider = 'whatsapp';
+export type ExternalChatProvider = 'whatsapp' | 'telegram' | 'max' | 'vk_teams' | 'bitrix24' | 'lark';
 
 /**
  * Grouped reactions.
@@ -17679,6 +17699,10 @@ export type ImportLimits = {
  */
 export type ImportPage = {
     /**
+     * Whether this team may start an import; existing receipts stay readable.
+     */
+    importEnabled: boolean;
+    /**
      * At most 50 job receipts, newest first.
      */
     jobs: Array<ImportProgress>;
@@ -18693,6 +18717,11 @@ export type KbSearchQuery = {
      * Optional 1536-dim query embedding for hybrid cosine rerank.
      */
     queryEmbedding?: Array<number> | null;
+    /**
+     * `true` finds only quote cards, the records saved from a document's block;
+     * `false` leaves them out.
+     */
+    quotes?: boolean | null;
     sort?: null | KbSortField;
     sortDirection?: null | KbSortDirection;
     /**
@@ -30982,6 +31011,83 @@ export type SuccessResponse = {
 };
 
 /**
+ * An edit suggested in a discussion.
+ */
+export type SuggestedEdit = {
+    /**
+     * When it was suggested.
+     */
+    createdAt: string;
+    /**
+     * When it was accepted or rejected.
+     */
+    decidedAt?: string | null;
+    /**
+     * Who accepted or rejected it.
+     */
+    decidedBy?: string | null;
+    /**
+     * The reply that carries the suggestion.
+     */
+    messageId: string;
+    /**
+     * The text as it read when the edit was suggested.
+     */
+    originalText: string;
+    /**
+     * What the text would read instead.
+     */
+    replacementText: string;
+    /**
+     * Where it stands.
+     */
+    status: SuggestedEditStatus;
+    /**
+     * The discussion it was made in.
+     */
+    threadId: string;
+};
+
+/**
+ * What a person decided about a suggested edit.
+ */
+export type SuggestedEditDecision = 'accept' | 'reject';
+
+/**
+ * A decision that was not carried out.
+ */
+export type SuggestedEditFailure = {
+    /**
+     * What went wrong.
+     */
+    error: SuggestedEditFailureCode;
+    /**
+     * What happened, in a sentence; internal causes are logged, not returned.
+     */
+    message: string;
+};
+
+/**
+ * Why a decision was not carried out.
+ */
+export type SuggestedEditFailureCode = 'text_changed' | 'text_gone' | 'busy' | 'already_decided' | 'unsupported' | 'write_failed';
+
+/**
+ * The edits suggested in a discussion.
+ */
+export type SuggestedEditList = {
+    /**
+     * Oldest first.
+     */
+    items: Array<SuggestedEdit>;
+};
+
+/**
+ * Where a suggested edit stands.
+ */
+export type SuggestedEditStatus = 'pending' | 'applying' | 'accepted' | 'rejected';
+
+/**
  * Lifecycle state of a collab surface.
  *
  * `Pending` means the row exists but the sync-service session may not: the
@@ -32154,6 +32260,12 @@ export type ThreadState = {
      * Explicit deletion of the entire thread, distinct from root deletion.
      */
     deleted_at?: string | null;
+    /**
+     * The text this discussion was on before that text was deleted from its
+     * document; empty when no copy of it was kept. Absent while anchored and
+     * for discussions that were always about the whole parent.
+     */
+    detached_text?: string | null;
     /**
      * Whether this discussion has been resolved.
      */
@@ -35927,6 +36039,187 @@ export type ViewDisplay = {
 };
 
 export type U32 = number;
+
+/**
+ * A bot a person connected.
+ */
+export type MessengerBotAccount = {
+    /**
+     * The bot's id at the messenger.
+     */
+    botId: string;
+    /**
+     * When it was last connected.
+     */
+    connectedAt: string;
+    /**
+     * Changes with every connect and disconnect; a disconnect names it.
+     */
+    generation: number;
+    /**
+     * Account id.
+     */
+    id: string;
+    /**
+     * Why reading does not work now: a stable code, `null` while it works.
+     */
+    lastError?: string | null;
+    /**
+     * The last time its events were read; `null` before the first read.
+     */
+    lastSyncedAt?: string | null;
+    /**
+     * Its name.
+     */
+    name: string;
+    /**
+     * The messenger.
+     */
+    provider: ExternalChatProvider;
+    /**
+     * It receives every message of its groups; `null` when the messenger
+     * does not say.
+     */
+    readsAllMessages?: boolean | null;
+    /**
+     * Address of the messenger's server the bot belongs to.
+     */
+    server: string;
+    /**
+     * Current state.
+     */
+    state: MessengerBotState;
+    /**
+     * The person who connected it, the only one who sends with it.
+     */
+    userId: string;
+    /**
+     * Its public handle, without `@`.
+     */
+    username?: string | null;
+};
+
+/**
+ * A chat the caller's bot is or was in.
+ */
+export type MessengerBotChat = {
+    /**
+     * The bot may write in it.
+     */
+    canPost: boolean;
+    /**
+     * The external chat, once added.
+     */
+    chatId?: string | null;
+    /**
+     * Group or direct chat.
+     */
+    kind: ExternalChatKind;
+    /**
+     * When something last happened in it.
+     */
+    lastActivityAt: string;
+    /**
+     * The bot is in it.
+     */
+    member: boolean;
+    /**
+     * Its name at the messenger.
+     */
+    name: string;
+    /**
+     * `remoteId` to add it with.
+     */
+    remoteId: string;
+};
+
+/**
+ * What the owner entered to connect their bot.
+ */
+export type MessengerBotConnect = {
+    /**
+     * Values by field name, as `GET /messenger-bots` lists the fields. A
+     * token is sealed at once and never returned.
+     */
+    fields: {
+        [key: string]: string;
+    };
+};
+
+/**
+ * What a messenger's official bot API allows, for the person to read before
+ * connecting.
+ */
+export type MessengerBotDescriptor = {
+    /**
+     * Limits of a send.
+     */
+    capabilities: ExternalChatCapabilities;
+    /**
+     * What the person enters.
+     */
+    fields: Array<MessengerBotField>;
+    /**
+     * The messenger lists the bot's chats. Otherwise a chat appears once
+     * something happens in it after the bot joined.
+     */
+    listsChats: boolean;
+    /**
+     * The messenger.
+     */
+    provider: ExternalChatProvider;
+    /**
+     * Deletions made in the messenger reach Macro.
+     */
+    reportsDeletions: boolean;
+    /**
+     * Edits made in the messenger reach Macro.
+     */
+    reportsEdits: boolean;
+};
+
+/**
+ * The connection the owner deliberately ends.
+ */
+export type MessengerBotDisconnect = {
+    /**
+     * Fences a retry against a later reconnect.
+     */
+    generation: number;
+};
+
+/**
+ * A value the person enters to connect their bot.
+ */
+export type MessengerBotField = {
+    /**
+     * Key in the connect request; the app words its label from it.
+     */
+    name: string;
+    /**
+     * Hide it while typing; it is sealed and never shown again.
+     */
+    secret: boolean;
+};
+
+/**
+ * Whether Macro may use the bot.
+ */
+export type MessengerBotState = 'connected' | 'signed_out' | 'disconnected';
+
+/**
+ * The messengers that are on, and the caller's bots.
+ */
+export type MessengerBots = {
+    /**
+     * The caller's newest bot of each messenger, in any state.
+     */
+    accounts: Array<MessengerBotAccount>;
+    /**
+     * Messengers this deployment turned on; empty when none is.
+     */
+    messengers: Array<MessengerBotDescriptor>;
+};
 
 export type ListAccountManagersData = {
     body?: never;
@@ -44275,6 +44568,43 @@ export type ReadDesignResponses = {
 
 export type ReadDesignResponse = ReadDesignResponses[keyof ReadDesignResponses];
 
+export type ListSuggestedEditsData = {
+    body?: never;
+    path: {
+        /**
+         * Document identity
+         */
+        document_id: string;
+        /**
+         * Root message of the discussion
+         */
+        thread_id: string;
+    };
+    query?: never;
+    url: '/documents/{document_id}/discussions/{thread_id}/suggested-edits';
+};
+
+export type ListSuggestedEditsErrors = {
+    /**
+     * Authentication required
+     */
+    401: unknown;
+    /**
+     * Document access denied
+     */
+    403: unknown;
+    /**
+     * Document or discussion not found
+     */
+    404: unknown;
+};
+
+export type ListSuggestedEditsResponses = {
+    200: SuggestedEditList;
+};
+
+export type ListSuggestedEditsResponse = ListSuggestedEditsResponses[keyof ListSuggestedEditsResponses];
+
 export type ExportDocumentData = {
     body?: never;
     path: {
@@ -45252,6 +45582,61 @@ export type ReadSpreadsheetResponses = {
 };
 
 export type ReadSpreadsheetResponse = ReadSpreadsheetResponses[keyof ReadSpreadsheetResponses];
+
+export type DecideSuggestedEditData = {
+    body: DecideSuggestedEditRequest;
+    path: {
+        /**
+         * Document identity
+         */
+        document_id: string;
+        /**
+         * The reply that carries the suggestion
+         */
+        message_id: string;
+    };
+    query?: never;
+    url: '/documents/{document_id}/suggested-edits/{message_id}/decision';
+};
+
+export type DecideSuggestedEditErrors = {
+    /**
+     * Not a decision
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication required
+     */
+    401: unknown;
+    /**
+     * Edit access denied, or the caller is not a signed-in person
+     */
+    403: unknown;
+    /**
+     * Document or suggested edit not found
+     */
+    404: unknown;
+    /**
+     * The text changed or is gone, another edit is being applied, or it was already decided the other way
+     */
+    409: SuggestedEditFailure;
+    /**
+     * The edit would change more than plain text
+     */
+    422: SuggestedEditFailure;
+    /**
+     * The write failed and may have applied
+     */
+    502: SuggestedEditFailure;
+};
+
+export type DecideSuggestedEditError = DecideSuggestedEditErrors[keyof DecideSuggestedEditErrors];
+
+export type DecideSuggestedEditResponses = {
+    200: SuggestedEdit;
+};
+
+export type DecideSuggestedEditResponse = DecideSuggestedEditResponses[keyof DecideSuggestedEditResponses];
 
 export type GetDocumentTeamShareData = {
     body?: never;
@@ -54734,3 +55119,61 @@ export type GetOfficeProjectionResponses = {
 };
 
 export type GetOfficeProjectionResponse = GetOfficeProjectionResponses[keyof GetOfficeProjectionResponses];
+
+export type MessengerBotsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/messenger-bots';
+};
+
+export type MessengerBotsResponses = {
+    200: MessengerBots;
+};
+
+export type MessengerBotsResponse = MessengerBotsResponses[keyof MessengerBotsResponses];
+
+export type MessengerBotChatsData = {
+    body?: never;
+    path: {
+        provider: ExternalChatProvider;
+    };
+    query?: never;
+    url: '/messenger-bots/{provider}/chats';
+};
+
+export type MessengerBotChatsResponses = {
+    200: Array<MessengerBotChat>;
+};
+
+export type MessengerBotChatsResponse = MessengerBotChatsResponses[keyof MessengerBotChatsResponses];
+
+export type MessengerBotConnectData = {
+    body: MessengerBotConnect;
+    path: {
+        provider: ExternalChatProvider;
+    };
+    query?: never;
+    url: '/messenger-bots/{provider}/connect';
+};
+
+export type MessengerBotConnectResponses = {
+    200: MessengerBotAccount;
+};
+
+export type MessengerBotConnectResponse = MessengerBotConnectResponses[keyof MessengerBotConnectResponses];
+
+export type MessengerBotDisconnectData = {
+    body: MessengerBotDisconnect;
+    path: {
+        provider: ExternalChatProvider;
+    };
+    query?: never;
+    url: '/messenger-bots/{provider}/disconnect';
+};
+
+export type MessengerBotDisconnectResponses = {
+    204: void;
+};
+
+export type MessengerBotDisconnectResponse = MessengerBotDisconnectResponses[keyof MessengerBotDisconnectResponses];

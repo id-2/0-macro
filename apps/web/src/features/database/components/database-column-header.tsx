@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import ArrowBendDownRightIcon from '@icon/system/regular/arrow-bend-down-right.svg';
 import ArrowDownIcon from '@icon/system/regular/arrow-down.svg';
@@ -185,7 +186,7 @@ export function DatabaseColumnHeader(props: DatabaseColumnHeaderProps) {
       return props.onRename(target.id, name, target.name);
     },
     failureMessage: columnSchemaMessage,
-    emptyName: { message: 'Enter a column name.', onBlur: 'cancel' },
+    emptyName: { message: t('databaseView.enterColumnName'), onBlur: 'cancel' },
     input: () => input,
     restoreFocus: focusHeader,
   });
@@ -264,23 +265,23 @@ export function DatabaseColumnHeader(props: DatabaseColumnHeaderProps) {
     if (!canRename()) return [];
     const list: ColumnMenuAction[] = [
       {
-        label: 'Rename column',
+        label: t('databaseView.renameColumn'),
         icon: PencilIcon,
         group: 'edit',
-        focuses: 'input[aria-label="Column name"]',
+        focuses: `input[aria-label="${t('databaseView.columnName')}"]`,
         run: rename,
       },
     ];
     if (props.onInsert) {
       list.push(
         {
-          label: 'Insert left',
+          label: t('databaseView.insertLeft'),
           icon: ColumnsPlusLeftIcon,
           group: 'edit',
           run: () => props.onInsert?.(props.column.id, 'left'),
         },
         {
-          label: 'Insert right',
+          label: t('databaseView.insertRight'),
           icon: ColumnsPlusRightIcon,
           group: 'edit',
           run: () => props.onInsert?.(props.column.id, 'right'),
@@ -289,7 +290,7 @@ export function DatabaseColumnHeader(props: DatabaseColumnHeaderProps) {
     }
     if (formulas && props.column.formula) {
       list.push({
-        label: 'Edit formula',
+        label: t('databaseView.editFormula'),
         icon: FunctionIcon,
         group: 'edit',
         run: () => {
@@ -299,7 +300,7 @@ export function DatabaseColumnHeader(props: DatabaseColumnHeaderProps) {
     }
     if (entityProperties() && props.column.entityProperty) {
       list.push({
-        label: 'Edit property link',
+        label: t('databaseView.editPropertyLink'),
         icon: ArrowBendDownRightIcon,
         group: 'edit',
         disabled: props.column.protections?.includes('change_type') ?? false,
@@ -316,7 +317,7 @@ export function DatabaseColumnHeader(props: DatabaseColumnHeaderProps) {
       !props.column.entityProperty
     ) {
       list.push({
-        label: 'Edit options',
+        label: t('databaseView.editOptions'),
         icon: ListBulletsIcon,
         group: 'edit',
         run: () => {
@@ -329,13 +330,13 @@ export function DatabaseColumnHeader(props: DatabaseColumnHeaderProps) {
   const viewActions = (): ColumnMenuAction[] => {
     const list: ColumnMenuAction[] = [
       {
-        label: 'Sort ascending',
+        label: t('databaseView.sortAscending'),
         icon: ArrowUpIcon,
         group: 'view',
         run: () => props.onSort(props.column.id, 'asc'),
       },
       {
-        label: 'Sort descending',
+        label: t('databaseView.sortDescending'),
         icon: ArrowDownIcon,
         group: 'view',
         run: () => props.onSort(props.column.id, 'desc'),
@@ -343,7 +344,7 @@ export function DatabaseColumnHeader(props: DatabaseColumnHeaderProps) {
     ];
     if (props.sortDirection) {
       list.push({
-        label: 'Remove sort',
+        label: t('databaseView.removeSort'),
         icon: XIcon,
         group: 'view',
         run: () => props.onSort(props.column.id, null),
@@ -351,7 +352,7 @@ export function DatabaseColumnHeader(props: DatabaseColumnHeaderProps) {
     }
     if (columnFilter?.enabled() && filterOperators(props.column).length) {
       list.push({
-        label: 'Filter',
+        label: t('databaseView.filter'),
         icon: FunnelIcon,
         group: 'view',
         run: () => {
@@ -361,7 +362,9 @@ export function DatabaseColumnHeader(props: DatabaseColumnHeaderProps) {
     }
     if (props.onWrap && isWrappableColumn(props.column)) {
       list.push({
-        label: props.wrap ? "Don't wrap text" : 'Wrap text',
+        label: props.wrap
+          ? t('databaseView.unwrapText')
+          : t('databaseView.wrapText'),
         icon: TextAlignLeftIcon,
         group: 'view',
         run: () => props.onWrap?.(props.column.id, !props.wrap),
@@ -370,14 +373,14 @@ export function DatabaseColumnHeader(props: DatabaseColumnHeaderProps) {
     if (props.onMove) {
       list.push(
         {
-          label: 'Move left',
+          label: t('databaseView.moveLeft'),
           icon: ArrowLeftIcon,
           group: 'view',
           disabled: !props.canMoveLeft,
           run: () => props.onMove?.(props.column.id, 'left'),
         },
         {
-          label: 'Move right',
+          label: t('databaseView.moveRight'),
           icon: ArrowRightIcon,
           group: 'view',
           disabled: !props.canMoveRight,
@@ -393,7 +396,7 @@ export function DatabaseColumnHeader(props: DatabaseColumnHeaderProps) {
     ...(canRename() && props.onDelete
       ? [
           {
-            label: 'Delete column',
+            label: t('databaseView.deleteColumn'),
             icon: TrashIcon,
             group: 'delete',
             disabled: props.column.protections?.includes('delete') ?? false,
@@ -546,7 +549,9 @@ export function DatabaseColumnHeader(props: DatabaseColumnHeaderProps) {
                   'min-h-10': !props.compact,
                   'h-full': props.compact,
                 }}
-                title={canRename() ? 'Double-click to rename' : undefined}
+                title={
+                  canRename() ? t('databaseView.doubleClickRename') : undefined
+                }
                 {...props.dragHandle}
               >
                 <PropertyIcon
@@ -604,7 +609,11 @@ export function DatabaseColumnHeader(props: DatabaseColumnHeaderProps) {
                   </Show>
                 </Show>
                 <Show when={filtered()}>
-                  <span role="img" aria-label="Filtered" class="flex shrink-0">
+                  <span
+                    role="img"
+                    aria-label={t('databaseView.filtered')}
+                    class="flex shrink-0"
+                  >
                     <FunnelIcon class="size-3 text-accent" />
                   </span>
                 </Show>
@@ -666,7 +675,7 @@ export function DatabaseColumnHeader(props: DatabaseColumnHeaderProps) {
                                   }
                                 >
                                   <Dropdown.Item disabled>
-                                    This column cannot be deleted
+                                    {t('databaseView.cannotDelete')}
                                   </Dropdown.Item>
                                 </Show>
                                 <For
@@ -773,7 +782,7 @@ export function DatabaseColumnHeader(props: DatabaseColumnHeaderProps) {
               />
               <input
                 ref={input}
-                aria-label="Column name"
+                aria-label={t('databaseView.columnName')}
                 aria-invalid={!!error()}
                 aria-describedby={error() ? errorId : undefined}
                 maxlength={200}
@@ -852,7 +861,9 @@ export function DatabaseColumnHeader(props: DatabaseColumnHeaderProps) {
           >
             <Popover.Portal>
               <Popover.Content
-                aria-label={`Filter ${columnName()}`}
+                aria-label={t('databaseView.filterColumn', {
+                  name: columnName(),
+                })}
                 // Opened as the column menu closes, so focus is still settling.
                 onFocusOutside={(event) => event.preventDefault()}
                 onCloseAutoFocus={(event) => {
@@ -893,7 +904,7 @@ export function DatabaseColumnHeader(props: DatabaseColumnHeaderProps) {
                 class="menu-surface z-action-menu flex w-60 flex-col gap-1 p-2 text-xs outline-none"
               >
                 <Popover.Title class="px-1 pb-1 font-medium">
-                  Options
+                  {t('databaseView.options')}
                 </Popover.Title>
                 <Key each={props.column.options} by="id">
                   {(option) => (
@@ -914,11 +925,13 @@ export function DatabaseColumnHeader(props: DatabaseColumnHeaderProps) {
                   )}
                 </Key>
                 <Show when={!props.column.options.length}>
-                  <p class="px-1 text-ink-placeholder">No options yet</p>
+                  <p class="px-1 text-ink-placeholder">
+                    {t('databaseView.noOptions')}
+                  </p>
                 </Show>
                 <Show when={props.column.sharedOutsideDatabase}>
                   <p class="px-1 pt-1 text-ink-muted">
-                    Changes everywhere this property is used.
+                    {t('databaseView.changesEverywhere')}
                   </p>
                 </Show>
               </Popover.Content>
@@ -942,7 +955,7 @@ export function DatabaseColumnHeader(props: DatabaseColumnHeaderProps) {
                 aria-label={
                   props.column.formula
                     ? `${props.column.name} formula`
-                    : 'New formula column'
+                    : t('databaseView.newFormula')
                 }
                 onFocusOutside={(event) => event.preventDefault()}
                 onCloseAutoFocus={(event) => {
@@ -1018,8 +1031,8 @@ export function DatabaseColumnHeader(props: DatabaseColumnHeaderProps) {
           if (!open) setConverting(undefined);
         }}
         pending={pending()}
-        title={`Convert “${props.column.name}” into a new column?`}
-        confirmLabel="Convert into a new column"
+        title={t('databaseView.convertTitle', { name: props.column.name })}
+        confirmLabel={t('databaseView.convert')}
         onConfirm={() => {
           const choice = converting();
           if (choice) fireAndForget(convert(choice), 'database');
@@ -1043,8 +1056,8 @@ export function DatabaseColumnHeader(props: DatabaseColumnHeaderProps) {
       <DeleteDialog
         open={deleteOpen()}
         onOpenChange={setDeleteOpen}
-        title="Delete column?"
-        deleteLabel="Delete column"
+        title={t('databaseView.deleteColumnTitle')}
+        deleteLabel={t('databaseView.deleteColumn')}
         pending={pending()}
         onDelete={() => fireAndForget(remove(), 'database')}
         onCloseAutoFocus={(event) => {

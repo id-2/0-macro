@@ -377,11 +377,12 @@ impl ScheduledActionService for FakeScheduledActionService {
             .expect("queued get_actions result")
     }
 
-    async fn update_action(
+    async fn update_action_at_revision(
         &self,
         receipt: EntityAccessReceipt<EditAccessLevel>,
         input: ActionConfigurationUpdate,
         caller: impl Into<RunCaller> + Send,
+        _expected_revision: Option<i64>,
     ) -> Result<ScheduledAction> {
         let caller = caller.into();
         self.maybe_hang().await;
@@ -397,6 +398,31 @@ impl ScheduledActionService for FakeScheduledActionService {
             .expect("queued update_action result")
     }
 
+    async fn get_flow(
+        &self,
+        _receipt: &EntityAccessReceipt<ViewAccessLevel>,
+        _revision: Option<i64>,
+    ) -> Result<scheduled_action_core::flow::FlowBinding> {
+        unimplemented!()
+    }
+
+    async fn set_flow_layout(
+        &self,
+        _receipt: &EntityAccessReceipt<EditAccessLevel>,
+        _update: scheduled_action_core::flow::FlowLayoutUpdate,
+    ) -> Result<scheduled_action_core::flow::FlowBinding> {
+        unimplemented!()
+    }
+
+    async fn reorder_flow(
+        &self,
+        _receipt: EntityAccessReceipt<EditAccessLevel>,
+        _order: scheduled_action_core::flow::FlowOrder,
+        _caller: impl Into<RunCaller> + Send,
+    ) -> Result<ScheduledAction> {
+        unimplemented!()
+    }
+
     async fn set_appearance(
         &self,
         _receipt: EntityAccessReceipt<OwnerAccessLevel>,
@@ -405,11 +431,12 @@ impl ScheduledActionService for FakeScheduledActionService {
         unimplemented!()
     }
 
-    async fn set_enabled(
+    async fn set_enabled_at_revision(
         &self,
         receipt: EntityAccessReceipt<EditAccessLevel>,
         enabled: bool,
         caller: impl Into<RunCaller> + Send,
+        _expected_revision: Option<i64>,
     ) -> Result<ScheduledAction> {
         let caller = caller.into();
         self.maybe_hang().await;

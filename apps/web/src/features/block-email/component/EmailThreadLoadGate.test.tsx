@@ -1,15 +1,18 @@
 import type { LocalDraft } from '@app/features/email-compose/core/local-draft';
 import { createEmailThreadSource } from '@app/features/email-thread/queries/thread-source';
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { EntityLoadError } from '@core/component/EntityLoadGate';
 import type { ThreadQueryData, ThreadQueryResult } from '@queries/email/thread';
 import type { ApiThread } from '@service-email/generated/schemas';
 import { cleanup, render, screen } from '@solidjs/testing-library';
 import { batch, createSignal, onCleanup, onMount } from 'solid-js';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import {
   EmailThreadLoadGate,
   type EmailThreadLoadGateProps,
 } from './EmailThreadLoadGate';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 type Thread = { is_read: boolean };
 

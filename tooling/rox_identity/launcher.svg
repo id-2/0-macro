@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 100 100">
+<defs>
+  <linearGradient id="rox-plate" x1="0" y1="0" x2="0" y2="1">
+    <stop stop-color="#FFFFFF"/><stop offset=".42" stop-color="#FFFFFF"/><stop offset="1" stop-color="#EDF7FF"/>
+  </linearGradient>
+  <radialGradient id="rox-pool" gradientUnits="userSpaceOnUse" cx="21" cy="18" r="72" data-rox-light="1">
+    <stop stop-color="white" stop-opacity=".84"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+  </radialGradient></defs>
+  <rect width="100" height="100" rx="26" fill="url(#rox-plate)" fill-opacity="0.97"/>
+  <rect width="100" height="100" rx="26" fill="url(#rox-pool)"/>
+<path id="form" fill="none" stroke="#4F91BC" stroke-width="9.2" stroke-linecap="round" stroke-linejoin="round" d="M35.37 26.6C31.91 26.6 29.1 29.74 29.1 33.62 29.1 46.88 29.1 60.14 29.1 73.4M35.37 26.6C43.35 26.6 51.32 26.6 59.3 26.6 65.71 26.6 70.9 32.41 70.9 39.59M70.9 39.59C70.9 46.76 65.71 52.57 59.3 52.57 56.79 52.57 54.28 52.57 51.78 52.57M29.1 52.57C36.66 52.57 44.22 52.57 51.78 52.57 58.15 59.52 64.53 66.46 70.9 73.4"/>
+</svg>

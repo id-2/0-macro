@@ -9,6 +9,7 @@ import type { ThemeV3 } from '../types/themeTypes';
 const BUILT_IN_NAMES: Record<string, () => string> = {
   dark: () => t('themeNames.roxDark'),
   light: () => t('themeNames.roxLight'),
+  sky: () => t('themeNames.roxSky'),
   gruvbox: () => t('themeNames.gruvbox'),
   void: () => t('themeNames.void'),
   ember: () => t('themeNames.ember'),

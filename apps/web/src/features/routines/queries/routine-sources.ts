@@ -223,14 +223,28 @@ export function createRoutineDetailSource(
     onError: (error) => callbacks.onError('Failed to keep the routine', error),
   });
   const [approving, setApproving] = createSignal(false);
-  const save = async (draft: ScheduleDraft) => {
+  const save = async (draft: ScheduleDraft, expectedRevision?: number) => {
     const previous = raw();
     const body = previous && draftToUpdateBody(draft, previous);
-    if (!body) throw new Error(t('routinesUi.chooseAValidExecutionTarget'));
+    if (!previous || !body)
+      throw new Error(t('routinesUi.chooseAValidExecutionTarget'));
     // An edit that changes nothing (a blur, a value picked again) writes
     // nothing, so queued runs keep their configuration.
     if (isUnchangedUpdate(body, previous)) return toRoutine(previous);
-    return toRoutine(await update.mutateAsync({ scheduleId: id(), body }));
+    try {
+      const saved = await update.mutateAsync({
+        scheduleId: id(),
+        expectedRevision: expectedRevision ?? previous.configuration_revision,
+        body,
+      });
+      return toRoutine(saved);
+    } catch (error) {
+      // Reload latest must use a fresh snapshot. Keep the dirty draft until
+      // the owner chooses to discard it, even if the refetch also fails.
+      if (thrownResultErrorHasCode(error, 'CONFLICT'))
+        await invalidateSchedules();
+      throw error;
+    }
   };
   onMount(() => {
     fireAndForget(invalidateSchedules(), 'routines');
@@ -268,7 +282,15 @@ export function createRoutineDetailSource(
         fireAndForget(sponsorship.refetch(), 'routines');
       return answer;
     },
-    setEnabled: (enabled) => activate.mutate({ scheduleId: id(), enabled }),
+    setEnabled: (enabled) => {
+      const current = raw();
+      if (enabled && (!current || current.id !== id())) return;
+      activate.mutate({
+        scheduleId: id(),
+        enabled,
+        ...(enabled && { expectedRevision: current?.configuration_revision }),
+      });
+    },
     activationPending: () => activate.isPending,
     duplicate() {
       const current = raw();
@@ -302,11 +324,15 @@ export function createRoutineDetailSource(
         // An upgrade rewrites its sub-routines' code with the routine's.
         const subRoutines =
           'steps' in proposal.task ? proposal.task.sub_routines : undefined;
-        await save({
+        const saved = await save({
           ...withDraftSteps(draft, steps),
           ...(subRoutines ? { subRoutines } : {}),
         });
-        activate.mutate({ scheduleId: id(), enabled: true });
+        activate.mutate({
+          scheduleId: saved.id,
+          enabled: true,
+          expectedRevision: saved.revision,
+        });
         await upgrades.refetch();
       } catch (error) {
         callbacks.onError('Failed to update the routine’s code', error);
@@ -406,7 +432,17 @@ export function createRoutineListSource(
     refresh: () => query.refetch(),
     pendingId: () =>
       toggle.isPending ? toggle.variables?.scheduleId : undefined,
-    setEnabled: (id, enabled) => toggle.mutate({ scheduleId: id, enabled }),
+    setEnabled: (id, enabled) => {
+      const current =
+        query.data?.find((item) => item.id === id) ??
+        children.data?.find((item) => item.id === id);
+      if (enabled && !current) return;
+      toggle.mutate({
+        scheduleId: id,
+        enabled,
+        ...(enabled && { expectedRevision: current?.configuration_revision }),
+      });
+    },
   };
 }
 

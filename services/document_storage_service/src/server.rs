@@ -2395,22 +2395,27 @@ async fn run_server() -> anyhow::Result<()> {
         ));
     // The file-document routes read and write what the matching AI tools do.
     let s3_raw_client = rox_aws_config::s3_client().await;
-    let kb_service = Arc::new(KbServiceImpl::with_adapters(
-        PgKbRepo::new(db.clone()),
-        kb_outbound::s3_blob_store::S3KbBlobStore::new(
-            s3_raw_client.clone(),
-            config.document_storage_bucket.to_string(),
-        ),
-        kb_outbound::model_embedder::ModelKbEmbedder::new(TextEmbedding3Small::new(
-            openai_api_key.clone(),
+    let kb_service = Arc::new(
+        KbServiceImpl::with_adapters(
+            PgKbRepo::new(db.clone()),
+            kb_outbound::s3_blob_store::S3KbBlobStore::new(
+                s3_raw_client.clone(),
+                config.document_storage_bucket.to_string(),
+            ),
+            kb_outbound::model_embedder::ModelKbEmbedder::new(TextEmbedding3Small::new(
+                openai_api_key.clone(),
+            )),
+            kb_outbound::routine_runner::RoutineServiceKbRunner::new(
+                routines_outbound::RoutineClient::new(
+                    service_urls::ScheduledActionServiceUrl::new()?.as_ref(),
+                    config.internal_api_key.as_ref(),
+                )?,
+            ),
+        )
+        .with_folder_events(Arc::new(
+            kb_outbound::folder_events::BrokerKbFolderEvents::new(rox_event_broker.clone()),
         )),
-        kb_outbound::routine_runner::RoutineServiceKbRunner::new(
-            routines_outbound::RoutineClient::new(
-                service_urls::ScheduledActionServiceUrl::new()?.as_ref(),
-                config.internal_api_key.as_ref(),
-            )?,
-        ),
-    ));
+    );
     consumer_tracker.spawn(crate::kb_smart_rules::run(
         kb_service.clone(),
         consumer_cancellation_token.clone(),
@@ -2497,6 +2502,17 @@ async fn run_server() -> anyhow::Result<()> {
         entity_access_service: entity_access_service.clone(),
         authorization_state: authorization_state.clone(),
     };
+    let messenger_bots = crate::messenger_bots::build(
+        crate::messenger_bots::setup(
+            config.messenger_bot_providers.value(),
+            config.messenger_bot_kms_key_id.value(),
+            config.max_api_ca_certificate.value(),
+        )?,
+        rox_kms::AwsKms::new(&aws_config),
+        db.clone(),
+        &consumer_tracker,
+        &consumer_cancellation_token,
+    );
     let external_chat_state = crate::external_chat::build(crate::external_chat::Dependencies {
         redis: redis_client.clone(),
         static_files: static_file_service_client::StaticFileServiceClient::new(
@@ -2510,6 +2526,7 @@ async fn run_server() -> anyhow::Result<()> {
         connection_gateway: conn_gateway_client.clone(),
         tracker: consumer_tracker.clone(),
         cancellation: consumer_cancellation_token.clone(),
+        bots: messenger_bots,
     });
 
     // Held by value here and behind an `Arc` in the router state: the impl is a
@@ -2837,8 +2854,10 @@ async fn run_server() -> anyhow::Result<()> {
     };
     let extensions_state = extensions_platform.router_state(authorization_state.clone());
     let extensions_tools = crate::extensions_dispatcher::build_tool_dispatcher(
-        db.clone(),
-        extensions_platform.catalog(),
+        crate::extensions_dispatcher::ToolAccess {
+            pool: db.clone(),
+            platform: extensions_platform.clone(),
+        },
         s3.clone(),
         entity_access_service.clone(),
     );
@@ -4042,6 +4061,7 @@ async fn run_server() -> anyhow::Result<()> {
             adapters: documents_outbound::adapters::ClientDocumentAdapters::new(
                 lexical_client.clone(),
                 sync_service_client.clone(),
+                db.clone(),
             ),
         },
         config: Arc::new(config),
@@ -4271,8 +4291,18 @@ mod extensions_wiring_test {
         let pool = PgPoolOptions::new()
             .connect_lazy("postgres://localhost/rox")
             .expect("lazy pool creation must succeed without connecting");
+        let access = crate::extensions_dispatcher::ToolAccess {
+            pool: pool.clone(),
+            platform: std::sync::Arc::new(extensions::compose::Platform::postgres(
+                pool.clone(),
+                extensions::compose::BuiltinCatalog::new(1, Vec::new()),
+                std::sync::Arc::new(extensions::outbound::caller_rights_pg::PgCallerRights::new(
+                    pool,
+                )),
+            )),
+        };
         let (_dispatcher, report) =
-            crate::extensions_dispatcher::build_tool_dispatcher_with_report(pool, &catalog);
+            crate::extensions_dispatcher::build_tool_dispatcher_with_report(&access, &catalog);
         assert_eq!(
             report.missing(),
             Vec::new(),

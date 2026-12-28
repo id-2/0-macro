@@ -216,7 +216,11 @@ export function CropOverlay(props: {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!crop.active()) return;
       const target = e.target as HTMLElement | null;
-      if (target?.closest('input,textarea,select,[contenteditable="true"]'))
+      if (
+        target?.closest(
+          'input,textarea,[aria-haspopup="listbox"],[role="listbox"],[contenteditable="true"]'
+        )
+      )
         return;
       if (e.key === 'Enter' || e.key === 'Escape') {
         e.preventDefault();

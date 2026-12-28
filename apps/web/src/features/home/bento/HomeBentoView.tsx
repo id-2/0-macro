@@ -26,6 +26,10 @@ const SPAN_CLASS: Record<HomeWidgetSpan, string> = {
 export type HomeBentoViewProps = {
   renderWidget: (id: HomeWidgetId) => JSX.Element;
   renderActivityDock: () => JSX.Element;
+  /** Beside the title: the switch between Home's pages. */
+  pages?: JSX.Element;
+  /** Another page of Home, shown instead of the widgets. */
+  page?: () => JSX.Element;
 };
 
 type HomeLayout = ReturnType<typeof useHomeLayout>;
@@ -198,11 +202,14 @@ export function HomeBentoView(props: HomeBentoViewProps) {
   return (
     <div
       data-testid="home-bento-view"
-      class="flex size-full min-h-0 min-w-0 bg-panel text-ink"
+      class="flex size-full min-h-0 min-w-0 bg-panel theme-backdrop text-ink"
     >
       <div class="@container/home flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <header class="flex shrink-0 flex-wrap items-center justify-between gap-2 px-4 pt-3 pb-1 touch:pt-(--mobile-content-inset-top)">
-          <h1 class="text-base font-medium text-ink">{t('home.title')}</h1>
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 class="text-base font-medium text-ink">{t('home.title')}</h1>
+            {props.pages}
+          </div>
           <div class="flex flex-wrap items-center gap-1">
             <Show when={layout.layout().showActivityToggle}>
               <Button
@@ -215,7 +222,7 @@ export function HomeBentoView(props: HomeBentoViewProps) {
                 {t('home.activity')}
               </Button>
             </Show>
-            <Show when={!layout.editing()}>
+            <Show when={!layout.editing() && !props.page}>
               <Button
                 ref={(element: HTMLButtonElement) => {
                   customizeButton = element;
@@ -231,7 +238,7 @@ export function HomeBentoView(props: HomeBentoViewProps) {
           </div>
         </header>
 
-        <Show when={layout.editing()}>
+        <Show when={layout.editing() && !props.page}>
           <EditBanner
             layout={layout}
             announcement={announcement()}
@@ -240,7 +247,7 @@ export function HomeBentoView(props: HomeBentoViewProps) {
         </Show>
 
         <main
-          class="min-h-0 flex-1 overflow-y-auto px-4 py-3"
+          class="min-h-0 flex-1 overflow-y-auto px-4 py-3 touch:pb-[calc(max(var(--safe-bottom,0px),var(--mobile-content-inset-bottom,0px))+16px)]"
           onDragOver={(event) => {
             if (draggedId()) event.preventDefault();
           }}
@@ -249,78 +256,80 @@ export function HomeBentoView(props: HomeBentoViewProps) {
             drop();
           }}
         >
-          <div class="mx-auto grid max-w-[1440px] grid-cols-1 items-stretch gap-3 @3xl/home:grid-cols-6">
-            <For
-              each={visibleIds()}
-              fallback={
-                <div class="col-span-full flex flex-col items-center gap-3 py-16 text-center">
-                  <p class="text-sm text-ink-muted">{t('home.noWidgets')}</p>
-                  <Show when={!layout.editing()}>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => layout.startEditing()}
-                    >
-                      <PlusIcon class="size-4" />
-                      {t('home.addWidget')}
-                    </Button>
-                  </Show>
-                </div>
-              }
-            >
-              {(id, index) => {
-                const span = createMemo(
-                  () =>
-                    layout.layout().widgets.find((w) => w.id === id)?.span ??
-                    HOME_WIDGET_META_MAP[id].defaultSpan
-                );
-                return (
-                  <div
-                    data-testid={`bento-slot-${id}`}
-                    data-span={span()}
-                    draggable={layout.editing()}
-                    onDragStart={(event) => {
-                      setDraggedId(id);
-                      if (!event.dataTransfer) return;
-                      event.dataTransfer.effectAllowed = 'move';
-                      event.dataTransfer.setData('text/plain', id);
-                    }}
-                    onDragOver={() => {
-                      if (draggedId()) setTargetId(id);
-                    }}
-                    onDragEnd={endDrag}
-                    class={cn(
-                      'flex min-w-0 flex-col',
-                      SPAN_CLASS[span()],
-                      draggedId() === id && 'opacity-50',
-                      targetId() === id &&
-                        draggedId() !== id &&
-                        'rounded-2xl outline-2 outline-offset-2 outline-accent'
-                    )}
-                  >
-                    <Show when={layout.editing()}>
-                      <WidgetControls
-                        draggable
-                        id={id}
-                        span={span()}
-                        first={index() === 0}
-                        last={index() === visibleIds().length - 1}
-                        onMove={(step) => {
-                          layout.moveWidget(id, step);
-                          announcePlace(id);
-                        }}
-                        onSpan={(next) => layout.setWidgetSpan(id, next)}
-                        onHide={() => layout.toggleWidget(id, false)}
-                      />
+          <Show when={!props.page} fallback={props.page?.()}>
+            <div class="mx-auto grid max-w-[1440px] grid-cols-1 items-stretch gap-3 @3xl/home:grid-cols-6">
+              <For
+                each={visibleIds()}
+                fallback={
+                  <div class="col-span-full flex flex-col items-center gap-3 py-16 text-center">
+                    <p class="text-sm text-ink-muted">{t('home.noWidgets')}</p>
+                    <Show when={!layout.editing()}>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => layout.startEditing()}
+                      >
+                        <PlusIcon class="size-4" />
+                        {t('home.addWidget')}
+                      </Button>
                     </Show>
-                    <div class="min-h-0 flex-1" inert={layout.editing()}>
-                      {props.renderWidget(id)}
-                    </div>
                   </div>
-                );
-              }}
-            </For>
-          </div>
+                }
+              >
+                {(id, index) => {
+                  const span = createMemo(
+                    () =>
+                      layout.layout().widgets.find((w) => w.id === id)?.span ??
+                      HOME_WIDGET_META_MAP[id].defaultSpan
+                  );
+                  return (
+                    <div
+                      data-testid={`bento-slot-${id}`}
+                      data-span={span()}
+                      draggable={layout.editing()}
+                      onDragStart={(event) => {
+                        setDraggedId(id);
+                        if (!event.dataTransfer) return;
+                        event.dataTransfer.effectAllowed = 'move';
+                        event.dataTransfer.setData('text/plain', id);
+                      }}
+                      onDragOver={() => {
+                        if (draggedId()) setTargetId(id);
+                      }}
+                      onDragEnd={endDrag}
+                      class={cn(
+                        'flex min-w-0 flex-col',
+                        SPAN_CLASS[span()],
+                        draggedId() === id && 'opacity-50',
+                        targetId() === id &&
+                          draggedId() !== id &&
+                          'rounded-2xl outline-2 outline-offset-2 outline-accent'
+                      )}
+                    >
+                      <Show when={layout.editing()}>
+                        <WidgetControls
+                          draggable
+                          id={id}
+                          span={span()}
+                          first={index() === 0}
+                          last={index() === visibleIds().length - 1}
+                          onMove={(step) => {
+                            layout.moveWidget(id, step);
+                            announcePlace(id);
+                          }}
+                          onSpan={(next) => layout.setWidgetSpan(id, next)}
+                          onHide={() => layout.toggleWidget(id, false)}
+                        />
+                      </Show>
+                      <div class="min-h-0 flex-1" inert={layout.editing()}>
+                        {props.renderWidget(id)}
+                      </div>
+                    </div>
+                  );
+                }}
+              </For>
+            </div>
+          </Show>
         </main>
       </div>
 
@@ -341,7 +350,7 @@ export function HomeBentoView(props: HomeBentoViewProps) {
               <XIcon class="size-4" />
             </Button>
           </div>
-          <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+          <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-3 touch:pb-[calc(max(var(--safe-bottom,0px),var(--mobile-content-inset-bottom,0px))+16px)]">
             {props.renderActivityDock()}
           </div>
         </aside>

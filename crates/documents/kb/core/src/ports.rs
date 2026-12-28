@@ -1,6 +1,7 @@
 //! Domain ports defining repository, content-addressed blob storage, embedding,
 //! and application service boundaries.
 
+use chrono::{DateTime, Utc};
 use std::future::Future;
 #[cfg(any(test, feature = "testing"))]
 use std::{
@@ -19,9 +20,10 @@ use super::{
         CreateKbReplicantCommand, CreateKbSmartGroupCommand, CreateKbSmartRuleCommand,
         ExtractedPayload, KbBlobPayload, KbBootstrapResponse, KbClassifyResponse, KbDatabase,
         KbError, KbGroup, KbRecordBlobMeta, KbRecordDetail, KbRecordSummary, KbSearchQuery,
-        KbSearchResult, KbSmartGroup, KbSmartGroupRunResult, KbSmartRule, KbSmartRuleRunResult,
-        KbSmartRuleTrigger, KbTag, KbTagCount, KbTriggeredSmartRules, UpdateKbRecordCommand,
-        UpdateKbRecordTagsCommand, UpdateKbSmartGroupCommand, UpdateKbSmartRuleCommand,
+        KbSearchResult, KbSmartGroup, KbSmartGroupRunResult, KbSmartRule, KbSmartRuleRun,
+        KbSmartRuleRunResult, KbSmartRuleTrigger, KbTag, KbTagCount, KbTriggeredSmartRules,
+        UpdateKbRecordCommand, UpdateKbRecordTagsCommand, UpdateKbSmartGroupCommand,
+        UpdateKbSmartRuleCommand,
     },
 };
 
@@ -169,6 +171,29 @@ impl KbRoutineRunner for InMemoryKbRoutineRunner {
     }
 }
 
+/// A `"Project"` folder that a Knowledge Base write created.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KbFolderCreated {
+    /// The folder's `"Project"."id"`.
+    pub project_id: String,
+    /// Rox user ID that owns the folder.
+    pub owner_user_id: String,
+    /// The folder's name.
+    pub name: String,
+    /// The folder it sits in, `None` for a database's root.
+    pub parent_project_id: Option<String>,
+    /// When it was created.
+    pub created_at: DateTime<Utc>,
+}
+
+/// Tells the rest of the app about folders the Knowledge Base creates, as the
+/// folder service does for its own: search indexes a folder only when told.
+pub trait KbFolderEvents: Send + Sync + 'static {
+    /// Announce a committed folder. A failure is logged, never returned: the
+    /// folder exists either way.
+    fn folder_created(&self, folder: KbFolderCreated);
+}
+
 /// Persistence boundary implemented by the PostgreSQL adapter.
 pub trait KbRepository: Send + Sync + 'static {
     /// Idempotently bootstrap the caller's default Inbox KB and return workspace state.
@@ -176,6 +201,13 @@ pub trait KbRepository: Send + Sync + 'static {
         &self,
         user_id: &str,
     ) -> impl Future<Output = Result<KbBootstrapResponse, KbError>> + Send;
+
+    /// Create the caller's default Inbox KB unless it exists. Returns it only
+    /// when this call created it.
+    fn ensure_default_inbox(
+        &self,
+        user_id: &str,
+    ) -> impl Future<Output = Result<Option<KbDatabase>, KbError>> + Send;
 
     /// Create a personal or team KB database with a root `"Project"`.
     fn create_database(
@@ -336,7 +368,7 @@ pub trait KbRepository: Send + Sync + 'static {
         &self,
         user_id: &str,
         rule_id: Uuid,
-    ) -> impl Future<Output = Result<KbSmartRuleRunResult, KbError>> + Send;
+    ) -> impl Future<Output = Result<KbSmartRuleRun, KbError>> + Send;
 
     /// Whether `user_id` can edit the live database, as Smart Rule changes require.
     fn can_edit_database(

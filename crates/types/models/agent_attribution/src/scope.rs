@@ -237,6 +237,8 @@ const SENDS: &[(&str, &str)] = &[
     ("PATCH", "/call/guest-chat/{id}/messages/{id}"),
     ("POST", "/call/guest-chat/{id}/messages/{id}/reactions"),
     ("POST", "/documents/{id}/comments/text"),
+    // A person accepts or rejects what agents suggest.
+    ("POST", "/documents/{id}/suggested-edits/{id}/decision"),
     ("PUT", "/documents/{id}/team_share"),
     ("PUT", "/crm/pipelines/{id}/sharing"),
     ("PUT", "/passwords/teams/{id}/items/{id}/share"),
@@ -490,6 +492,8 @@ const FILE_UPLOADS: &[(&str, &str)] = &[("PUT", "/api/file"), ("POST", "/api/fil
 const MCP_PRIVILEGED: &[(&str, &str)] = &[
     ("GET", "/ai-billing/summary"),
     ("GET", "/ai-billing/plans"),
+    ("GET", "/team/consumption"),
+    ("GET", "/team/usage"),
     ("PATCH", "/ai-billing/overage"),
     ("PATCH", "/ai-billing/auto-reload"),
     ("POST", "/ai-billing/credits/purchase"),

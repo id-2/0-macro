@@ -311,4 +311,11 @@ export default {
     'Аудио и видео всех участников снова начнут записываться и расшифровываться.',
   resumeRecordingConfirm: 'Возобновить',
   recordingResumed: 'Запись возобновлена',
+  youArePresenting: 'Вы показываете экран',
+  popOut: 'Открыть в отдельном окне',
+  popOutParticipants: 'Держать участников поверх окон',
+  popoutAlone: 'Здесь пока никого нет.',
+  copyTranscript: 'Копировать расшифровку',
+  copyTranscriptFailed: 'Не удалось скопировать расшифровку',
+  downloadTranscript: 'Скачать расшифровку',
 };

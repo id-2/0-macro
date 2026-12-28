@@ -1,3 +1,4 @@
+import { chooseSelectOption } from '@app/features/settings/tests/select-helpers';
 /** @vitest-environment jsdom */
 import {
   cleanup,
@@ -17,6 +18,7 @@ import type {
   FeedItemRow,
   FeedSourceRow,
 } from './model';
+import { categoryName } from './model';
 
 afterEach(cleanup);
 
@@ -149,12 +151,11 @@ describe('feed CMS', () => {
     type('Заголовок', 'Новый заголовок');
     type('Текст', 'Новый текст');
     const card = screen.getByRole('region', { name: 'Запись' });
-    fireEvent.change(within(card).getByLabelText('Источник'), {
-      target: { value: SOURCE.id },
-    });
-    fireEvent.change(within(card).getByLabelText('Категория'), {
-      target: { value: CATEGORY.slug },
-    });
+    chooseSelectOption(within(card).getByLabelText('Источник'), SOURCE.name);
+    chooseSelectOption(
+      within(card).getByLabelText('Категория'),
+      categoryName(CATEGORY.slug, [CATEGORY])
+    );
     const preview = screen.getByRole('article', {
       name: 'Предпросмотр записи',
     });
@@ -240,9 +241,7 @@ describe('feed CMS', () => {
 
   it('filters the list and hides a comment', async () => {
     const cms = openCms();
-    fireEvent.change(await screen.findByLabelText('Статус'), {
-      target: { value: 'archived' },
-    });
+    chooseSelectOption(await screen.findByLabelText('Статус'), 'В архиве');
     await screen.findByRole('button', { name: RegExp(POST.title) });
     expect(cms.queries.at(-1)).toEqual({ view: 'items', status: 'archived' });
 

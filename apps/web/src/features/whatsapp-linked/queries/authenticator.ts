@@ -1,5 +1,6 @@
 import { t } from '@app/lib/i18n';
 import { invoke } from '@app/lib/tauri/invoke';
+import { desktopAppLink } from '@core/auth/desktop-app-link';
 import { isPlatform, isTauri } from '@core/util/platform';
 import { Channel } from '@tauri-apps/api/core';
 import { ResultAsync } from 'neverthrow';
@@ -52,5 +53,7 @@ export function authenticateWhatsAppPasskey(
 
 /** A deep link that opens this pairing in Macro desktop, by id only. */
 export function desktopPairingUrl(pairingId: string): string {
-  return `macro:///external?whatsappPairing=${encodeURIComponent(pairingId)}`;
+  return desktopAppLink(
+    `/external?whatsappPairing=${encodeURIComponent(pairingId)}`
+  );
 }

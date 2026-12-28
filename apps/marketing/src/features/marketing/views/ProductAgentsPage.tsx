@@ -11,17 +11,17 @@ import { featureScreens, phoneScreens } from '../core/feature-screens';
 
 const agentsFaq = [
   {
-    q: 'What can Macro’s agents do?',
+    q: 'What can Rox’s agents do?',
     a: 'Search your workspace, draft emails, edit documents, create tasks, and update customer records. Start a conversation in Agents or mention an available agent in a channel.',
   },
   {
     q: 'Can I use my existing AI client?',
     a: (
       <>
-        Yes. Connect an MCP-compatible client to your Macro account so it can
-        work with your workspace. Follow the{' '}
+        Yes. Connect an MCP-compatible client to your Rox account so it can work
+        with your workspace. Follow the{' '}
         <a href="/docs/AI/mcp/overview">MCP setup guide</a>. Running a local
-        agent inside Macro is a separate feature; check the{' '}
+        agent inside Rox is a separate feature; check the{' '}
         <a href="/docs/AI/bring-your-own">local agent guide</a> for
         availability.
       </>
@@ -41,7 +41,7 @@ const agentsFaq = [
       <>
         Yes. Ask for a draft, review it, and make edits before sending.
         Connected AI clients have their own approval controls. See{' '}
-        <a href="/email">Macro Mail</a>.
+        <a href="/email">Rox Mail</a>.
       </>
     ),
   },
@@ -53,7 +53,7 @@ const agentsFaq = [
     q: 'How much agent usage is included?',
     a: (
       <>
-        Macro has a free plan with limited AI usage. Paid plans offer more usage
+        Rox has a free plan with limited AI usage. Paid plans offer more usage
         and model options. See{' '}
         <a href="/pricing">current plans and AI limits</a>.
       </>
@@ -63,9 +63,9 @@ const agentsFaq = [
 
 export function RouteAgents() {
   setPageSeo({
-    title: 'Macro Agents — Bring your favorite agents',
+    title: 'Rox Agents — Bring your favorite agents',
     description:
-      'Macro develops a shared understanding of what everyone on your team is working on. Unified memory and tools work across model providers.',
+      'Rox develops a shared understanding of what everyone on your team is working on. Unified memory and tools work across model providers.',
     path: '/agents',
   });
   return (
@@ -82,13 +82,13 @@ export function RouteAgents() {
       <FeaturePageSection
         id="agent-sources"
         title="Unified memory across your whole team."
-        description="ChatGPT and Claude only remember your own prompts. Macro builds shared memory from your team’s Macro Mail, Macro Chat, Macro Docs, Macro Tasks, and Macro Calls so agents know who owns what."
+        description="ChatGPT and Claude only remember your own prompts. Rox builds shared memory from your team’s Rox Mail, Rox Chat, Rox Docs, Rox Tasks, and Rox Calls so agents know who owns what."
         screen={featureScreens['agent-sources']}
       />
       <FeaturePageSection
         id="agent-collaboration"
         title="First-class citizens just like people."
-        description="Tag an agent in Macro Chat or assign it a ticket in Macro Tasks like any teammate. Hosted agents keep running after you close your laptop and sync across devices."
+        description="Tag an agent in Rox Chat or assign it a ticket in Rox Tasks like any teammate. Hosted agents keep running after you close your laptop and sync across devices."
         screen={featureScreens['agent-collaboration']}
       />
       <FeaturePageSection
@@ -100,13 +100,13 @@ export function RouteAgents() {
       <FeaturePageSection
         id="existing-agents"
         title="Bring your own agents."
-        description="Point Claude Code, Codex, or any MCP client at your workspace or run agents on your own machine with macrod. Your team’s memory and Macro’s tools work with all the latest models from every provider so you’re never locked into one."
+        description="Point Claude Code, Codex, or any MCP client at your workspace or run agents on your own machine with macrod. Your team’s memory and Rox’s tools work with all the latest models from every provider so you’re never locked into one."
         screen={featureScreens['existing-agents']}
       >
         <div class="agents-connections">
           <div class="agents-connection-paths">
             <div class="agents-connection-path">
-              <h3>Your agent inside Macro</h3>
+              <h3>Your agent inside Rox</h3>
               <p>
                 Bring Claude Code, OpenCode, OpenClaw, or Hermes into your
                 workspace. Connect through macrod and keep your agent running on
@@ -117,9 +117,9 @@ export function RouteAgents() {
               </a>
             </div>
             <div class="agents-connection-path">
-              <h3>Macro inside your agent</h3>
+              <h3>Rox inside your agent</h3>
               <p>
-                Use Macro from Claude, ChatGPT, Cursor, or another MCP client.
+                Use Rox from Claude, ChatGPT, Cursor, or another MCP client.
                 Search your workspace and work with its documents and tasks from
                 there.
               </p>
@@ -143,9 +143,9 @@ export function RouteAgents() {
       </FeaturePageSection>
       <FeaturePhoneScreens screens={phoneScreens['agents']} product="Agents" />
       <FeaturePageFaq
-        guide={{ href: '/agents#guide', label: 'agents' }}
+        guide={{ href: '/docs/product/agents', label: 'agents' }}
         id="agents-faq-title"
-        title="Questions about Macro Agents"
+        title="Questions about Rox Agents"
         items={agentsFaq}
       />
       <HomepageClosing />

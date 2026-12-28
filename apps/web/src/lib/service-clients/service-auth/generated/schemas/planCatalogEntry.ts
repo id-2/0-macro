@@ -23,14 +23,35 @@ export interface PlanCatalogEntry {
    */
   auto_reload_default_monthly_limit_cents?: number | null;
   /**
+   * The owner's list of what the plan gives, replacing the client's own.
+   * Absent until set.
+   * @nullable
+   */
+  benefits?: string[] | null;
+  /**
+   * The owner's description of the plan. Absent until set.
+   * @nullable
+   */
+  description?: string | null;
+  /**
    * Included AI per seat per period, in cents at provider cost. For the
    * free plan this is its monthly hard cap.
    */
   included_ai_cents_per_seat: number;
+  /**
+   * How many routines a person on this plan may keep active at once.
+   * @minimum 0
+   */
+  max_active_routines: number;
   /** Month-to-month subscription price per seat, cents. */
   monthly_price_cents: number;
   /** Whether a new purchase or plan move may pick this plan today. */
   purchasable: boolean;
+  /**
+   * Personal storage of the plan, bytes. Absent until the owner sets it.
+   * @nullable
+   */
+  storage_quota_bytes?: number | null;
   /** The tier. */
   tier: PlanTier;
 }

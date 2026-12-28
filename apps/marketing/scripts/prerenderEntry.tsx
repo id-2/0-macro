@@ -13,8 +13,12 @@ import {
   consumeServerSeo,
   type PageSeo,
 } from '../src/app/utils/utilSeo';
+import {
+  type Catalog,
+  packagePath,
+} from '../src/features/plugins/core/catalog';
+import catalog from '../src/features/plugins/data/catalog.json';
 import { themes } from '../src/lib/theme/signals/themeSignals';
-import { posts } from '../src/routes/posts/registry';
 
 export type { PageSeo };
 export { buildSeoTagsHtml, canonicalUrl };
@@ -26,11 +30,9 @@ export async function renderPage(
   return { html, seo: consumeServerSeo() };
 }
 
-/** Routes for every published post, straight from the registry. */
-export const postRoutes: string[] = posts.map((p) => `/posts/${p.meta.slug}`);
-
-export const postDates: Record<string, string | undefined> = Object.fromEntries(
-  posts.map((p) => [`/posts/${p.meta.slug}`, p.meta.date])
+/** A page for every package of the catalog. */
+export const pluginRoutes: string[] = (catalog as Catalog).packages.map(
+  packagePath
 );
 
 /**
@@ -82,16 +84,20 @@ export function criticalCss(themeId = 'Macro'): string {
   );
 
   return [
-    // The two first-paint families. index.html preloads these files, but the
-    // @font-face rules that put them to use are in the bundle, so without
-    // this the hero paints in a fallback serif and reflows on arrival.
-    "@font-face{src:url('/fonts/roboto-slab-variable.woff2') format('woff2');font-family:'display';font-weight:100 900;font-display:swap}",
-    "@font-face{src:url('/fonts/inter-variable.woff2') format('woff2');font-family:'body';font-weight:100 900;font-display:swap}",
+    // The first-paint families. index.html preloads the file, but the
+    // @font-face rules that put it to use are in the bundle, so without this
+    // the hero paints in a fallback font and reflows on arrival.
+    ...['display', 'body', 'Inter Variable'].map(
+      (family) =>
+        `@font-face{src:url('/fonts/inter-variable.woff2') format('woff2');font-family:'${family}';font-weight:100 900;font-display:swap}`
+    ),
     ':root{--page-gutter:24px;--page-max-mobile:560px;--page-max:1000px;--site-scale:1;--ambient-ink:color-mix(in srgb,var(--c1) 25%,transparent);',
     ...colors,
     '}',
     '@media (max-width:700px){:root{--page-gutter:12px}}',
     'html,body{background-color:var(--b0)}',
+    // The light palette is the default. Same channels as in cream-preview.css.
+    'html[data-palette=cream]{--b0l:1;--b0c:0;--b0h:247deg;--c0l:.15;--c0c:.01;--c0h:250deg;--c1l:.2;--c1c:.012;--c1h:250deg;--c2l:.36;--c2c:.015;--c2h:250deg}',
     "body{margin:0;color:var(--c2);font-family:'body';font-size:14px;font-weight:370}",
     '.ssg-mobile,.ssg-desktop{display:contents}',
     '@media (min-width:700px){.ssg-mobile{display:none}}',
@@ -106,13 +112,17 @@ export function criticalCss(themeId = 'Macro'): string {
 export async function renderHomepage(): Promise<{
   html: string;
   hydration: string;
+  seo: PageSeo;
 }> {
-  return {
-    html: await renderToStringAsync(() => <App url="/" />),
-    hydration: generateHydrationScript(),
-  };
+  const html = await renderToStringAsync(() => <App url="/" />);
+  const seo = consumeServerSeo();
+  if (!seo) throw new Error('The home page did not call setPageSeo()');
+  return { html, hydration: generateHydrationScript(), seo };
 }
 
-export const documentationRoutes = docPages
-  .filter((page) => page.href.startsWith('/docs/'))
-  .map((page) => page.href);
+export const documentationRoutes = [
+  '/docs',
+  ...docPages
+    .filter((page) => page.href.startsWith('/docs/'))
+    .map((page) => page.href),
+];

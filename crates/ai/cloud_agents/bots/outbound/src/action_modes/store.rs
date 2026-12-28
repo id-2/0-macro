@@ -671,6 +671,32 @@ impl ActionModesRepo for PgActionModes {
         Ok(stored.is_some_and(|stored| stored == status.as_str()))
     }
 
+    async fn take_back(
+        &self,
+        id: Uuid,
+        status: RequestStatus,
+        by: Option<&RoxUserIdStr<'static>>,
+        now: DateTime<Utc>,
+    ) -> Result<(), Report> {
+        sqlx::query!(
+            r#"
+            UPDATE bot_action_requests
+            SET status = CASE WHEN expires_at > $4 THEN $2 ELSE 'expired' END,
+                answered_by = $3,
+                answered_at = $4
+            WHERE id = $1 AND status IN ('pending', 'approved')
+            "#,
+            id,
+            status.as_str(),
+            by.map(|user| user.as_ref()),
+            now,
+        )
+        .execute(&self.pool)
+        .await
+        .map_err(storage)?;
+        Ok(())
+    }
+
     async fn claim_approval(
         &self,
         bot: BotId,

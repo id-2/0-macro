@@ -133,6 +133,10 @@ export default {
     'At least one passkey must remain active so you cannot lock yourself out.',
   securitySessionsSection: 'Active sessions',
   securitySessionCurrent: 'Current session',
+  securitySessionThisBrowser: 'This browser',
+  securitySessionUnknown: 'Unknown device',
+  securitySessionPending: 'Unfinished passkey setup',
+  securitySessionLastActive: 'Last active: {{date}}',
   securityRevokeSession: 'Revoke session',
   securityRevokeOtherSessions: 'Revoke all other sessions',
   securityRecoverySection: 'Access recovery',
@@ -282,7 +286,7 @@ export default {
   teamWorkspaceDeficitBanner:
     'Deficit mode: team storage exceeds available capacity by {{deficit}}. New uploads are restricted until space is freed or contributions increase.',
   teamWorkspacePrivacyGuarantee:
-    'Team admins see only aggregate storage contributions and team resources — never members’ personal files, personal model keys, personal spend, or personal notes.',
+    'Team admins see team resources, storage, and how much AI each member used while on the team. The team owner also sees its cost. Neither sees members’ personal files, personal model keys, or personal notes.',
 
   // Contacts Directory
   contactsTitle: 'Contacts',

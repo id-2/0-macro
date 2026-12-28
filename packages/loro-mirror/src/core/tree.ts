@@ -1,11 +1,16 @@
+import { freeze } from 'immer';
 import {
   type Container,
+  type ContainerID,
   isContainer,
   type LoroDoc,
+  type LoroEventBatch,
   LoroList,
   LoroMap,
   LoroMovableList,
   LoroTree,
+  type LoroTreeNode,
+  type TreeID,
 } from 'loro-crdt';
 import type {
   InferType,
@@ -47,19 +52,69 @@ function containsTreeSchema(schema: SchemaType): boolean {
 }
 
 /**
+ * The data last read from each native tree node, so a change to one node does
+ * not read the others again. Nodes keep their data's identity until a batch
+ * touches them.
+ */
+export class TreeNodeData {
+  private data = new Map<string, unknown>();
+  /** What a changed node held before, to keep its identity if it comes back. */
+  private stale = new Map<string, unknown>();
+
+  read(node: LoroTreeNode, schema: SchemaType): unknown {
+    const { id } = node;
+    if (this.data.has(id)) return this.data.get(id);
+    const read = readContainer(node.data, schema, this);
+    const previous = this.stale.get(id);
+    this.stale.delete(id);
+    const data =
+      previous !== undefined && deepEqual(previous, read)
+        ? previous
+        : freeze(read, true);
+    this.data.set(id, data);
+    return data;
+  }
+
+  /** Data written to a node is read back on the next read; a read that finds
+   * the same value returns `written`. */
+  write(id: TreeID, written: unknown) {
+    this.data.delete(id);
+    this.stale.set(id, written);
+  }
+
+  /** Forget what a native batch changed. */
+  onBatch(batch: LoroEventBatch) {
+    for (const event of batch.events) {
+      // A path passes through the node that holds the changed container.
+      for (const part of event.path) this.forget(part);
+      if (event.diff.type === 'tree')
+        for (const change of event.diff.diff)
+          if (change.action !== 'move') this.forget(change.target);
+    }
+  }
+
+  private forget(id: string | number) {
+    if (typeof id !== 'string' || !this.data.has(id)) return;
+    this.stale.set(id, this.data.get(id));
+    this.data.delete(id);
+  }
+}
+
+/**
  * Read containers through their schemas: Loro's JSON tree includes native IDs.
  * Subtrees without a tree read as one native `toJSON`, which is the same value
  * without a call into Loro per container.
  */
 export function readContainer(
   container: Container,
-  schema: SchemaType | undefined
+  schema: SchemaType | undefined,
+  nodeData: TreeNodeData
 ): unknown {
   if (!schema || !containsTreeSchema(schema)) return container.toJSON();
   if (container instanceof LoroTree && schema && isLoroTreeSchema(schema)) {
     const visit = (nodes: ReturnType<LoroTree['roots']>): unknown[] =>
       nodes.map((node) => ({
-        data: readContainer(node.data, schema.nodeSchema),
+        data: nodeData.read(node, schema.nodeSchema),
         children: visit(node.children() ?? []),
       }));
     const value = visit(container.roots());
@@ -73,7 +128,7 @@ export function readContainer(
         return [
           key,
           isContainer(child)
-            ? readContainer(child, schema.definition[key])
+            ? readContainer(child, schema.definition[key], nodeData)
             : child,
         ];
       })
@@ -87,31 +142,42 @@ export function readContainer(
     return container
       .toArray()
       .map((child) =>
-        isContainer(child) ? readContainer(child, schema.itemSchema) : child
+        isContainer(child)
+          ? readContainer(child, schema.itemSchema, nodeData)
+          : child
       );
   }
   return container.toJSON();
 }
 
-export function readDocument(doc: LoroDoc, schema: SchemaType | undefined) {
-  const state = doc.toJSON();
-  if (schema && isRootSchemaType(schema)) {
-    for (const [key, field] of Object.entries(schema.definition)) {
-      if (
-        isContainerSchema(field) &&
-        key in state &&
-        containsTreeSchema(field)
-      ) {
-        const container = getRootContainerByType(
-          doc,
-          key,
-          field.getContainerType()!
-        );
-        state[key] = readContainer(container, field);
-      }
-    }
-  }
-  return state;
+export function readDocument(
+  doc: LoroDoc,
+  schema: SchemaType | undefined,
+  nodeData: TreeNodeData
+): Record<string, unknown> {
+  const fields =
+    schema && isRootSchemaType(schema)
+      ? Object.entries(schema.definition).filter(
+          ([, field]) => isContainerSchema(field) && containsTreeSchema(field)
+        )
+      : [];
+  if (!fields.length) return doc.toJSON();
+
+  // `toJSON` on the document would also read every node of its trees.
+  const treeFields = new Map(fields);
+  const roots: Record<string, ContainerID> = doc.getShallowValue();
+  return Object.fromEntries(
+    Object.entries(roots).map(([key, id]) => {
+      const field = treeFields.get(key);
+      if (!field) return [key, doc.getContainerById(id)?.toJSON()];
+      const container = getRootContainerByType(
+        doc,
+        key,
+        field.getContainerType()!
+      );
+      return [key, readContainer(container, field, nodeData)];
+    })
+  );
 }
 
 /** Native creates/moves/deletes, retaining the data map of every surviving ID. */
@@ -120,6 +186,7 @@ export function updateTree(
   schema: TreeSchema,
   beforeValue: unknown,
   nextValue: unknown,
+  nodeData: TreeNodeData,
   updateData: (
     map: LoroMap,
     before: unknown,
@@ -149,7 +216,7 @@ export function updateTree(
     next = flatten(nextValue, undefined);
   const handles = new Map(
     tree.getNodes().map((node) => {
-      const data = readContainer(node.data, schema.nodeSchema);
+      const data = nodeData.read(node, schema.nodeSchema);
       // Node data has already passed the complete tree validation above.
       const singleton = [{ data, children: [] }];
       assertTree(schema, singleton);
@@ -165,6 +232,8 @@ export function updateTree(
     }
     const old = before.get(id);
     if (!old || old.parent !== entry.parent) reparent.add(id);
+    if (old && old.node.data === entry.node.data) continue;
+    nodeData.write(handle.id, entry.node.data);
     updateData(
       handle.data,
       old?.node.data ?? {},

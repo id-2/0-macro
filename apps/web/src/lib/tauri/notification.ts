@@ -124,7 +124,7 @@ const NATIVE_ACTIVATION_HANDLE: PlatformNotificationHandle = {
   close: () => {},
 };
 
-/** A click on the toast opens its `macro://` launch URI, which reaches the
+/** A click on the toast opens its `rox://` launch URI, which reaches the
  * app, running or not, through the deep-link bridge. */
 async function showWindowsNotification(
   data: PlatformNotificationData

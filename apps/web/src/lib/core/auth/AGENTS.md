@@ -15,8 +15,8 @@ holds (`src/lib/core/auth/`, `src/lib/core/util/reloadForNewerBuild.ts`).
   `holdAutomaticReload` / `createAutomaticReloadHold` so build-update reloads
   wait until the flow completes.
 - **Desktop OAuth callbacks:** Keep desktop OAuth consent in the system browser
-  returning via `macro://` (`macro:///inbox-link-callback`,
-  `macro:///github-link-callback`).
+  returning via `rox://` (`desktopAppLink`: `rox:///login`,
+  `rox:///github-link-callback`).
 
 ## Checks
 

@@ -113,7 +113,7 @@ export function OnboardingTrustDetails(props: {
             answer: (
               <>
                 Rox is open source: you can inspect our{' '}
-                <EvidenceLink href="https://github.com/macro-inc/macro">
+                <EvidenceLink href="https://github.com/rox-one/rox">
                   code on GitHub
                 </EvidenceLink>
                 .

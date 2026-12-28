@@ -102,6 +102,8 @@ vi.mock('@solidjs/router', async () => {
     },
     useNavigate: () => mocks.navigate,
     useLocation: () => ({
+      pathname: '/',
+      hash: '',
       get search() {
         return search();
       },

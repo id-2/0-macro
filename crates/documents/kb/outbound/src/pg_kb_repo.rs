@@ -30,7 +30,7 @@ use kb_core::{
         CreateKbSmartGroupCommand, CreateKbSmartRuleCommand, ExtractedPayload, KbBootstrapResponse,
         KbDatabase, KbError, KbGroup, KbRecordBlobMeta, KbRecordDetail, KbRecordSummary,
         KbSearchQuery, KbSearchResult, KbSmartGroup, KbSmartGroupRunResult, KbSmartRule,
-        KbSmartRuleRunResult, KbSmartRuleTrigger, KbTag, KbTagCount, UpdateKbRecordCommand,
+        KbSmartRuleRun, KbSmartRuleTrigger, KbTag, KbTagCount, UpdateKbRecordCommand,
         UpdateKbRecordTagsCommand, UpdateKbSmartGroupCommand, UpdateKbSmartRuleCommand,
     },
     ports::KbRepository,
@@ -52,6 +52,10 @@ impl PgKbRepo {
 impl KbRepository for PgKbRepo {
     async fn bootstrap(&self, user_id: &str) -> Result<KbBootstrapResponse, KbError> {
         self.bootstrap_impl(user_id).await
+    }
+
+    async fn ensure_default_inbox(&self, user_id: &str) -> Result<Option<KbDatabase>, KbError> {
+        self.ensure_default_inbox_impl(user_id).await
     }
 
     async fn create_database(
@@ -264,7 +268,7 @@ impl KbRepository for PgKbRepo {
         &self,
         user_id: &str,
         rule_id: Uuid,
-    ) -> Result<KbSmartRuleRunResult, KbError> {
+    ) -> Result<KbSmartRuleRun, KbError> {
         self.run_smart_rule_impl(user_id, rule_id).await
     }
 

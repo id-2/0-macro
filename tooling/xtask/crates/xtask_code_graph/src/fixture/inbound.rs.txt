@@ -1,0 +1,15 @@
+use notes_core::NoteService;
+use notes_outbound::PgNotes;
+use std::sync::Arc;
+
+pub struct NotesState {
+    pub service: Arc<NoteService<PgNotes>>,
+}
+
+#[utoipa::path(delete, path = "/notes/{id}", operation_id = "delete_note")]
+pub fn delete_note(State(state): State<NotesState>) {
+    state.service.remove(1);
+}
+
+#[cfg(test)]
+mod test;

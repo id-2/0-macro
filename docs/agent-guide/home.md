@@ -22,11 +22,36 @@ Pinned tab, the same favorites.
   the first that exists in that order. A default never changes a saved own layout;
   saving a layout equal to the default goes back to following it. Team admins and
   the owner also see **Make this the team layout** and **Remove team layout**.
+- **Team online** (off at first) lists the team's people, those with Rox open now
+  first, with how many of everyone that is. The others show how long ago they
+  were last seen. Press a person to write to them, **Members** for the list in
+  Settings. Agents aren't counted.
 - **Disk** counts uploads of the person's own files, the trash included. "At
   least" means files from before counting began are not in the number yet
   ([recount](../runbooks/storage-usage-recount.md)).
 
-Run `tests/functional/home-dashboard.spec.ts` for the dashboard and
+### Daily brief
+
+Home has two tabs, **Widgets** and **Brief** (`/app/home?s0.homePage.view=brief`).
+The same brief opens as a window from **More → Today's brief**, from the command
+menu, and by itself once a day: after the time in its settings (09:00 at first),
+on the first visible tab where the person isn't typing or in a call and nothing
+else is open. The server gives the day to one tab, so a reload or a second device
+doesn't open it again, and neither does a brief read by hand after that time. On a
+phone it opens by itself and from the Home tab.
+
+The brief shows up to five **Next actions** (overdue and today's tasks, unanswered
+invitations, agents that wait, mail that needs a reply, mentions, direct messages,
+reviews, missed calls), then up to five rows a source. Every row opens its source;
+a section's button opens the whole list. It reads the same lists as the sections
+themselves, as the person, so it can't show what they can't open. A source that
+answered with nothing, one that failed (**Retry**), one that is refused and one
+that isn't connected (**Connect**) are told apart, and one source failing never
+hides the others. It says "nothing new" only when every connected source answered. **Customize** sets the time, switches opening by itself off and
+leaves sources out; it saves to the account at once.
+
+Run `tests/functional/daily-brief.spec.ts` for the brief,
+`tests/functional/home-dashboard.spec.ts` for the dashboard and
 `tests/functional/app-navigation.spec.ts` for the rail.
 
 ## Home — `/app/home`

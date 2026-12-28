@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   applyPalette,
   choosePalette,
+  LIGHT_PATHS,
   preferredPalette,
   SITE_PALETTE_STORAGE_KEY,
   sitePalette,
@@ -16,11 +17,11 @@ describe('website palette policy', () => {
     delete document.documentElement.dataset.palette;
     localStorage.clear();
     history.replaceState(null, '', '/');
-    // The OS asks for light throughout: the site must not follow it.
+    // The OS asks for dark throughout: the site must not follow it.
     vi.stubGlobal(
       'matchMedia',
-      vi.fn(() => ({
-        matches: true,
+      vi.fn((query: string) => ({
+        matches: query.includes('dark'),
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
       }))
@@ -30,8 +31,9 @@ describe('website palette policy', () => {
     vi.unstubAllGlobals();
   });
 
-  it.each(ROUTES)('stays dark on %s until the visitor chooses', (path) => {
+  it.each(ROUTES)('applies a stored dark choice on %s', (path) => {
     history.replaceState(null, '', path);
+    localStorage.setItem(SITE_PALETTE_STORAGE_KEY, 'dark');
     expect(preferredPalette()).toBe('dark');
     applyPalette(preferredPalette());
     expect(document.documentElement.dataset.palette).toBeUndefined();
@@ -44,9 +46,8 @@ describe('website palette policy', () => {
     ).toBe('#000000');
   });
 
-  it.each(ROUTES)('applies a stored light choice on %s', (path) => {
+  it.each(ROUTES)('stays light on %s until the visitor chooses', (path) => {
     history.replaceState(null, '', path);
-    localStorage.setItem(SITE_PALETTE_STORAGE_KEY, 'cream');
     expect(preferredPalette()).toBe('cream');
     applyPalette(preferredPalette());
     expect(document.documentElement.dataset.palette).toBe('cream');
@@ -59,7 +60,7 @@ describe('website palette policy', () => {
       document
         .querySelector('meta[name="theme-color"]')
         ?.getAttribute('content')
-    ).toBe('#f3efe8');
+    ).toBe('#ffffff');
     expect(sitePalette()).toBe('cream');
   });
 
@@ -72,9 +73,24 @@ describe('website palette policy', () => {
     expect(preferredPalette()).toBe('cream');
   });
 
+  it.each([
+    '/changelog',
+    '/directory',
+    '/directory/',
+    '/plugins',
+    '/plugins/acme-one',
+  ])('keeps %s light whatever the visitor chose', (path) => {
+    localStorage.setItem(SITE_PALETTE_STORAGE_KEY, 'dark');
+    history.replaceState(null, '', `${path}?theme=dark`);
+    expect(preferredPalette()).toBe('cream');
+    // The router knows the next page before the address changes.
+    expect(preferredPalette('/pricing')).toBe('dark');
+    expect(preferredPalette(`${path}x/y/z`)).toBe('dark');
+  });
+
   it('ignores a stored value that is not a palette', () => {
     localStorage.setItem(SITE_PALETTE_STORAGE_KEY, 'sepia');
-    expect(preferredPalette()).toBe('dark');
+    expect(preferredPalette()).toBe('cream');
   });
 
   it('remembers a choice, drops the pin, and applies it at once', () => {
@@ -102,6 +118,12 @@ describe('website palette policy', () => {
     setItem.mockRestore();
   });
 
+  it('paints the same pages light before the app starts', () => {
+    expect(readFileSync('index.html', 'utf8')).toContain(
+      `if (${LIGHT_PATHS}.test(location.pathname)) theme = 'cream';`
+    );
+  });
+
   // The inline scripts run before any stylesheet or module, so they carry
   // their own copy of the policy. It must agree with preferredPalette().
   describe.each(['index.html', 'start.html'])('%s first paint', (entry) => {
@@ -110,15 +132,21 @@ describe('website palette policy', () => {
     )?.[0];
 
     it.each([
-      ['/', undefined, 'dark'],
-      ['/email', undefined, 'dark'],
-      ['/', 'cream', 'cream'],
-      ['/email', 'cream', 'cream'],
-      ['/start?theme=cream', undefined, 'cream'],
+      ['/', undefined, 'cream'],
+      ['/email', undefined, 'cream'],
+      ['/', 'dark', 'dark'],
+      ['/email', 'dark', 'dark'],
+      ['/start?theme=dark', undefined, 'dark'],
+      ['/start?theme=cream', 'dark', 'cream'],
       ['/email?theme=dark', 'cream', 'dark'],
-      ['/email', 'sepia', 'dark'],
+      ['/email', 'sepia', 'cream'],
     ] as const)('paints %s with %s stored as %s', (url, stored, expected) => {
       expect(script).toBeDefined();
+      // Both documents ship with the light palette on <html>.
+      expect(readFileSync(entry, 'utf8')).toMatch(
+        /<html [^>]*data-palette="cream" data-theme-light="true"/
+      );
+      document.documentElement.dataset.palette = 'cream';
       history.replaceState(null, '', url);
       if (stored) localStorage.setItem(SITE_PALETTE_STORAGE_KEY, stored);
       expect(preferredPalette()).toBe(expected);
@@ -142,7 +170,7 @@ describe('website palette policy', () => {
         document
           .querySelector('meta[name="theme-color"]')
           ?.getAttribute('content')
-      ).toBe(light ? '#f3efe8' : '#000000');
+      ).toBe(light ? '#ffffff' : '#000000');
     });
 
     it('reads the same storage key as the app', () => {

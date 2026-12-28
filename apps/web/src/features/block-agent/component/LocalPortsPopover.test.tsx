@@ -1,6 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import {
   cleanup,
   fireEvent,
@@ -8,12 +9,23 @@ import {
   screen,
   waitFor,
 } from '@solidjs/testing-library';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {
   type LocalPortEntry,
   LocalPortsPopover,
   resolveLocalPortUrl,
 } from './LocalPortsPopover';
+
+// These assert the English copy.
+beforeAll(() => setInterfaceLanguage('en'));
 
 beforeEach(() => {
   vi.stubGlobal('scrollTo', vi.fn());

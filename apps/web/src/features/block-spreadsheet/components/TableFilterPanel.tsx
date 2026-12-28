@@ -1,6 +1,3 @@
-import CaretDown from '@icon/system/regular/caret-down.svg';
-import Check from '@icon/system/regular/check.svg';
-import type { CollectionNode } from '@kobalte/core';
 import { Popover } from '@kobalte/core/popover';
 import {
   TABLE_FILTER_OPERATORS,
@@ -11,7 +8,7 @@ import { TABLE_FILTER_LABELS } from '@rox-one/spreadsheet/table-filters';
 import { Button } from '@ui/components/Button';
 import { Checkbox } from '@ui/components/Checkbox';
 import { Input } from '@ui/components/Input';
-import { Select, SelectFieldTrigger } from '@ui/components/Select';
+import { OptionSelect } from '@ui/components/OptionSelect';
 import { createMemo, createSignal, For, Show } from 'solid-js';
 import type { TableFilterChoice } from '../core/table-types';
 
@@ -151,38 +148,13 @@ function FilterForm(props: {
       </Popover.Title>
       <fieldset class="flex flex-col gap-1.5 px-3 py-2">
         <legend class="mb-1.5 text-ink-extra-muted">By condition</legend>
-        <Select<ConditionOption>
+        <OptionSelect
+          label="Condition"
+          size="sm"
           options={CONDITIONS}
-          value={CONDITIONS.find((item) => item.value === operator())}
-          onChange={(option) => option && setOperator(option.value)}
-          optionValue="value"
-          optionTextValue="label"
-          itemComponent={(item: { item: CollectionNode<ConditionOption> }) => (
-            <Select.Item
-              item={item.item}
-              class="flex items-center justify-between gap-3 rounded-md px-2 py-1.5 text-xs outline-none data-highlighted:bg-hover"
-            >
-              <Select.ItemLabel>{item.item.rawValue.label}</Select.ItemLabel>
-              <Select.ItemIndicator>
-                <Check class="size-3" />
-              </Select.ItemIndicator>
-            </Select.Item>
-          )}
-        >
-          <Select.Trigger
-            as={SelectFieldTrigger}
-            aria-label="Condition"
-            class="flex h-7 w-full items-center justify-between rounded-md border border-edge-muted px-2 text-xs text-ink"
-          >
-            <Select.Value<ConditionOption>>
-              {(state) => state.selectedOption().label}
-            </Select.Value>
-            <CaretDown class="size-3 shrink-0 text-ink-muted" />
-          </Select.Trigger>
-          <Select.Content class="max-h-72" portalScope="local">
-            <Select.Listbox />
-          </Select.Content>
-        </Select>
+          value={operator()}
+          onChange={setOperator}
+        />
         <Show when={needsValue()}>
           <Input
             size="sm"

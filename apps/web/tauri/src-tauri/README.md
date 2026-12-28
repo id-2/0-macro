@@ -252,11 +252,11 @@ windows, Windows and Linux close as before.
 
 ## App icons and launch screens
 
-Desktop and mobile launchers use the resting R from
-[`../../public/rox-mark.svg`](../../public/rox-mark.svg). Keep the geometric
-path and stroke width in that source. Native launch screens show the same
-96-point or 96-dp tile on pale blue as the first web frame. The web view
-owns in-window motion after startup. A web-only update cannot change a launcher icon.
+Desktop and mobile launchers use the opening R from the shared
+[geometry](../../src/lib/core/identity/geometry.ts). Regenerate the packs
+when the geometric path, radius, ink or stroke width changes. Native launch
+screens show the same 96-point or 96-dp tile on pale blue as the first web
+frame. The web view owns in-window motion after startup. A web-only update cannot change a launcher icon.
 
 The native desktop status menu and macOS Dock use frames from the same mark.
 Run `bun tooling/rox_identity/desktop.ts --check` from the repository root
@@ -265,31 +265,44 @@ main window cross the activity bridge. They cover sessions observed by that clie
 Hiding the window keeps the status active. Reloading or signing out clears
 the counts until the next report.
 
-The menu bar and system tray can open a waiting or recently failed session.
-The main window resolves the destination locally, so a stale action can fall
-back to Agents without sending a session identifier across IPC. These
-actions belong to the tray, not the Dock shortcut menu.
+Click the macOS menu-bar icon to open Rox Control Center. Its native menu
+shares actions with the Dock and system tray. Open the next waiting or
+recently failed session, jump to Agents or Transfers, or pause icon motion.
+The main window resolves the destination locally on each click. No menu
+action approves requests or sends a session identifier across IPC.
+Only generic section choices survive a window rebuild. The main thread
+checks the active document before presenting a queued frame or sending a
+command. A fresh sign-out also clears a pending choice when the visible
+counts were already zero.
+
+In **Pin to menu bar**, choose working agents, pending decisions or transfers
+(↑ outgoing and ↓ incoming). Only one counter appears beside the template
+icon. Select it again to hide it. Counts above 99 display as 99+. Counters
+start hidden and reset when the main document is lost or the user signs out.
+Pinning changes neither the Dock priority nor the unread badge.
 
 A capable native shell acknowledges the bridge before accepting progress.
-The Dock can fill the stem, bowl and leg of the R independently. The menu
-lists up to three percentages in the same order. A single plan takes the
-entire R. With two plans the second takes the bowl and leg. Only open,
-unfinished agent turns with explicit plan entries and outgoing transfers
-with measured bytes contribute fractions. Downloads and sessions without
-a known denominator keep their activity symbol. Waiting and errors take
-priority over all fractions. The unread badge remains separate.
+The Dock draws up to three separate progress lanes below the moving letters.
+Each measurement remains visible during every morph, including O and X.
+Each menu row can show up to three percentages even when an alert takes
+priority in the Dock. Only open, unfinished agent turns with explicit plan
+entries and outgoing transfers with measured bytes contribute fractions.
+Downloads and sessions without a known denominator keep their activity symbol.
 
-For ongoing work, the current signal's active count sets the pace. One or
-two jobs use normal speed, three to seven use 1.125× and eight or more use
-1.25×. A count change never restarts the bounded animation or shifts its
-current frame. This measures observed activity, not processor load.
+During work and transfers, one or two jobs play at 1.125×, three to seven
+at 1.25× and eight or more at 1.375×. Starting up and alerts retain their
+original pace. A count change keeps the current phase. The rate follows
+activity seen by this client.
 
-A failure uses an exclamation mark so it stays distinct from the X at
-launch even in the monochrome menu bar. Waiting, success and error move
-once on arrival. Reduced motion selects the resting pose.
+The Dock and tray repeat R → O → X → R from sign-in onwards. The independent
+status badge leaves that clock running during transfers, decisions and errors.
+Motion pauses on request and under Reduce Motion. The icon then retains the
+first R, badge and any progress until motion resumes. The pre-login preference
+event carries a boolean and cannot acknowledge a pending menu action.
 
-Linux uses one frame per state because AppIndicator writes each frame to
-disk. The AppImage bundles Ayatana. If neither supported indicator library
+On Linux, AppIndicator needs a temporary PNG for each update. The renderer
+skips repeated poses and samples transitions at 120 ms intervals to limit
+writes. The AppImage bundles Ayatana. If neither supported indicator library
 loads, the desktop starts without a tray. To verify the menu, start a
 download, check its count under Transfers, then reload the main window.
 The old count should disappear and the transfer action should stay disabled

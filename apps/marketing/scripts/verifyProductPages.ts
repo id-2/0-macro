@@ -52,13 +52,13 @@ export async function verifyProductPages(browser: Browser, origin: string) {
       await page.evaluate(() => document.fonts.ready);
       // These must hold before route JavaScript can repair missing CSS. A
       // stale prerender asset entry previously painted a 1000px brand SVG.
-      const brand = page.locator('.product-home-link > svg');
+      const brand = page.locator('.rx-logo > svg');
       const initialBrand = await brand.boundingBox();
-      expect(initialBrand?.width, `${route}: first-paint logo width`).toBe(20);
+      expect(initialBrand?.width, `${route}: first-paint logo width`).toBe(22);
       expect(initialBrand?.height, `${route}: first-paint logo height`).toBe(
-        20
+        22
       );
-      await expect(heading).toHaveCSS('font-family', /Roboto Slab/);
+      await expect(heading).toHaveCSS('font-family', /Inter Variable/);
       const padding = await page
         .locator('.email-page-hero')
         .evaluate((element) =>
@@ -70,8 +70,8 @@ export async function verifyProductPages(browser: Browser, origin: string) {
       ).toBeGreaterThan(100);
       releaseScripts();
       await page.waitForLoadState('load');
-      await expect(brand).toHaveAttribute('width', '20');
-      await expect(brand).toHaveAttribute('height', '20');
+      await expect(brand).toHaveAttribute('width', '22');
+      await expect(brand).toHaveAttribute('height', '22');
       // Each feature section shows a real app screen, sized before it loads.
       const screens = page.locator('.feature-screenshot img:visible');
       const count = await screens.count();
@@ -110,7 +110,7 @@ export async function verifyProductPages(browser: Browser, origin: string) {
         await page.setViewportSize({ width: 1000, height: 844 });
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         const scroller = page.locator('#app-scroll-root');
-        const appLink = page.locator('.site-header a.site-nav-start');
+        const appLink = page.locator('.rx-header-start');
         const headerBounds = await appLink.boundingBox();
         await scroller.evaluate((element) => {
           element.scrollTop = element.scrollHeight;
@@ -131,7 +131,7 @@ export async function verifyProductPages(browser: Browser, origin: string) {
       await page.close();
     }
   }
-  // On the cream palette, every screen with a Macro Light frame shows it,
+  // On the light palette, every screen with a light frame shows it,
   // on desktop and on a phone (where narrow frames replace wide ones).
   for (const viewport of [
     { width: 1280, height: 900 },
@@ -160,7 +160,7 @@ export async function verifyProductPages(browser: Browser, origin: string) {
           };
         });
         const where = `${route} at ${viewport.width}px`;
-        expect(result.palette, `${where}: cream palette applied`).toBe('cream');
+        expect(result.palette, `${where}: light palette applied`).toBe('cream');
         expect(result.light, `${where}: light screens shown`).toBeGreaterThan(
           0
         );

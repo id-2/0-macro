@@ -4,6 +4,8 @@ import {
   resetSessionTurns,
 } from '@core/agent-session/session-turn';
 import { trackUpload } from '@core/component/UploadProgress/uploadProgress';
+import type { Material } from '@core/identity/finish';
+import { clearRoxActivity } from '@core/rox-activity';
 import { beginRoxTransfer } from '@core/util/rox-activity';
 import type {
   FoldedMessage,
@@ -12,11 +14,20 @@ import type {
 import { createRoot, createSignal } from 'solid-js';
 import { createStore, reconcile } from 'solid-js/store';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { activityDestination } from './activity-link';
 import {
   connectDesktopActivity,
+  createActivitySnapshot,
   createDesktopReporter,
+  observeGuestMotion,
 } from './desktop-activity';
 import { trackDesktopPlan } from './desktop-activity-plans';
+import {
+  activityVisibility,
+  connectIOSActivity,
+  setActivityVisibility,
+  widgetStatus,
+} from './ios-activity';
 
 const native = vi.hoisted(() => ({
   sends: vi.fn(
@@ -28,6 +39,7 @@ const native = vi.hoisted(() => ({
 vi.mock('@tauri-apps/api/event', () => ({ emitTo: native.sends }));
 vi.mock('@tauri-apps/api/webviewWindow', () => ({
   getCurrentWebviewWindow: () => ({
+    label: 'main',
     async listen(name: string, fn: (event: { payload: unknown }) => void) {
       if (name === native.unavailable) throw new Error('listener unavailable');
       native.handlers.set(name, fn);
@@ -45,6 +57,8 @@ let stop: () => void;
 let report: Inputs['report'];
 function mount(user = 'viewer') {
   const [language, setLanguage] = createSignal('ru');
+  const [reflections, setReflections] = createSignal(true);
+  const [material, setMaterial] = createSignal<Material>('clear');
   let row!: Parameters<Inputs['subscribeRows']>[0];
   const opened: string[] = [];
   createRoot((dispose) => {
@@ -53,6 +67,8 @@ function mount(user = 'viewer') {
       report,
       user,
       language,
+      material,
+      reflections,
       subscribeRows: (fn) => {
         row = fn;
         return () => {};
@@ -60,10 +76,11 @@ function mount(user = 'viewer') {
       open: (action, _, session) => opened.push(session?.() ?? action),
     });
   });
-  return { row, opened, setLanguage };
+  return { row, opened, setLanguage, setMaterial, setReflections };
 }
 
 beforeEach(() => {
+  stop = () => {};
   vi.useFakeTimers();
   report = createDesktopReporter();
 });
@@ -75,7 +92,28 @@ afterEach(() => {
   native.unavailable = '';
   resetSessionTurns();
   vi.useRealTimers();
+  vi.restoreAllMocks();
+  clearRoxActivity();
+  localStorage.clear();
   vi.unstubAllGlobals();
+});
+
+it('reports only motion before sign-in and detaches on root disposal', () => {
+  const media = Object.assign(new EventTarget(), { matches: false });
+  vi.stubGlobal('matchMedia', () => media);
+  createRoot((dispose) => {
+    stop = dispose;
+    observeGuestMotion();
+  });
+  media.matches = true;
+  media.dispatchEvent(new Event('change'));
+  stop();
+  media.matches = false;
+  media.dispatchEvent(new Event('change'));
+  expect(native.sends.mock.calls).toEqual([
+    [{ kind: 'App' }, 'rox-desktop-motion', false],
+    [{ kind: 'App' }, 'rox-desktop-motion', true],
+  ]);
 });
 
 it('coalesces live sessions, ignores old failures, log noise and another account, and sends only totals', async () => {
@@ -471,5 +509,231 @@ it('negotiates bounded plan and byte snapshots and coalesces rapid updates', asy
     closePlans();
     upload.done();
     stopUpload();
+  }
+});
+
+it('shares decision, background and interruption counts without disclosing destinations', async () => {
+  const id = 'e4e2c380-f66e-41e4-90c8-0bf3fa032bef';
+  const failed = 'ab0d8369-eeaa-4c17-89de-b9ce05ff971a';
+  let row!: Parameters<Inputs['subscribeRows']>[0];
+  const { snapshot } = createRoot((dispose) => {
+    stop = dispose;
+    return createActivitySnapshot('viewer', (fn) => {
+      row = fn;
+      return () => {};
+    });
+  });
+
+  row('other', 'foreign', 'blocked');
+  row('viewer', 'historical', 'disconnected');
+  row('viewer', 'active', 'running');
+  row('viewer', failed, 'running');
+  row('viewer', failed, 'disconnected');
+  row('viewer', failed, 'disconnected');
+  row('viewer', id, 'blocked');
+  expect(snapshot()).toEqual({
+    running: 1,
+    waiting: 1,
+    failed: 1,
+    uploads: 0,
+    downloads: 0,
+    transfer: 'idle',
+    progress: [],
+    uploadProgress: [],
+  });
+  expect(activityDestination('activity=waiting')).toBe('/agents/' + id);
+  expect(activityDestination('activity=failed')).toBe('/agents/' + failed);
+  expect(activityDestination('activity=waiting&id=foreign')).toBeUndefined();
+  row('viewer', id, 'running');
+  expect(activityDestination('activity=waiting')).toBe('/agents');
+  expect(snapshot()).toMatchObject({ running: 2, waiting: 0 });
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(snapshot().failed).toBe(0);
+  expect(activityDestination('activity=failed')).toBe('/agents');
+  row('viewer', id, 'blocked');
+  stop();
+  row('viewer', failed, 'blocked');
+  expect(activityDestination('activity=waiting')).toBe('/agents');
+  expect(native.sends).not.toHaveBeenCalled();
+});
+
+it('negotiates material independently and forgets it when a legacy shell takes over', async () => {
+  const { setMaterial, setReflections, row } = mount();
+  row('viewer', 'session', 'blocked');
+  setMaterial('clear');
+  await vi.advanceTimersByTimeAsync(0);
+  expect(latest()).not.toHaveProperty('material');
+  const { generation } = latest() as { generation: number };
+  const capabilities = (payload: unknown) =>
+    native.handlers.get('rox-desktop-open')?.({ payload });
+  capabilities({ generation, supportsProgress: true });
+  capabilities({ generation, supportsMaterial: 'true' });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(latest()).not.toHaveProperty('material');
+  capabilities({ generation, supportsMaterial: true });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(latest()).toMatchObject({ material: 'clear', waiting: 1 });
+  setReflections(false);
+  setMaterial('frost');
+  setMaterial('prism');
+  await vi.advanceTimersByTimeAsync(100);
+  expect(latest()).toMatchObject({ material: 'prism', reflections: false });
+  capabilities({ generation: generation + 1 });
+  capabilities({ generation, supportsMaterial: true });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(latest()).not.toHaveProperty('material');
+});
+
+type IOSInputs = Parameters<typeof connectIOSActivity>;
+const base = {
+  running: 1,
+  waiting: 0,
+  failed: 0,
+  uploads: 0,
+  downloads: 0,
+  transfer: 'idle' as const,
+  progress: [0],
+  uploadProgress: [],
+};
+
+function mountIOS() {
+  const [viewer, setViewer] = createSignal<string | undefined>('first');
+  const send = vi.fn<IOSInputs[2]>().mockResolvedValue(undefined);
+  let row!: Parameters<IOSInputs[1]>[0];
+  vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+  stop = createRoot((dispose) => {
+    connectIOSActivity(
+      viewer,
+      (fn) => {
+        row = fn;
+        return () => {};
+      },
+      send
+    );
+    return dispose;
+  });
+  return {
+    send,
+    setViewer,
+    row: () => row,
+    latest: () => send.mock.calls.at(-1)?.[0],
+  };
+}
+it('keeps decision priority and never infers the progress of a whole group', () => {
+  const competing = { ...base, waiting: 1, failed: 1, downloads: 1 };
+  expect(widgetStatus(competing, 'error', 'numbers')).toEqual({
+    phase: 'decision',
+    material: 'clear',
+  });
+  expect(
+    widgetStatus({ ...competing, waiting: 0 }, 'parallel', 'numbers').phase
+  ).toBe('failure');
+  expect(
+    widgetStatus({ ...base, progress: [] }, 'thinking', 'numbers')
+  ).not.toHaveProperty('percent');
+  expect(
+    widgetStatus({ ...base, running: 2 }, 'parallel', 'numbers')
+  ).not.toHaveProperty('percent');
+  expect(
+    widgetStatus(
+      { ...base, uploads: 2, uploadProgress: [80] },
+      'syncing',
+      'numbers'
+    )
+  ).not.toHaveProperty('percent');
+  expect(widgetStatus(base, 'thinking', 'numbers')).toEqual({
+    phase: 'working',
+    material: 'clear',
+    agents: 1,
+    percent: 0,
+  });
+  expect(widgetStatus(base, 'thinking', 'status')).toEqual({
+    phase: 'working',
+    material: 'clear',
+  });
+  expect(widgetStatus(base, 'thinking', 'off')).toEqual({ phase: 'off' });
+});
+
+it('shares nothing before opt-in, scopes consent per user, and clears on logout', async () => {
+  const { send, setViewer, row, latest } = mountIOS();
+  const old = row();
+  old('first', 'private', 'running');
+  await vi.advanceTimersByTimeAsync(0);
+  expect(send.mock.calls).toEqual([[{ phase: 'off' }]]);
+  setActivityVisibility('numbers');
+  await vi.advanceTimersByTimeAsync(0);
+  expect(latest()).toEqual({
+    phase: 'working',
+    material: 'clear',
+    agents: 1,
+    startLive: true,
+  });
+  old('first', 'private', 'running');
+  await vi.advanceTimersByTimeAsync(0);
+  expect(send).toHaveBeenCalledTimes(2);
+  setViewer('second');
+  old('first', 'private', 'blocked');
+  await vi.advanceTimersByTimeAsync(0);
+  expect(activityVisibility()).toBe('off');
+  expect(latest()).toEqual({ phase: 'off' });
+  setActivityVisibility('status');
+  await vi.advanceTimersByTimeAsync(0);
+  expect(latest()).toEqual({ phase: 'idle', material: 'clear' });
+  setViewer('first');
+  await vi.advanceTimersByTimeAsync(0);
+  expect(activityVisibility()).toBe('numbers');
+  expect(send.mock.calls.slice(-2)).toEqual([
+    [{ phase: 'off' }],
+    [{ phase: 'idle', material: 'clear' }],
+  ]);
+  setViewer(undefined);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(latest()).toEqual({ phase: 'off' });
+  expect(activityVisibility()).toBe('off');
+  expect(JSON.stringify(send.mock.calls)).not.toContain('private');
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('coalesces byte samples, interrupts delayed updates on privacy change, and resumes foreground activity', async () => {
+  const { send, latest } = mountIOS();
+  const hide = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+  const stop = beginRoxTransfer('upload');
+  const upload = trackUpload('private', 100);
+  try {
+    upload.sending(1);
+    setActivityVisibility('numbers');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(latest()).toEqual({
+      phase: 'uploading',
+      percent: 1,
+      material: 'clear',
+    });
+    const count = send.mock.calls.length;
+    for (let i = 2; i <= 40; i++) upload.sending(i);
+    await vi.advanceTimersByTimeAsync(999);
+    expect(send).toHaveBeenCalledTimes(count);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(latest()).toMatchObject({ percent: 40 });
+    upload.sending(52);
+    setActivityVisibility('status');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(latest()).toEqual({ phase: 'uploading', material: 'clear' });
+    hide.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(latest()).toEqual({
+      phase: 'uploading',
+      material: 'clear',
+      startLive: true,
+    });
+    publishSessionTurn('private', 'blocked');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(latest()).toMatchObject({ phase: 'decision' });
+    setActivityVisibility('off');
+    await vi.advanceTimersByTimeAsync(120000);
+    expect(latest()).toEqual({ phase: 'off' });
+  } finally {
+    upload.done();
+    stop();
   }
 });

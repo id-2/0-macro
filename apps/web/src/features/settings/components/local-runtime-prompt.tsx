@@ -1,4 +1,5 @@
 import { LocalRuntimeSetupDialog } from '@app/features/local-runtime/views/local-runtime-setup-dialog';
+import { t } from '@app/lib/i18n';
 import { useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { lazyNamed } from '@core/util/lazyNamed';
@@ -192,18 +193,20 @@ export function LocalRuntimeInvitation(props: {
             />
             <span class="min-w-0 flex-1">
               <span class="block text-sm font-medium">
-                Run agents on this computer
+                {t('localRuntime.promptTitle')}
               </span>
               <span class="block text-xs text-ink-muted">
-                Use your installed agents and local files in Rox.
+                {t('localRuntime.promptBody')}
               </span>
             </span>
-            <span class="shrink-0 text-xs font-medium text-accent">Set up</span>
+            <span class="shrink-0 text-xs font-medium text-accent">
+              {t('localRuntime.setUp')}
+            </span>
           </button>
           <button
             type="button"
             class="flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            aria-label="Dismiss Run agents on this computer"
+            aria-label={t('localRuntime.promptDismiss')}
             onClick={dismiss}
           >
             <XIcon class="size-4" aria-hidden="true" />

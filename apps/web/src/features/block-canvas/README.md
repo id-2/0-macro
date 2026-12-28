@@ -590,7 +590,15 @@ The 2026-09-28 performance fix preserves immutable core geometries for rendering
 and hit queries and retains geometry through move/rotation previews. This reuses
 derived ink during pan, hover, selection and transforms; raw samples are unchanged.
 The 11-stroke/7,041-sample regression checks brush executions, not a browser FPS
-budget. Mixed-content performance and general spatial indexing remain later work.
+budget.
+
+Large scenes are drawn in part: see "Large scenes" in the
+[graphics README](../../../../../packages/graphics/README.md#large-scenes). The
+editable and read-only canvas ask for it with `drawVisible`; the headless
+renderer behind exports and AI images does not, because it reads every item from
+the page. While a board is larger than the page holds, the browser's own find
+and a screen reader reach only the shapes near the view.
+`apps/web/tests/engines/canvas-scale` measures a board of 3,000 nodes.
 
 ## Rich text checkpoint
 
@@ -733,6 +741,12 @@ Image/video shape definitions own validation, bounds, hit testing and resizing i
 core. The host resolves URLs through existing queries. Images support border,
 opacity, radius, transformations (including flips), grouping, order and clipboard.
 Select a video and use Play/Pause video in the inspector; playback is local state.
+
+The Knowledge Base sends a document here through `primitives/pending-cards.ts`:
+the open editor takes the waiting cards and inserts each in the middle of its
+view, clear of other document cards (`core/card-placement.ts`). A canvas the
+person can only view refuses them; a card not taken within a minute is
+dropped with a message.
 
 Workspace document drops insert a document reference rendered with
 `DocumentPreviewContent` in a 340 × 136 card, one surface layer above its parent

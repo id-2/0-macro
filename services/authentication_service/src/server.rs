@@ -92,6 +92,10 @@ use {
 };
 
 use {
+    daily_briefs_core::service::DailyBriefsServiceImpl,
+    daily_briefs_outbound::pg_daily_briefs_repo::PgDailyBriefsRepo,
+};
+use {
     gtm_invite_core::service::GtmInviteServiceImpl,
     gtm_invite_outbound::pg_gtm_invite_repo::PgGtmInviteRepo,
 };
@@ -107,6 +111,11 @@ use {
     system_status_core::service::SystemStatusServiceImpl,
     system_status_outbound::connection_gateway_broadcaster::ConnectionGatewayStatusBroadcaster,
     system_status_outbound::pg_system_status_repo::PgSystemStatusRepo,
+};
+use {
+    team_usage_core::service::TeamConsumptionServiceImpl,
+    team_usage_core::service::TeamUsageServiceImpl,
+    team_usage_outbound::pg_team_usage_repo::PgTeamUsageRepo,
 };
 use {
     user_language_core::service::UserLanguageServiceImpl,
@@ -651,9 +660,16 @@ async fn run_server() -> anyhow::Result<()> {
             seat_prices.clone(),
         ),
     );
-    let subscription_plan = Arc::new(crate::service::subscription_plan::PlanService::new(
-        plan_gateway.clone(),
-    ));
+    // The owner panel writes the plan terms; every way to pick a plan reads them.
+    let plan_terms: Arc<dyn ai_billing_core::PlanTermsSource> =
+        Arc::new(ai_billing_outbound::PgPlanTerms::new(db.clone()));
+    let seat_plan_sales: Arc<dyn teams_core::seat_plan_sales::SeatPlanSales> = Arc::new(
+        crate::outbound::seat_plan_sales::OwnerSeatPlanSales(plan_terms.clone()),
+    );
+    let subscription_plan = Arc::new(
+        crate::service::subscription_plan::PlanService::new(plan_gateway.clone())
+            .with_sales(seat_plan_sales.clone()),
+    );
     let subscription_status = Arc::new(
         crate::service::subscription_status::SubscriptionStatusService::new(
             ai_billing_outbound::RolesTeamsEntitlementSource::new(
@@ -666,15 +682,17 @@ async fn run_server() -> anyhow::Result<()> {
         ),
     );
     let gtm_invite_service = Arc::new(gtm_invite_service);
-    let subscription_checkout =
-        Arc::new(crate::service::subscription_checkout::CheckoutService::new(
+    let subscription_checkout = Arc::new(
+        crate::service::subscription_checkout::CheckoutService::new(
             crate::outbound::subscription_checkout::StripeCheckoutGateway::new(
                 db.clone(),
                 stripe_client.clone(),
                 gtm_invite_service.clone(),
                 seat_prices.clone(),
             ),
-        ));
+        )
+        .with_sales(seat_plan_sales.clone()),
+    );
     let ai_payment_gateway = ai_billing_outbound::StripePaymentGateway::new(stripe_client.clone());
     let ai_pricing = config.ai_pricing();
     let ai_billing_service = Arc::new(
@@ -772,6 +790,7 @@ async fn run_server() -> anyhow::Result<()> {
     ))
     .with_owned_entity_cleanup(team_owned_entity_cleanup)
     .with_crm_access_rollout(crm_access_rollout)
+    .with_seat_plan_sales(seat_plan_sales)
     .with_invite_rewarder(Arc::new(invite_rewards));
     let computer_rollout =
         hosted_runtimes_core::rollout::ComputerRollout::new(feature_flags.clone())
@@ -1105,6 +1124,10 @@ async fn run_server() -> anyhow::Result<()> {
             bots.clone(),
         ));
 
+    let daily_briefs_service = Arc::new(DailyBriefsServiceImpl::new(PgDailyBriefsRepo::new(
+        db.clone(),
+    )));
+
     let home_layouts_service = Arc::new(HomeLayoutsServiceImpl::new(PgHomeLayoutsRepo::new(
         db.clone(),
     )));
@@ -1123,6 +1146,7 @@ async fn run_server() -> anyhow::Result<()> {
         db.clone(),
         document_storage_rpc_client.clone(),
         channel_service.clone(),
+        rox_event_broker.clone(),
     );
     let provisioning_worker = crate::service::provisioning::spawn_provisioning_worker_with_deps(
         db.clone(),
@@ -1176,6 +1200,10 @@ async fn run_server() -> anyhow::Result<()> {
     let ai_payment_gateway = Arc::new(ai_payment_gateway);
     let inbox_grant_relocations = crate::rpc::account_links::InboxGrantRelocations::default();
     let sign_in_code_tasks = TaskTracker::new();
+    let team_usage_service = Arc::new(TeamUsageServiceImpl::new(PgTeamUsageRepo::new(db.clone())));
+    let team_consumption_service = Arc::new(TeamConsumptionServiceImpl::new(PgTeamUsageRepo::new(
+        db.clone(),
+    )));
     let api_context = ApiContext {
         admin_sources: Arc::new(crate::service::owner_admins::sources::AdminSources::from_env()),
         sign_in_code_tasks: sign_in_code_tasks.clone(),
@@ -1235,6 +1263,8 @@ async fn run_server() -> anyhow::Result<()> {
         stripe_webhook_secret,
         user_roles_and_permissions_service: Arc::new(user_roles_and_permissions_service),
         teams_service,
+        team_usage_service,
+        team_consumption_service,
         enterprise,
         stripe_inbox,
         computer_service,
@@ -1248,6 +1278,7 @@ async fn run_server() -> anyhow::Result<()> {
         entity_access_service: entity_access_service_impl,
         referral_service: Arc::new(referral_service),
         user_language_service,
+        daily_briefs_service,
         home_layouts_service,
         workspace_layouts_service,
         gtm_invite_service,
@@ -1270,6 +1301,7 @@ async fn run_server() -> anyhow::Result<()> {
         analytics_client,
         stripe_prices,
         ai_billing_service,
+        plan_terms,
     };
 
     let rpc_port = AuthServiceRpcUrl::new_for_environment(config.environment)?

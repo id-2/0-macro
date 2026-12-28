@@ -1058,6 +1058,12 @@ export const enableRoutineStarterTemplates = defineFlag({
   key: 'enable-routine-starter-templates',
 });
 
+// The board is a view of an existing routine. Turn it off independently
+// when the scheduled-action service has not yet received the Flow routes.
+export const enableRoutineFlow = defineFlag({
+  key: 'enable-routine-flow',
+});
+
 // Routines AI picks for the user from the catalog: sidebar cards, the
 // Routines page and onboarding's last step. Blocked: the server keeps
 // `enable-routine-suggestions` blocked because `suggestion_generation` opens

@@ -146,7 +146,8 @@ test('a chart inserted as a waterfall becomes a funnel and downloads as chartEx'
 
   await chart.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Edit chart' });
-  await dialog.getByLabel('Type').selectOption('funnel');
+  await dialog.getByRole('button', { name: /^Type / }).click();
+  await page.getByRole('option', { name: 'Funnel', exact: true }).click();
   await dialog.getByRole('button', { name: 'Apply' }).click();
   await expect(
     chart.locator('rect title', { hasText: 'Start: 100' })

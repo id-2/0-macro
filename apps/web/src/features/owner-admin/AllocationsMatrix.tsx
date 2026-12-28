@@ -16,10 +16,14 @@ import {
   useOwnerAdmin,
   useOwnerQuery,
 } from './OwnerAdmin';
+import { OwnerSelect } from './OwnerSelect';
 import { formatPoolAmount, overcommitBadgeClass } from './SupplyPools';
 
 const PAGE_LIMIT = 50;
-type MatrixPool = AllocationsMatrixResponse['pools'][number];
+/** Plans an account can be on. A preset for any other name reaches nobody. */
+const PRESET_TIERS = ['free', 'rox_pilot', 'premium', 'business', 'max'];
+const isPresetTier = (tier: string) => PRESET_TIERS.includes(tier);
+export type MatrixPool = AllocationsMatrixResponse['pools'][number];
 type AllocationPreset = AllocationsMatrixResponse['presets'][number];
 type AllocationIntent =
   | { view: 'pool'; id: string }
@@ -440,17 +444,17 @@ export function AllocationsMatrix(props: {
             Показать все аккаунты
           </Button>
         </Show>
-        <label class="owner-interval">
-          Основание{' '}
-          <select
-            value={reason()}
-            onChange={(e) => setReason(e.currentTarget.value as OwnerReason)}
-          >
-            <option value="entitlement_change">Изменение лимитов</option>
-            <option value="account_management">Управление аккаунтом</option>
-            <option value="policy_change">Изменение политики</option>
-          </select>
-        </label>
+        <OwnerSelect<OwnerReason>
+          inline
+          label="Основание"
+          options={[
+            { value: 'entitlement_change', label: 'Изменение лимитов' },
+            { value: 'account_management', label: 'Управление аккаунтом' },
+            { value: 'policy_change', label: 'Изменение политики' },
+          ]}
+          value={reason()}
+          onChange={setReason}
+        />
       </div>
       <Show
         when={!matrix.loading() || matrix.data()}
@@ -515,24 +519,18 @@ export function AllocationsMatrix(props: {
                     {(account) => (
                       <>
                         <div class="owner-form">
-                          <label>
-                            Аккаунт
-                            <select
-                              value={account.account_id}
-                              onChange={(e) => {
-                                resetLocal();
-                                setAccountId(e.currentTarget.value);
-                              }}
-                            >
-                              <For each={accounts()}>
-                                {(item) => (
-                                  <option value={item.account_id}>
-                                    {displayAccount(item)}
-                                  </option>
-                                )}
-                              </For>
-                            </select>
-                          </label>
+                          <OwnerSelect
+                            label="Аккаунт"
+                            options={accounts().map((item) => ({
+                              value: item.account_id,
+                              label: displayAccount(item),
+                            }))}
+                            value={account.account_id}
+                            onChange={(next) => {
+                              resetLocal();
+                              setAccountId(next);
+                            }}
+                          />
                         </div>
                         <h3>{displayAccount(account)}</h3>
                         <div class="owner-note">
@@ -557,22 +555,18 @@ export function AllocationsMatrix(props: {
                 }
               >
                 <div class="owner-form">
-                  <label>
-                    Пул
-                    <select
-                      value={activePool()?.pool_id}
-                      onChange={(e) => {
-                        resetLocal();
-                        setPoolId(e.currentTarget.value);
-                      }}
-                    >
-                      <For each={pools()}>
-                        {(pool) => (
-                          <option value={pool.pool_id}>{pool.name}</option>
-                        )}
-                      </For>
-                    </select>
-                  </label>
+                  <OwnerSelect
+                    label="Пул"
+                    options={pools().map((pool) => ({
+                      value: pool.pool_id,
+                      label: pool.name,
+                    }))}
+                    value={activePool()?.pool_id}
+                    onChange={(next) => {
+                      resetLocal();
+                      setPoolId(next);
+                    }}
+                  />
                 </div>
                 <Show when={activePool()} keyed>
                   {(pool) => {
@@ -692,7 +686,8 @@ export function AllocationsMatrix(props: {
   );
 }
 
-function AllocationPresets(props: {
+/** The limit each plan gives in a pool. Shown here and with the plans. */
+export function AllocationPresets(props: {
   pools: MatrixPool[];
   reason: OwnerReason;
 }) {
@@ -785,7 +780,7 @@ function AllocationPresets(props: {
                       <div class="owner-card-head">
                         <h4>
                           {selection.preset
-                            ? `Тариф ${selection.preset.tier}`
+                            ? `Тариф ${planName(selection.preset.tier)}`
                             : 'Новый шаблон'}
                         </h4>
                         <Button
@@ -839,7 +834,14 @@ function AllocationPresets(props: {
                             const pool = () => poolById().get(preset.pool_id);
                             return (
                               <tr>
-                                <th scope="row">{preset.tier}</th>
+                                <th scope="row">
+                                  {planName(preset.tier)}
+                                  <Show when={!isPresetTier(preset.tier)}>
+                                    <div class="owner-note">
+                                      Не действует: такого тарифа нет
+                                    </div>
+                                  </Show>
+                                </th>
                                 <td>{pool()?.name ?? preset.pool_id}</td>
                                 <td>
                                   {pool()
@@ -860,7 +862,7 @@ function AllocationPresets(props: {
                                     size="sm"
                                     variant="secondary"
                                     disabled={!pool()}
-                                    aria-label={`Изменить шаблон ${preset.tier} · ${pool()?.name ?? preset.pool_id}`}
+                                    aria-label={`Изменить шаблон ${planName(preset.tier)} · ${pool()?.name ?? preset.pool_id}`}
                                     onClick={(event) =>
                                       open(event.currentTarget, preset)
                                     }
@@ -893,6 +895,11 @@ function PresetForm(props: {
   onApplied: () => void;
 }) {
   const [tier, setTier] = createSignal(props.preset?.tier ?? '');
+  // A saved preset may name a tier that no longer exists.
+  const presetTiers = () =>
+    props.preset && !isPresetTier(props.preset.tier)
+      ? [...PRESET_TIERS, props.preset.tier]
+      : PRESET_TIERS;
   const [poolId, setPoolId] = createSignal(props.preset?.pool_id ?? '');
   const [amount, setAmount] = createSignal(
     String(props.preset?.limit_amount ?? '')
@@ -912,7 +919,7 @@ function PresetForm(props: {
         (item) => item.tier === normalizedTier && item.pool_id === poolId()
       );
     const error = !normalizedTier
-      ? 'Укажите идентификатор тарифа.'
+      ? 'Выберите тариф.'
       : !activePool()
         ? 'Выберите основной пул.'
         : limit === undefined
@@ -944,27 +951,32 @@ function PresetForm(props: {
   return (
     <>
       <div class="owner-form owner-form-grid">
-        <label>
-          Идентификатор тарифа
-          <input
-            value={tier()}
-            readOnly={!!props.preset}
-            onInput={(event) => setTier(event.currentTarget.value)}
-          />
-        </label>
-        <label>
-          Пул для шаблона
-          <select
-            value={poolId()}
-            disabled={!!props.preset}
-            onChange={(event) => setPoolId(event.currentTarget.value)}
-          >
-            <option value="">Выберите пул</option>
-            <For each={props.pools}>
-              {(pool) => <option value={pool.pool_id}>{pool.name}</option>}
-            </For>
-          </select>
-        </label>
+        <OwnerSelect
+          label="Тариф"
+          disabled={!!props.preset}
+          options={[
+            { value: '', label: 'Выберите тариф' },
+            ...presetTiers().map((name) => ({
+              value: name,
+              label: planName(name),
+            })),
+          ]}
+          value={tier()}
+          onChange={setTier}
+        />
+        <OwnerSelect
+          label="Пул для шаблона"
+          disabled={!!props.preset}
+          options={[
+            { value: '', label: 'Выберите пул' },
+            ...props.pools.map((pool) => ({
+              value: pool.pool_id,
+              label: pool.name,
+            })),
+          ]}
+          value={poolId()}
+          onChange={setPoolId}
+        />
         <label>
           Лимит шаблона
           <input

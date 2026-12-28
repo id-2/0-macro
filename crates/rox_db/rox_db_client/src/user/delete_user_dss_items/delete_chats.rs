@@ -1,12 +1,12 @@
 use entity_kind::EntityType;
 
-/// Deletes all chats for a user
+/// Deletes all chats for a user and returns their ids
 /// Does not commit the transaction
 #[tracing::instrument(skip(transaction))]
 pub async fn delete_user_chats(
     transaction: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     user_id: &str,
-) -> anyhow::Result<()> {
+) -> anyhow::Result<Vec<String>> {
     let user_chats = sqlx::query!(
         r#"
         SELECT id FROM "Chat" WHERE "userId" = $1
@@ -80,5 +80,5 @@ pub async fn delete_user_chats(
         entity_registry_db_utils::delete_entity(transaction, chat_uuid).await?;
     }
 
-    Ok(())
+    Ok(user_chats)
 }

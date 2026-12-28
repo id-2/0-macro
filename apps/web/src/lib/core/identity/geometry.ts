@@ -71,9 +71,16 @@ const circle = [
   corner(0.75 * pi, 0.25 * pi),
 ];
 const cross = [bent(TL, C, C), bent(C, C, TR), bent(C, C, BR), bent(BL, C, C)];
+// A fillet at the shoulder turns the top of the stem into the bowl.
+// Both joins stay on the stem as it unfolds into the left arc of O.
+const shoulder = 0.3;
+const stemJoin = 0.5 + (0.5 * (1.11 - shoulder)) / (2 - shoulder);
 const rShape = [
-  bar(TL, BL),
-  join(line(TL, [0.445, -1]), arc(0.445, -0.445, 0.555, 0.555, -pi / 2, 0)),
+  join(
+    arc(-1 + shoulder, -1 + shoulder, shoulder, shoulder, -pi / 2, -pi),
+    line([-1, -1 + shoulder], BL)
+  ),
+  join(line([-1 + shoulder, -1], [0.445, -1]), arc(0.445, -0.445, 0.555, 0.555, -pi / 2, 0)),
   join(
     arc(0.445, -0.445, 0.555, 0.555, 0, pi / 2),
     line([0.445, 0.11], [0.085, 0.11])
@@ -143,6 +150,12 @@ function tri(r = 0.62) {
 // Glyph IDs match the editor's single-stroke project format. Oval and O
 // have the same centerline before the aspect ratio correction in ink().
 const triangle = tri();
+// Stable project IDs. Compass points start at north-west, clockwise.
+function direction(id: number) {
+  if (id === 7) return 0;
+  if (id >= 9 && id <= 15) return id - 8;
+}
+const diamond = [bar(W, D), bar(W, N), bar(N, E), bar(D, E)];
 const forms = [
   rotate(triangle, pi / 2),
   triangle,
@@ -153,6 +166,15 @@ const forms = [
   cross,
   arrow,
   circle,
+  ...Array.from({ length: 7 }, (_, i) => rotate(arrow, ((i + 1) * pi) / 4)),
+  rounded(0.45),
+  diamond,
+  [
+    curve(W, [-0.78, 0.5], [-0.26, 0.78], [0, 0.78]),
+    curve(W, [-0.78, -0.5], [-0.26, -0.78], [0, -0.78]),
+    curve([0, -0.78], [0.26, -0.78], [0.78, -0.5], E),
+    curve([0, 0.78], [0.26, 0.78], [0.78, 0.5], E),
+  ],
 ];
 function onPath(a: Stroke, t: number) {
   const h = t <= 0.5 ? 0 : 3,
@@ -168,7 +190,55 @@ function onPath(a: Stroke, t: number) {
 }
 const remap = (i: number) => (i === 4 ? 8 : i);
 function morph(a: number, b: number, A: Shape, B: Shape, t: number): Shape {
+  const start = direction(a);
+  const end = direction(b);
+  if (start !== undefined && end !== undefined) {
+    // Tween the shortest arc. Direct interpolation of opposing vectors
+    // collapses the entire shaft to zero halfway through the move.
+    const turn = ((end - start + 12) % 8) - 4;
+    const angle = start + turn * ease(t);
+    // Use the exact stored diagonal at a compass crossing. Successive
+    // rotations can round adjacent control points in opposite directions.
+    if (Number.isInteger(angle)) {
+      const slot = (angle + 8) % 8;
+      return forms[slot === 0 ? 7 : slot + 8];
+    }
+    return rotate(A, ((turn * pi) / 4) * ease(t));
+  }
   const rev = (from: number, to: number) => a === to && b === from;
+  if (rev(6, 7) || rev(11, 0) || rev(3, 6)) return morph(b, a, B, A, 1 - t);
+  if (a === 6 && b === 7) {
+    // Both arms slide on the same diagonal, without severing the shaft.
+    const joint = between(C, TL, ease(t));
+    return [
+      bar(joint, between(BL, B[0][6], ease(t))),
+      bar(joint, between(TR, B[1][6], ease(t))),
+      bar(TL, C),
+      bar(C, BR),
+    ];
+  }
+  if (a === 3 && b === 6) {
+    const corners = [
+      bent(TL, C, BL),
+      bent(TL, C, TR),
+      bent(TR, C, BR),
+      bent(BL, C, BR),
+    ];
+    return mix(A, corners, ease(t));
+  }
+  if (a === 11 && b === 0) {
+    // Roll the tip into the rounded nose of Play. Retract the shaft
+    // toward the upper arm before unfurling the closing left edge.
+    const tip = A[0][0];
+    const m = mix([A[0], bar(tip, tip), A[1], bar(tip, A[3][6])], B, ease(t));
+    const hinge = onPath(m[0], ease(t / 0.58));
+    const tail = between(A[3][6], m[2][6], ease(t / 0.8));
+    const closed = mix([bar(hinge, tail)], [B[3]], ease((t - 0.58) / 0.42))[0];
+    closed[0] = hinge;
+    closed[6] = tail;
+    m[3] = closed;
+    return m;
+  }
   if (rev(2, 8) || rev(2, 1) || rev(8, 6) || rev(6, 2))
     return morph(b, a, B, A, 1 - t);
   if (a === 2 && (b === 8 || b === 1)) {
@@ -177,7 +247,7 @@ function morph(a: number, b: number, A: Shape, B: Shape, t: number): Shape {
     const u = ease(t);
     const out = mix(A, B, (j) => (j === 1 ? ease(t / 0.98) : u));
     const q = out[3],
-      mid = onPath(out[0], L(0.555, 1, ease(t / 0.83)));
+      mid = onPath(out[0], L(stemJoin, 1, ease(t / 0.83)));
     const pt = between(A[3][3], B[3][3], u);
     const tip = between(BR, B[3][6], ease((t - 0.24) / 0.76));
     q.splice(0, 7, ...bent(mid, pt, tip));
@@ -221,31 +291,17 @@ function morph(a: number, b: number, A: Shape, B: Shape, t: number): Shape {
     });
   }
   if (a === 6 && b === 2) {
-    // Transfer the lower diagonal to the foot before curving the upper
-    // diagonal into the shoulder. The two moving joints never lose contact.
-    const m = mix(A, B, ease(t));
-    const reach = ease(t / 0.62),
-      rise = ease((t - 0.24) / 0.76),
-      curl = ease((t - 0.4) / 0.6);
-    const foot = between(C, BL, reach);
-    m[0] = bar(TL, foot);
-    const joint = between(C, [0.085, 0.11], rise);
-    const toe = between(C, BR, ease(t / 0.34));
-    const barStart =
-      t < 0.62 ? BL : onPath(m[0], L(1, 0.555, ease((t - 0.62) / 0.38)));
-    m[3] = bent(barStart, joint, toe);
-    const high = between(TR, [1, -0.445], rise),
-      start = onPath(m[0], 1 - ease((t - 0.22) / 0.5));
-    m[1] = bar(start, high).map((p, k) => {
-      const off = between(TL, [1, -0.445], k / 6);
-      return p.map((x, i) => x + (B[1][k][i] - off[i]) * rise);
-    });
-    const end = between(BR, joint, ease(t / 0.34));
-    const top = between(joint, high, ease((t - 0.3) / 0.31));
-    m[2] = bar(top, end).map((p, k) => {
-      const off = between([1, -0.445], [0.085, 0.11], k / 6);
-      return p.map((x, i) => x + (B[2][k][i] - off[i]) * curl);
-    });
+    // Unfold the two upper diagonals into a bowl. The shared edges
+    // coincide at X, then separate smoothly while the foot stays planted.
+    const folded = [
+      bent(TL, C, BL),
+      bent(TL, C, TR),
+      bent(TR, C, C),
+      bent(BL, C, BR),
+    ];
+    const m = mix(folded, B, ease(t));
+    const anchor = onPath(m[0], L(1, stemJoin, ease(t)));
+    m[3] = bent(anchor, m[2][6], BR);
     return m;
   }
   if ((a === 0 && b === 1) || (a === 1 && b === 0))
@@ -259,7 +315,6 @@ function morph(a: number, b: number, A: Shape, B: Shape, t: number): Shape {
 }
 const midShape = (A: Shape, m: Shape, B: Shape, t: number) =>
   t <= 0.5 ? mix(A, m, ease(t * 2)) : mix(m, B, ease(2 * t - 1));
-const diamond = [bar(W, D), bar(W, N), bar(N, E), bar(D, E)];
 const hexagon = [
   bent([-0.54, -1], W, [-0.54, 1]),
   bar([-0.54, -1], [0.54, -1]),
@@ -391,6 +446,91 @@ const ribbon = Array.from({ length: 4 }, (_, j) => {
   ];
 });
 motifs[43] = ribbon;
+// Endpoints coincide with the unmodified pose. Equal points travel
+// together, including joins in R. Apply the pen only after fitting.
+export const effects = [
+  'Flick',
+  'Ricochet',
+  'Skipping stone',
+  'Bubble',
+  'Flutter',
+  'Sail',
+  'Tide',
+  'Magnet',
+  'Spring',
+  'Gyroscope',
+  'Helix',
+  'Breeze',
+  'Slingshot',
+  'Ribbon roll',
+  'Prism',
+  'Refraction',
+] as const;
+export const effectCount = 56 + effects.length;
+
+function bendGlass(input: Shape, index: number, t: number, r: number) {
+  const phase = 2 * pi * t;
+  const wave = Math.sin(phase);
+  const snap = Math.sin(phase * 1.5);
+  return map(input, ([x, y]) => {
+    const radius = Math.hypot(x, y);
+    switch (index) {
+      case 0:
+        return rot([x + 0.15 * r * y, y], -0.25 * r * wave);
+      case 1:
+        return rot([x, y], 0.33 * r * snap);
+      case 2:
+        return [x, y - 0.27 * r * Math.sin(3 * x + phase)];
+      case 3: {
+        const bulge = 1 + 0.55 * r * (1 - radius);
+        return [x * bulge, y * bulge];
+      }
+      case 4:
+        return [
+          x + 0.27 * r * Math.cos(2.6 * y - phase),
+          y + 0.1 * r * snap * x,
+        ];
+      case 5:
+        return [x + 0.31 * r * (1 - y * y), y * (1 + 0.19 * r * x)];
+      case 6:
+        return [
+          x - 0.21 * r * Math.cos(phase + 2 * y),
+          y + 0.23 * r * Math.sin(phase - 2 * x),
+        ];
+      case 7:
+        return [x * (1 + 0.32 * r * y), y * (1 - 0.32 * r * x)];
+      case 8:
+        return [
+          x + 0.19 * r * snap * y,
+          y + 0.15 * r * Math.cos(phase * 1.5 + 2.4 * x),
+        ];
+      case 9:
+        return rot([x * (1 - 0.34 * r), y], 0.85 * r * wave);
+      case 10:
+        return rot([x, y], 0.68 * r * Math.sin(radius * 3.1 - phase));
+      case 11:
+        return [
+          x + 0.35 * r * Math.sin(2 * y + phase),
+          y - 0.2 * r * Math.sin(2 * y - phase),
+        ];
+      case 12:
+        return rot([x - 0.32 * r * wave * y, y], -0.43 * r);
+      case 13:
+        return [
+          x + 0.22 * r * Math.cos(2 * x + phase),
+          y + 0.22 * r * Math.sin(2 * x + phase),
+        ];
+      case 14:
+        return [
+          x + 0.3 * r * (Math.abs(y) - 0.5),
+          y + 0.36 * r * (Math.abs(x) - 0.5),
+        ];
+      default:
+        return rot([x, y], 0.43 * r * Math.cos(2 * (x - y) + phase));
+    }
+  });
+}
+
 function shape(id1: number, id2: number, u: number, fx: number) {
   const A = forms[id1],
     B = forms[id2];
@@ -399,6 +539,16 @@ function shape(id1: number, id2: number, u: number, fx: number) {
   let t = ease(u),
     r = Math.sin(t * pi);
   const blend = morph(remap(id1), remap(id2), A, B, u);
+  if (fx >= 56) return bendGlass(blend, fx - 56, t, r);
+  // Staggered point interpolation can flatten opposing arrows. For these
+  // effects, rotate on the same arc as the live compass instead.
+  if (
+    direction(id1) !== undefined &&
+    direction(id2) !== undefined &&
+    id1 !== id2 &&
+    [0, 17, 18, 23, 24].includes(fx)
+  )
+    return blend;
   if (id1 === id2) {
     if (fx === 0)
       return map(A, ([x, y]) => [x + 0.18 * r * y, y + 0.14 * r * x]);
@@ -623,15 +773,18 @@ function bounds(s: Shape) {
       }
   return { lo, hi };
 }
+export const pen = 9.2;
 function ink(a: number, b: number, t: number, fx: number) {
   const s = shape(a, b, t, fx);
   const { lo, hi } = bounds(s),
-    size = 60,
-    width = 10.2;
-  let height = size - 14 * L(+(a === 4), +(b === 4), ease(t));
+    size = 56;
+  const inset = (id: number) => (id === 4 ? 14 : id === 18 ? 18 : 0);
+  const height = size - L(inset(a), inset(b), ease(t));
 
-  const x = (size - width) / (hi[0] - lo[0]),
-    y = (height - width) / (hi[1] - lo[1]);
+  // Narrow R slightly so its bowl and foot balance the open X.
+  const width = size - L(a === 2 ? 5 : 0, b === 2 ? 5 : 0, ease(t));
+  const x = (width - pen) / (hi[0] - lo[0]),
+    y = (height - pen) / (hi[1] - lo[1]);
   const vec: number[] = [];
   for (const path of s)
     for (const p of path)
@@ -662,6 +815,16 @@ export const glyph = {
   x: 6,
   arrow: 7,
   o: 8,
+  up: 9,
+  northeast: 10,
+  right: 11,
+  southeast: 12,
+  down: 13,
+  southwest: 14,
+  left: 15,
+  squircle: 16,
+  diamond: 17,
+  eye: 18,
 } as const;
 export type Glyph = keyof typeof glyph;
 

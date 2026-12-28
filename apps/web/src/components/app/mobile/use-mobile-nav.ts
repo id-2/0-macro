@@ -29,6 +29,7 @@ export type MobileDockNavId =
   | 'passwords'
   | 'extensions'
   | 'skills'
+  | 'examples'
   | 'settings';
 
 function mobileNavContent(id: Exclude<MobileDockNavId, 'settings'>) {
@@ -112,6 +113,22 @@ export function useForegroundMobileView(): Accessor<
 }
 
 /**
+ * The dock button standing for the foreground view. Projects belongs to
+ * Tasks. The bell opens Notifications, so on the Home page, which has no
+ * button of its own, none is selected.
+ */
+export function useActiveDockView(): Accessor<MobileNavViewId | undefined> {
+  const foreground = useForegroundMobileView();
+  return createMemo(() => {
+    const view = foreground();
+    if (view === 'projects') return 'tasks';
+    if (view !== 'home') return view;
+    const content = globalSplitManager()?.activeSplit()?.content();
+    return content?.id === 'notifications' ? view : undefined;
+  });
+}
+
+/**
  * Navigate to a nav view from the pill row. Native mobile stacks panes, and
  * the stack resets to just that view: nav views never show a back button,
  * so nothing may sit behind them.
@@ -121,7 +138,7 @@ export function useForegroundMobileView(): Accessor<
 export function useMobileNavNavigate(): (id: MobileDockNavId) => void {
   const { openWithSplit, replaceAllSplits } = useSplitLayout();
   const { toggleSettings } = useSettingsState();
-  const foreground = useForegroundMobileView();
+  const shown = useActiveDockView();
 
   return (id) => {
     if (id === 'settings') {
@@ -131,12 +148,10 @@ export function useMobileNavNavigate(): (id: MobileDockNavId) => void {
     // Tapping the current view's button again leaves its open item for its
     // list, as the rail's second press does on desktop.
     const split = globalSplitManager()?.activeSplit();
-    // Projects belongs to the Tasks button, as the dock shows it.
-    const shown = foreground() === 'projects' ? 'tasks' : foreground();
     if (
       id !== 'search' &&
       split &&
-      shown === id &&
+      shown() === id &&
       globalSplitManager()?.listReturns.returnToList(split.id)
     ) {
       return;

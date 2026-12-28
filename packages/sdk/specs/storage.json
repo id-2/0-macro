@@ -20564,6 +20564,57 @@
         }
       }
     },
+    "/documents/{document_id}/discussions/{thread_id}/suggested-edits": {
+      "get": {
+        "tags": [
+          "document"
+        ],
+        "summary": "The edits suggested in a discussion, for anyone who can read the document.",
+        "operationId": "list_suggested_edits",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "description": "Document identity",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "thread_id",
+            "in": "path",
+            "description": "Root message of the discussion",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestedEditList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Document access denied"
+          },
+          "404": {
+            "description": "Document or discussion not found"
+          }
+        }
+      }
+    },
     "/documents/{document_id}/export": {
       "get": {
         "tags": [
@@ -22513,6 +22564,107 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documents/{document_id}/suggested-edits/{message_id}/decision": {
+      "post": {
+        "tags": [
+          "document"
+        ],
+        "summary": "Accept or reject a suggested edit. Only a signed-in person decides: an agent\nacting for one, an API key or an account manager is refused, so an agent\ncannot accept its own edit. Accepting replaces the text the discussion is on\nonly while it still reads as it did when the edit was suggested. Repeating a\ndecision succeeds.",
+        "operationId": "decide_suggested_edit",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "description": "Document identity",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "message_id",
+            "in": "path",
+            "description": "The reply that carries the suggestion",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideSuggestedEditRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestedEdit"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a decision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Edit access denied, or the caller is not a signed-in person"
+          },
+          "404": {
+            "description": "Document or suggested edit not found"
+          },
+          "409": {
+            "description": "The text changed or is gone, another edit is being applied, or it was already decided the other way",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestedEditFailure"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The edit would change more than plain text",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestedEditFailure"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The write failed and may have applied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestedEditFailure"
                 }
               }
             }
@@ -46890,6 +47042,136 @@
           }
         }
       }
+    },
+    "/messenger-bots": {
+      "get": {
+        "tags": [
+          "messenger_bot_inbound::router"
+        ],
+        "summary": "The messengers that are on, what each allows, and the caller's bots.",
+        "operationId": "messenger_bots",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessengerBots"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/messenger-bots/{provider}/chats": {
+      "get": {
+        "tags": [
+          "messenger_bot_inbound::router"
+        ],
+        "summary": "The chats the caller's connected bot is in.",
+        "operationId": "messenger_bot_chats",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ExternalChatProvider"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MessengerBotChat"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/messenger-bots/{provider}/connect": {
+      "post": {
+        "tags": [
+          "messenger_bot_inbound::router"
+        ],
+        "summary": "Check the caller's bot with its messenger and connect it.",
+        "operationId": "messenger_bot_connect",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ExternalChatProvider"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessengerBotConnect"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessengerBotAccount"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/messenger-bots/{provider}/disconnect": {
+      "post": {
+        "tags": [
+          "messenger_bot_inbound::router"
+        ],
+        "summary": "Forget the bot's token and stop reading. Added chats and their messages\nstay; the token itself is revoked at the messenger.",
+        "operationId": "messenger_bot_disconnect",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ExternalChatProvider"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessengerBotDisconnect"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        }
+      }
     }
   },
   "components": {
@@ -62279,6 +62561,20 @@
           "startsOnOrBefore"
         ]
       },
+      "DecideSuggestedEditRequest": {
+        "type": "object",
+        "description": "A decision on a suggested edit.",
+        "required": [
+          "decision"
+        ],
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/SuggestedEditDecision",
+            "description": "Accept or reject."
+          }
+        },
+        "additionalProperties": false
+      },
       "DefaultBotState": {
         "type": "string",
         "description": "How far a user's default bot has come.",
@@ -73571,6 +73867,15 @@
             },
             "description": "Supported attachment MIME types."
           },
+          "captionLimitChars": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Maximum characters under a file, counted the same way; `null` when the\ntext limits apply.",
+            "minimum": 0
+          },
           "maxAttachments": {
             "type": "integer",
             "format": "int32",
@@ -73594,6 +73899,15 @@
             "type": "integer",
             "format": "int32",
             "description": "Maximum UTF-8 bytes per text send.",
+            "minimum": 0
+          },
+          "textLimitChars": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Maximum characters per text send, in UTF-16 code units, for a provider\nthat counts characters; `null` when only the byte limit applies.",
             "minimum": 0
           }
         }
@@ -74237,7 +74551,12 @@
         "type": "string",
         "description": "The messaging service an external chat lives in.",
         "enum": [
-          "whatsapp"
+          "whatsapp",
+          "telegram",
+          "max",
+          "vk_teams",
+          "bitrix24",
+          "lark"
         ]
       },
       "ExternalChatReaction": {
@@ -79790,9 +80109,14 @@
         "required": [
           "jobs",
           "limits",
-          "sourceBinding"
+          "sourceBinding",
+          "importEnabled"
         ],
         "properties": {
+          "importEnabled": {
+            "type": "boolean",
+            "description": "Whether this team may start an import; existing receipts stay readable."
+          },
           "jobs": {
             "type": "array",
             "items": {
@@ -81451,6 +81775,13 @@
               "format": "float"
             },
             "description": "Optional 1536-dim query embedding for hybrid cosine rerank."
+          },
+          "quotes": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "`true` finds only quote cards, the records saved from a document's block;\n`false` leaves them out."
           },
           "sort": {
             "oneOf": [
@@ -104543,6 +104874,126 @@
           }
         }
       },
+      "SuggestedEdit": {
+        "type": "object",
+        "description": "An edit suggested in a discussion.",
+        "required": [
+          "messageId",
+          "threadId",
+          "originalText",
+          "replacementText",
+          "status",
+          "createdAt"
+        ],
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was suggested."
+          },
+          "decidedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When it was accepted or rejected."
+          },
+          "decidedBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who accepted or rejected it."
+          },
+          "messageId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The reply that carries the suggestion."
+          },
+          "originalText": {
+            "type": "string",
+            "description": "The text as it read when the edit was suggested."
+          },
+          "replacementText": {
+            "type": "string",
+            "description": "What the text would read instead."
+          },
+          "status": {
+            "$ref": "#/components/schemas/SuggestedEditStatus",
+            "description": "Where it stands."
+          },
+          "threadId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The discussion it was made in."
+          }
+        }
+      },
+      "SuggestedEditDecision": {
+        "type": "string",
+        "description": "What a person decided about a suggested edit.",
+        "enum": [
+          "accept",
+          "reject"
+        ]
+      },
+      "SuggestedEditFailure": {
+        "type": "object",
+        "description": "A decision that was not carried out.",
+        "required": [
+          "error",
+          "message"
+        ],
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/SuggestedEditFailureCode",
+            "description": "What went wrong."
+          },
+          "message": {
+            "type": "string",
+            "description": "What happened, in a sentence; internal causes are logged, not returned."
+          }
+        }
+      },
+      "SuggestedEditFailureCode": {
+        "type": "string",
+        "description": "Why a decision was not carried out.",
+        "enum": [
+          "text_changed",
+          "text_gone",
+          "busy",
+          "already_decided",
+          "unsupported",
+          "write_failed"
+        ]
+      },
+      "SuggestedEditList": {
+        "type": "object",
+        "description": "The edits suggested in a discussion.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestedEdit"
+            },
+            "description": "Oldest first."
+          }
+        }
+      },
+      "SuggestedEditStatus": {
+        "type": "string",
+        "description": "Where a suggested edit stands.",
+        "enum": [
+          "pending",
+          "applying",
+          "accepted",
+          "rejected"
+        ]
+      },
       "SurfaceState": {
         "type": "string",
         "description": "Lifecycle state of a collab surface.\n\n`Pending` means the row exists but the sync-service session may not: the\nrow is inserted before the durable object is initialized and flipped to\n`Ready` once the initial snapshot is stored. A persisted `Pending` row is\nan ensure that died or failed mid-init; the next ensure for the same id\nretries initialization (the initializer tolerates an already-initialized\nsession), so `Pending` is self-healing rather than terminal.",
@@ -106737,6 +107188,13 @@
             ],
             "format": "date-time",
             "description": "Explicit deletion of the entire thread, distinct from root deletion."
+          },
+          "detached_text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The text this discussion was on before that text was deleted from its\ndocument; empty when no copy of it was kept. Absent while anchored and\nfor discussions that were always about the whole parent."
           },
           "resolved": {
             "type": "boolean",
@@ -113175,6 +113633,263 @@
         "type": "integer",
         "format": "int32",
         "minimum": 0
+      },
+      "MessengerBotAccount": {
+        "type": "object",
+        "description": "A bot a person connected.",
+        "required": [
+          "id",
+          "userId",
+          "provider",
+          "server",
+          "botId",
+          "name",
+          "state",
+          "generation",
+          "connectedAt"
+        ],
+        "properties": {
+          "botId": {
+            "type": "string",
+            "description": "The bot's id at the messenger."
+          },
+          "connectedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was last connected."
+          },
+          "generation": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Changes with every connect and disconnect; a disconnect names it."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Account id."
+          },
+          "lastError": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why reading does not work now: a stable code, `null` while it works."
+          },
+          "lastSyncedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The last time its events were read; `null` before the first read."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ExternalChatProvider",
+            "description": "The messenger."
+          },
+          "readsAllMessages": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "It receives every message of its groups; `null` when the messenger\ndoes not say."
+          },
+          "server": {
+            "type": "string",
+            "description": "Address of the messenger's server the bot belongs to."
+          },
+          "state": {
+            "$ref": "#/components/schemas/MessengerBotState",
+            "description": "Current state."
+          },
+          "userId": {
+            "type": "string",
+            "description": "The person who connected it, the only one who sends with it."
+          },
+          "username": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its public handle, without `@`."
+          }
+        }
+      },
+      "MessengerBotChat": {
+        "type": "object",
+        "description": "A chat the caller's bot is or was in.",
+        "required": [
+          "remoteId",
+          "kind",
+          "name",
+          "member",
+          "canPost",
+          "lastActivityAt"
+        ],
+        "properties": {
+          "canPost": {
+            "type": "boolean",
+            "description": "The bot may write in it."
+          },
+          "chatId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The external chat, once added."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ExternalChatKind",
+            "description": "Group or direct chat."
+          },
+          "lastActivityAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When something last happened in it."
+          },
+          "member": {
+            "type": "boolean",
+            "description": "The bot is in it."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name at the messenger."
+          },
+          "remoteId": {
+            "type": "string",
+            "description": "`remoteId` to add it with."
+          }
+        }
+      },
+      "MessengerBotConnect": {
+        "type": "object",
+        "description": "What the owner entered to connect their bot.",
+        "required": [
+          "fields"
+        ],
+        "properties": {
+          "fields": {
+            "type": "object",
+            "description": "Values by field name, as `GET /messenger-bots` lists the fields. A\ntoken is sealed at once and never returned.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "MessengerBotDescriptor": {
+        "type": "object",
+        "description": "What a messenger's official bot API allows, for the person to read before\nconnecting.",
+        "required": [
+          "provider",
+          "fields",
+          "capabilities",
+          "listsChats",
+          "reportsEdits",
+          "reportsDeletions"
+        ],
+        "properties": {
+          "capabilities": {
+            "$ref": "#/components/schemas/ExternalChatCapabilities",
+            "description": "Limits of a send."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MessengerBotField"
+            },
+            "description": "What the person enters."
+          },
+          "listsChats": {
+            "type": "boolean",
+            "description": "The messenger lists the bot's chats. Otherwise a chat appears once\nsomething happens in it after the bot joined."
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ExternalChatProvider",
+            "description": "The messenger."
+          },
+          "reportsDeletions": {
+            "type": "boolean",
+            "description": "Deletions made in the messenger reach Macro."
+          },
+          "reportsEdits": {
+            "type": "boolean",
+            "description": "Edits made in the messenger reach Macro."
+          }
+        }
+      },
+      "MessengerBotDisconnect": {
+        "type": "object",
+        "description": "The connection the owner deliberately ends.",
+        "required": [
+          "generation"
+        ],
+        "properties": {
+          "generation": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Fences a retry against a later reconnect."
+          }
+        }
+      },
+      "MessengerBotField": {
+        "type": "object",
+        "description": "A value the person enters to connect their bot.",
+        "required": [
+          "name",
+          "secret"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Key in the connect request; the app words its label from it."
+          },
+          "secret": {
+            "type": "boolean",
+            "description": "Hide it while typing; it is sealed and never shown again."
+          }
+        }
+      },
+      "MessengerBotState": {
+        "type": "string",
+        "description": "Whether Macro may use the bot.",
+        "enum": [
+          "connected",
+          "signed_out",
+          "disconnected"
+        ]
+      },
+      "MessengerBots": {
+        "type": "object",
+        "description": "The messengers that are on, and the caller's bots.",
+        "required": [
+          "messengers",
+          "accounts"
+        ],
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MessengerBotAccount"
+            },
+            "description": "The caller's newest bot of each messenger, in any state."
+          },
+          "messengers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MessengerBotDescriptor"
+            },
+            "description": "Messengers this deployment turned on; empty when none is."
+          }
+        }
       }
     }
   },

@@ -2,7 +2,11 @@ use crate::config::Config;
 use axum::extract::FromRef;
 use entity_access_core::service::EntityAccessServiceImpl;
 use entity_access_outbound::PgAccessRepository;
+use last_online_tracker_core::team_presence::TeamPresenceServiceImpl;
 use last_online_tracker_inbound::LastOnlineWorker;
+use last_online_tracker_outbound::{
+    pg_team_seen_repo::PgTeamSeenRepo, redis::RedisLastOnlineRepo, time::DefaultTime,
+};
 use redis::{RedisError, aio::MultiplexedConnection};
 use std::sync::Arc;
 use stream_core::StreamManager;
@@ -19,6 +23,8 @@ use {
 
 pub type AuthorizationService = RoxAuthorizationServiceImpl<RoxAuthJwtValidator>;
 
+pub type TeamPresence = TeamPresenceServiceImpl<DefaultTime, RedisLastOnlineRepo, PgTeamSeenRepo>;
+
 pub type EntityAccess = EntityAccessServiceImpl<PgAccessRepository>;
 
 #[derive(Clone, FromRef)]
@@ -34,6 +40,8 @@ pub struct ApiContext {
     pub redis_connection: MultiplexedConnection,
     pub stream_manager: Arc<dyn StreamManager + Send + Sync>,
     pub last_online_worker: Arc<LastOnlineWorker>,
+    /// Answers who on a team is online.
+    pub team_presence: Arc<TeamPresence>,
     /// Records that people with a signed-in client connected are around,
     /// for the activity check.
     pub seen_recorder: crate::service::seen::SeenRecorder,

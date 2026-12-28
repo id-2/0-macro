@@ -6,17 +6,18 @@ import UsersThreeIcon from '@icon/system/regular/users-three.svg';
 import { useCurrentTeamQuery, useUserTeamsQuery } from '@queries/team/teams';
 import type { Team } from '@service-auth/generated/schemas/team';
 import type { TeamWithMembers } from '@service-auth/generated/schemas/teamWithMembers';
-import { Button, cn } from '@ui';
+import { Button, cn, OptionSelect } from '@ui';
 import {
   type Accessor,
+  createComputed,
   createContext,
   createEffect,
   createMemo,
   createSignal,
-  For,
   onCleanup,
   type ParentProps,
   Show,
+  untrack,
   useContext,
 } from 'solid-js';
 import {
@@ -213,8 +214,10 @@ export function AccountScopeProvider(props: AccountScopeProviderProps) {
 
   // Detect external account changes (e.g. reactive account prop or auth switch)
   // and immediately purge caches, in-flight requests, and unfinished drafts.
+  // A computed, not an effect, so queries see the new owner and epoch together
+  // instead of asking once for each.
   let lastAccountId = account().accountId;
-  createEffect(() => {
+  createComputed(() => {
     const current = account();
     if (current.accountId !== lastAccountId) {
       lastAccountId = current.accountId;
@@ -419,7 +422,12 @@ export function useScopedQuery<T>(
     const key = `${scope.scopeKey()}:${cacheKey()}`;
     const enabled = options.enabled ? options.enabled() : true;
     const nonce = reloadNonce();
-    void nonce;
+    scope.client();
+    // A new team id changes the key without a new epoch or an abort.
+    let superseded = false;
+    onCleanup(() => {
+      superseded = true;
+    });
 
     if (!enabled) {
       setData(undefined);
@@ -440,20 +448,22 @@ export function useScopedQuery<T>(
     setError(undefined);
     setLoading(true);
 
-    const request = scope.beginScopedRequest();
+    // Untracked: the identity is a new object each time its queries settle, and
+    // that must not repeat a request for the same owner.
+    const request = untrack(scope.beginScopedRequest);
+    const isStale = () =>
+      superseded ||
+      request.context.signal.aborted ||
+      scope.scopeEpoch() !== epoch;
     const run = async () => {
       try {
         const result = await loader(request.context);
-        if (request.context.signal.aborted || scope.scopeEpoch() !== epoch) {
-          return;
-        }
+        if (isStale()) return;
         scope.writeCache(key, epoch, result);
         setData(() => result);
         setError(undefined);
       } catch (err) {
-        if (request.context.signal.aborted || scope.scopeEpoch() !== epoch) {
-          return;
-        }
+        if (isStale()) return;
         const typed = err as Error & { referenceCode?: string };
         setData(undefined);
         setError({
@@ -464,13 +474,13 @@ export function useScopedQuery<T>(
         });
       } finally {
         request.finish();
-        if (scope.scopeEpoch() === epoch) {
+        if (!superseded && scope.scopeEpoch() === epoch) {
           setLoading(false);
         }
       }
     };
 
-    fireAndForget(run(), 'rox-account-query');
+    fireAndForget(untrack(run), 'rox-account-query');
   });
 
   const refetch = () => {
@@ -614,16 +624,17 @@ export function ScopeSwitcher(props: {
       </div>
 
       <Show when={hasTeam() && teams().length > 1 && isTeamScope()}>
-        <select
-          aria-label={t('roxAccount.scopeTeam')}
-          class="settings-input w-full text-xs"
-          value={activeTeam()?.id ?? ''}
-          onChange={(event) => scope.switchToTeam(event.currentTarget.value)}
-        >
-          <For each={teams()}>
-            {(team) => <option value={team.id}>{team.name}</option>}
-          </For>
-        </select>
+        <OptionSelect
+          label={t('roxAccount.scopeTeam')}
+          size="sm"
+          class="w-full"
+          options={teams().map((team) => ({
+            value: team.id,
+            label: team.name,
+          }))}
+          value={activeTeam()?.id}
+          onChange={(teamId) => scope.switchToTeam(teamId)}
+        />
       </Show>
 
       <div data-rox-scope-status aria-live="polite" class="sr-only">

@@ -21,6 +21,7 @@ import { CallKitSync } from '@channel/Call/use-callkit';
 import { RecordingConsentHost } from '@channel/Call/views/RecordingConsentHost';
 import { dismissBootShell } from '@components/app/boot-shell';
 import { PageContent, RootFrame } from '@components/app/Layout';
+import { useDocumentFavicon } from '@components/app/useReactiveFavicon';
 import { useSessionWebsockets } from '@core/auth/session-websockets';
 import { ToastRegion } from '@core/component/Toast/ToastRegion';
 import { ChannelDirectoryProvider } from '@core/context/channels';
@@ -34,19 +35,20 @@ import { formatTabTitle, tabTitleSignal } from '@core/signal/tabTitle';
 import { setCookie } from '@core/util/cookies';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { licenseChannel } from '@core/util/licenseUpdateBroadcastChannel';
-import { isTauri } from '@core/util/platform';
+import { isDesktopPlatform, isTauri } from '@core/util/platform';
 import { transformShortIdInUrlPathname } from '@core/util/url';
 import { EntityProvider } from '@entity';
 import { MaybeTauriProvider } from '@macro/tauri';
 import { useNotificationCoverTimeout } from '@macro/tauri/notification-launch';
 import { TauriRouteListener } from '@macro/tauri/TauriProvider';
-import { Telemetry } from '@rox-one/observability';
 import {
   invalidateUserInfo,
   prefetchUserInfo,
   useUserInfoQuery,
 } from '@queries/auth/user-info';
 import { createAppChannelDirectory } from '@queries/channel/directory';
+import { useSyncGlobalDefaults } from '@queries/global-defaults/sync';
+import { Telemetry } from '@rox-one/observability';
 import { MetaProvider, Title } from '@solidjs/meta';
 import {
   HashRouter,
@@ -57,7 +59,7 @@ import {
   type RouterProps,
   type RouteSectionProps,
 } from '@solidjs/router';
-import { DEFAULT_DARK_THEME, DEFAULT_LIGHT_THEME } from '@theme/constants';
+import { DEFAULT_DARK_THEME, NEUTRAL_LIGHT_THEME } from '@theme/constants';
 import {
   applyTheme,
   ensureMinimalThemeContrast,
@@ -77,6 +79,7 @@ import {
   Show,
   Switch,
 } from 'solid-js';
+import { observeGuestMotion } from '../lib/tauri/desktop-activity';
 import { perfMark } from '../observability/perf-marks';
 import { AppRouterView } from './app-router-view';
 import { WelcomePage } from './pages';
@@ -135,7 +138,7 @@ const ROUTES: RouteDefinition[] = [
 
 function embeddedSiteTheme() {
   const scheme = document.documentElement.dataset.siteColorScheme;
-  if (scheme === 'light') return DEFAULT_LIGHT_THEME;
+  if (scheme === 'light') return NEUTRAL_LIGHT_THEME;
   if (scheme === 'dark') return DEFAULT_DARK_THEME;
 }
 
@@ -155,6 +158,7 @@ function useUserInfoSideEffects() {
 
   // Keep the active theme following the OS color scheme when auto-detect is on.
   if (!embeddedSiteTheme()) systemThemeEffect();
+  useSyncGlobalDefaults();
 
   let identified = false;
   let syncedPlanKey: string | undefined;
@@ -182,10 +186,6 @@ function useUserInfoSideEffects() {
           email: user.email,
           os,
         });
-      } else {
-        // Already identified, including as the mobile-capture email on this
-        // browser. identify() will not switch that browser to the account id.
-        analytics.linkMobileCapturePerson(user.id, user.email);
       }
 
       const planKey = `${user.id}:${user.licenseStatus}`;
@@ -267,6 +267,8 @@ function AppRouteFrame(props: RouteSectionProps) {
 }
 
 export function Root() {
+  useDocumentFavicon();
+  if (isDesktopPlatform()) observeGuestMotion();
   setHotkeyRoot(useHotKeyRoot());
 
   clearBodyInlineStyleColor();

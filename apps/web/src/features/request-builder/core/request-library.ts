@@ -1,9 +1,6 @@
 import { substituteVariables } from '@core/util/prompt-variables';
-import { HEADINGS, SCOPE } from './library-text';
 import library from './request-library.json';
 import { requestWords } from './request-routing';
-
-export { beforeLibrary } from './library-text';
 
 export const LIBRARY_VERSION = library.version;
 export const ROLES = [
@@ -28,7 +25,6 @@ export function libraryCard(id: string) {
 // request and reviewing one call for different prompts).
 const INTENTS: Record<string, RegExp> = {
   P018: /по тикету|по задаче из linear|implement issue/,
-  P038: /(?:создай|подготовь|открой|сделай|create|open|prepare) (?:a )?(?:pr\b|pull request)/,
   P028: /перед коммит|before commit/,
   P036: /конфликт|merge conflict/,
   P039: /release notes/,
@@ -47,10 +43,42 @@ const INTENTS: Record<string, RegExp> = {
   M020: /полный цикл|end to end/,
 };
 
-const REVIEW =
-  /(?:^| )(?:review|ревью|кодревью|проверь|проверить|посмотри)(?: |$)/;
-const CHANGE =
-  /(?:^| )(?:create|open|prepare|make|write|draft|fix|resolve|implement|merge the|исправ|разреш|устран|реши|созда|подготов|откро|сдела|напиш|добав|реализ|влей|слей)/;
+// Topics (a ticket, release notes, merge conflicts) are not requests to
+// change code. Only an explicit action can override an inspection.
+function changePrompt(text: string) {
+  const actions = text
+    .split(/ (?:and|then|и|затем|потом) /)
+    .map((part) =>
+      part.replace(
+        /^(?:(?:can you|could you|можешь|прошу|затем|then|please|пожалуйста) )+/,
+        ''
+      )
+    );
+  if (
+    actions.some((part) =>
+      /^(?:создай|подготовь|открой|сделай|create|open|prepare) (?:a |the )?(?:pr|pull request|merge request|пулл? ?реквест)(?: |$)/.test(
+        part
+      )
+    )
+  )
+    return 'P038';
+  if (
+    actions.some((part) =>
+      /^(?:(?:resolve|fix) (?:the )?(?:merge )?conflicts?|(?:разреши|устрани|исправь) конфликт\p{L}*)(?: |$)/u.test(
+        part
+      )
+    )
+  )
+    return 'P036';
+  if (
+    actions.some((part) =>
+      /^(?:implement|fix (?:the )?(?:issues?|bugs?|findings?)|реализуй|исправь|внеси правки)(?: |$)/.test(
+        part
+      )
+    )
+  )
+    return 'P018';
+}
 
 export function requestPack(
   id: string,
@@ -62,7 +90,9 @@ export function requestPack(
 
   const words = requestWords(draft.slice(0, 4096));
   const text = words.join(' ');
+  const change = id === 'W007' ? changePrompt(text) : undefined;
   const score = (card: LibraryCard) => {
+    if (card.id === change) return 200;
     if (words.includes(card.id.toLowerCase())) return 100;
     if (INTENTS[card.id]?.test(text)) return 50;
     const title = requestWords(card.title).join(' ');
@@ -76,33 +106,55 @@ export function requestPack(
       .filter((item): item is LibraryCard => item !== undefined)
       .sort((a, b) => score(b) - score(a));
 
-  const prompt = rank(workflow.prompt);
-  // A review must never turn into an implementation task because its parent
-  // workflow also covers preparing changes.
-  const reviewPrompts = ['P029', 'P028', 'P060', 'P133'];
-  // Naming a conflict or release notes in a review must not outrank the review.
+  // Scope is determined before ranking. A conflicting topic or learned
+  // preference must never turn an inspection into an implementation.
+  const reviewPrompts = ['P029', 'P028', 'P060'];
+  const inspecting = id === 'W007' && !change;
+  const reviewingCI =
+    inspecting && (INTENTS.P133.test(text) || words.includes('p133'));
   const reviewOnly =
-    id === 'W007' &&
-    (reviewPrompts.includes(prompt[0].id) ||
-      (REVIEW.test(text) && !CHANGE.test(text)));
-  const prompts = reviewOnly
-    ? prompt.filter((card) => reviewPrompts.includes(card.id))
-    : prompt;
-  const reviewingCI = prompts[0].id === 'P133';
+    inspecting &&
+    (reviewingCI ||
+      /(?:^| )(?:review|check|inspect|how|does|should|как|почему|нужно ли|кодревью|ревью|проревью\p{L}*|провер\p{L}*|перед коммитом|before commit)(?: |$)/u.test(
+        text
+      ) ||
+      !workflow.prompt.some(
+        (id) =>
+          !reviewPrompts.includes(id) &&
+          (words.includes(id.toLowerCase()) || INTENTS[id]?.test(text))
+      ));
+  const prompt = rank(
+    reviewOnly
+      ? workflow.prompt.filter((id) =>
+          reviewingCI ? id === 'P133' : reviewPrompts.includes(id)
+        )
+      : workflow.prompt
+  );
   const reviewText = reviewingCI
     ? 'Проверить актуальность статуса → сопоставить проверки и ошибки → описать блокирующий сбой и способ проверки. Не запускать задания и не менять код.'
     : 'Сопоставить требования с изменениями → проверить риски и тесты → указать замечания со ссылками на строки → перечислить непроверенные сценарии. Не менять код и не публиковать комментарии.';
   const steps = reviewOnly
-    ? { ...process, title: prompts[0].title, text: reviewText }
+    ? { ...process, title: prompt[0].title, text: reviewText }
     : process;
   return {
-    prompt: prompts,
+    prompt,
     rule: rank(workflow.rule),
-    checklist: rank(workflow.checklist),
+    // C005 requires a test run. A review only inspects existing evidence.
+    checklist: rank(
+      workflow.checklist.filter((id) => !reviewOnly || id !== 'C005')
+    ),
     workflow: [steps],
     metric: rank(workflow.metric),
   };
 }
+
+const HEADINGS = {
+  prompt: 'Задача',
+  rule: 'Правило',
+  checklist: 'Самопроверка',
+  workflow: 'Порядок работы',
+  metric: 'Критерий оценки',
+};
 
 export function cardText(card: LibraryCard, inputs: Record<string, string>) {
   const values: Record<string, string> = {};
@@ -114,6 +166,19 @@ export function cardText(card: LibraryCard, inputs: Record<string, string>) {
     card.text.replace(/«(\{\{\w+\}\})»/g, '$1'),
     values
   ).rendered;
+}
+
+const SCOPE =
+  'Приоритет у исходной задачи и требуемого формата ответа. Применяй только уместные шаги, не расширяй полномочия. При нехватке данных укажи пробелы. Не добавляй оценку в ответ с фиксированной схемой.';
+
+// A stored offset is valid only for the unchanged appended suffix. Manual
+// edits clear it in the shared draft, including edits from another composer.
+export function beforeLibrary(instructions: string, offset?: number) {
+  if (offset === undefined || offset < 0 || offset >= instructions.length)
+    return;
+  const tail = instructions.slice(offset);
+  if (!tail.startsWith((offset ? '\n\n' : '') + SCOPE + '\n\n')) return;
+  return instructions.slice(0, offset);
 }
 
 // Add only new sections. Do not interpolate the draft or mutate stored
@@ -131,6 +196,8 @@ export function appendRequestCards(
     if (!instructions.includes(section)) additions.push(section);
   }
   if (!additions.length) return instructions;
-  if (!instructions.includes(SCOPE)) additions.unshift(SCOPE);
+  // Start each new reversible suffix with its own boundary, including
+  // when the user has manually edited an earlier addition.
+  additions.unshift(SCOPE);
   return [instructions, ...additions].filter(Boolean).join('\n\n');
 }

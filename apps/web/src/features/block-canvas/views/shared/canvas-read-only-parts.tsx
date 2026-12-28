@@ -173,6 +173,7 @@ function Surface(surfaceProps: {
     <>
       <GraphicsSurface
         editor={props.editor}
+        drawVisible
         input={{
           editing: false,
           tool: view.tool,

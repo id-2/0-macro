@@ -226,6 +226,7 @@ fn context_with(
         ClientDocumentAdapters::new(
             LexicalClient::new("unused".to_owned(), "http://localhost/lexical".to_owned()),
             SyncServiceClient::new("unused".to_owned(), "http://localhost/sync".to_owned()),
+            sqlx::PgPool::connect_lazy("postgres://localhost/unused").expect("lazy pool"),
         ),
     ))
 }

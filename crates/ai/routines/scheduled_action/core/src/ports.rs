@@ -5,6 +5,7 @@ use super::dry_run::{DryRunView, NewDryRun};
 use super::event_runs::{AuthorizedEventRun, ClaimToken, ConfigurationRevision};
 use super::event_trigger::{EventName, EventReference};
 use super::execution::ExecutionHandle;
+use super::flow::{FlowBinding, FlowLayoutUpdate, FlowOrder};
 use super::models::{
     ActionConfiguration, ActionConfigurationUpdate, ActionExecutionRecord, CreatedRoutine,
     DispatchEvent, InProgressExecution, ListScope, ListedAction, ListedRun, Requester, RunCaller,
@@ -189,6 +190,34 @@ pub trait ScheduledActionRepo: Send + Sync + 'static {
         spawned_by: Option<Uuid>,
     ) -> impl Future<Output = Result<ScheduledAction>> + Send;
 
+    /// Get the exact retained map or initialize the current one under the routine lock.
+    fn get_flow(
+        &self,
+        _id: Uuid,
+        _revision: Option<i64>,
+    ) -> impl Future<Output = Result<FlowBinding>> + Send {
+        async { anyhow::bail!("routine flow storage unavailable") }
+    }
+
+    /// Replace positions only, checking both the program and layout versions.
+    fn set_flow_layout(
+        &self,
+        _id: Uuid,
+        _update: FlowLayoutUpdate,
+    ) -> impl Future<Output = Result<FlowBinding>> + Send {
+        async { anyhow::bail!("routine flow storage unavailable") }
+    }
+
+    /// Commit a validated permutation and the next immutable ID map together.
+    fn update_ordered_action(
+        &self,
+        _action: ScheduledAction,
+        _activation: Option<RoutineLimit>,
+        _order: FlowOrder,
+    ) -> impl Future<Output = Result<ScheduledAction>> + Send {
+        async { anyhow::bail!("routine flow storage unavailable") }
+    }
+
     /// Atomically replace presentation and record the actual change in entity
     /// history. An agent's pick is skipped once the owner has chosen the
     /// appearance; the owner's choice marks it chosen even when unchanged.
@@ -220,6 +249,39 @@ pub trait ScheduledActionRepo: Send + Sync + 'static {
         id: &Uuid,
         revision: ConfigurationRevision,
     ) -> impl Future<Output = Result<ClaimToken>> + Send;
+
+    /// Under the action lock, verify the revision, claim and record one
+    /// draft-only preview. Replays return the existing run without a claim.
+    fn admit_trial(
+        &self,
+        id: Uuid,
+        request: crate::dry_run::TrialRequest,
+        definition: crate::dry_run::DefinitionDigest,
+        started_at: DateTime<Utc>,
+    ) -> impl Future<Output = Result<crate::dry_run::TrialAdmission>> + Send {
+        let _ = (id, request, definition, started_at);
+        async { anyhow::bail!("trial admission unavailable") }
+    }
+
+    /// Find an admitted request before repeating mutable quota and event checks.
+    /// A miss still has to be checked again under the admission lock.
+    fn replay_trial(
+        &self,
+        _id: Uuid,
+        _request: crate::dry_run::TrialRequest,
+    ) -> impl Future<Output = Result<Option<Uuid>>> + Send {
+        async { Ok(None) }
+    }
+
+    /// Only versioned previews of this action. The service fills in draft content.
+    fn find_trial(
+        &self,
+        id: Uuid,
+        run: Option<Uuid>,
+    ) -> impl Future<Output = Result<Option<crate::dry_run::TrialView>>> + Send {
+        let _ = (id, run);
+        async { anyhow::bail!("trial lookup unavailable") }
+    }
 
     /// Release only this execution's claim; stale tokens must not mutate a newer run.
     fn release_action(
@@ -460,6 +522,39 @@ pub trait ScheduledActionService: Send + Sync + 'static {
         receipt: EntityAccessReceipt<EditAccessLevel>,
         input: ActionConfigurationUpdate,
         caller: impl Into<RunCaller> + Send,
+    ) -> impl Future<Output = Result<ScheduledAction>> + Send {
+        self.update_action_at_revision(receipt, input, caller, None)
+    }
+
+    /// Check the revision the editor saw on the same snapshot used for the write.
+    fn update_action_at_revision(
+        &self,
+        receipt: EntityAccessReceipt<EditAccessLevel>,
+        input: ActionConfigurationUpdate,
+        caller: impl Into<RunCaller> + Send,
+        expected_revision: Option<i64>,
+    ) -> impl Future<Output = Result<ScheduledAction>> + Send;
+
+    /// Historical IDs and step kinds only. A missing revision has no inferred map.
+    fn get_flow(
+        &self,
+        receipt: &EntityAccessReceipt<ViewAccessLevel>,
+        revision: Option<i64>,
+    ) -> impl Future<Output = Result<FlowBinding>> + Send;
+
+    /// Replace positions without changing routine execution.
+    fn set_flow_layout(
+        &self,
+        receipt: &EntityAccessReceipt<EditAccessLevel>,
+        update: FlowLayoutUpdate,
+    ) -> impl Future<Output = Result<FlowBinding>> + Send;
+
+    /// Permute the stored steps and apply the ordinary configuration checks.
+    fn reorder_flow(
+        &self,
+        receipt: EntityAccessReceipt<EditAccessLevel>,
+        order: FlowOrder,
+        caller: impl Into<RunCaller> + Send,
     ) -> impl Future<Output = Result<ScheduledAction>> + Send;
 
     /// Change the owner's routine presentation without changing its execution revision.
@@ -481,6 +576,17 @@ pub trait ScheduledActionService: Send + Sync + 'static {
         receipt: EntityAccessReceipt<EditAccessLevel>,
         enabled: bool,
         caller: impl Into<RunCaller> + Send,
+    ) -> impl Future<Output = Result<ScheduledAction>> + Send {
+        self.set_enabled_at_revision(receipt, enabled, caller, None)
+    }
+
+    /// Check the revision the editor saw on the same snapshot used for the write.
+    fn set_enabled_at_revision(
+        &self,
+        receipt: EntityAccessReceipt<EditAccessLevel>,
+        enabled: bool,
+        caller: impl Into<RunCaller> + Send,
+        expected_revision: Option<i64>,
     ) -> impl Future<Output = Result<ScheduledAction>> + Send;
 
     /// Change the priority and notifications of a personal bot's routine,
@@ -530,6 +636,36 @@ pub trait ScheduledActionService: Send + Sync + 'static {
         receipt: EntityAccessReceipt<OwnerAccessLevel>,
         caller: impl Into<RunCaller> + Send,
     ) -> impl Future<Output = Result<InProgressExecution>> + Send;
+
+    /// Run a versioned preview without granting the routine any permissions.
+    fn start_trial(
+        &self,
+        receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        request: crate::dry_run::TrialRequest,
+    ) -> impl Future<Output = Result<crate::dry_run::TrialReceipt>> + Send {
+        let _ = (receipt, request);
+        async { anyhow::bail!("trial admission unavailable") }
+    }
+
+    /// Inspect the requested preview or the most recently admitted one.
+    fn trial(
+        &self,
+        receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        run: Option<Uuid>,
+    ) -> impl Future<Output = Result<Option<crate::dry_run::TrialView>>> + Send {
+        let _ = (receipt, run);
+        async { anyhow::bail!("trial lookup unavailable") }
+    }
+
+    /// Stop precisely this preview, never a more recent run.
+    fn stop_trial(
+        &self,
+        receipt: EntityAccessReceipt<OwnerAccessLevel>,
+        run: Uuid,
+    ) -> impl Future<Output = Result<()>> + Send {
+        let _ = (receipt, run);
+        async { anyhow::bail!("trial stop unavailable") }
+    }
 
     /// The routine's latest trial, with what it drafted.
     fn latest_dry_run(
@@ -638,6 +774,12 @@ pub struct SuggestionOrigin {
 pub trait RoutinePlans: Send + Sync + 'static {
     /// `owner`'s plan. Enterprise teams count as Max.
     fn plan(&self, owner: &RoxUserIdStr<'static>) -> impl Future<Output = Result<PlanTier>> + Send;
+
+    /// How many routines `plan` keeps active at once: the built-in number,
+    /// unless the platform owner set another.
+    fn limit(&self, plan: PlanTier) -> impl Future<Output = Result<RoutineLimit>> + Send {
+        async move { Ok(RoutineLimit::for_plan(plan)) }
+    }
 }
 
 /// The inboxes (email link ids) an owner receives mail in: their own and those
@@ -1093,6 +1235,17 @@ pub trait ScheduledActionExecutor {
     ) -> impl Future<Output = Result<InProgressExecution>> + Send {
         let _ = (action, confirmation);
         async { anyhow::bail!("this host doesn't run routines") }
+    }
+
+    /// Hosts without atomic admission must never fall back to an unguarded run.
+    fn execute_trial(
+        &self,
+        action: ScheduledAction,
+        trial: NewDryRun,
+        request: crate::dry_run::TrialRequest,
+    ) -> impl Future<Output = Result<InProgressExecution>> + Send {
+        let _ = (action, trial, request);
+        async { anyhow::bail!("trial admission unavailable") }
     }
 
     /// Run `action` as a trial. A host that starts no runs refuses.

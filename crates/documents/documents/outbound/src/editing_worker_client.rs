@@ -477,6 +477,65 @@ impl EditingWorkerService for ReqwestEditingWorkerClient {
         Ok(())
     }
 
+    #[cfg(feature = "ai_tools")]
+    #[tracing::instrument(skip_all, fields(document_id, %mark_id, dry_run), err)]
+    async fn replace_marked_text<'a>(
+        &self,
+        document_id: &str,
+        document_token: &DocumentPermissionToken,
+        mark_id: uuid::Uuid,
+        text: &str,
+        expected: Option<&'a str>,
+        dry_run: bool,
+    ) -> anyhow::Result<documents_core::ports::editing::MarkedTextReplacement> {
+        use documents_core::ports::editing::{MarkedTextRefusal, MarkedTextReplacement};
+
+        #[derive(serde::Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Replaced {
+            previous_text: String,
+            changed: bool,
+        }
+        #[derive(serde::Deserialize)]
+        struct Refused {
+            reason: String,
+            error: String,
+        }
+
+        let response = self
+            .comment_mark(
+                document_id,
+                document_token,
+                serde_json::json!({
+                    "action": "replace",
+                    "markId": mark_id,
+                    "text": text,
+                    "expected": expected,
+                    "dryRun": dry_run,
+                }),
+            )
+            .await?;
+        let status = response.status();
+        if status == reqwest::StatusCode::UNPROCESSABLE_ENTITY {
+            let refused: Refused = response.json().await?;
+            return Ok(MarkedTextReplacement::Refused(
+                match refused.reason.as_str() {
+                    "changed" => MarkedTextRefusal::Changed,
+                    "missing" => MarkedTextRefusal::Missing,
+                    _ => MarkedTextRefusal::Unsupported(refused.error),
+                },
+            ));
+        }
+        if !status.is_success() {
+            anyhow::bail!("editing worker returned {status}");
+        }
+        let replaced: Replaced = response.json().await?;
+        Ok(MarkedTextReplacement::Replaced {
+            previous_text: replaced.previous_text,
+            changed: replaced.changed,
+        })
+    }
+
     #[tracing::instrument(skip_all, fields(document_id), err)]
     async fn edit(
         &self,

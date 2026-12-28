@@ -1,7 +1,8 @@
 import { t } from '@app/lib/i18n';
 import { Button, Checkbox, TextField } from '@ui';
-import { createMemo, createSignal, For, Show } from 'solid-js';
+import { createMemo, createSignal, For, Show, untrack } from 'solid-js';
 import { createStore } from 'solid-js/store';
+import { preferences } from './core/feedback';
 import {
   appendRequestCards,
   beforeLibrary,
@@ -14,9 +15,11 @@ import {
   requestPack,
 } from './core/request-library';
 import type { RequestMatch } from './core/request-routing';
+import type { FeedbackStore } from './feedback-store';
 import type { RequestOptions } from './request-options';
 
 interface LibraryProps {
+  feedback: FeedbackStore;
   options: RequestOptions;
   disabled?: boolean;
   onChange: (patch: Partial<RequestOptions>) => void;
@@ -48,21 +51,52 @@ export default function RequestLibraryPicker(
   return (
     <Show when={context()} keyed>
       {({ matches, draft }) => {
-        const [choice, setChoice] = createSignal(matches[0]);
-        const pack = createMemo(() => requestPack(choice().id, draft));
+        const saved = untrack(() => props.options.selection);
+        const [choice, setChoice] = createSignal(
+          matches.find((m) => m.id === saved?.workflow) ?? matches[0]
+        );
+        const pack = createMemo(
+          () => choice() && requestPack(choice().id, draft)
+        );
+        const prefix = () =>
+          beforeLibrary(props.options.instructions, props.options.libraryStart);
         return (
-          <Show when={pack()} keyed>
-            {(data) => (
-              <section
-                class="flex min-w-0 shrink-0 flex-col gap-2 rounded-xl bg-panel p-2.5"
-                aria-label={t('agentControls.libraryTitle')}
-              >
+          <section
+            class="flex min-w-0 shrink-0 flex-col gap-2 rounded-xl bg-panel p-2.5"
+            aria-label={t('agentControls.libraryTitle')}
+          >
+            <Show when={prefix() !== undefined}>
+              <div class="flex flex-wrap items-center gap-1 text-xs text-ink">
+                <span class="mr-auto" role="status">
+                  {props.options.selection?.workflow === choice()?.id &&
+                  props.options.selection?.intent === pack()?.prompt[0].id
+                    ? t('agentControls.libraryApplied')
+                    : t('agentControls.libraryPrevious')}
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  class="min-h-9"
+                  variant="ghost"
+                  disabled={props.disabled}
+                  onClick={() => {
+                    const before = prefix();
+                    if (before !== undefined)
+                      props.onChange({ instructions: before });
+                  }}
+                >
+                  {t('agentControls.libraryUndo')}
+                </Button>
+              </div>
+            </Show>
+            <Show when={pack()}>
+              {(data) => (
                 <div class="flex min-w-0 flex-col gap-0.5">
                   <span class="text-xs text-ink-muted">
                     {t('agentControls.libraryTitle')} · {choice().id}
                   </span>
-                  <span class="text-sm font-medium text-ink">
-                    {data.workflow[0].title}
+                  <span class="text-sm font-medium text-ink" aria-live="polite">
+                    {data().workflow[0].title}
                   </span>
                   <span class="break-words text-xs text-ink-muted">
                     {t('agentControls.libraryReason', {
@@ -70,56 +104,90 @@ export default function RequestLibraryPicker(
                     })}
                   </span>
                 </div>
-                <Show when={matches.length > 1}>
-                  <div
-                    class="flex min-w-0 flex-wrap items-center gap-1"
-                    role="group"
-                    aria-label={t('agentControls.libraryMore')}
-                  >
-                    <For each={matches}>
-                      {(item) => (
-                        <Button
-                          type="button"
-                          size="sm"
-                          class="max-w-full"
-                          tooltip={libraryCard(item.id)?.title}
-                          variant={choice() === item ? 'secondary' : 'ghost'}
-                          aria-pressed={choice() === item}
-                          disabled={props.disabled}
-                          onClick={() => setChoice(item)}
-                        >
-                          <span class="truncate">
-                            {libraryCard(item.id)?.title}
-                          </span>
-                        </Button>
-                      )}
-                    </For>
-                  </div>
-                </Show>
+              )}
+            </Show>
+            <Show when={matches.length > 1}>
+              <div
+                class="flex min-w-0 flex-wrap items-center gap-1"
+                role="group"
+                aria-label={t('agentControls.libraryMore')}
+              >
+                <For each={matches}>
+                  {(item) => (
+                    <Button
+                      type="button"
+                      size="sm"
+                      class="min-h-9 max-w-full"
+                      tooltip={libraryCard(item.id)?.title}
+                      variant={choice() === item ? 'secondary' : 'ghost'}
+                      aria-pressed={choice() === item}
+                      disabled={props.disabled}
+                      onClick={() => setChoice(item)}
+                    >
+                      <span class="truncate">
+                        {libraryCard(item.id)?.title}
+                      </span>
+                    </Button>
+                  )}
+                </For>
+              </div>
+            </Show>
+            <Show when={pack()} keyed>
+              {(data) => (
                 <PackEditor
                   pack={data}
+                  draft={draft}
+                  feedback={props.feedback}
                   options={props.options}
                   disabled={props.disabled}
                   onChange={props.onChange}
                 />
-              </section>
-            )}
-          </Show>
+              )}
+            </Show>
+          </section>
         );
       }}
     </Show>
   );
 }
 
-function PackEditor(props: LibraryProps & { pack: RequestPack }) {
+function PackEditor(
+  props: LibraryProps & { pack: RequestPack; draft: string }
+) {
+  const workflow = props.pack.workflow[0].id;
+  const intent = props.pack.prompt[0].id;
+  const prior = untrack(() => props.options.selection);
+  const saved =
+    prior?.workflow === workflow && prior.intent === intent ? prior : undefined;
+  const preferred = createMemo(() => {
+    const data = props.feedback.data();
+    return preferences(props.pack, data.paused ? [] : data.rows, props.draft);
+  });
+  const [standard, setStandard] = createSignal(false);
   const [expanded, setExpanded] = createSignal(false);
-  const [state, setState] = createStore<{
-    excluded: Partial<Record<LibraryRole, boolean>>;
-    index: Partial<Record<LibraryRole, number>>;
-    values: Record<string, string>;
-  }>({ excluded: {}, index: {}, values: {} });
-  const current = (role: LibraryRole) =>
-    props.pack[role][state.index[role] ?? 0];
+  const index: Partial<Record<LibraryRole, number>> = {};
+  const excluded: Partial<Record<LibraryRole, boolean>> = {};
+  if (saved) {
+    for (const role of ROLES) {
+      const i = props.pack[role].findIndex((c) => saved.cards.includes(c.id));
+      if (i < 0) excluded[role] = true;
+      else index[role] = i;
+    }
+  }
+  const [state, setState] = createStore({
+    excluded,
+    index,
+    values: { ...saved?.values } as Record<string, string>,
+  });
+  const indexOf = (role: LibraryRole) =>
+    state.index[role] ??
+    (standard()
+      ? 0
+      : Math.max(
+          0,
+          props.pack[role].findIndex((card) => preferred().has(card.id))
+        ));
+  const current = (role: LibraryRole) => props.pack[role][indexOf(role)];
   const selected = createMemo(() => {
     const cards: Partial<Record<LibraryRole, LibraryCard>> = {};
     for (const role of ROLES) {
@@ -145,11 +213,63 @@ function PackEditor(props: LibraryProps & { pack: RequestPack }) {
   };
   const apply = () => {
     if (props.disabled || !canAdd()) return;
-    props.onChange({ instructions: next(), libraryStart: original().length });
+    const values: Record<string, string> = {};
+    for (const field of selected().prompt?.fields ?? []) {
+      if (state.values[field.key]) values[field.key] = state.values[field.key];
+    }
+    props.onChange({
+      instructions: next(),
+      libraryStart: original().length,
+      selection: {
+        workflow,
+        intent,
+        cards: Object.values(selected()).map((card) => card.id),
+        values,
+      },
+    });
   };
+
+  const applyButton = () => (
+    <Button
+      type="button"
+      size="sm"
+      class="min-h-9"
+      variant="secondary"
+      disabled={props.disabled || !canAdd()}
+      onClick={apply}
+    >
+      {applyLabel()}
+    </Button>
+  );
 
   return (
     <>
+      <Show when={preferred().size > 0 && !saved}>
+        <div class="flex flex-wrap items-center gap-1 text-xs text-ink-muted">
+          <span role="status">
+            {standard()
+              ? t('agentControls.feedbackDefault')
+              : t('agentControls.feedbackLearned')}
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            class="min-h-9"
+            disabled={props.disabled}
+            onClick={() => {
+              for (const role of ROLES) setState('index', role, undefined);
+              setStandard((prev) => !prev);
+              for (const key of Object.keys(state.values))
+                setState('values', key, '');
+            }}
+          >
+            {standard()
+              ? t('agentControls.feedbackUse')
+              : t('agentControls.feedbackOriginal')}
+          </Button>
+        </div>
+      </Show>
       <Show when={!expanded()}>
         <p class="break-words text-xs text-ink-muted">
           {ROLES.filter((role) => !state.excluded[role] && role !== 'workflow')
@@ -157,6 +277,21 @@ function PackEditor(props: LibraryProps & { pack: RequestPack }) {
             .join(' · ')}
         </p>
       </Show>
+      <div class="flex flex-wrap items-center gap-1">
+        <Show when={!expanded()}>{applyButton()}</Show>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          class="min-h-9"
+          aria-expanded={expanded()}
+          onClick={() => setExpanded((v) => !v)}
+        >
+          {expanded()
+            ? t('agentControls.libraryCollapse')
+            : t('agentControls.libraryEdit')}
+        </Button>
+      </div>
       <Show when={expanded()}>
         <For each={ROLES}>
           {(role) => (
@@ -174,7 +309,7 @@ function PackEditor(props: LibraryProps & { pack: RequestPack }) {
                   <span class="text-ink-muted">
                     {roleLabel(role)} · {current(role).id}{' '}
                   </span>
-                  {current(role).title}
+                  <span aria-live="polite">{current(role).title}</span>
                 </Checkbox.Label>
               </Checkbox>
               <Show when={props.pack[role].length > 1}>
@@ -182,6 +317,7 @@ function PackEditor(props: LibraryProps & { pack: RequestPack }) {
                   type="button"
                   size="sm"
                   variant="ghost"
+                  class="min-h-9 min-w-9"
                   aria-label={t('agentControls.libraryNext', {
                     type: roleLabel(role),
                   })}
@@ -194,16 +330,21 @@ function PackEditor(props: LibraryProps & { pack: RequestPack }) {
                     setState(
                       'index',
                       role,
-                      (old) => ((old ?? 0) + 1) % props.pack[role].length
+                      (indexOf(role) + 1) % props.pack[role].length
                     );
                   }}
                 >
-                  {(state.index[role] ?? 0) + 1}/{props.pack[role].length} ›
+                  {indexOf(role) + 1}/{props.pack[role].length} ›
                 </Button>
               </Show>
             </div>
           )}
         </For>
+        <Show when={selected().metric}>
+          <p class="text-xs text-ink-muted">
+            {t('agentControls.feedbackMetric')}
+          </p>
+        </Show>
         <Show when={selected().prompt}>
           {(prompt) => (
             <>
@@ -251,43 +392,9 @@ function PackEditor(props: LibraryProps & { pack: RequestPack }) {
           {t('agentControls.libraryKeep')}
         </span>
       </Show>
-      <div class="flex flex-wrap items-center gap-1">
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          disabled={props.disabled || !canAdd()}
-          onClick={apply}
-        >
-          {applyLabel()}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          aria-expanded={expanded()}
-          onClick={() => setExpanded((v) => !v)}
-        >
-          {expanded()
-            ? t('agentControls.libraryCollapse')
-            : t('agentControls.libraryEdit')}
-        </Button>
-        <Show when={applied() !== undefined}>
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            disabled={props.disabled}
-            onClick={() => {
-              const before = applied();
-              if (before !== undefined)
-                props.onChange({ instructions: before });
-            }}
-          >
-            {t('agentControls.libraryUndo')}
-          </Button>
-        </Show>
-      </div>
+      <Show when={expanded()}>
+        <div class="flex flex-wrap items-center gap-1">{applyButton()}</div>
+      </Show>
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { desktopAppLink } from '@core/auth/desktop-app-link';
 import { PIPEDREAM_CALLBACK_PATH } from './connect-callback';
 import { openPipedreamConnectUI } from './connect-ui';
 
@@ -23,7 +24,7 @@ export function mountPipedreamBrowserConnect(
       // Pipedream displays recoverable errors inside its own UI.
       if (event.type === 'error') return;
       ui.close();
-      const callback = new URL(`macro://${PIPEDREAM_CALLBACK_PATH}`);
+      const callback = new URL(desktopAppLink(PIPEDREAM_CALLBACK_PATH));
       callback.searchParams.set('state', state);
       callback.searchParams.set(
         'outcome',

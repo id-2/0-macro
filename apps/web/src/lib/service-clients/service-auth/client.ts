@@ -27,6 +27,10 @@ import type {
   CheckoutSessionV2Response,
   CursorApiKeyStatus,
   CursorModelsResponse,
+  DailyBriefSettings,
+  DailyBriefShownRequest,
+  DailyBriefShownResponse,
+  DailyBriefState,
   EmailConnectionProviders,
   EnrichGithubPullRequestsProxyRequest,
   EnrichGithubPullRequestsResponse,
@@ -51,6 +55,8 @@ import type {
   SetGithubPullRequestDraftResponse,
   SetGithubPullRequestStateRequest,
   SetGithubPullRequestStateResponse,
+  TeamConsumption,
+  TeamUsage,
   TrialEligibility,
   UserQuota,
   WorkspaceLayout,
@@ -586,6 +592,25 @@ export const authServiceClient = {
       method: 'DELETE',
     });
   },
+  /** The caller's daily brief settings, and the day it last opened by itself. */
+  async getDailyBrief() {
+    return fetchWithAuth<DailyBriefState>(`${authHost}/user/daily-brief`, {
+      method: 'GET',
+    });
+  },
+  async saveDailyBriefSettings(settings: DailyBriefSettings) {
+    return fetchWithAuth<DailyBriefSettings>(`${authHost}/user/daily-brief`, {
+      method: 'PUT',
+      body: JSON.stringify(settings),
+    });
+  },
+  /** Claims the day for this window: only the first to ask gets it. */
+  async markDailyBriefShown(request: DailyBriefShownRequest) {
+    return fetchWithAuth<DailyBriefShownResponse>(
+      `${authHost}/user/daily-brief/shown`,
+      { method: 'POST', body: JSON.stringify(request) }
+    );
+  },
   /** The default for the caller's team, which they must administer. */
   async saveTeamHomeLayout(layout: HomeLayout) {
     return fetchWithAuth<HomeLayout>(`${authHost}/team/home-layout`, {
@@ -597,6 +622,35 @@ export const authServiceClient = {
     return fetchWithAuth<EmptyResponse>(`${authHost}/team/home-layout`, {
       method: 'DELETE',
     });
+  },
+  /** What the team used; for a plain member, only their own row. */
+  async getTeamUsage() {
+    return fetchWithAuth<TeamUsage>(`${authHost}/team/usage`, {
+      method: 'GET',
+    });
+  },
+  /**
+   * What each person on the caller's own team consumed on the UTC days from
+   * `from` to `to`, both included. For the team's owner only.
+   */
+  async getTeamConsumption(
+    period: { from: string; to: string },
+    init?: Pick<SafeFetchInit, 'signal'>
+  ) {
+    return fetchWithAuth<TeamConsumption, 'TOO_SLOW'>(
+      `${authHost}/team/consumption?${new URLSearchParams(period)}`,
+      {
+        method: 'GET',
+        signal: init?.signal,
+        errorResponseHandler: async (response) =>
+          response.status === 503
+            ? {
+                code: 'TOO_SLOW',
+                message: 'The period took too long to add up',
+              }
+            : statusError(response.status),
+      }
+    );
   },
   async getUserNames(args: PostGetNamesRequestBody) {
     return (

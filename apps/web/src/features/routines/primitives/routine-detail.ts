@@ -1,4 +1,5 @@
 import { t } from '@app/lib/i18n';
+import { thrownResultErrorHasCode } from '@core/util/result';
 import { type Accessor, createEffect, createSignal, on } from 'solid-js';
 import type { RoutineDetailSource } from '../context/routine-sources';
 import { isClaimActive } from '../core/claim';
@@ -62,7 +63,13 @@ export function createRoutineDetail(
       previous.configurationKey !== baselineKey
     )
       throw new RoutineConflictError();
-    const saved = await source.update(draft);
+    const saved = await source
+      .update(draft, baselineRevision)
+      .catch((error) => {
+        if (thrownResultErrorHasCode(error, 'CONFLICT'))
+          throw new RoutineConflictError();
+        throw error;
+      });
     baselineRevision = saved.revision;
     baselineKey = saved.configurationKey;
     // Saving names steps' outputs; keep those names so a later edit, such

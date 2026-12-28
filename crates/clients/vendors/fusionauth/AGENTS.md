@@ -19,6 +19,10 @@ still accepted only from Microsoft's issuer, which the emulator's carry.
 - `#[tracing::instrument]` records every unskipped argument, and span fields
   reach the logs: skip codes, tokens and other credentials by name. Never log
   identity-provider link tokens.
+- Never log a provider's response body or keep it in an error, and never log a
+  `reqwest` or JSON error as is: bodies hold tokens, URLs hold emails, and JSON
+  errors quote the value they met. Use `error/safe.rs` (`error_codes`,
+  `refusal`, `request_failure`, `json_failure`).
 - The OAuth2 token endpoint turns an RFC 6749 error body on 400/401 into
   `OAuth2TokenRefused`; `is_invalid_grant()` tells a dead code or refresh
   token from an outage. A dead refresh token is `invalid_grant`, but a dead

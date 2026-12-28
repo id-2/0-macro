@@ -1,3 +1,4 @@
+import { chooseSelectOption } from '@app/features/settings/tests/select-helpers';
 /** @vitest-environment jsdom */
 import {
   cleanup,
@@ -131,9 +132,7 @@ describe('policy draft commands', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Изменить правило plan-rule' })
     );
-    fireEvent.change(screen.getByLabelText('Уровень доступа'), {
-      target: { value: 'free' },
-    });
+    chooseSelectOption(screen.getByLabelText('Уровень доступа'), 'Бесплатный');
     fireEvent.click(screen.getByRole('button', { name: 'Внести в черновик' }));
     fireEvent.click(screen.getByRole('button', { name: 'Сохранить черновик' }));
     await waitFor(() => expect(previewCommand).toHaveBeenCalledOnce());

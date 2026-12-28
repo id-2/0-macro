@@ -1,4 +1,5 @@
 import { AdditiveSlot } from '@app/lib/extension-host/views/extension-slot';
+import { t } from '@app/lib/i18n';
 import { useMessageActionDrawer } from '@channel/Mobile/message-action-drawer-context';
 import { touchHandler } from '@core/directive/touchHandler';
 import type { MessageActions, MessageData } from '@core/messages/types';
@@ -12,6 +13,7 @@ import {
   useCollapseLongContent,
   useMessage,
   useMessageActions,
+  useMessageAddition,
 } from './context';
 import type { ChannelMessageListMeta } from './list-meta';
 import { Message } from './Message';
@@ -89,9 +91,11 @@ function MessageContentSlot(props: {
 function MessageFooter(props: { messageEditor?: MessageEditor }) {
   const message = useMessage();
   const actions = useMessageActions();
+  const Addition = useMessageAddition();
 
   return (
     <Show when={!isEditingMessage(props.messageEditor, message().id)}>
+      {Addition && <Addition messageId={message().id} />}
       <Message.Attachments />
       <Message.Reactions />
       <Show when={actions?.extensionPlace}>
@@ -143,7 +147,9 @@ function DeletedMessageLayout() {
         placement="content"
         class="ph-no-capture flex min-h-(--user-icon-width) items-center"
       >
-        <p class="text-sm text-ink-muted italic">This message was deleted.</p>
+        <p class="text-sm text-ink-muted italic">
+          {t('channelView.messageDeleted')}
+        </p>
       </Message.Slot>
     </Message.Layout>
   );

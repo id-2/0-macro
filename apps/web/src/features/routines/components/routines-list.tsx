@@ -26,6 +26,7 @@ import {
   Switch,
 } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
+import { match } from 'ts-pattern';
 import type { RoutineTemplate } from '../core/routine-templates';
 import type { RoutineRow } from '../core/types';
 import type { RoutineListTab } from '../routine-navigation';
@@ -36,6 +37,7 @@ import {
 } from './routine-cards';
 import { RoutineSurface } from './routine-editor';
 import type { RoutineRowMenuActions } from './routine-row-menu';
+import { RoutineRuns } from './routine-runs';
 import { RoutineTemplateStrip } from './routine-template-strip';
 
 /** What the suggestions row needs from the routines list. */
@@ -89,6 +91,7 @@ export function RoutinesList(props: {
   search?: Signal<string>;
   registerSearchFocus?: (focus: () => void) => void;
   onCreate: () => void;
+  /** `history` opens the routine on its past runs. */
   onOpen: (id: string, history?: boolean) => void;
   onToggle: (row: RoutineRow) => void;
   onRetry: () => void;
@@ -111,7 +114,10 @@ export function RoutinesList(props: {
   const [search, setSearch] = searchState;
   const [localTab, setLocalTab] = createSignal<RoutineListTab>('all');
   const [enabledOnly, setEnabledOnly] = createSignal(false);
-  const showing = () => (props.discover ? (props.tab ?? localTab()) : 'all');
+  const showing = (): RoutineListTab => {
+    const tab = props.tab ?? localTab();
+    return tab === 'discover' && !props.discover ? 'all' : tab;
+  };
   const setShow = (next: RoutineListTab) => {
     if (next === showing()) return;
     if (props.onTabChange) props.onTabChange(next);
@@ -144,7 +150,7 @@ export function RoutinesList(props: {
     },
   };
   const tabIds = (): RoutineListTab[] =>
-    props.discover ? ['all', 'discover'] : [];
+    props.discover ? ['all', 'runs', 'discover'] : ['all', 'runs'];
   const [tabsElement, setTabsElement] = createSignal<HTMLElement>();
   const panel = useSplitPanel();
   if (panel) {
@@ -156,9 +162,11 @@ export function RoutinesList(props: {
       activeId: showing,
       setActiveId: setShow,
       label: (tab) =>
-        tab === 'all'
-          ? t('routinesList.all')
-          : t('routineSuggestions.discover'),
+        match(tab)
+          .with('all', () => t('routinesList.all'))
+          .with('runs', () => t('routinesList.runs'))
+          .with('discover', () => t('routineSuggestions.discover'))
+          .exhaustive(),
     });
   }
   const tabs = (): JSX.Element => (
@@ -171,6 +179,7 @@ export function RoutinesList(props: {
           label: t('routinesList.all'),
           count: props.rows.length,
         },
+        { value: 'runs', label: t('routinesList.runs') },
         ...(props.discover
           ? [
               {
@@ -201,7 +210,7 @@ export function RoutinesList(props: {
   const body = (desktop: boolean) => (
     <div class="@container/routines min-h-0 min-w-0 flex-1 overflow-auto touch:pt-(--mobile-content-inset-top)">
       <div class="mx-auto w-full max-w-5xl px-4 pt-5 pb-6 touch:px-3 touch:pt-1 touch:pb-[calc(var(--mobile-content-inset-bottom,0px)+1rem)]">
-        <Show when={props.error && showing() === 'all'}>
+        <Show when={props.error && showing() !== 'discover'}>
           <div
             role="alert"
             class="mb-3 flex items-center justify-between gap-2 text-sm text-failure"
@@ -219,8 +228,7 @@ export function RoutinesList(props: {
             {props.composer}
           </ComposerSlot>
         </Show>
-        <Show
-          when={showing() === 'discover' && props.discover}
+        <Switch
           fallback={
             <RoutineCardsPage
               {...props}
@@ -238,8 +246,21 @@ export function RoutinesList(props: {
             />
           }
         >
-          {(discover) => discover().page(search)}
-        </Show>
+          <Match when={showing() === 'runs'}>
+            <RoutineRuns
+              rows={props.rows.filter((row) =>
+                row.name.toLowerCase().includes(search().trim().toLowerCase())
+              )}
+              loading={props.loading}
+              error={props.error}
+              searching={Boolean(search().trim())}
+              onOpen={(id) => props.onOpen(id, true)}
+            />
+          </Match>
+          <Match when={showing() === 'discover' && props.discover}>
+            {(discover) => discover().page(search)}
+          </Match>
+        </Switch>
       </div>
     </div>
   );
@@ -273,7 +294,7 @@ export function RoutinesList(props: {
               <h1 class="text-sm font-semibold text-ink">
                 {t('routinesList.title')}
               </h1>
-              <Show when={props.discover}>{tabs()}</Show>
+              {tabs()}
             </div>
           }
         >

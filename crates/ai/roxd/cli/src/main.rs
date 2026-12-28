@@ -33,6 +33,7 @@ mod handoff;
 mod harness;
 #[cfg(unix)]
 mod herdr;
+mod local_services;
 mod log_file;
 mod mcp_server;
 mod mcp_setup;
@@ -213,6 +214,15 @@ enum Command {
         /// Overwrite hand-edited `/macro-rc` files that lack the managed marker.
         #[arg(long)]
         force: bool,
+    },
+    /// Run Rox's own services on this computer: choose modules, start, stop
+    /// and look at each service.
+    Local {
+        /// RoxD directory; defaults to `~/.macrod`.
+        #[arg(long)]
+        home: Option<PathBuf>,
+        #[command(subcommand)]
+        command: local_services::LocalCommand,
     },
     /// Install, uninstall, or inspect the OS background service unit for `macrod`.
     ServiceUnit {
@@ -459,6 +469,18 @@ async fn main() -> ExitCode {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(error) => {
                     eprintln!("roxd setup-mcp: {error:?}");
+                    ExitCode::FAILURE
+                }
+            };
+        }
+        Some(Command::Local { home, command }) => {
+            return match local_services::run(command, home).await {
+                Ok(answer) => {
+                    println!("{answer}");
+                    ExitCode::SUCCESS
+                }
+                Err(error) => {
+                    eprintln!("roxd local: {}", local_services::with_causes(&error));
                     ExitCode::FAILURE
                 }
             };

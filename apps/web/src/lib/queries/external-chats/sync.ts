@@ -7,6 +7,7 @@ import { debounce } from '@solid-primitives/scheduled';
 import type { Accessor } from 'solid-js';
 import { z } from 'zod';
 import { queryClient } from '../client';
+import { messengerBotsKeys } from '../messenger-bots/keys';
 import { parseMessageData } from '../storage/databases-sync';
 import { whatsappLinkedKeys } from '../whatsapp-linked/keys';
 import { invalidateExternalChatMessages } from './index';
@@ -64,6 +65,7 @@ export function useExternalChatListsSync() {
       queryClient.invalidateQueries({
         queryKey: whatsappLinkedKeys.chats._def,
       });
+      queryClient.invalidateQueries({ queryKey: messengerBotsKeys._def });
     }
     queryClient.invalidateQueries({ queryKey: externalChatsKeys.list._def });
   });

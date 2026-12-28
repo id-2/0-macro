@@ -66,6 +66,8 @@ export type ChatDetail = {
   pictureUrl?: string;
   /** `pictureUrl`: as the owner's account sees it; initials when absent. */
   members: { id: string; name: string; admin: boolean; pictureUrl?: string }[];
+  /** The service doesn't tell who is in the group, so `members` is empty. */
+  membersUnknown?: boolean;
   backfill?: ChatBackfill;
   /** The provider's timer while disappearing messages are on; Macro keeps all. */
   disappearingSeconds?: number;
@@ -73,6 +75,10 @@ export type ChatDetail = {
   community?: { name: string; announcements: boolean };
   limits: {
     textBytes: number;
+    /** Characters per text, for a service that counts them. */
+    textChars?: number;
+    /** Characters under a file; `0` when it takes none, else the text's limit. */
+    captionChars?: number;
     attachmentBytes: number;
     attachmentTypes: string[];
     editSeconds: number;
@@ -154,7 +160,8 @@ export function composerNote(
   /** Who owns the chat, for "Only Ana can reply in this chat". */
   ownerName?: string
 ): string {
-  const { label } = chatProvider(chat.provider);
+  const { label, sendsAs } = chatProvider(chat.provider);
+  if (sendsAs === 'bot') return botComposerNote(chat, label, ownerName);
   if (chat.canSend)
     return chat.phone
       ? t('externalConversation.sendingAs', { phone: chat.phone })
@@ -180,14 +187,64 @@ export function composerNote(
     .exhaustive();
 }
 
+/** The bot is its owner's alone, so for everyone else the chat is read-only. */
+function botComposerNote(
+  chat: ChatDetail,
+  label: string,
+  ownerName: string | undefined
+): string {
+  if (chat.canSend)
+    return t('externalConversation.sendingFromBot', { provider: label });
+  if (chat.accessLevel !== 'owner')
+    return ownerName
+      ? t('externalConversation.onlyNamedReplies', { name: ownerName })
+      : t('externalConversation.onlyOwnerReplies');
+  return match(chat.sendReason)
+    .with(P.union('no_account', 'disconnected'), () =>
+      t('externalConversation.connectBotToReply', { provider: label })
+    )
+    .with(P.union('not_added', 'not_allowed'), () =>
+      t('externalConversation.botCannotPost', { provider: label })
+    )
+    .with('unavailable', () => t('externalConversation.noLongerSyncing'))
+    .with(undefined, () =>
+      t('externalConversation.sendingUnavailable', { provider: label })
+    )
+    .exhaustive();
+}
+
 /** "Message Test 11 as +1…": the composer says who is sending. */
 export function composerPlaceholder(group: ChatDetail): string {
+  if (chatProvider(group.provider).sendsAs === 'bot')
+    return t('externalConversation.messageAsBot', { name: group.name });
   return group.phone
     ? t('externalConversation.messageAs', {
         name: group.name,
         phone: group.phone,
       })
     : t('externalConversation.messageTo', { name: group.name });
+}
+
+/** Whether `text` is longer than the service takes, in bytes or characters. */
+export function tooLong(
+  text: string,
+  limits: Pick<ChatDetail['limits'], 'textBytes' | 'textChars'>
+): boolean {
+  return (
+    new TextEncoder().encode(text).length > limits.textBytes ||
+    // UTF-16 code units, as DSS counts them.
+    (limits.textChars !== undefined && text.length > limits.textChars)
+  );
+}
+
+/** Whether `text` can go under a file; otherwise it goes on its own. */
+export function fitsCaption(
+  text: string,
+  limits: Pick<ChatDetail['limits'], 'captionChars'>
+): boolean {
+  return (
+    limits.captionChars === undefined || text.length <= limits.captionChars
+  );
 }
 
 /** A send's outcome after DSS recorded it. */
@@ -207,8 +264,8 @@ export function recordedOutcome(
 
 /** Known delivery failures in plain words; never a provider response. */
 function deliveryFailure(progress: SendProgress, label: string): string {
-  // DSS never resends an unknown outcome; resending the restored draft reuses
-  // its key, so it cannot arrive twice.
+  // DSS never resends an unknown outcome. Sending the restored draft again is
+  // the person's decision, and it can arrive twice.
   if (progress.state === 'unknown')
     return t('externalConversation.notConfirmed', { provider: label });
   return match(progress.errorCode ?? '')
@@ -219,7 +276,7 @@ function deliveryFailure(progress: SendProgress, label: string): string {
     .with('target_unavailable', () =>
       t('externalConversation.targetGone', { provider: label })
     )
-    .with('disconnected', () =>
+    .with(P.union('disconnected', 'account_disconnected', 'reconnected'), () =>
       t('externalConversation.disconnectedBeforeSend', { provider: label })
     )
     .with('recipient_not_on_provider', () =>
@@ -227,6 +284,27 @@ function deliveryFailure(progress: SendProgress, label: string): string {
     )
     .with('rate_limited', () =>
       t('externalConversation.providerLimiting', { provider: label })
+    )
+    .with('token_refused', () =>
+      t('externalConversation.botSignedOut', { provider: label })
+    )
+    .with('bot_not_allowed', () =>
+      t('externalConversation.botNotAllowed', { provider: label })
+    )
+    .with('chat_not_found', () =>
+      t('externalConversation.botNotInChat', { provider: label })
+    )
+    .with('file_too_large', () =>
+      t('externalConversation.fileTooLarge', { provider: label })
+    )
+    .with(P.union('file_refused', 'file_unavailable', 'file_not_ready'), () =>
+      t('externalConversation.fileRefused', { provider: label })
+    )
+    .with('file_reply_unsupported', () =>
+      t('externalConversation.fileReplyUnsupported', { provider: label })
+    )
+    .with('caption_unsupported', () =>
+      t('externalConversation.captionUnsupported', { provider: label })
     )
     .otherwise(() =>
       t('externalConversation.notAccepted', { provider: label })

@@ -1,5 +1,6 @@
 import { subscribeSessionTurns } from '@core/agent-session/session-turn';
 import { measuredUploadProgress } from '@core/component/UploadProgress/uploadProgress';
+import type { Material } from '@core/identity/finish';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { catchToResult } from '@core/util/result';
 import { observeTransfers, transferCounts } from '@core/util/rox-activity';
@@ -7,7 +8,15 @@ import type { subscribeAgentSessionRows } from '@queries/agent-session/list-sync
 import { Telemetry } from '@rox-one/observability';
 import { emitTo, type UnlistenFn } from '@tauri-apps/api/event';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
-import { type Accessor, createEffect, createSignal, onCleanup } from 'solid-js';
+import {
+  type Accessor,
+  createEffect,
+  createMemo,
+  createSignal,
+  onCleanup,
+} from 'solid-js';
+import { bindActivityTargets } from './activity-link';
+import { createActivityReporter } from './activity-reporter';
 import { desktopPlans } from './desktop-activity-plans';
 
 export type Transfer = ReturnType<typeof transferCounts> & {
@@ -28,7 +37,10 @@ function sessionCounts(changed: () => void) {
     // Keep start order even when a live row repeats the same state.
     const active = running.has(id);
     const blocked = waiting.has(id);
-    if (turn === 'failed' && (active || blocked)) {
+    // Only a runtime disconnect during work warrants attention. Historical
+    // interruptions must never become an alert when reopening a transcript.
+    const interrupted = turn === 'failed' || turn === 'disconnected';
+    if (interrupted && (active || blocked)) {
       failures.set(
         id,
         setTimeout(() => {
@@ -36,13 +48,14 @@ function sessionCounts(changed: () => void) {
           changed();
         }, 5000)
       );
-    } else if (turn !== 'failed') {
+    } else if (!interrupted) {
       clearTimeout(failures.get(id));
       failures.delete(id);
     }
     if (turn === 'starting' || turn === 'running' || turn === 'stopping')
       running.add(id);
     else running.delete(id);
+    // The fold emits blocked only for a permission, elicitation or approval.
     if (turn === 'blocked') waiting.add(id);
     else waiting.delete(id);
     changed();
@@ -56,6 +69,7 @@ function sessionCounts(changed: () => void) {
       (action === 'waiting' ? waiting : failures).keys().next().value,
     progress(plans: ReadonlyMap<string, number>) {
       const values: number[] = [];
+      if (!plans.size) return values;
       for (const id of running) {
         const percent = plans.get(id);
         if (percent !== undefined) values.push(percent);
@@ -71,6 +85,48 @@ function sessionCounts(changed: () => void) {
   };
 }
 
+// One signed-in owner observes the same sessions on desktop and iOS.
+// Only the snapshot (counts and measured percentages) can leave the window.
+// A notification action resolves a still-relevant local destination on tap.
+export function createActivitySnapshot(
+  user: string,
+  subscribeRows: typeof subscribeAgentSessionRows
+) {
+  let closed = false;
+  const [revision, update] = createSignal(0);
+  const sessions = sessionCounts(() => update((n) => n + 1));
+  const plans = createMemo(() => desktopPlans(user));
+  const [transfers, setTransfers] = createSignal(EMPTY);
+  onCleanup(subscribeSessionTurns(sessions.update));
+  onCleanup(
+    subscribeRows((viewer, id, turn) => {
+      if (!closed && viewer === user) sessions.update(id, turn);
+    })
+  );
+  onCleanup(
+    observeTransfers((state) => {
+      setTransfers({
+        ...transferCounts(),
+        transfer: state === 'error' || state === 'success' ? state : 'idle',
+      });
+    })
+  );
+  onCleanup(() => {
+    closed = true;
+  });
+  bindActivityTargets(sessions.target);
+  const snapshot = () => {
+    revision();
+    return {
+      ...sessions.counts(),
+      ...transfers(),
+      progress: sessions.progress(plans()),
+      uploadProgress: measuredUploadProgress().slice(0, transfers().uploads),
+    };
+  };
+  return { snapshot, transfers, target: sessions.target };
+}
+
 type Report = Transfer & {
   running: number;
   waiting: number;
@@ -80,6 +136,8 @@ type Report = Transfer & {
   reducedMotion: boolean;
   progress?: number[];
   uploadProgress?: number[];
+  material?: Material;
+  reflections?: boolean;
 };
 
 // Shared by all account mounts within this document. A lost acknowledgement
@@ -88,77 +146,42 @@ let sequence = 0;
 let generation = 0;
 // Older desktop builds reject the entire report on an unknown field.
 let supportsProgress = false;
-async function publish(payload: Report) {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    await Promise.race([
+let supportsMaterial = false;
+export function createDesktopReporter() {
+  return createActivityReporter<Report>(
+    (payload) =>
       emitTo({ kind: 'App' }, 'rox-desktop-activity', {
         ...payload,
         generation,
         sequence: ++sequence,
       }),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () => reject(new Error('Activity IPC timeout')),
-          2000
-        );
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
+    (payload) => !payload.connected,
+    'desktop-activity'
+  );
 }
 
-// The native status belongs to the main window, so one sender spans account
-// changes. At most one reset and one current snapshot can wait behind IPC.
-export function createDesktopReporter() {
-  const queue: { payload: Report; force: boolean; retry?: boolean }[] = [];
-  let sending = false;
-  let delivered: string | undefined;
-
-  async function flush() {
-    if (sending) return;
-    sending = true;
-    try {
-      while (queue.length) {
-        const item = queue.shift();
-        if (!item) break;
-        const { payload } = item;
-        const key = JSON.stringify(payload);
-        if (!item.force && delivered === key) continue;
-        const result = await catchToResult(() => publish(payload));
-        if (result.isOk()) {
-          delivered = key;
-          continue;
-        }
-        delivered = undefined;
-        // Sign-out may be the last event. Retry once, never replay stale totals.
-        if (!item.retry && (!payload.connected || !queue.length)) {
-          queue.unshift({ ...item, retry: true });
-        } else {
-          Telemetry.error(result.error, { surface: 'desktop-activity' });
-        }
-      }
-    } finally {
-      sending = false;
-    }
-  }
-
-  return (payload: Report, force = false) => {
-    if (!payload.connected) queue.length = 0;
-    else if (queue.at(-1)?.payload.connected) {
-      const replaced = queue.pop();
-      force ||= !!replaced?.force;
-    }
-    queue.push({ payload, force });
-    fireAndForget(flush(), 'desktop-activity');
-  };
+// Windows and Linux learn the system motion preference from the webview.
+// A login page has no account snapshot. Sending a synthetic disconnect would
+// revoke pending menu navigation or acknowledge the wrong generation.
+export function observeGuestMotion() {
+  if (getCurrentWebviewWindow().label !== 'main') return;
+  const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const sync = () =>
+    fireAndForget(
+      emitTo({ kind: 'App' }, 'rox-desktop-motion', media?.matches ?? false),
+      'desktop-activity'
+    );
+  media?.addEventListener?.('change', sync);
+  onCleanup(() => media?.removeEventListener?.('change', sync));
+  sync();
 }
 
 export function connectDesktopActivity(options: {
   report: ReturnType<typeof createDesktopReporter>;
   user: string;
   language: Accessor<string>;
+  material: Accessor<Material>;
+  reflections: Accessor<boolean>;
   subscribeRows: typeof subscribeAgentSessionRows;
   open: (
     target: 'agents' | 'transfers',
@@ -172,25 +195,25 @@ export function connectDesktopActivity(options: {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const unlisten: UnlistenFn[] = [];
   const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-  const [transfers, setTransfers] = createSignal(EMPTY);
-  const sessions = sessionCounts(schedule);
+  const { snapshot, transfers, target } = createActivitySnapshot(
+    options.user,
+    options.subscribeRows
+  );
   let locale: 'ru' | 'en' = 'en';
-  let plans = new Map<string, number>();
-  let uploads: number[] = [];
 
   // Only bounded metadata crosses IPC. An older binary simply has no listener.
   function send(force = false) {
     if (menu !== 'ready' || closed) return;
-    const progress = supportsProgress ? sessions.progress(plans) : [];
-    const uploadProgress = supportsProgress
-      ? uploads.slice(0, transfers().uploads)
-      : [];
+    const { progress, uploadProgress, ...counts } = snapshot();
     options.report(
       {
-        ...sessions.counts(),
-        ...transfers(),
-        ...(progress.length && { progress }),
-        ...(uploadProgress.length && { uploadProgress }),
+        ...counts,
+        ...(supportsProgress && progress.length && { progress }),
+        ...(supportsProgress && uploadProgress.length && { uploadProgress }),
+        ...(supportsMaterial && {
+          material: options.material(),
+          reflections: options.reflections(),
+        }),
         locale,
         connected: true,
         reducedMotion: media?.matches ?? false,
@@ -207,32 +230,41 @@ export function connectDesktopActivity(options: {
   }
   createEffect(() => {
     locale = options.language() === 'ru' ? 'ru' : 'en';
+    options.material();
+    options.reflections();
+    snapshot();
     schedule();
   });
-  createEffect(() => {
-    plans = desktopPlans(options.user);
-    if (supportsProgress) schedule();
-  });
-  createEffect(() => {
-    uploads = measuredUploadProgress();
-    if (supportsProgress) schedule();
-  });
-  onCleanup(subscribeSessionTurns(sessions.update));
-  onCleanup(
-    options.subscribeRows((viewer, id, turn) => {
-      if (!closed && viewer === options.user) sessions.update(id, turn);
-    })
-  );
-  onCleanup(
-    observeTransfers((state) => {
-      setTransfers({
-        ...transferCounts(),
-        transfer: state === 'error' || state === 'success' ? state : 'idle',
-      });
-      schedule();
-    })
-  );
   media?.addEventListener?.('change', schedule);
+
+  function negotiate(action: unknown) {
+    if (
+      action &&
+      typeof action === 'object' &&
+      'generation' in action &&
+      typeof action.generation === 'number' &&
+      Number.isSafeInteger(action.generation) &&
+      action.generation >= generation &&
+      action.generation <= 0xffffffff
+    ) {
+      const progress =
+        'supportsProgress' in action && action.supportsProgress === true;
+      const material =
+        'supportsMaterial' in action && action.supportsMaterial === true;
+      const restarted = action.generation !== generation;
+      if (
+        !restarted &&
+        (supportsProgress || !progress) &&
+        (supportsMaterial || !material)
+      )
+        return;
+      generation = action.generation;
+      supportsProgress = progress || (!restarted && supportsProgress);
+      supportsMaterial = material || (!restarted && supportsMaterial);
+      // Same generation only needs a new report if the data changed.
+      send(restarted);
+    }
+  }
 
   // A newly created window acknowledges readiness only after menu callbacks
   // are installed, so a click that triggered window creation can be replayed.
@@ -252,24 +284,9 @@ export function connectDesktopActivity(options: {
           options.open(action, transfers);
         } else if (action === 'waiting' || action === 'failed') {
           // The shell can name a destination, never an ID or a route.
-          options.open('agents', transfers, () => sessions.target(action));
-        } else if (
-          action &&
-          typeof action === 'object' &&
-          'generation' in action &&
-          typeof action.generation === 'number' &&
-          Number.isSafeInteger(action.generation) &&
-          action.generation >= generation &&
-          action.generation <= 0xffffffff
-        ) {
-          const next =
-            'supportsProgress' in action && action.supportsProgress === true;
-          const restarted = action.generation !== generation;
-          if (!restarted && (supportsProgress || !next)) return;
-          generation = action.generation;
-          supportsProgress = next;
-          // Same generation only needs a new report if the data changed.
-          send(restarted);
+          options.open('agents', transfers, () => target(action));
+        } else {
+          negotiate(action);
         }
       })
     );

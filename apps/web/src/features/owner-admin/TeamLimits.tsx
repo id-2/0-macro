@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createSignal, For, Show } from 'solid-js';
 import { BotDailyLimitForm, BotDailyLimits } from './BotDailyLimits';
 import type { OwnerReason, TeamLimitRow, TeamLimitsResponse } from './client';
+import { reasonName } from './labels';
 import {
   type CommandDraft,
   CommandRunner,
@@ -10,6 +11,13 @@ import {
   useOwnerAdmin,
   useOwnerQuery,
 } from './OwnerAdmin';
+import { OwnerSelect } from './OwnerSelect';
+
+const LIMIT_REASONS: readonly OwnerReason[] = [
+  'entitlement_change',
+  'policy_change',
+  'account_management',
+];
 
 const APP_LABELS: Record<string, string> = {
   mail: 'Почта',
@@ -63,7 +71,7 @@ export function TeamLimits(props: { search: string }) {
         })
         .then((page) => {
           owner.setFreshness(
-            `лимиты команд от ${new Date().toLocaleTimeString()}`
+            `лимиты команд от ${new Date().toLocaleTimeString('ru-RU')}`
           );
           return page as TeamLimitsResponse;
         })
@@ -378,24 +386,16 @@ export function TeamLimits(props: { search: string }) {
                     </div>
 
                     <div class="owner-form" style={{ 'margin-top': '10px' }}>
-                      <label>
-                        Основание
-                        <select
-                          aria-label="Основание изменения лимитов команды"
-                          value={reason()}
-                          onChange={(e) =>
-                            setReason(e.currentTarget.value as OwnerReason)
-                          }
-                        >
-                          <option value="entitlement_change">
-                            entitlement_change
-                          </option>
-                          <option value="policy_change">policy_change</option>
-                          <option value="account_management">
-                            account_management
-                          </option>
-                        </select>
-                      </label>
+                      <OwnerSelect
+                        label="Основание"
+                        name="Основание изменения лимитов команды"
+                        options={LIMIT_REASONS.map((name) => ({
+                          value: name,
+                          label: reasonName(name),
+                        }))}
+                        value={reason()}
+                        onChange={setReason}
+                      />
                     </div>
 
                     <Show when={saveDraft()}>
