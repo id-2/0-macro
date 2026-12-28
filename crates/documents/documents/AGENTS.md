@@ -48,5 +48,3 @@ Photoshop). Layers: [`core`](core/AGENTS.md), [`inbound`](inbound/AGENTS.md), [`
   or stale statistics read every Source row.
 - Realtime sync is `services/sync_service`; discussion comments are the
   `messages` toolset (only the mark-placing `CommentOnText` and `SuggestEdit` live here).
-- Agents only suggest edits of a discussion's text (`core::suggested_edit`); the
-  decision route takes a signed-in person, never an agent's credential.
