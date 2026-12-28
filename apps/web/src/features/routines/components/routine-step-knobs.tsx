@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { deepEqual } from '@core/util/compareUtils';
 import PlusIcon from '@icon/system/regular/plus.svg';
@@ -134,14 +135,16 @@ export function KnobSettings(props: {
         {(knob) => (
           <>
             <dt class="min-w-0 text-ink-muted">
-              {knob.type === 'question' ? 'AI decides whether' : knob.label}
+              {knob.type === 'question'
+                ? t('routinesUi.aiDecidesWhether')
+                : knob.label}
             </dt>
             <dd class="min-w-0 text-right">
               <KnobControl
                 knob={knob}
                 // The label is beside it already.
-                emptyText="Not set"
-                unusableText="Needs a new pick"
+                emptyText={t('routinesUi.notSet')}
+                unusableText={t('routinesUi.needsANewPick')}
                 unusable={props.unusable}
                 missing={props.missing?.(knob.name)}
                 onChange={(value) => props.onKnob(knob.name, value)}
@@ -321,12 +324,19 @@ function KnobPopover(props: {
         )}
         aria-label={
           props.knob.type === 'question'
-            ? `AI decides whether ${props.knob.label}. Change the question`
+            ? t('routinesUi.aiDecidesWhetherLabelChangeTheQuestion', {
+                label: props.knob.label,
+              })
             : empty()
-              ? `${props.knob.label}: not set. Set it`
+              ? t('routinesUi.labelNotSetSetIt', { label: props.knob.label })
               : needsPick()
-                ? `${props.knob.label}: needs a new pick. Set it`
-                : `${props.knob.label}: ${knobText(props.knob)}. Change it`
+                ? t('routinesUi.labelNeedsANewPickSetIt', {
+                    label: props.knob.label,
+                  })
+                : t('routinesUi.labelValueChangeIt', {
+                    label: props.knob.label,
+                    value: knobText(props.knob),
+                  })
         }
       >
         <Switch fallback={knobText(props.knob)}>
@@ -393,7 +403,7 @@ function KnobPopover(props: {
                 disabled={isBlank(draft())}
                 onClick={clear}
               >
-                Clear
+                {t('routinesUi.clear')}
               </Button>
               <Popover.CloseButton
                 as={Button}
@@ -402,7 +412,7 @@ function KnobPopover(props: {
                 size="sm"
                 class="ml-auto"
               >
-                Cancel
+                {t('routinesUi.cancel')}
               </Popover.CloseButton>
               <Button
                 type="button"
@@ -411,7 +421,7 @@ function KnobPopover(props: {
                 disabled={!!problem()}
                 onClick={save}
               >
-                Save
+                {t('routinesUi.save')}
               </Button>
             </div>
           </div>
@@ -438,9 +448,11 @@ function KnobPopover(props: {
 /** The numbers a knob takes, in words, or undefined when any number does. */
 function numberRange(knob: { min?: number; max?: number }) {
   if (knob.min !== undefined && knob.max !== undefined)
-    return `${knob.min} to ${knob.max}`;
-  if (knob.min !== undefined) return `${knob.min} or more`;
-  if (knob.max !== undefined) return `${knob.max} or less`;
+    return t('routinesUi.minToMax', { min: knob.min, max: knob.max });
+  if (knob.min !== undefined)
+    return t('routinesUi.minOrMore', { min: knob.min });
+  if (knob.max !== undefined)
+    return t('routinesUi.maxOrLess', { max: knob.max });
   return undefined;
 }
 
@@ -487,7 +499,7 @@ function KnobEditor(props: {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  aria-label="One fewer"
+                  aria-label={t('routinesUi.oneFewer')}
                   disabled={value() <= (knob().min ?? Number.NEGATIVE_INFINITY)}
                   onClick={() => step(-1)}
                 >
@@ -504,7 +516,7 @@ function KnobEditor(props: {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  aria-label="One more"
+                  aria-label={t('routinesUi.oneMore')}
                   disabled={value() >= (knob().max ?? Number.POSITIVE_INFINITY)}
                   onClick={() => step(1)}
                 >
@@ -534,11 +546,11 @@ function KnobEditor(props: {
             onChange={props.onInput}
           >
             <TextField.Label class="text-xs font-medium text-ink-muted">
-              What AI is asked
+              {t('routinesUi.whatAiIsAsked')}
             </TextField.Label>
             <TextField.TextArea autoResize rows={3} />
             <TextField.Description class="text-xs leading-4 text-ink-muted">
-              A yes means {knob().label}.
+              {t('routinesUi.aYesMeans')} {knob().label}.
             </TextField.Description>
             <TextField.ErrorMessage class="text-xs text-failure">
               {props.problem}

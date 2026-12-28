@@ -22,7 +22,10 @@ export type ExtensionCardModel = {
   id: string;
   name: string;
   task: string;
+  categories: string[];
   version: string;
+  /** Set when the installed release is older than the catalog's. */
+  availableVersion?: string;
   publisher: string;
   state: CardState;
   primary: PrimaryAction;
@@ -43,7 +46,9 @@ export function toCardModel(
     id: listing.id,
     name: pickText(listing.displayName, language),
     task: pickText(listing.task, language),
+    categories: listing.categories,
     version: state?.activeVersion ?? listing.version,
+    availableVersion: state?.update?.version,
     publisher: listing.publisher.name,
     state: card,
     primary: primaryAction(card),
@@ -69,6 +74,29 @@ function blockedReason(
     return pickText(listing.compat.reason, language);
   const note = listing.platforms.find((p) => p.platform === device)?.note;
   return note ? pickText(note, language) : undefined;
+}
+
+export type ProfileComposition = {
+  active: number;
+  off: number;
+  updates: number;
+  /** Failed, blocked, revoked, or waiting for a connection or a restart. */
+  attention: number;
+};
+
+/** How many of a profile's extensions run, are off, or need the person. */
+export function profileComposition(
+  cards: readonly ExtensionCardModel[]
+): ProfileComposition {
+  const total = { active: 0, off: 0, updates: 0, attention: 0 };
+  for (const card of cards) {
+    if (card.availableVersion) total.updates += 1;
+    if (card.state === 'active' || card.state === 'update-available')
+      total.active += 1;
+    else if (card.state === 'installed-off') total.off += 1;
+    else if (card.state !== 'not-installed') total.attention += 1;
+  }
+  return total;
 }
 
 /** The change a primary action plans; `open`, `restart` and the like plan none. */

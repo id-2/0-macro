@@ -42,6 +42,7 @@ async-stripe = { workspace = true, default-features = false, features = [
   "runtime-tokio-hyper",
 ] }
 async-stripe-webhook = { version = "1.0.0-alpha.4", default-features = false }
+rox_feed = { workspace = true }
 rox_kms = { workspace = true }
 aws-sdk-secretsmanager = { workspace = true }
 aws-sdk-sesv2 = { workspace = true }
@@ -236,6 +237,9 @@ teams_outbound = {workspace = true, features = ["ai_billing"], default-features 
 user_language_core = {workspace = true, features = ["postgres"], default-features = false}
 user_language_inbound = {workspace = true, features = ["postgres"], default-features = false}
 user_language_outbound = {workspace = true, features = ["postgres"], default-features = false}
+home_layouts_core = {workspace = true, default-features = false}
+home_layouts_inbound = {workspace = true, default-features = false}
+home_layouts_outbound = {workspace = true, features = ["postgres"], default-features = false}
 workspace_layouts_core = {workspace = true, default-features = false}
 workspace_layouts_inbound = {workspace = true, default-features = false}
 workspace_layouts_outbound = {workspace = true, features = ["postgres"], default-features = false}

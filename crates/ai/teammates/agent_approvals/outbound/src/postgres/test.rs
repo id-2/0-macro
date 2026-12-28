@@ -190,6 +190,114 @@ async fn an_answer_commits_once_with_its_event_and_an_approval_is_spent_once(poo
     );
 }
 
+// Force an operation to wait for this row, then expire it before releasing
+// the lock. Observing the waiting backend avoids sleep-based race setup.
+async fn expire_during_lock_wait(
+    pool: &PgPool,
+    id: Uuid,
+    operation: impl std::future::Future<Output = Result<Option<StoredApprovalRequest>, ApprovalError>>,
+) {
+    let mut locker = pool.begin().await.expect("begin locker");
+    sqlx::query!(
+        "SELECT id FROM agent_approval_requests WHERE id=$1 FOR UPDATE",
+        id
+    )
+    .fetch_one(&mut *locker)
+    .await
+    .expect("lock request");
+    let blocker = sqlx::query_scalar!(r#"SELECT pg_backend_pid() AS "pid!""#)
+        .fetch_one(&mut *locker)
+        .await
+        .expect("locker pid");
+    let release = async {
+        let started = std::time::Instant::now();
+        loop {
+            let waiting = sqlx::query_scalar!(
+                r#"SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE $1=ANY(pg_blocking_pids(pid))) AS "waiting!""#,
+                blocker
+            )
+            .fetch_one(pool)
+            .await
+            .expect("observe wait");
+            if waiting {
+                break;
+            }
+            assert!(
+                started.elapsed() < std::time::Duration::from_secs(1),
+                "operation did not reach the row lock"
+            );
+            tokio::task::yield_now().await;
+        }
+        sqlx::query!(
+            "UPDATE agent_approval_requests SET expires_at=clock_timestamp() WHERE id=$1",
+            id
+        )
+        .execute(&mut *locker)
+        .await
+        .expect("expire request while locked");
+        locker.commit().await.expect("release row lock");
+    };
+    let (result, ()) = tokio::join!(operation, release);
+    assert!(result.expect("operation").is_none());
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn a_request_expiring_while_waiting_for_its_lock_cannot_be_answered(pool: PgPool) {
+    let repository = PgApprovalRepository::new(pool.clone());
+    let team = team(&pool).await;
+    let ApprovalOpened::Created(request) = repository
+        .open(ask(team, Utc::now() + TimeDelta::hours(1)))
+        .await
+        .expect("open")
+    else {
+        panic!("expected a new request");
+    };
+    let owner = owner();
+    expire_during_lock_wait(
+        &pool,
+        request.id,
+        repository.answer(request.id, Answer::Approve, &owner),
+    )
+    .await;
+    let stored = repository
+        .request(request.id)
+        .await
+        .expect("read")
+        .expect("stored");
+    assert_eq!(stored.answered_at, None);
+    assert_eq!(event_kinds(&pool, request.id).await, vec!["created"]);
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn an_approval_expiring_while_waiting_for_its_lock_cannot_be_spent(pool: PgPool) {
+    let repository = PgApprovalRepository::new(pool.clone());
+    let team = team(&pool).await;
+    let ApprovalOpened::Created(request) = repository
+        .open(ask(team, Utc::now() + TimeDelta::hours(1)))
+        .await
+        .expect("open")
+    else {
+        panic!("expected a new request");
+    };
+    repository
+        .answer(request.id, Answer::Approve, &owner())
+        .await
+        .expect("answer")
+        .expect("approved");
+    expire_during_lock_wait(
+        &pool,
+        request.id,
+        repository.mark_used(request.id, AgentApprovalDanger::Payment),
+    )
+    .await;
+    let stored = repository
+        .request(request.id)
+        .await
+        .expect("read")
+        .expect("stored");
+    assert_eq!(stored.used_at, None);
+}
+
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn an_expired_request_cannot_be_answered(pool: PgPool) {
     let repository = PgApprovalRepository::new(pool.clone());

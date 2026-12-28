@@ -1,70 +1,21 @@
 import { Button } from '@ui/components/Button';
 import { createMemo, createSignal, For, Show } from 'solid-js';
 import { OwnerEmpty } from './OwnerAdmin';
+import {
+  ACCESS,
+  describeRule,
+  LEVELS,
+  levelName,
+  METRICS,
+  PERIODS,
+  type PolicyDocument,
+  type PolicyRule,
+  type RuleLimit,
+  SCOPES,
+} from './policy-rules';
 
-const LEVELS = [
-  ['base', 'Базовый'],
-  ['plan', 'Тариф'],
-  ['type', 'Тип'],
-  ['category', 'Категория'],
-  ['group', 'Группа'],
-  ['account', 'Аккаунт'],
-  ['user', 'Пользователь'],
-  ['key', 'Ключ'],
-] as const;
-const ACCESS = [
-  ['', 'Не менять доступ'],
-  ['deny', 'Запретить'],
-  ['free', 'Бесплатный'],
-  ['included', 'Входит в тариф'],
-  ['paid', 'Платный'],
-] as const;
-const SCOPES = [
-  ['channel', 'Канал'],
-  ['account', 'Аккаунт'],
-  ['profile', 'Профиль'],
-  ['key', 'Ключ'],
-  ['team', 'Команда'],
-  ['workspace', 'Рабочее пространство'],
-  ['model', 'Модель'],
-] as const;
-const PERIODS = [
-  ['concurrent', 'Одновременно'],
-  ['minute', 'Минута'],
-  ['5h', '5 часов'],
-  ['day', 'День'],
-  ['week', 'Неделя'],
-  ['month', 'Месяц'],
-] as const;
-const METRICS = [
-  ['requests', 'Запросы'],
-  ['tokens', 'Токены'],
-  ['budgetMicroUsd', 'Бюджет в микро-USD'],
-] as const;
 const IDENTIFIER = /^[A-Za-z0-9_.:/-]{1,128}$/;
 const UUID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
-
-type RuleLimit = {
-  scope?: string;
-  id?: string | null;
-  period: string;
-  metric: string;
-  value: number | string;
-  [name: string]: unknown;
-};
-export type PolicyRule = {
-  id?: string;
-  level?: string;
-  subject?: string;
-  account_id?: string | null;
-  access?: string | null;
-  channel?: string | null;
-  priority?: number;
-  mandatory?: boolean;
-  limits?: RuleLimit[];
-  [name: string]: unknown;
-};
-export type PolicyDocument = { rules?: PolicyRule[]; [name: string]: unknown };
 
 export function PolicyBuilder(props: {
   document: PolicyDocument;
@@ -90,9 +41,9 @@ export function PolicyBuilder(props: {
   return (
     <div class="owner-stack">
       <p class="owner-note">
-        Изменения в конструкторе остаются в локальном черновике. Сохранение
-        отправляет весь документ на проверку сервера. Сложные условия, модели и
-        группы можно править в JSON; конструктор сохраняет их без изменений.
+        Правки остаются в этом окне, пока вы не сохраните черновик. Сложные
+        условия, модели и группы правят в режиме JSON, конструктор их не
+        трогает.
       </p>
       <Show
         when={rules().length}
@@ -107,9 +58,11 @@ export function PolicyBuilder(props: {
                 <div>
                   <strong>{rule.id ?? 'Без идентификатора'}</strong>
                   <div class="owner-note">
-                    {LEVELS.find(([value]) => value === rule.level)?.[1] ??
-                      rule.level}{' '}
-                    · {rule.subject} · ограничений: {rule.limits?.length ?? 0}
+                    {rule.level ? levelName(rule.level) : 'Уровень не указан'}
+                    {rule.subject ? ` · ${rule.subject}` : ''}
+                    <For each={describeRule(rule)}>
+                      {(effect) => <div>{effect}</div>}
+                    </For>
                   </div>
                 </div>
                 <div class="owner-row-actions owner-actions-inline">

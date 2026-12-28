@@ -1,4 +1,5 @@
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { t } from '@app/lib/i18n';
 import { useNavigate, useRouteParams } from '@app/lib/split-router';
 import {
   externalChatRoute,
@@ -56,8 +57,8 @@ function BackToExternal() {
     <Button
       variant="ghost"
       size="icon-sm"
-      aria-label="Back to WhatsApp"
-      tooltip="Back to WhatsApp"
+      aria-label={t('externalChat.backTo', { provider: 'WhatsApp' })}
+      tooltip={t('externalChat.backTo', { provider: 'WhatsApp' })}
       class="shrink-0"
       onClick={() =>
         fireAndForget(

@@ -1,6 +1,8 @@
 import type {
   RegisteredSkillDetail,
   RegisteredSkillSummary,
+  SkillBindingRecord,
+  SkillBindingTargetKind,
   SkillScopeKind,
 } from '@service-storage/skills';
 
@@ -38,13 +40,6 @@ export interface SkillDraftFormValues {
   markdownBody: string;
 }
 
-export type MarkdownBlock =
-  | { kind: 'heading'; level: 1 | 2 | 3; text: string }
-  | { kind: 'unordered-list'; items: string[] }
-  | { kind: 'ordered-list'; items: string[] }
-  | { kind: 'code'; language: string; code: string }
-  | { kind: 'paragraph'; text: string };
-
 export function parseSkillsFilterTab(
   raw: string | null | undefined
 ): SkillsFilterTab {
@@ -75,18 +70,23 @@ export function matchesSkillTab(
 
 export function filterSkillsCatalog<T extends RegisteredSkillSummary>(
   items: readonly T[],
-  criteria: SkillsFilterCriteria
+  criteria: SkillsFilterCriteria,
+  /** What the list shows for a skill, when it isn't the stored text. */
+  displayText?: (item: T) => { title: string; description: string }
 ): T[] {
   const needle = criteria.query.trim().toLowerCase();
   return items.filter((item) => {
     if (!matchesSkillTab(item, criteria.tab)) return false;
     if (!needle) return true;
-    return (
-      item.title.toLowerCase().includes(needle) ||
-      item.slug.toLowerCase().includes(needle) ||
-      item.description.toLowerCase().includes(needle) ||
-      item.tags.some((tag) => tag.toLowerCase().includes(needle))
-    );
+    const shown = displayText?.(item);
+    return [
+      item.title,
+      item.slug,
+      item.description,
+      ...item.tags,
+      shown?.title ?? '',
+      shown?.description ?? '',
+    ].some((text) => text.toLowerCase().includes(needle));
   });
 }
 
@@ -155,16 +155,18 @@ export function buildForkDraft(
   source: Pick<
     RegisteredSkillDetail,
     'id' | 'slug' | 'title' | 'description' | 'tags' | 'latestMarkdownBody'
-  >
+  >,
+  /** The copy's name and description, when the source is shown translated. */
+  copyText?: { title: string; description: string }
 ): SkillDraftFormValues {
   const filteredTags = source.tags.filter((tag) => tag !== 'starter');
   return {
     scopeKind: 'personal',
     ownerTeamId: '',
     forkFromSkillId: source.id,
-    title: `${source.title} (Fork)`,
+    title: copyText?.title ?? `${source.title} (Fork)`,
     slug: `${source.slug}-fork`,
-    description: source.description,
+    description: copyText?.description ?? source.description,
     tagsInput: filteredTags.join(', '),
     markdownBody: source.latestMarkdownBody,
   };
@@ -193,114 +195,167 @@ export function buildEditRevisionDraft(
   };
 }
 
-/** Strip leading YAML frontmatter (`--- ... ---`) and parse safe structured Markdown blocks. */
-export function parseMarkdownBlocks(rawMarkdown: string): {
-  frontmatterEntries: Array<[string, string]>;
-  blocks: MarkdownBlock[];
-} {
+/**
+ * Splits leading YAML frontmatter (`--- ... ---`) from the Markdown after it.
+ * Pass `title` to also drop a first heading that only repeats it.
+ */
+export function splitSkillMarkdown(
+  rawMarkdown: string,
+  title?: string
+): { frontmatterEntries: Array<[string, string]>; body: string } {
   const lines = rawMarkdown.replace(/\r\n/g, '\n').split('\n');
-  let cursor = 0;
   const frontmatterEntries: Array<[string, string]> = [];
+  let start = 0;
 
   if (lines[0]?.trim() === '---') {
-    let endIdx = -1;
-    for (let i = 1; i < lines.length; i += 1) {
-      if (lines[i]?.trim() === '---') {
-        endIdx = i;
-        break;
-      }
-    }
-    if (endIdx !== -1) {
-      for (let i = 1; i < endIdx; i += 1) {
-        const line = lines[i]?.trim() ?? '';
+    const end = lines.findIndex((line, i) => i > 0 && line.trim() === '---');
+    if (end !== -1) {
+      for (const line of lines.slice(1, end)) {
         const sep = line.indexOf(':');
-        if (sep > 0) {
-          const key = line.slice(0, sep).trim();
-          const val = line
-            .slice(sep + 1)
-            .trim()
-            .replace(/^["']|["']$/g, '');
-          if (key) frontmatterEntries.push([key, val]);
-        }
+        const key = line.slice(0, Math.max(0, sep)).trim();
+        if (!key) continue;
+        const value = line.slice(sep + 1).trim();
+        frontmatterEntries.push([key, value.replace(/^["']|["']$/g, '')]);
       }
-      cursor = endIdx + 1;
+      start = end + 1;
     }
   }
 
-  const blocks: MarkdownBlock[] = [];
-  while (cursor < lines.length) {
-    const line = lines[cursor] ?? '';
-    const trimmed = line.trim();
+  while (start < lines.length && !lines[start]?.trim()) start += 1;
+  const heading = /^#\s+(.+?)\s*$/.exec(lines[start] ?? '')?.[1];
+  if (title && heading === title.trim()) start += 1;
+  return { frontmatterEntries, body: lines.slice(start).join('\n').trim() };
+}
 
-    if (!trimmed) {
-      cursor += 1;
-      continue;
-    }
+/** Whether the open skill is one the list currently shows, and if not, why. */
+export type OpenSkillVisibility =
+  | 'listed'
+  | 'outside-tab'
+  | 'outside-search'
+  | 'unknown';
 
-    if (trimmed.startsWith('```')) {
-      const language = trimmed.slice(3).trim();
-      cursor += 1;
-      const codeLines: string[] = [];
-      while (
-        cursor < lines.length &&
-        !(lines[cursor] ?? '').trim().startsWith('```')
-      ) {
-        codeLines.push(lines[cursor] ?? '');
-        cursor += 1;
-      }
-      if (cursor < lines.length) cursor += 1;
-      blocks.push({ kind: 'code', language, code: codeLines.join('\n') });
-      continue;
-    }
+/**
+ * The open skill stays open when the filter changes, so half-made changes in
+ * its panel survive; the view says why the list no longer shows it.
+ */
+export function openSkillVisibility(
+  items: readonly RegisteredSkillSummary[],
+  shown: readonly Pick<RegisteredSkillSummary, 'id'>[],
+  skillId: string | undefined,
+  tab: SkillsFilterTab
+): OpenSkillVisibility {
+  if (shown.some((item) => item.id === skillId)) return 'listed';
+  const open = items.find((item) => item.id === skillId);
+  if (!open) return 'unknown';
+  return matchesSkillTab(open, tab) ? 'outside-search' : 'outside-tab';
+}
 
-    const headingMatch = /^(#{1,3})\s+(.+)$/.exec(trimmed);
-    if (headingMatch) {
-      const level = Math.min(3, headingMatch[1].length) as 1 | 2 | 3;
-      blocks.push({ kind: 'heading', level, text: headingMatch[2].trim() });
-      cursor += 1;
-      continue;
-    }
+const CYRILLIC_TO_LATIN: Record<string, string> = {
+  а: 'a',
+  б: 'b',
+  в: 'v',
+  г: 'g',
+  д: 'd',
+  е: 'e',
+  ё: 'e',
+  ж: 'zh',
+  з: 'z',
+  и: 'i',
+  й: 'y',
+  к: 'k',
+  л: 'l',
+  м: 'm',
+  н: 'n',
+  о: 'o',
+  п: 'p',
+  р: 'r',
+  с: 's',
+  т: 't',
+  у: 'u',
+  ф: 'f',
+  х: 'kh',
+  ц: 'ts',
+  ч: 'ch',
+  ш: 'sh',
+  щ: 'shch',
+  ъ: '',
+  ы: 'y',
+  ь: '',
+  э: 'e',
+  ю: 'yu',
+  я: 'ya',
+};
 
-    if (/^[-*]\s+/.test(trimmed)) {
-      const items: string[] = [];
-      while (
-        cursor < lines.length &&
-        /^[-*]\s+/.test((lines[cursor] ?? '').trim())
-      ) {
-        items.push((lines[cursor] ?? '').trim().replace(/^[-*]\s+/, ''));
-        cursor += 1;
-      }
-      blocks.push({ kind: 'unordered-list', items });
-      continue;
-    }
+const MAX_SLUG_LENGTH = 128;
 
-    if (/^\d+\.\s+/.test(trimmed)) {
-      const items: string[] = [];
-      while (
-        cursor < lines.length &&
-        /^\d+\.\s+/.test((lines[cursor] ?? '').trim())
-      ) {
-        items.push((lines[cursor] ?? '').trim().replace(/^\d+\.\s+/, ''));
-        cursor += 1;
-      }
-      blocks.push({ kind: 'ordered-list', items });
-      continue;
-    }
+/**
+ * The slug to send for a title. The server keeps only ASCII letters and digits
+ * and refuses a title that has none, so Cyrillic is spelled in Latin here.
+ * Empty when nothing is left to build one from.
+ */
+export function suggestSkillSlug(title: string): string {
+  const latin = [...title.toLowerCase()]
+    .map((char) => CYRILLIC_TO_LATIN[char] ?? char)
+    .join('');
+  return latin
+    .normalize('NFKD')
+    .replace(/[^a-z0-9\s_-]/g, '')
+    .replace(/[\s_-]+/g, '-')
+    .replace(/^-/, '')
+    .slice(0, MAX_SLUG_LENGTH)
+    .replace(/-$/, '');
+}
 
-    const paragraphLines: string[] = [];
-    while (
-      cursor < lines.length &&
-      (lines[cursor] ?? '').trim() !== '' &&
-      !(lines[cursor] ?? '').trim().startsWith('#') &&
-      !(lines[cursor] ?? '').trim().startsWith('```') &&
-      !/^[-*]\s+/.test((lines[cursor] ?? '').trim()) &&
-      !/^\d+\.\s+/.test((lines[cursor] ?? '').trim())
-    ) {
-      paragraphLines.push((lines[cursor] ?? '').trim());
-      cursor += 1;
-    }
-    blocks.push({ kind: 'paragraph', text: paragraphLines.join(' ') });
-  }
+export type BindingTarget = {
+  kind: SkillBindingTargetKind;
+  id: string;
+  name: string;
+  /** It runs outside Rox, where nothing reads the skills pinned to it. */
+  ignoresPins?: boolean;
+};
 
-  return { frontmatterEntries, blocks };
+/** The name of what a binding points at; undefined when it isn't in the lists. */
+export function bindingTargetName(
+  binding: Pick<SkillBindingRecord, 'targetKind' | 'targetId'>,
+  targets: readonly BindingTarget[]
+): string | undefined {
+  return targets.find(
+    ({ kind, id }) => kind === binding.targetKind && id === binding.targetId
+  )?.name;
+}
+
+/**
+ * Whether a pin does nothing: no runtime reads a teammate's pins, or those of
+ * an agent that runs outside Rox.
+ */
+export function isBindingIgnored(
+  binding: Pick<SkillBindingRecord, 'targetKind' | 'targetId'>,
+  targets: readonly BindingTarget[]
+): boolean {
+  return (
+    binding.targetKind === 'teammate' ||
+    targets.some(
+      ({ kind, id, ignoresPins }) =>
+        ignoresPins && kind === binding.targetKind && id === binding.targetId
+    )
+  );
+}
+
+/** The items of one kind a skill can still be pinned to, by name. */
+export function unboundTargets(
+  targets: readonly BindingTarget[],
+  kind: SkillBindingTargetKind,
+  bindings: readonly Pick<SkillBindingRecord, 'targetKind' | 'targetId'>[]
+): BindingTarget[] {
+  return targets
+    .filter(
+      (target) =>
+        target.kind === kind &&
+        !target.ignoresPins &&
+        !bindings.some(
+          (binding) =>
+            binding.targetKind === kind && binding.targetId === target.id
+        )
+    )
+    .sort((a, b) => a.name.localeCompare(b.name));
 }

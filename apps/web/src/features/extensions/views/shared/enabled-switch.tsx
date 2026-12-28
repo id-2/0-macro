@@ -22,8 +22,13 @@ export function EnabledSwitch(props: {
         disabled={props.busy}
         onChange={(enabled: boolean) => props.onChange(enabled)}
         label={t('extensions.enabledToggle', { name: props.name })}
-        labelClass="text-sm text-ink"
+        labelClass="sr-only"
       />
+      <span aria-hidden="true" class="text-sm text-ink">
+        {state()?.enabled
+          ? t('extensions.enabledHere')
+          : t('extensions.disabledHere')}
+      </span>
     </Show>
   );
 }

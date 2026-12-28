@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { onCleanup } from 'solid-js';
 import type { EmailComposeFeedback } from '../context/compose-capabilities';
 
@@ -26,7 +27,7 @@ export function createDraftSaveNotice(
     onLocalError(error: unknown) {
       if (failed) return;
       failed = true;
-      notice = feedback.failure('Draft could not be saved on this device', {
+      notice = feedback.failure(t('mailCompose.localDraftFailed'), {
         subtext: String(error),
         persistent: !disposed,
       });

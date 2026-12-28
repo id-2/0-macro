@@ -99,7 +99,8 @@ pub struct TimelineQuery {
 }
 
 impl TimelineQuery {
-    fn selection(&self) -> Result<MessageTimelineQuery, MessageError> {
+    /// The requested selection, or the default one.
+    pub fn selection(&self) -> Result<MessageTimelineQuery, MessageError> {
         self.selection
             .as_deref()
             .map(serde_json::from_str::<MessageTimelineQuery>)

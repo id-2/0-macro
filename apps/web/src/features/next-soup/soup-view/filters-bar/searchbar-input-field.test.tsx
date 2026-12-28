@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import {
   $createUserMentionNode,
   $isUserMentionNode,
@@ -12,8 +13,10 @@ import {
   type LexicalEditor,
 } from 'lexical';
 import { type ComponentProps, createSignal } from 'solid-js';
-import { expect, it, onTestFinished, vi } from 'vitest';
+import { beforeAll, expect, it, onTestFinished, vi } from 'vitest';
 import { SearchbarInput } from './soup-view-search-bar';
+
+beforeAll(() => setInterfaceLanguage('en'));
 
 // The editor's popup menus need app providers; these tests open none.
 vi.mock('@app/lib/analytics/analytics-context', () => ({

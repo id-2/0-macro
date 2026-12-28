@@ -1,4 +1,5 @@
 import type { ListFilterGroup } from '@app/components/view-shell';
+import { t } from '@app/lib/i18n';
 import { useContactFilterOptions } from '@core/user/use-contact-filter-options';
 import { useDropDeletedTags } from '@property/tags/drop-deleted-tags';
 import { useTagFilterGroup } from '@property/tags/use-tag-filter-group';
@@ -36,8 +37,8 @@ export function createCrmActivityFilters(
       ? [
           {
             id: 'created-by',
-            label: 'Created by',
-            searchPlaceholder: 'Search creators...',
+            label: t('crmExtra.createdBy'),
+            searchPlaceholder: t('crmExtra.searchCreators'),
             options: [],
             createSource: useContactFilterOptions,
           },
@@ -47,10 +48,13 @@ export function createCrmActivityFilters(
       ? [
           {
             id: 'audience',
-            label: 'Audience',
+            label: t('crmExtra.audience'),
             selectionMode: 'single' as const,
             defaultOptionId: 'all',
-            options: [{ id: 'all', label: 'All' }, ...CALL_AUDIENCES],
+            options: [
+              { id: 'all', label: t('crmExtra.all') },
+              ...CALL_AUDIENCES,
+            ],
           },
         ]
       : []),

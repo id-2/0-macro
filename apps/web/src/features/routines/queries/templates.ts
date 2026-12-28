@@ -1,6 +1,5 @@
 import { verifyBlockName } from '@core/constant/allBlocks';
 import { throwOnErr } from '@core/util/result';
-import { Telemetry, type TraceContext } from '@rox-one/observability';
 import { SYSTEM_PROPERTY_IDS } from '@property/identifiers';
 import { queryClient } from '@queries/client';
 import {
@@ -9,6 +8,7 @@ import {
   isAccessiblePreviewItem,
 } from '@queries/preview';
 import { type MutationCallbacks, withCallbacks } from '@queries/utils';
+import { Telemetry, type TraceContext } from '@rox-one/observability';
 import { scheduledActionClient } from '@service-scheduled-action/client';
 import type {
   ActionConfiguration,

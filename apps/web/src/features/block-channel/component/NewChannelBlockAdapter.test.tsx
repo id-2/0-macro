@@ -119,6 +119,14 @@ vi.mock('@channel/Channel/use-channel-tab-items', () => ({
   normalizeChannelTab: (tab: string) => tab,
 }));
 vi.mock('./Top', () => ({}));
+// Nobody here answers as support.
+vi.mock('./SupportConversationBlock', () => ({
+  SupportConversationBlock: (props: { children: JSX.Element }) =>
+    props.children,
+}));
+vi.mock('@app/features/support-desk/views/support-people', () => ({
+  MemberSupportPeople: () => null,
+}));
 // Observe the real adapter's requests without mounting the timeline/chrome.
 vi.mock('@channel/Channel/ChannelSurface', () => ({
   ChannelSurface: (props: {

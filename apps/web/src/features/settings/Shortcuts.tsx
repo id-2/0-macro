@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { IS_MAC } from '@core/constant/isMac';
 import { desktopTabsSupported, isDesktopPlatform } from '@core/util/platform';
 import { cn, Hotkey } from '@ui';
@@ -11,6 +12,8 @@ interface ShortcutItem {
 }
 
 interface ShortcutSection {
+  /** Where settings search scrolls; the same in every language. */
+  target: string;
   title: string;
   items: ShortcutItem[];
 }
@@ -565,7 +568,9 @@ const KEYS: KeyDef[] = [
     labelY: 7.0228,
   },
   {
-    name: 'Quote',
+    get name() {
+      return t('settingsShortcuts.quote');
+    },
     label: "'",
     x: 23.5763,
     y: 6.0763,
@@ -880,310 +885,499 @@ function Keyboard(props: { keys?: string[] }): JSX.Element {
 
 const shortcutSections: ShortcutSection[] = [
   {
-    title: 'Core',
+    target: 'Core',
+    get title() {
+      return t('settingsShortcuts.core');
+    },
     items: [
       {
         keys: [`${cmdOrCtrl}+k`],
         codes: [CmdOrCtrl, 'KeyK'],
-        description: 'Open the command menu',
+        get description() {
+          return t('settingsShortcuts.commandMenu');
+        },
       },
       {
         keys: [`${cmdOrCtrl}+f`],
         codes: [CmdOrCtrl, 'KeyF'],
-        description: 'Search in current view',
+        get description() {
+          return t('settingsShortcuts.searchView');
+        },
       },
-      { keys: ['c'], codes: ['KeyC'], description: 'Open the create menu' },
+      {
+        keys: ['c'],
+        codes: ['KeyC'],
+        get description() {
+          return t('settingsShortcuts.createMenu');
+        },
+      },
       {
         keys: [`${cmdOrCtrl}+;`],
         codes: [CmdOrCtrl, 'Semicolon'],
-        description: 'Open settings panel',
+        get description() {
+          return t('settingsShortcuts.openSettings');
+        },
       },
-      { keys: ['/'], codes: ['Slash'], description: 'Go to search view' },
+      {
+        keys: ['/'],
+        codes: ['Slash'],
+        get description() {
+          return t('settingsShortcuts.goSearch');
+        },
+      },
       {
         keys: [`${cmdOrCtrl}+j`],
         codes: [CmdOrCtrl, 'KeyJ'],
-        description: 'Focus AI chat',
+        get description() {
+          return t('settingsShortcuts.focusChat');
+        },
       },
       {
         keys: ['g'],
         codes: ['KeyG'],
-        description:
-          'Go to a view: then h Home, i Notifications (Home without them), a Agents, e Email (Signal), s Sent, f Files, d Documents, t Tasks, r Calendar, c Channels, o Customers; ? lists every letter, including those behind flags',
+        get description() {
+          return t('settingsShortcuts.goTo');
+        },
       },
       {
         keys: ['?'],
         codes: ['ShiftLeft', 'Slash'],
-        description: 'Show shortcuts for the current view',
+        get description() {
+          return t('settingsShortcuts.showShortcuts');
+        },
       },
     ],
   },
   {
-    title: 'Splits',
+    target: 'Splits',
+    get title() {
+      return t('settingsShortcuts.splits');
+    },
     items: [
       {
         keys: ['opt+['],
         codes: ['AltLeft', 'BracketLeft'],
-        description: 'Go back in current split',
+        get description() {
+          return t('settingsShortcuts.back');
+        },
       },
       {
         keys: ['opt+]'],
         codes: ['AltLeft', 'BracketRight'],
-        description: 'Go forward in current split',
+        get description() {
+          return t('settingsShortcuts.forward');
+        },
       },
       ...(isDesktopPlatform() && IS_MAC
         ? [
             {
               keys: ['cmd+arrowleft'],
               codes: ['MetaLeft', 'ArrowLeft'],
-              description: 'Go back in current split (desktop app)',
+              get description() {
+                return t('settingsShortcuts.backDesktop');
+              },
             },
             {
               keys: ['cmd+arrowright'],
               codes: ['MetaLeft', 'ArrowRight'],
-              description: 'Go forward in current split (desktop app)',
+              get description() {
+                return t('settingsShortcuts.forwardDesktop');
+              },
             },
           ]
         : []),
       {
         keys: ['shift+arrowleft'],
         codes: ['ShiftLeft', 'ArrowLeft'],
-        description: 'Focus split to the left',
+        get description() {
+          return t('settingsShortcuts.focusLeft');
+        },
       },
       {
         keys: ['shift+arrowright'],
         codes: ['ShiftLeft', 'ArrowRight'],
-        description: 'Focus split to the right',
+        get description() {
+          return t('settingsShortcuts.focusRight');
+        },
       },
       {
         keys: ['shift+arrowup'],
         codes: ['ShiftLeft', 'ArrowUp'],
-        description: 'Focus split above',
+        get description() {
+          return t('settingsShortcuts.focusAbove');
+        },
       },
       {
         keys: ['shift+arrowdown'],
         codes: ['ShiftLeft', 'ArrowDown'],
-        description: 'Focus split below',
+        get description() {
+          return t('settingsShortcuts.focusBelow');
+        },
       },
       {
         keys: ['cmd+escape'],
         codes: ['MetaLeft', 'Escape'],
-        description: 'Back to list / close split',
+        get description() {
+          return t('settingsShortcuts.closeSplit');
+        },
       },
       {
         keys: ['shift+escape'],
         codes: ['ShiftLeft', 'Escape'],
-        description: 'Spotlight split',
+        get description() {
+          return t('settingsShortcuts.spotlight');
+        },
       },
-      { keys: ['\\'], codes: ['Backslash'], description: 'Create a split' },
+      {
+        keys: ['\\'],
+        codes: ['Backslash'],
+        get description() {
+          return t('settingsShortcuts.createSplit');
+        },
+      },
       {
         keys: ['|'],
         codes: ['ShiftLeft', 'Backslash'],
-        description: 'Create a split below',
+        get description() {
+          return t('settingsShortcuts.createSplitBelow');
+        },
       },
     ],
   },
   {
-    title: 'Tabs',
+    target: 'Tabs',
+    get title() {
+      return t('settingsShortcuts.tabs');
+    },
     items: [
       {
         keys: ['tab'],
         codes: ['Tab'],
-        description:
-          'Next tab at the top of the pane you are in. In a field, an editor or on a button, Tab moves focus as usual',
+        get description() {
+          return t('settingsShortcuts.nextTab');
+        },
       },
       {
         keys: ['shift+tab'],
         codes: ['ShiftLeft', 'Tab'],
-        description: 'Previous tab at the top of the pane',
+        get description() {
+          return t('settingsShortcuts.previousTab');
+        },
       },
       {
         keys: ['1'],
         codes: ['Digit1'],
-        description:
-          'Go to a tab at the top of the pane by its position, 1 to 9',
+        get description() {
+          return t('settingsShortcuts.tabByNumber');
+        },
       },
       ...(IS_MAC || desktopTabsSupported()
         ? [
             {
               keys: [`${cmdOrCtrl}+t`],
               codes: [CmdOrCtrl, 'KeyT'],
-              description: 'New window tab (desktop app)',
+              get description() {
+                return t('settingsShortcuts.newWindowTab');
+              },
             },
             {
               keys: [`${cmdOrCtrl}+w`],
               codes: [CmdOrCtrl, 'KeyW'],
-              description: 'Close window tab (desktop app)',
+              get description() {
+                return t('settingsShortcuts.closeWindowTab');
+              },
             },
             {
               keys: [IS_MAC ? 'ctrl+tab' : 'cmd+tab'],
               codes: ['ControlLeft', 'Tab'],
-              description: 'Next window tab (desktop app)',
+              get description() {
+                return t('settingsShortcuts.nextWindowTab');
+              },
             },
             {
               keys: ['opt+cmd+arrowright'],
               codes: ['AltLeft', CmdOrCtrl, 'ArrowRight'],
-              description: 'Next window tab (desktop app)',
+              get description() {
+                return t('settingsShortcuts.nextWindowTab');
+              },
             },
             {
               keys: ['opt+cmd+arrowleft'],
               codes: ['AltLeft', CmdOrCtrl, 'ArrowLeft'],
-              description: 'Previous window tab (desktop app)',
+              get description() {
+                return t('settingsShortcuts.previousWindowTab');
+              },
             },
             {
               keys: [`${cmdOrCtrl}+1`],
               codes: [CmdOrCtrl, 'Digit1'],
-              description: 'Go to a window tab by its position (desktop app)',
+              get description() {
+                return t('settingsShortcuts.windowTabByNumber');
+              },
             },
           ]
         : []),
     ],
   },
   {
-    title: 'Unified List',
+    target: 'Unified List',
+    get title() {
+      return t('settingsShortcuts.list');
+    },
     items: [
       {
         keys: ['enter'],
         codes: ['Enter'],
-        description: 'Open item in current split',
+        get description() {
+          return t('settingsShortcuts.openItem');
+        },
       },
       {
         keys: ['shift+enter'],
         codes: ['ShiftLeft', 'Enter'],
-        description: 'Open item in a new split',
+        get description() {
+          return t('settingsShortcuts.openItemNew');
+        },
       },
-      { keys: ['arrowup'], codes: ['ArrowUp'], description: 'Move up' },
-      { keys: ['arrowdown'], codes: ['ArrowDown'], description: 'Move down' },
+      {
+        keys: ['arrowup'],
+        codes: ['ArrowUp'],
+        get description() {
+          return t('settingsShortcuts.moveUp');
+        },
+      },
+      {
+        keys: ['arrowdown'],
+        codes: ['ArrowDown'],
+        get description() {
+          return t('settingsShortcuts.moveDown');
+        },
+      },
       {
         keys: ['shift+arrowup'],
         codes: ['ShiftLeft', 'ArrowUp'],
-        description: 'Select up',
+        get description() {
+          return t('settingsShortcuts.selectUp');
+        },
       },
       {
         keys: ['shift+arrowdown'],
         codes: ['ShiftLeft', 'ArrowDown'],
-        description: 'Select down',
+        get description() {
+          return t('settingsShortcuts.selectDown');
+        },
       },
       {
         keys: ['arrowleft'],
         codes: ['ArrowLeft'],
-        description: 'Collapse item',
+        get description() {
+          return t('settingsShortcuts.collapse');
+        },
       },
       {
         keys: ['arrowright'],
         codes: ['ArrowRight'],
-        description: 'Expand item',
-      },
-      { keys: ['space'], codes: ['Space'], description: 'Preview item' },
-      { keys: ['f'], codes: ['KeyF'], description: 'Open filter menu' },
-      { keys: ['x'], codes: ['KeyX'], description: 'Select items' },
-      { keys: ['e'], codes: ['KeyE'], description: 'Mark done' },
-      { keys: ['u'], codes: ['KeyU'], description: 'Mark unread' },
-      {
-        keys: ['shift+u'],
-        codes: ['ShiftLeft', 'KeyU'],
-        description: 'Mark read',
-      },
-      {
-        keys: ['#'],
-        codes: ['ShiftLeft', 'Digit3'],
-        description: 'Delete email',
-      },
-    ],
-  },
-  {
-    title: 'Email',
-    items: [
-      { keys: ['s'], codes: ['KeyS'], description: 'Star or unstar' },
-      {
-        keys: ['shift+m'],
-        codes: ['ShiftLeft', 'KeyM'],
-        description: 'Mute or unmute',
-      },
-      { keys: ['z'], codes: ['KeyZ'], description: 'Undo the last action' },
-      {
-        keys: ['escape'],
-        codes: ['Escape'],
-        description: 'Back to the list, then to Signal',
-      },
-      {
-        keys: ['n', 'arrowdown'],
-        codes: ['KeyN'],
-        description: 'Next message',
-      },
-      {
-        keys: ['p', 'arrowup'],
-        codes: ['KeyP'],
-        description: 'Previous message',
-      },
-      {
-        keys: ['o'],
-        codes: ['KeyO'],
-        description: 'Expand or collapse message',
-      },
-      {
-        keys: ['shift+o'],
-        codes: ['ShiftLeft', 'KeyO'],
-        description: 'Expand all messages',
+        get description() {
+          return t('settingsShortcuts.expand');
+        },
       },
       {
         keys: ['space'],
         codes: ['Space'],
-        description: 'Scroll down a page',
+        get description() {
+          return t('settingsShortcuts.preview');
+        },
       },
       {
-        keys: ['shift+space'],
-        codes: ['ShiftLeft', 'Space'],
-        description: 'Scroll up a page',
+        keys: ['f'],
+        codes: ['KeyF'],
+        get description() {
+          return t('settingsShortcuts.filterMenu');
+        },
       },
       {
-        keys: [`${cmdOrCtrl}+arrowup`],
-        codes: [CmdOrCtrl, 'ArrowUp'],
-        description: 'Jump to top of list',
+        keys: ['x'],
+        codes: ['KeyX'],
+        get description() {
+          return t('settingsShortcuts.selectItems');
+        },
       },
       {
-        keys: [`${cmdOrCtrl}+arrowdown`],
-        codes: [CmdOrCtrl, 'ArrowDown'],
-        description: 'Jump to bottom of list',
+        keys: ['e'],
+        codes: ['KeyE'],
+        get description() {
+          return t('settingsShortcuts.markDone');
+        },
       },
       {
-        keys: ['shift+v'],
-        codes: ['ShiftLeft', 'KeyV'],
-        description: 'Show or hide the reading pane',
+        keys: ['u'],
+        codes: ['KeyU'],
+        get description() {
+          return t('settingsShortcuts.markUnread');
+        },
+      },
+      {
+        keys: ['shift+u'],
+        codes: ['ShiftLeft', 'KeyU'],
+        get description() {
+          return t('settingsShortcuts.markRead');
+        },
+      },
+      {
+        keys: ['#'],
+        codes: ['ShiftLeft', 'Digit3'],
+        get description() {
+          return t('settingsShortcuts.deleteEmail');
+        },
       },
     ],
   },
   {
-    title: 'Email drafts',
+    target: 'Email',
+    get title() {
+      return t('settingsShortcuts.email');
+    },
+    items: [
+      {
+        keys: ['s'],
+        codes: ['KeyS'],
+        get description() {
+          return t('settingsShortcuts.star');
+        },
+      },
+      {
+        keys: ['shift+m'],
+        codes: ['ShiftLeft', 'KeyM'],
+        get description() {
+          return t('settingsShortcuts.mute');
+        },
+      },
+      {
+        keys: ['z'],
+        codes: ['KeyZ'],
+        get description() {
+          return t('settingsShortcuts.undo');
+        },
+      },
+      {
+        keys: ['escape'],
+        codes: ['Escape'],
+        get description() {
+          return t('settingsShortcuts.backToSignal');
+        },
+      },
+      {
+        keys: ['n', 'arrowdown'],
+        codes: ['KeyN'],
+        get description() {
+          return t('settingsShortcuts.nextMessage');
+        },
+      },
+      {
+        keys: ['p', 'arrowup'],
+        codes: ['KeyP'],
+        get description() {
+          return t('settingsShortcuts.previousMessage');
+        },
+      },
+      {
+        keys: ['o'],
+        codes: ['KeyO'],
+        get description() {
+          return t('settingsShortcuts.toggleMessage');
+        },
+      },
+      {
+        keys: ['shift+o'],
+        codes: ['ShiftLeft', 'KeyO'],
+        get description() {
+          return t('settingsShortcuts.expandAll');
+        },
+      },
+      {
+        keys: ['space'],
+        codes: ['Space'],
+        get description() {
+          return t('settingsShortcuts.pageDown');
+        },
+      },
+      {
+        keys: ['shift+space'],
+        codes: ['ShiftLeft', 'Space'],
+        get description() {
+          return t('settingsShortcuts.pageUp');
+        },
+      },
+      {
+        keys: [`${cmdOrCtrl}+arrowup`],
+        codes: [CmdOrCtrl, 'ArrowUp'],
+        get description() {
+          return t('settingsShortcuts.listTop');
+        },
+      },
+      {
+        keys: [`${cmdOrCtrl}+arrowdown`],
+        codes: [CmdOrCtrl, 'ArrowDown'],
+        get description() {
+          return t('settingsShortcuts.listBottom');
+        },
+      },
+      {
+        keys: ['shift+v'],
+        codes: ['ShiftLeft', 'KeyV'],
+        get description() {
+          return t('settingsShortcuts.readingPane');
+        },
+      },
+    ],
+  },
+  {
+    target: 'Email drafts',
+    get title() {
+      return t('settingsShortcuts.drafts');
+    },
     items: [
       {
         keys: [`shift+${cmdOrCtrl}+.`, `shift+${cmdOrCtrl}+d`],
         codes: ['ShiftLeft', CmdOrCtrl, 'Period'],
-        description: 'Discard draft',
+        get description() {
+          return t('settingsShortcuts.discardDraft');
+        },
       },
       {
         keys: [`shift+${cmdOrCtrl}+u`],
         codes: ['ShiftLeft', CmdOrCtrl, 'KeyU'],
-        description: 'Attach files',
+        get description() {
+          return t('settingsShortcuts.attachFiles');
+        },
       },
       {
         keys: [`shift+${cmdOrCtrl}+x`],
         codes: ['ShiftLeft', CmdOrCtrl, 'KeyX'],
-        description: 'Strikethrough',
+        get description() {
+          return t('settingsShortcuts.strikethrough');
+        },
       },
       {
         keys: [`shift+${cmdOrCtrl}+7`],
         codes: ['ShiftLeft', CmdOrCtrl, 'Digit7'],
-        description: 'Numbered list',
+        get description() {
+          return t('settingsShortcuts.numberedList');
+        },
       },
       {
         keys: [`shift+${cmdOrCtrl}+8`],
         codes: ['ShiftLeft', CmdOrCtrl, 'Digit8'],
-        description: 'Bulleted list',
+        get description() {
+          return t('settingsShortcuts.bulletedList');
+        },
       },
       {
         keys: [`shift+${cmdOrCtrl}+9`],
         codes: ['ShiftLeft', CmdOrCtrl, 'Digit9'],
-        description: 'Quote',
+        get description() {
+          return t('settingsShortcuts.quote');
+        },
       },
     ],
   },
@@ -1232,10 +1426,12 @@ function ShortcutRow(props: { item: ShortcutItem; spacer?: string }) {
 
 function ShortcutSectionComponent(props: { section: ShortcutSection }) {
   return (
-    <SettingsSection title={props.section.title}>
+    <SettingsSection title={props.section.title} target={props.section.target}>
       <div class="divide-y divide-ink/5">
         <For each={props.section.items}>
-          {(item) => <ShortcutRow item={item} spacer="or" />}
+          {(item) => (
+            <ShortcutRow item={item} spacer={t('settingsShortcuts.or')} />
+          )}
         </For>
       </div>
     </SettingsSection>
@@ -1245,12 +1441,14 @@ function ShortcutSectionComponent(props: { section: ShortcutSection }) {
 export function Shortcuts() {
   return (
     <SettingsPage
-      title="Keyboard shortcuts"
-      description="Quick ways to navigate, search, and work in Rox."
+      title={t('settingsShortcuts.title')}
+      description={t('settingsShortcuts.description')}
     >
       <SettingsSurface class="px-5 py-4">
         <details>
-          <summary class="text-sm text-ink/60">Keyboard preview</summary>
+          <summary class="text-sm text-ink/60">
+            {t('settingsShortcuts.keyboardPreview')}
+          </summary>
           <div class="pt-4">
             <Keyboard keys={hoveredCodes()} />
           </div>

@@ -1,4 +1,5 @@
 import { useBlockEntityCommands } from '@app/features/next-soup/actions';
+import { MemberSupportPeople } from '@app/features/support-desk/views/support-people';
 import { createSearchParams } from '@app/lib/split-router';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import {
@@ -95,10 +96,13 @@ export function ChannelDetailView(props: {
         onEscapeToList={() => focusRailRow(props.channel.id)}
       >
         {(channel) => (
-          <ChannelDetailTopBar
-            channelId={channel.channelId}
-            fallbackName={props.channel.name}
-          />
+          <>
+            <ChannelDetailTopBar
+              channelId={channel.channelId}
+              fallbackName={props.channel.name}
+            />
+            <MemberSupportPeople channelId={channel.channelId} />
+          </>
         )}
       </ChannelDetail>
     </div>

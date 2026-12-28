@@ -4,11 +4,11 @@ import {
   type PaidPlanTier,
   PLAN_BY_TIER,
   type PlanTier,
+  planPriceCentsAt,
   soldAt,
 } from '@app/features/paywall/plans';
-import { t } from '@app/lib/i18n';
+import { formatLocale, t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { plural } from '@core/util/string';
 import CalendarIcon from '@icon/system/regular/calendar-blank.svg';
 import EnvelopeIcon from '@icon/system/regular/envelope.svg';
 import type { BillingInterval } from '@service-auth/generated/schemas/billingInterval';
@@ -48,6 +48,12 @@ export function BillingSettingsView(props: {
   // Free-tier checkouts for plans with annual and monthly options confirm
   // the billing cycle in a compact dialog before launching Stripe Checkout.
   const [cyclePlan, setCyclePlan] = createSignal<PaidPlanTier | null>(null);
+  const cyclePrice = (interval: BillingInterval) => {
+    const plan = cyclePlan();
+    return plan
+      ? planPriceCentsAt(plan, interval, props.state.catalog)
+      : undefined;
+  };
   // On a Pro trial, the first seat above Pro ends the trial and charges the
   // full price today, so that move asks first.
   const confirmEndingTrial = async (
@@ -83,7 +89,7 @@ export function BillingSettingsView(props: {
     if (!value) return;
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return;
-    return date.toLocaleDateString(undefined, {
+    return date.toLocaleDateString(formatLocale(), {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
@@ -94,20 +100,53 @@ export function BillingSettingsView(props: {
     const date = formatDate(change?.effectiveAt);
     return change && date ? { ...change, date } : undefined;
   };
+  /** Whose plan this is, so a team seat is never mistaken for a personal one. */
+  const scope = () => {
+    if (props.state.teamRole === 'owner') return t('settingsPlans.scopeTeam');
+    if (props.state.teamRole === 'member' && props.state.billedThroughTeam) {
+      return t('settingsPlans.scopeSeat');
+    }
+    return t('settingsPlans.scopePersonal');
+  };
+  const showPlans = () =>
+    props.state.canChangePlan &&
+    props.state.tier !== 'max' &&
+    offeredPlans().length > 0 &&
+    (props.state.hasPaid || !props.state.existingSubscription);
+  /** Why no plan is offered, where nothing else on the page says so. */
+  const noPlansReason = () => {
+    if (showPlans()) return;
+    const state = props.state;
+    if (state.teamRole === 'member') {
+      return state.billedThroughTeam || state.tier === 'free'
+        ? undefined
+        : t('settingsPlans.ownerOnly');
+    }
+    if (state.tier === 'max') return t('settingsPlans.highest');
+    if (state.teamReady === false) return t('settingsPlans.teamLoading');
+    if (!state.canManageSubscription) return t('settingsPlans.noPermission');
+    if (
+      state.hasPaid &&
+      state.interval === undefined &&
+      !props.subscriptionStatusFailed
+    ) {
+      return t('settingsPlans.intervalLoading');
+    }
+  };
   return (
     <SettingsPage
-      title="Billing"
+      title={t('settingsPlans.title')}
       description={
-        <>
-          For questions about billing,{' '}
+        <span class="inline-flex flex-wrap items-center gap-x-1.5">
+          <span>{t('settingsPlans.contactPrompt')}</span>
           <a
-            class="text-link hover:text-link-hover visited:text-link-visited inline-flex items-center"
+            class="text-link hover:text-link-hover visited:text-link-visited inline-flex items-center gap-1"
             href="mailto:support@rox.one"
           >
-            contact us
-            <EnvelopeIcon class="size-4 inline mx-1" />
+            {t('settingsPlans.contactAction')}
+            <EnvelopeIcon aria-hidden="true" class="size-4" />
           </a>
-        </>
+        </span>
       }
     >
       {props.controls}
@@ -117,21 +156,26 @@ export function BillingSettingsView(props: {
           tabIndex={-1}
           class="flex scroll-mt-4 flex-col gap-4 outline-none"
         >
-          <h2 class="text-base font-medium text-ink">Subscription</h2>
+          <h2 class="text-base font-medium text-ink">
+            {t('settingsPlans.subscription')}
+          </h2>
           <SettingsCard>
             <section class="flex flex-col gap-4 p-5">
               <header class="flex items-center gap-2">
                 <div class="flex flex-col gap-1">
-                  <div class="flex items-center gap-2">
+                  <div class="flex flex-wrap items-center gap-2">
                     <h3 class="text-lg font-medium text-ink">
-                      {PLAN_BY_TIER[props.state.tier].name} plan
+                      {t('settingsPlans.planName', {
+                        plan: PLAN_BY_TIER[props.state.tier].name,
+                      })}
                     </h3>
 
                     <Layer depth={3}>
                       <span class="text-xs text-ink-muted px-1.5 py-0.25 border border-edge-muted rounded-md bg-active">
-                        Current
+                        {t('settingsPlans.current')}
                       </span>
                     </Layer>
+                    <span class="text-xs text-ink-muted">{scope()}</span>
                   </div>
                   <Switch>
                     <Match
@@ -140,17 +184,15 @@ export function BillingSettingsView(props: {
                         props.state.billedThroughTeam
                       }
                     >
-                      <p class="text-ink-extra-muted text-xs">
-                        Your seat is billed through your team. Team admins
-                        choose each seat's plan in{' '}
+                      <p class="text-ink-muted text-xs">
+                        {t('settingsPlans.seatByTeam')}{' '}
                         <a
                           class="text-link hover:text-link-hover"
                           href="/app/settings/team-members"
                           onClick={props.onTeamSettings}
                         >
-                          Team settings
+                          {t('settingsPlans.openTeam')}
                         </a>
-                        .
                       </p>
                     </Match>
                     <Match
@@ -159,9 +201,8 @@ export function BillingSettingsView(props: {
                         props.state.tier === 'free'
                       }
                     >
-                      <p class="text-ink-extra-muted text-xs">
-                        Your team is on the free plan. Only the team owner can
-                        upgrade, and the upgrade covers every member.
+                      <p class="text-ink-muted text-xs">
+                        {t('settingsPlans.freeTeam')}
                       </p>
                     </Match>
                     <Match
@@ -171,16 +212,20 @@ export function BillingSettingsView(props: {
                         (props.teamSeatDescription || props.state.teamPlans)
                       }
                     >
-                      <p class="text-ink-extra-muted text-xs">
+                      <p class="text-ink-muted text-xs">
                         {props.teamSeatDescription ||
-                          `${props.state.teamPlans?.length} ${plural('user', props.state.teamPlans?.length ?? 0)} • ${describeSeatPlans(props.state.teamPlans ?? [])}`}{' '}
-                        • set each seat's plan in{' '}
+                          t('settingsPlans.paidSeats', {
+                            count: props.state.teamPlans?.length ?? 0,
+                            seats: describeSeatPlans(
+                              props.state.teamPlans ?? []
+                            ),
+                          })}{' '}
                         <a
                           class="text-link hover:text-link-hover"
                           href="/app/settings/team-members"
                           onClick={props.onTeamSettings}
                         >
-                          Team settings
+                          {t('settingsPlans.openTeamSettings')}
                         </a>
                       </p>
                     </Match>
@@ -189,11 +234,10 @@ export function BillingSettingsView(props: {
                     when={props.state.hasPaid && formatDate(props.renewalDate)}
                   >
                     {(date) => (
-                      <p class="text-xs text-ink-extra-muted">
+                      <p class="text-xs text-ink-muted">
                         {scheduledChange()?.plan === 'free'
-                          ? 'Your subscription ends on '
-                          : 'Your current billing period ends on '}
-                        {date()}.
+                          ? t('settingsPlans.endsOn', { date: date() })
+                          : t('settingsPlans.periodEndsOn', { date: date() })}
                       </p>
                     )}
                   </Show>
@@ -209,9 +253,10 @@ export function BillingSettingsView(props: {
                     class="ml-auto bg-active"
                     size="sm"
                     variant="secondary"
+                    title={t('settingsPlans.manageLabel')}
                     onClick={props.onManage}
                   >
-                    Manage
+                    {t('settingsPlans.manage')}
                   </Button>
                 </Show>
               </header>
@@ -223,14 +268,14 @@ export function BillingSettingsView(props: {
                 }
               >
                 <p role="status" class="text-sm text-ink-muted">
-                  You have an existing subscription. Use Manage to review your
-                  subscription and payment details.
+                  {t('settingsPlans.existing')}
                 </p>
               </Show>
               <ul class="border-t border-t-edge-muted pt-4 flex flex-wrap gap-4 text-sm text-ink-muted">
                 <PlanFeatures
                   tier={props.state.tier}
                   aiUsageEnabled={props.state.aiUsageEnabled}
+                  catalog={props.state.catalog}
                 />
               </ul>
             </section>
@@ -240,9 +285,9 @@ export function BillingSettingsView(props: {
               class="flex flex-wrap items-center gap-3 px-4 text-xs text-ink-muted"
               role="status"
             >
-              <p>Couldn't load your renewal details.</p>
+              <p>{t('settingsPlans.statusFailed')}</p>
               <Button variant="ghost" size="sm" onClick={props.onRefreshStatus}>
-                Try again
+                {t('settingsPlans.retry')}
               </Button>
             </div>
           </Show>
@@ -256,9 +301,13 @@ export function BillingSettingsView(props: {
                   <CalendarIcon class="size-4 shrink-0 text-ink-muted" />
                   <p class="min-w-0 flex-1 text-sm text-ink">
                     {change().plan === 'free'
-                      ? 'Your subscription cancellation'
-                      : `Your downgrade to ${PLAN_BY_TIER[change().plan].name}`}{' '}
-                    is scheduled for {change().date}.
+                      ? t('settingsPlans.cancelScheduled', {
+                          date: change().date,
+                        })
+                      : t('settingsPlans.downgradeScheduled', {
+                          plan: PLAN_BY_TIER[change().plan].name,
+                          date: change().date,
+                        })}
                   </p>
                   <Show
                     when={
@@ -274,7 +323,9 @@ export function BillingSettingsView(props: {
                         if (tier !== 'free') props.onKeepPlan?.(tier);
                       }}
                     >
-                      Keep {PLAN_BY_TIER[props.state.tier].name} plan
+                      {t('settingsPlans.keep', {
+                        plan: PLAN_BY_TIER[props.state.tier].name,
+                      })}
                     </Button>
                   </Show>
                 </div>
@@ -302,12 +353,15 @@ export function BillingSettingsView(props: {
       </Show>
 
       <Show
-        when={
-          showPlan() &&
-          props.state.canChangePlan &&
-          props.state.tier !== 'max' &&
-          offeredPlans().length > 0 &&
-          (props.state.hasPaid || !props.state.existingSubscription)
+        when={showPlan() && showPlans()}
+        fallback={
+          <Show when={showPlan() && noPlansReason()}>
+            {(reason) => (
+              <p role="status" class="px-1 text-sm text-ink-muted">
+                {reason()}
+              </p>
+            )}
+          </Show>
         }
       >
         <section
@@ -315,23 +369,37 @@ export function BillingSettingsView(props: {
           tabIndex={-1}
           class="@container/plan-options flex scroll-mt-4 flex-col gap-4 outline-none"
         >
-          <h2 class="text-base font-medium text-ink">
-            {props.state.hasPaid && props.state.aiUsageEnabled
-              ? 'Need more AI?'
-              : 'Upgrade'}
-          </h2>
+          <div class="flex flex-col gap-1">
+            <h2 class="text-base font-medium text-ink">
+              {props.state.hasPaid && props.state.aiUsageEnabled
+                ? t('settingsPlans.moreAi')
+                : t('settingsPlans.upgradeTitle')}
+            </h2>
+            <p class="text-xs text-ink-muted">
+              {t('settingsPlans.pricesNote')}
+            </p>
+          </div>
+          <Show
+            when={
+              !props.state.hasPaid && props.state.billingAvailable === false
+            }
+          >
+            <p role="status" class="text-sm text-ink-muted">
+              {t('settingsPlans.noBilling')}
+            </p>
+          </Show>
           <Show when={props.trialEligibilityFailed}>
             <div
               role="alert"
               class="flex flex-wrap items-center gap-3 text-sm text-ink-muted"
             >
-              <p>Couldn't confirm your Pro offer. Please try again.</p>
+              <p class="min-w-0 flex-1">{t('settingsPlans.offerFailed')}</p>
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={props.onRefreshTrialEligibility}
               >
-                Try again
+                {t('settingsPlans.retry')}
               </Button>
             </div>
           </Show>
@@ -353,6 +421,7 @@ export function BillingSettingsView(props: {
                   )}
                   state={props.state}
                   endsTrial={planChangeEndsTrial(props.state, plan)}
+                  offerUnknown={props.trialEligibilityFailed}
                   onSelectPlan={handleSelectPlan}
                 />
               )}
@@ -365,6 +434,9 @@ export function BillingSettingsView(props: {
           plan={cyclePlan()}
           perSeat={!!props.state.teamRole}
           pending={props.state.pending}
+          seats={props.state.teamPlans?.length}
+          monthlyPriceCents={cyclePrice('month')}
+          annualPricePerMonthCents={cyclePrice('year')}
           onClose={() => setCyclePlan(null)}
           onConfirm={(plan, chosen) => {
             setCyclePlan(null);

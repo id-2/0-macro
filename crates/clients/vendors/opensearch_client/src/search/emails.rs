@@ -18,7 +18,7 @@ pub use opensearch_types::search::emails::{
 
 mod terms;
 
-use terms::{MAX_TERM_CLAUSES, clauses, terms_query};
+use terms::{MAX_TERM_CLAUSES, clauses, domain_words, terms_query};
 
 pub(crate) struct EmailSearchConfig;
 
@@ -148,6 +148,9 @@ pub(crate) struct EmailQueryBuilder {
     /// The inboxes whose labels the caller may read: their own and the ones
     /// they manage. A label matches a message only in one of these.
     label_link_ids: Vec<String>,
+    /// The words of the domains of the inboxes the caller reads, which match
+    /// no address on their own
+    own_domain_words: Vec<String>,
     /// Labels to include (emails must have at least one)
     include_labels: Vec<String>,
     /// Labels to exclude (emails must not have any)
@@ -188,6 +191,7 @@ impl EmailQueryBuilder {
             bcc: Vec::new(),
             recipients: Vec::new(),
             label_link_ids: Vec::new(),
+            own_domain_words: Vec::new(),
             include_labels: Vec::new(),
             exclude_labels: Vec::new(),
             importance: None,
@@ -319,6 +323,12 @@ impl EmailQueryBuilder {
         self
     }
 
+    /// The domains of the inboxes the caller reads.
+    pub fn own_domains(mut self, own_domains: &[String]) -> Self {
+        self.own_domain_words = domain_words(own_domains);
+        self
+    }
+
     /// Messages carrying any of `labels` in an inbox whose labels the caller
     /// may read. Labels people make are theirs, so a thread shared from
     /// someone else's inbox never carries them for the caller.
@@ -403,6 +413,7 @@ impl EmailQueryBuilder {
                 &self.inner.match_type,
                 EMAIL_KEYWORD_FIELDS,
                 EMAIL_TEXT_FIELDS,
+                &self.own_domain_words,
                 compact,
             ));
         }
@@ -411,11 +422,17 @@ impl EmailQueryBuilder {
         // that must not leaves its messages out.
         for condition in &self.text_conditions {
             let (keyword_fields, text_fields) = fields_of(condition.fields);
+            // A condition on the sender or a recipient names an address.
+            let own_domain_words: &[String] = match condition.fields {
+                EmailTextFields::Any => &self.own_domain_words,
+                _ => &[],
+            };
             let query = terms_query(
                 std::slice::from_ref(&condition.text),
                 &self.inner.match_type,
                 keyword_fields,
                 text_fields,
+                own_domain_words,
                 compact,
             );
             if condition.exclude {
@@ -643,6 +660,7 @@ pub struct EmailSearchArgs {
     pub bcc: Vec<String>,
     pub recipients: Vec<String>,
     pub label_link_ids: Vec<String>,
+    pub own_domains: Vec<String>,
     pub include_labels: Vec<String>,
     pub exclude_labels: Vec<String>,
     pub importance: Option<bool>,
@@ -678,6 +696,7 @@ impl From<EmailSearchArgs> for EmailQueryBuilder {
             .bcc(args.bcc)
             .recipients(args.recipients)
             .label_link_ids(args.label_link_ids)
+            .own_domains(&args.own_domains)
             .include_labels(args.include_labels)
             .exclude_labels(args.exclude_labels)
             .importance(args.importance)

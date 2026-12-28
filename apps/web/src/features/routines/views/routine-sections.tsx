@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import UserIcon from '@icon/system/regular/user.svg';
 import { ToggleSwitch } from '@ui';
 import { type Accessor, type JSX, Show } from 'solid-js';
@@ -102,7 +103,7 @@ export function routineSections(props: {
               {(base) => (
                 <div class="mb-2 grid gap-1 rounded-xl border border-edge-muted px-4 py-3 text-sm">
                   <span class="text-xs font-medium text-ink-muted">
-                    Saved instructions that run first
+                    {t('routinesUi.savedInstructionsThatRunFirst')}
                   </span>
                   <p class="whitespace-pre-wrap text-ink-muted">{base()}</p>
                 </div>
@@ -164,12 +165,12 @@ export function routineSections(props: {
     settings: (
       <>
         <RoutineSettingRow
-          label="Show runs in Home and Agents"
-          description="Runs stay in this routine’s history unless shown."
+          label={t('routinesUi.showRunsInHomeAndAgents')}
+          description={t('routinesUi.runsStayInThisRoutineSHistory')}
         >
           <ToggleSwitch
             size="md"
-            label="Show runs in Home and Agents"
+            label={t('routinesUi.showRunsInHomeAndAgents')}
             labelClass="sr-only"
             checked={
               (props.draft()?.runVisibility ?? DEFAULT_RUN_VISIBILITY) ===
@@ -185,7 +186,7 @@ export function routineSections(props: {
           />
         </RoutineSettingRow>
         <RoutineSettingRow
-          label="Runs as"
+          label={t('routinesUi.runsAs')}
           description={props.runsAsDescription}
         >
           <span class="inline-flex items-center gap-1.5 text-sm text-ink">
@@ -196,12 +197,12 @@ export function routineSections(props: {
         {/* Only code steps change who writes; Ask AI steps stay the agent's. */}
         <Show when={hasCodeStep()}>
           <RoutineSettingRow
-            label="Act as me"
-            description="Posts, emails and comments from code steps will appear as written by you, with no Agent badge."
+            label={t('routinesUi.actAsMe')}
+            description={t('routinesUi.postsEmailsAndCommentsFromCodeSteps')}
           >
             <ToggleSwitch
               size="md"
-              label="Act as me"
+              label={t('routinesUi.actAsMe')}
               labelClass="sr-only"
               checked={props.draft()?.dangerouslyOperateAsUser ?? false}
               onChange={(dangerouslyOperateAsUser) =>

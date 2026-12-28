@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { useHasPaidAccess } from '@core/auth';
 import {
   createFilesReadyHandler,
@@ -14,7 +15,6 @@ import { deviceLooksOffline } from '@core/util/connectivity';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { interceptMailtoLinks } from '@core/util/interceptMailtoLinks';
 import { handleFileFolderDrop } from '@core/util/upload';
-import { Telemetry } from '@rox-one/observability';
 import { queryClient } from '@queries/client';
 import { useContactRecipientSource } from '@queries/contacts/recipient-source';
 import {
@@ -81,6 +81,7 @@ import {
   fetchFreshEmailThread,
   useUnscheduleMessageMutation,
 } from '@queries/email/thread';
+import { Telemetry } from '@rox-one/observability';
 import { confirmDialog } from '@ui';
 import { getOwner } from 'solid-js';
 import { createMessageOperationSource } from '../email-message/queries/message-operation';
@@ -153,9 +154,7 @@ export function createEmailComposeContext(): EmailComposeContext {
     if (!draftQueueActive() || !draftId) return;
     const local = await readLocalDraft(draftId);
     if (local && !localDraftReadyForDelivery(local))
-      throw new Error(
-        'Save the latest draft and attachments before sending or scheduling'
-      );
+      throw new Error(t('mailCompose.saveBeforeSending'));
   };
   // A thread view renders its latest draft as the composer until the thread
   // is read again, so every delivery change refetches it.
@@ -248,7 +247,7 @@ export function createEmailComposeContext(): EmailComposeContext {
       feedback: composeToastFeedback,
       async blockingNotice({ title, body }) {
         await confirmDialog(
-          { title, body, confirmLabel: 'OK' },
+          { title, body, confirmLabel: t('mailCompose.ok') },
           { owner: dialogOwner }
         );
       },
@@ -480,9 +479,7 @@ export function createEmailComposeContext(): EmailComposeContext {
             .inboxes()
             .some((inbox) => inbox.id === (inboxId ?? primaryId()))
         )
-          throw new Error(
-            'Linked email accounts are still loading. Try sending again after they load.'
-          );
+          throw new Error(t('mailCompose.accountsLoading'));
         const senderLinkId = inboxId ?? primaryId() ?? '';
         const draftId = input.clientHandles?.draftId ?? input.message.db_id;
         const threadId =

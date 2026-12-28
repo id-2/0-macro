@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -33,7 +34,7 @@ export function useSetCalendarColor() {
           (error) => error
         );
         if (saved.isErr()) {
-          toast.failure('Could not save the calendar color');
+          toast.failure(t('calendarExtra.colorSaveFailed'));
           return;
         }
         // The account's choice replaces a color this browser still held.

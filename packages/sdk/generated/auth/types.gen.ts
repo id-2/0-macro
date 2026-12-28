@@ -84,6 +84,25 @@ export type AppleLoginRequest = {
     id_token: string;
 };
 
+/**
+ * Every layout that can apply to a person. The first present one of
+ * personal, team and global is the one in effect; with none, the app's
+ * built-in layout is.
+ */
+export type ApplicableHomeLayouts = {
+    /**
+     * Whether the person may change the team's default.
+     */
+    canEditTeam: boolean;
+    global?: null | HomeLayout;
+    personal?: null | HomeLayout;
+    team?: null | HomeLayout;
+    /**
+     * The team `team` belongs to, when the person is on one.
+     */
+    teamId?: string | null;
+};
+
 export type AssertPasskeyRequest = {
     attempt_id?: string | null;
     authenticator_data: string;
@@ -1755,6 +1774,39 @@ export type HandleErrorResponse = {
     message: string;
 };
 
+/**
+ * The widgets Home shows, in order.
+ */
+export type HomeLayout = {
+    /**
+     * The widgets, first to last. Never empty.
+     */
+    widgets: Array<HomeWidgetPlacement>;
+};
+
+/**
+ * One widget's place in a layout. Its position in the list is its order.
+ */
+export type HomeWidgetPlacement = {
+    /**
+     * Whether Home shows it.
+     */
+    enabled: boolean;
+    /**
+     * The web app's id for the widget.
+     */
+    id: string;
+    /**
+     * How wide it is.
+     */
+    span: HomeWidgetSpan;
+};
+
+/**
+ * How much of Home's width a widget takes.
+ */
+export type HomeWidgetSpan = '1/3' | '1/2' | '2/3' | 'full';
+
 export type InitGithubLinkResponse = {
     /**
      * The OAuth authorization URL to redirect the user to
@@ -2192,7 +2244,7 @@ export type ProfilePictures = {
 
 /**
  * A country a residential exit can be in: one of the ISO 3166-1 countries
- * Macro buys exits in, as its alpha-2 code.
+ * Rox buys exits in, as its alpha-2 code.
  */
 export type ProxyCountry = 'AU' | 'BR' | 'CA' | 'DE' | 'ES' | 'FR' | 'GB' | 'IE' | 'IN' | 'IT' | 'JP' | 'MX' | 'NL' | 'SG' | 'US';
 
@@ -3645,6 +3697,11 @@ export type TooManyPendingLinksResponse = {
  */
 export type TrialEligibility = {
     /**
+     * False when the account has no billing customer: checkout would refuse
+     * it, so no paid plan can be bought until billing is set up.
+     */
+    billingAvailable: boolean;
+    /**
      * Confirmed against the same subscription history used during checkout.
      */
     eligible: boolean;
@@ -3942,6 +3999,11 @@ export type UserQuota = {
      * In-flight reserved upload bytes from `storage_accounts`.
      */
     reserved_bytes?: number;
+    /**
+     * Whether `used_bytes` covers every upload. `false` for an account whose
+     * earlier uploads are not counted yet: its usage is only a lower bound.
+     */
+    usage_complete?: boolean;
     /**
      * Committed storage usage in bytes from `storage_accounts`.
      */
@@ -6253,6 +6315,50 @@ export type SendTeamDomainNoticeResponses = {
 
 export type SendTeamDomainNoticeResponse = SendTeamDomainNoticeResponses[keyof SendTeamDomainNoticeResponses];
 
+export type DeleteTeamHomeLayoutData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/team/home-layout';
+};
+
+export type DeleteTeamHomeLayoutErrors = {
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type DeleteTeamHomeLayoutError = DeleteTeamHomeLayoutErrors[keyof DeleteTeamHomeLayoutErrors];
+
+export type DeleteTeamHomeLayoutResponses = {
+    /**
+     * The team has no default
+     */
+    204: void;
+};
+
+export type DeleteTeamHomeLayoutResponse = DeleteTeamHomeLayoutResponses[keyof DeleteTeamHomeLayoutResponses];
+
+export type PutTeamHomeLayoutData = {
+    body: HomeLayout;
+    path?: never;
+    query?: never;
+    url: '/team/home-layout';
+};
+
+export type PutTeamHomeLayoutErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type PutTeamHomeLayoutError = PutTeamHomeLayoutErrors[keyof PutTeamHomeLayoutErrors];
+
+export type PutTeamHomeLayoutResponses = {
+    200: HomeLayout;
+};
+
+export type PutTeamHomeLayoutResponse = PutTeamHomeLayoutResponses[keyof PutTeamHomeLayoutResponses];
+
 export type InviteToTeamData = {
     body: InviteToTeamRequest;
     path?: never;
@@ -7333,6 +7439,70 @@ export type ClaimHandleResponses = {
 
 export type ClaimHandleResponse2 = ClaimHandleResponses[keyof ClaimHandleResponses];
 
+export type DeletePersonalHomeLayoutData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/user/home-layout';
+};
+
+export type DeletePersonalHomeLayoutErrors = {
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type DeletePersonalHomeLayoutError = DeletePersonalHomeLayoutErrors[keyof DeletePersonalHomeLayoutErrors];
+
+export type DeletePersonalHomeLayoutResponses = {
+    /**
+     * The default applies again
+     */
+    204: void;
+};
+
+export type DeletePersonalHomeLayoutResponse = DeletePersonalHomeLayoutResponses[keyof DeletePersonalHomeLayoutResponses];
+
+export type GetHomeLayoutsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/user/home-layout';
+};
+
+export type GetHomeLayoutsErrors = {
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type GetHomeLayoutsError = GetHomeLayoutsErrors[keyof GetHomeLayoutsErrors];
+
+export type GetHomeLayoutsResponses = {
+    200: ApplicableHomeLayouts;
+};
+
+export type GetHomeLayoutsResponse = GetHomeLayoutsResponses[keyof GetHomeLayoutsResponses];
+
+export type PutPersonalHomeLayoutData = {
+    body: HomeLayout;
+    path?: never;
+    query?: never;
+    url: '/user/home-layout';
+};
+
+export type PutPersonalHomeLayoutErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type PutPersonalHomeLayoutError = PutPersonalHomeLayoutErrors[keyof PutPersonalHomeLayoutErrors];
+
+export type PutPersonalHomeLayoutResponses = {
+    200: HomeLayout;
+};
+
+export type PutPersonalHomeLayoutResponse = PutPersonalHomeLayoutResponses[keyof PutPersonalHomeLayoutResponses];
+
 export type GetUserLanguageData = {
     body?: never;
     path?: never;
@@ -7438,6 +7608,10 @@ export type DeleteUserData = {
 
 export type DeleteUserErrors = {
     401: ErrorResponse;
+    /**
+     * The account is the platform's last administrator
+     */
+    409: HandleErrorResponse;
     500: ErrorResponse;
 };
 

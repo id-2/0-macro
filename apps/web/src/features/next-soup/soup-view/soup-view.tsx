@@ -104,8 +104,8 @@ import type { SoupRowFamily } from '@entity/composed/list-entity/row-geometry';
 import ChevronRightIcon from '@icon/system/regular/caret-right.svg';
 import CheckIcon from '@icon/system/regular/check.svg';
 import InfoIcon from '@icon/system/regular/info.svg';
-import { Telemetry } from '@rox-one/observability';
 import { markRowNotificationsSeenOnOpen } from '@notifications/mark-row-seen';
+import { Telemetry } from '@rox-one/observability';
 import { createElementSize } from '@solid-primitives/resize-observer';
 import { debounce } from '@solid-primitives/scheduled';
 import { Button, cn, Layer, Spinner } from '@ui';
@@ -266,6 +266,7 @@ interface SoupViewProps {
   renderContent?: (list: () => JSX.Element) => JSX.Element;
   /** Optional composed destination for ordinary row and keyboard activation. */
   onOpenEntity?: SoupViewListProps['onOpenEntity'];
+  emptyState?: SoupViewListProps['emptyState'];
   /** Pinned above the list's rows, such as a block's tutorial row. */
   listStart?: JSX.Element;
 }
@@ -417,7 +418,7 @@ export const SoupView = (props: SoupViewProps) => {
     hotkeyToken: TOKENS.soup.openSearch,
     scopeId: panel.splitHotkeyScope,
     registrationType: 'add',
-    description: 'Search',
+    description: () => t('searchResults.viewTitle'),
     keyDownHandler: () => {
       // The Search view's own field owns the shortcut.
       if (isTouchDevice() || isComponentListView('search')) return false;
@@ -477,8 +478,8 @@ export const SoupView = (props: SoupViewProps) => {
                         <Show when={docsUrl()}>
                           {(url) => (
                             <Button
-                              aria-label="View documentation"
-                              tooltip="View documentation"
+                              aria-label={t('searchResults.documentation')}
+                              tooltip={t('searchResults.documentation')}
                               size="icon-sm"
                               variant="ghost"
                               class="@max-[380px]/split-header:hidden"
@@ -535,7 +536,7 @@ export const SoupView = (props: SoupViewProps) => {
                         <SoupSearchbar
                           suggestionsHost={suggestionsHost}
                           variant="secondary"
-                          placeholder="Search, @mention contacts"
+                          placeholder={t('searchResults.placeholder')}
                           initialValue={props.initialSearchText}
                         />
                       </div>
@@ -565,7 +566,7 @@ export const SoupView = (props: SoupViewProps) => {
                   <SoupViewCreateButton />
                 </Show>
                 <ListHeaderSearch
-                  label={`Search ${props.viewName}`}
+                  label={t('searchResults.searchIn', { name: props.viewName })}
                   value={soupView.searchText()}
                   onValueChange={soupView.setSearchText}
                   focusResults={() => panel.panelRef()?.focus()}
@@ -588,8 +589,13 @@ export const SoupView = (props: SoupViewProps) => {
         <div ref={setSuggestionsHost} class="shrink-0" />
       </Show>
       <div class="relative grow min-h-1 flex max-sm:flex-col flex-row size-full">
-        <Suspense fallback={<SoupListSkeleton label="Loading items" />}>
+        <Suspense
+          fallback={
+            <SoupListSkeleton label={t('searchResults.loadingItems')} />
+          }
+        >
           <SoupViewList
+            emptyState={props.emptyState}
             listStart={props.listStart}
             onOpenEntity={props.onOpenEntity}
             bottomInset={
@@ -1408,7 +1414,9 @@ const SoupViewListContent = (props: SoupViewListProps) => {
                         under-scroll the status bar. */}
                   <div class="flex-1 min-h-0 flex flex-col touch:pt-(--mobile-content-inset-top) touch:pb-(--mobile-content-inset-bottom)">
                     {props.loadingContent ?? (
-                      <SoupListSkeleton label="Loading items" />
+                      <SoupListSkeleton
+                        label={t('searchResults.loadingItems')}
+                      />
                     )}
                   </div>
                 </Match>
@@ -1454,7 +1462,10 @@ const SoupViewListContent = (props: SoupViewListProps) => {
                     >
                       {(emptyState) =>
                         emptyState()({
-                          filtered: hasActiveRefinements(),
+                          // A getter: the panel stays mounted while filters change.
+                          get filtered() {
+                            return hasActiveRefinements();
+                          },
                           clearFilters: resetToTabDefaults,
                         })
                       }

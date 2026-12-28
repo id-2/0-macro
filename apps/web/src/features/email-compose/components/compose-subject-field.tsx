@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { createSignal, createUniqueId, Show } from 'solid-js';
 import { ComposeFieldRow } from './compose-field-row';
 
@@ -34,7 +35,9 @@ export function ComposeSubjectField(props: {
 
   return (
     <ComposeFieldRow
-      label={props.compact ? 'Subject:' : 'Subject'}
+      label={
+        props.compact ? t('mailCompose.subjectColon') : t('mailCompose.subject')
+      }
       compact={props.compact}
     >
       <div class="flex-1 min-w-0">
@@ -44,9 +47,9 @@ export function ComposeSubjectField(props: {
             <input
               ref={(el) => props.inputRef?.(el)}
               type="text"
-              aria-label="Subject"
+              aria-label={t('mailCompose.subject')}
               value={props.value}
-              placeholder="Subject"
+              placeholder={t('mailCompose.subject')}
               class="w-full resize-none text-ellipsis bg-transparent text-base text-ink placeholder:text-ink-placeholder outline-none"
               onInput={(e) => props.onChange(e.currentTarget.value)}
               onKeyDown={blurOnEscape}
@@ -79,7 +82,7 @@ export function ComposeSubjectField(props: {
                 requestAnimationFrame(() => autosize(el));
               }}
               rows="1"
-              aria-label="Subject"
+              aria-label={t('mailCompose.subject')}
               value={props.value}
               class="w-full resize-none overflow-hidden text-base p-1"
               onInput={(e) => {

@@ -11,7 +11,7 @@ import {
 } from '@core/component/AI/constant/model-channels';
 import { catalogModelLabel } from '@core/component/AI/constant/model-label';
 import type { AgentsMode } from './mode';
-import type { RosterAgent } from './roster';
+import { ROX_PERSONA_ID, type RosterAgent } from './roster';
 
 /**
  * A saved default: an agent persona, and the model choice it starts on, or
@@ -174,4 +174,42 @@ export function isOnDefault(
   if (current.agentId !== saved.agentId) return false;
   const model = saved.model ?? agentDefaultModel;
   return resolveSelection(model, catalog) === current.model;
+}
+
+/** Why a new conversation starts with an agent. */
+export type StartingReason = 'picked' | 'saved' | 'recent' | 'standard';
+
+/**
+ * The agent a new conversation starts with: the one picked for it, else the
+ * saved default, else the last one used, else Rox, else any that can start.
+ */
+export function startingAgent(input: {
+  agents: readonly RosterAgent[];
+  /** The roster or its availability is still loading. */
+  settling: boolean;
+  picked?: string;
+  saved?: string;
+  /** Agents used before, latest first. */
+  recent: readonly string[];
+}): { agent: RosterAgent; reason: StartingReason } | undefined {
+  // Falling back to Rox before availability is known would open the compact
+  // composer, then swap to the last agent's layout once it settles.
+  const recent = input.recent.find((id) =>
+    input.agents.some(
+      (agent) => agent.id === id && (input.settling || !agent.unavailableReason)
+    )
+  );
+  const wanted: [string | undefined, StartingReason][] = [
+    [input.picked, 'picked'],
+    [input.saved, 'saved'],
+    [recent, 'recent'],
+    [ROX_PERSONA_ID, 'standard'],
+  ];
+  for (const [id, reason] of wanted) {
+    const agent = input.agents.find((option) => option.id === id);
+    if (agent) return { agent, reason };
+  }
+  const agent =
+    input.agents.find((option) => !option.unavailableReason) ?? input.agents[0];
+  return agent && { agent, reason: 'standard' };
 }

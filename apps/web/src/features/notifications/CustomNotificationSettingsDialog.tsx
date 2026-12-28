@@ -11,6 +11,7 @@ import {
   TextField,
 } from '@ui';
 import { createSignal, For, Match, Show, Switch } from 'solid-js';
+import { match } from 'ts-pattern';
 import { notificationKindLabel } from './components/notification-settings-labels';
 import {
   type AlertRelayConfig,
@@ -88,7 +89,7 @@ function CustomNotificationSettingsDialog(
       const nextRelay = buildRelayConfig();
       const check = validateAlertRelayConfig(nextRelay);
       if (!check.ok) {
-        setRelayError(check.reason);
+        setRelayError(relayIssue(check.field));
         return;
       }
       setRelayError(undefined);
@@ -164,26 +165,26 @@ function CustomNotificationSettingsDialog(
                 >
                   <Checkbox.Control />
                   <Checkbox.Label class="text-sm">
-                    External alert relay
+                    {t('settingsRelay.title')}
                   </Checkbox.Label>
                 </Checkbox>
                 <Show
                   when={relaySupported()}
                   fallback={
                     <p class="text-xs text-ink-muted">
-                      Relay delivery is not connected in this workspace yet.
+                      {t('settingsRelay.unavailable')}
                     </p>
                   }
                 >
                   <p class="text-xs text-ink-muted">
-                    Forward alerts over HTTPS to a webhook or Telegram bot.
+                    {t('settingsRelay.description')}
                   </p>
                 </Show>
               </div>
               <Show when={relaySupported() && relayEnabled()}>
                 <div class="space-y-3">
                   <RadioGroup
-                    aria-label="Alert relay destination"
+                    aria-label={t('settingsRelay.destination')}
                     size="sm"
                     value={relayMode()}
                     onChange={(value) => {
@@ -197,7 +198,7 @@ function CustomNotificationSettingsDialog(
                     <RadioGroup.Item value="webhook">
                       <RadioGroup.ItemControl />
                       <RadioGroup.ItemLabel class="text-xs text-ink">
-                        HTTPS webhook
+                        {t('settingsRelay.webhook')}
                       </RadioGroup.ItemLabel>
                     </RadioGroup.Item>
                     <RadioGroup.Item value="telegram">
@@ -216,7 +217,9 @@ function CustomNotificationSettingsDialog(
                           setRelayError(undefined);
                         }}
                       >
-                        <TextField.Label>Webhook URL</TextField.Label>
+                        <TextField.Label>
+                          {t('settingsRelay.webhookUrl')}
+                        </TextField.Label>
                         <TextField.Input
                           type="url"
                           placeholder="https://hooks.example.com/alerts"
@@ -227,7 +230,7 @@ function CustomNotificationSettingsDialog(
                       <div class="space-y-2">
                         <div class="grid gap-1.5">
                           <span class="text-xs font-medium text-ink">
-                            Bot token
+                            {t('settingsRelay.botToken')}
                           </span>
                           <SecretInput
                             value={telegramTokenInput()}
@@ -238,7 +241,7 @@ function CustomNotificationSettingsDialog(
                             autocomplete="off"
                             saved={Boolean(initialRelay.telegramBotToken)}
                             placeholder="123456:ABCDEF..."
-                            aria-label="Telegram bot token"
+                            aria-label={t('settingsRelay.telegramToken')}
                           />
                         </div>
                         <TextField
@@ -248,7 +251,9 @@ function CustomNotificationSettingsDialog(
                             setRelayError(undefined);
                           }}
                         >
-                          <TextField.Label>Chat ID</TextField.Label>
+                          <TextField.Label>
+                            {t('settingsRelay.chatId')}
+                          </TextField.Label>
                           <TextField.Input placeholder="-1001234567890" />
                         </TextField>
                       </div>
@@ -260,7 +265,7 @@ function CustomNotificationSettingsDialog(
                   >
                     <Checkbox.Control />
                     <Checkbox.Label class="text-xs text-ink-muted">
-                      Include redacted message preview
+                      {t('settingsRelay.includePreview')}
                     </Checkbox.Label>
                   </Checkbox>
                   <Show when={relayError()}>
@@ -295,4 +300,14 @@ export function openCustomNotificationSettings(
   props: CustomNotificationSettingsProps
 ) {
   openDialog(CustomNotificationSettingsDialog, props);
+}
+
+function relayIssue(
+  field: 'webhookUrl' | 'telegramBotToken' | 'telegramChatId'
+): string {
+  return match(field)
+    .with('webhookUrl', () => t('settingsRelay.webhookInvalid'))
+    .with('telegramBotToken', () => t('settingsRelay.tokenInvalid'))
+    .with('telegramChatId', () => t('settingsRelay.chatInvalid'))
+    .exhaustive();
 }

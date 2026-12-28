@@ -1,3 +1,4 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import {
   cleanup,
   fireEvent,
@@ -5,11 +6,22 @@ import {
   screen,
   waitFor,
 } from '@solidjs/testing-library';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { createBillingLab } from '../../billing-lab/create-billing-lab';
 import { fixtureSnapshot } from '../../billing-lab/queries/fixture-snapshot';
 import { toUsageSummary } from '../queries/usage-summary';
 import { UsageSettingsView } from './usage-settings';
+
+beforeAll(() => setInterfaceLanguage('en'));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const toastMocks = vi.hoisted(() => ({ success: vi.fn() }));
 vi.mock('@core/component/Toast/Toast', async (importOriginal) => {

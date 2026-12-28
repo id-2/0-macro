@@ -8,6 +8,7 @@ import {
   waitFor,
   within,
 } from '@solidjs/testing-library';
+import { ok } from 'neverthrow';
 import {
   afterEach,
   beforeEach,
@@ -18,7 +19,7 @@ import {
   vi,
 } from 'vitest';
 import { createFakeExtensionsService } from '../tests/fake-source';
-import { AGENT_GRAPH_ID, installState } from '../tests/fixtures';
+import { AGENT_GRAPH_ID, DOC_SEARCH_ID, installState } from '../tests/fixtures';
 import { renderSurface } from '../tests/render-surface';
 
 let surfacesFlagEnabled = false;
@@ -267,6 +268,28 @@ describe('Extensions: the owner scenario «Граф агентов»', () => {
     const view = renderSurface(service);
     fireEvent.click(profileRadio('Team'));
     expect(view.search().profile).toBe('p-team');
+  });
+
+  it('offers the pack member that is missing, even after a search hid the installed one', async () => {
+    const service = createFakeExtensionsService({
+      'p-personal': { [AGENT_GRAPH_ID]: installState() },
+    });
+    service.source.packs = async () =>
+      ok([
+        {
+          id: 'pack.work',
+          name: 'Work pack',
+          description: 'Both packages',
+          packages: [AGENT_GRAPH_ID, DOC_SEARCH_ID],
+          names: { [AGENT_GRAPH_ID]: NAME, [DOC_SEARCH_ID]: 'Doc search' },
+        },
+      ]);
+    renderSurface(service, { tab: 'profiles', search: { q: 'nothing' } });
+
+    await screen.findByText(`${NAME}: installed`);
+    expect(
+      screen.getByRole('button', { name: /Install .*Doc search/ })
+    ).toBeTruthy();
   });
 
   it('renders the 3 editorial collections in Russian without inflating tile count and filters on click', async () => {

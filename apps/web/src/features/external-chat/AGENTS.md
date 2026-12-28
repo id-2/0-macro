@@ -14,6 +14,8 @@ External shell (`features/external-view`).
   `providers/<name>/`.
 - `primitives/conversation.ts`: optimistic sends, idempotency keys, quiet
   retries, uploads, and read state.
+- Copy lives in the `externalConversation` i18n namespace; pass the provider's
+  name as `{{provider}}`.
 - `external-chat-entry.tsx`: the `enable-whatsapp-linked` route gate.
 
 ## Gotchas

@@ -1,3 +1,4 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { staticFileIdEndpoint } from '@core/constant/servers';
 import type {
   ExternalChatDetail,
@@ -5,8 +6,11 @@ import type {
   ExternalChatMessages,
 } from '@service-storage/generated/schemas';
 import { err, ok } from 'neverthrow';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { externalChatApi } from './production-api';
+
+beforeEach(() => setInterfaceLanguage('en'));
+afterEach(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const client = vi.hoisted(() => ({
   list: vi.fn(),

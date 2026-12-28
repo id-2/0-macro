@@ -55,7 +55,9 @@ export function AvailabilityHoursEditor(props: {
     <section
       ref={content}
       aria-label={
-        props.scope === 'weekly' ? 'Edit weekly hours' : 'Edit date exception'
+        props.scope === 'weekly'
+          ? t('schedulingExtra.editWeeklyHours')
+          : t('schedulingExtra.editDateException')
       }
       class="flex min-h-0 min-w-0 flex-1 flex-col"
     >

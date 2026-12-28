@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { Skeleton } from '@ui/components/Skeleton';
 import { For, Show } from 'solid-js';
 
@@ -90,6 +91,15 @@ export function SettingsPageSkeleton(props: { label?: string }) {
           </For>
         </span>
       </span>
+    </Skeleton.Root>
+  );
+}
+
+/** A switch's place while its saved value loads, so it never shows a wrong state. */
+export function ToggleSkeleton() {
+  return (
+    <Skeleton.Root label={t('settingsNotifications.settingLoading')}>
+      <Skeleton.Box radius="full" class="h-5 w-9" />
     </Skeleton.Root>
   );
 }

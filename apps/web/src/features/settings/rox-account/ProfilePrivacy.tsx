@@ -9,7 +9,6 @@ import {
   SettingsSection,
 } from '../primitives';
 import {
-  ScopeOwnershipNotice,
   useAccountScope,
   useScopedDraft,
   useScopedQuery,
@@ -120,7 +119,6 @@ export function ProfilePrivacy() {
     <SettingsPage
       title={t('roxAccount.profileTitle')}
       description={t('roxAccount.profileDescription')}
-      signpost={<ScopeOwnershipNotice />}
       actions={
         <Button
           variant="primary"

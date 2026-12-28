@@ -2,6 +2,31 @@
 
 ## Settings — `/app/settings/<section>`
 
+### Sections, scope and language
+
+The settings sidebar lists eight sections, opened by the digits shown beside
+them: Profile, Appearance, Notifications, Plan, Team, Communications, AI and
+Integrations. Each keeps its pages as tabs under the page's top edge; Left,
+Right, Home and End move between tabs, and a small grey figure on a tab counts
+the settings on it. **Apps and updates** sits in the sidebar's footer.
+**Invite team** shows only while the **Personal / Team** switch is on Team. The
+switch changes what the profile overview, drive, usage, security, contacts, Rox
+Mail and team pages show; other pages are the same in both.
+
+Settings follow the interface language; product names, addresses, plan names
+and code stay as written. Search finds a setting by its English and translated
+names.
+
+**Appearance → Themes and style** puts the built-in themes in a **Light** and a
+**Dark** collection with a search field. The applied theme is checked and says
+so; the theme saved for the other mode says which mode it is for.
+
+**Plan** shows prices, seats, the billing period and the full total from the
+server's plan catalog (`GET /ai-billing/plans`), falling back to the built-in
+prices when it can't load. A disabled plan button says why under it. When the
+trial offer can't be confirmed, for example for an account that has never paid,
+the Pro card explains that nothing was charged and offers a retry.
+
 ### Slack archive import
 
 Temporary message storage recovers closed IndexedDB connections without restarting
@@ -854,7 +879,9 @@ and stacked on narrow panels. The Pro card shows `Free for one month!` only afte
 the server-validated 30-day first-subscription trial; returning customers see
 paid terms and `Get Pro` opens ordinary paid checkout. Eligibility loading
 disables Pro checkout without showing a trial offer; a failed lookup adds
-`Try again`. Checkout revalidates eligibility, and a stale trial offer reports
+`Try again`. An account that is not set up in the payment provider yet gets
+`billingAvailable: false` instead of an error: plan cards stay visible with
+their buy buttons disabled and a note says why. Checkout revalidates eligibility, and a stale trial offer reports
 the server rejection rather than silently switching to an immediate charge.
 Returning to the tab or reconnecting refreshes the offer. Accounts with an
 existing recoverable subscription see `Manage` and payment-management guidance

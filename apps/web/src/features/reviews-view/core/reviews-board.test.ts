@@ -136,6 +136,7 @@ function mountBoard(
           scope: 'test',
           hasMore: false,
           isLoadingMore: false,
+          loadMoreFailed: false,
           onLoadMore: vi.fn(),
           onOpen: vi.fn(),
         });

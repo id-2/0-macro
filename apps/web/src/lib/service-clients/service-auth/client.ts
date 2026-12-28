@@ -23,6 +23,7 @@ import type {
 } from './ai-billing-types';
 import { fetchWithAuth as _fetchWithAuth } from './fetch';
 import type {
+  ApplicableHomeLayouts,
   CheckoutSessionV2Response,
   CursorApiKeyStatus,
   CursorModelsResponse,
@@ -35,6 +36,7 @@ import type {
   GithubPullRequestMergeOptions,
   GithubPullRequestNumber,
   GmailLinkStatusResponse,
+  HomeLayout,
   InitGithubLinkResponse,
   InitGmailLinkResponse,
   InitOutlookLinkResponse,
@@ -563,6 +565,35 @@ export const authServiceClient = {
       `${authHost}/user/workspace-layouts/${encodeURIComponent(id)}`,
       { method: 'DELETE' }
     );
+  },
+  async getHomeLayouts() {
+    return fetchWithAuth<ApplicableHomeLayouts>(
+      `${authHost}/user/home-layout`,
+      { method: 'GET' }
+    );
+  },
+  async savePersonalHomeLayout(layout: HomeLayout) {
+    return fetchWithAuth<HomeLayout>(`${authHost}/user/home-layout`, {
+      method: 'PUT',
+      body: JSON.stringify(layout),
+    });
+  },
+  async deletePersonalHomeLayout() {
+    return fetchWithAuth<EmptyResponse>(`${authHost}/user/home-layout`, {
+      method: 'DELETE',
+    });
+  },
+  /** The default for the caller's team, which they must administer. */
+  async saveTeamHomeLayout(layout: HomeLayout) {
+    return fetchWithAuth<HomeLayout>(`${authHost}/team/home-layout`, {
+      method: 'PUT',
+      body: JSON.stringify(layout),
+    });
+  },
+  async deleteTeamHomeLayout() {
+    return fetchWithAuth<EmptyResponse>(`${authHost}/team/home-layout`, {
+      method: 'DELETE',
+    });
   },
   async getUserNames(args: PostGetNamesRequestBody) {
     return (

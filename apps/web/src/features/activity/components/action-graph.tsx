@@ -1,10 +1,16 @@
 import { formatLocale, interfaceLanguage, t } from '@app/lib/i18n';
 import { createElementSize } from '@solid-primitives/resize-observer';
 import { cn, Layer, Skeleton, Tooltip } from '@ui';
-import { format } from 'date-fns';
-import { createEffect, createMemo, createSignal, For, Show } from 'solid-js';
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  createUniqueId,
+  For,
+  Show,
+} from 'solid-js';
 import { match } from 'ts-pattern';
-import { OVERVIEW_TZ, parseOverviewDate } from '../core/activity-dates';
+import { parseOverviewDate } from '../core/activity-dates';
 import {
   type ActivityStats,
   formatDayLabel,
@@ -21,8 +27,10 @@ import {
   scrollLeftAtWeeksFromEnd,
   weeksFromEnd,
 } from '../core/contribution-grid';
+import { dayLabel, periodLabel, stepDay } from '../core/day-label';
 import type { ActivityOverview } from '../core/event';
 import type { ActivityIntensity } from '../core/intensity';
+import { ActionDaysList, DayReadout } from './action-days';
 
 function weekdayLabels(): string[] {
   return [
@@ -36,25 +44,10 @@ function weekdayLabels(): string[] {
   ];
 }
 
-function dateLabel(date: string): string {
-  if (interfaceLanguage() === 'en') {
-    return format(parseOverviewDate(date), 'EEE, MMM d, yyyy', {
-      in: OVERVIEW_TZ,
-    });
-  }
-  return new Intl.DateTimeFormat(formatLocale(), {
-    timeZone: 'UTC',
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(parseOverviewDate(date));
-}
-
 function actionLabel(day: ContributionDay): string {
   return t('activity.actionsOnDate', {
     count: day.count,
-    date: dateLabel(day.date),
+    date: dayLabel(day.date),
   });
 }
 
@@ -101,7 +94,7 @@ function dayStat(date: string | null): string {
 
 function streakStat(days: number): string {
   if (interfaceLanguage() === 'en') return formatStreak(days);
-  return `${days}${t('activity.streakUnit')}`;
+  return t('activity.streakDays', { count: days });
 }
 
 /**
@@ -118,6 +111,9 @@ function streakStat(days: number): string {
  * pane down to `HEATMAP_MIN_CELL`, and below that the week area scrolls
  * sideways, opened on the newest week. The geometry comes from measuring
  * the week area.
+ *
+ * No value needs a hover: a click, a tap or the arrow keys pick a day and the
+ * line under the board says its count, and the list below it has every day.
  */
 export function ActionGraph(props: {
   overview: ActivityOverview;
@@ -140,6 +136,19 @@ export function ActionGraph(props: {
   );
   const stats = createMemo(() => summarizeActivity(props.overview));
   const skeleton = () => props.skeleton === true;
+  const days = createMemo(() =>
+    grid()
+      .weeks.flat()
+      .filter((day): day is ContributionDay => day !== null)
+  );
+  const [picked, setPicked] = createSignal<string>();
+  // The newest day until one is picked, and again once a picked day has
+  // left the period.
+  const current = createMemo(() => {
+    const date = picked();
+    return days().find((day) => day.date === date) ?? days().at(-1);
+  });
+  const readoutId = createUniqueId();
 
   const card = () => (
     <section
@@ -148,15 +157,32 @@ export function ActionGraph(props: {
       data-activity-graph-skeleton={skeleton() || undefined}
     >
       <div class="divide-y divide-edge-muted text-xs">
-        <ActionGraphHeader total={props.overview.total} skeleton={skeleton()} />
+        <ActionGraphHeader
+          total={props.overview.total}
+          period={periodLabel(props.overview)}
+          skeleton={skeleton()}
+        />
         <ContributionHeatmap
           weeks={grid().weeks}
           monthLabels={monthLabels()}
           geometry={geometry()}
           skeleton={skeleton()}
           weekAreaRef={setWeekArea}
+          selected={current()?.date}
+          readoutId={readoutId}
+          onSelect={setPicked}
+          onStep={(offset) => {
+            const next = stepDay(days(), current()?.date, offset);
+            if (next) setPicked(next);
+          }}
         />
+        <Show when={!skeleton()}>
+          <DayReadout id={readoutId} day={current()} />
+        </Show>
         <ActionGraphStats stats={stats()} skeleton={skeleton()} />
+        <Show when={!skeleton()}>
+          <ActionDaysList days={days()} />
+        </Show>
       </div>
     </section>
   );
@@ -182,9 +208,13 @@ function SkeletonText(props: { width: number }) {
   );
 }
 
-function ActionGraphHeader(props: { total: number; skeleton: boolean }) {
+function ActionGraphHeader(props: {
+  total: number;
+  period: string;
+  skeleton: boolean;
+}) {
   return (
-    <header class="flex min-h-7 items-center gap-2 px-4 py-2">
+    <header class="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
       <h2
         id="activity-actions-heading"
         class="font-semibold text-ink-muted text-xs"
@@ -192,10 +222,15 @@ function ActionGraphHeader(props: { total: number; skeleton: boolean }) {
         {t('activity.actions')}{' '}
         <Show when={!props.skeleton} fallback={<SkeletonText width={32} />}>
           <span class="text-ink-extra-muted tabular-nums">
-            ({props.total.toLocaleString()})
+            ({props.total.toLocaleString(formatLocale())})
           </span>
         </Show>
       </h2>
+      <Show when={!props.skeleton}>
+        <span class="text-ink-extra-muted" data-activity-period>
+          {props.period}
+        </span>
+      </Show>
       <IntensityLegend />
     </header>
   );
@@ -204,13 +239,13 @@ function ActionGraphHeader(props: { total: number; skeleton: boolean }) {
 function IntensityLegend() {
   return (
     <div class="ml-auto flex shrink-0 items-center gap-1 text-ink-extra-muted">
-      <span class="@max-md/u-list:hidden">{t('activity.fewer')}</span>
+      <span>{t('activity.fewer')}</span>
       <For each={[0, 1, 2, 3, 4] as const}>
         {(level) => (
           <IntensitySwatch level={level} class="size-2.5 rounded-[3px]" />
         )}
       </For>
-      <span class="@max-md/u-list:hidden">{t('activity.more')}</span>
+      <span>{t('activity.more')}</span>
     </div>
   );
 }
@@ -226,12 +261,41 @@ function ContributionHeatmap(props: {
   geometry: HeatmapGeometry;
   skeleton: boolean;
   weekAreaRef: (element: HTMLDivElement) => void;
+  selected?: string;
+  readoutId: string;
+  onSelect: (date: string) => void;
+  /** Move the picked day by this many days. */
+  onStep: (offset: number) => void;
 }) {
   let weekArea: HTMLDivElement | undefined;
   // Where the user has panned to, in weeks from the newest week; undefined
   // until the area first overflows. Kept in weeks so a resize that changes
   // the cell size restores the same weeks rather than the same pixels.
   let panned: number | undefined;
+
+  // Weeks are columns, so left and right move by a week.
+  const onKeyDown = (event: KeyboardEvent) => {
+    const offset = match(event.key)
+      .with('ArrowLeft', () => -7)
+      .with('ArrowRight', () => 7)
+      .with('ArrowUp', () => -1)
+      .with('ArrowDown', () => 1)
+      .otherwise(() => undefined);
+    if (offset === undefined) return;
+    event.preventDefault();
+    props.onStep(offset);
+    weekArea
+      ?.querySelector(`[data-activity-date="${props.selected}"]`)
+      ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  };
+
+  const onClick = (event: MouseEvent) => {
+    if (!(event.target instanceof Element)) return;
+    const date = event.target
+      .closest('[data-activity-date]')
+      ?.getAttribute('data-activity-date');
+    if (date) props.onSelect(date);
+  };
 
   const rememberPan = () => {
     if (weekArea && props.geometry.overflows) {
@@ -272,8 +336,14 @@ function ContributionHeatmap(props: {
           weekArea = element;
           props.weekAreaRef(element);
         }}
-        class="min-w-0 flex-1 overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        class="min-w-0 flex-1 overflow-x-auto overflow-y-hidden overscroll-x-contain rounded-sm [scrollbar-width:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 [&::-webkit-scrollbar]:hidden"
+        role="group"
+        tabIndex={props.skeleton ? undefined : 0}
+        aria-label={t('activity.calendarLabel')}
+        aria-describedby={props.skeleton ? undefined : props.readoutId}
         onScroll={rememberPan}
+        onKeyDown={onKeyDown}
+        onClick={onClick}
         data-activity-heatmap-weeks
       >
         <div class="flex w-max gap-(--heatmap-column-gap)">
@@ -283,6 +353,7 @@ function ContributionHeatmap(props: {
                 week={week}
                 monthLabel={props.monthLabels.get(index())}
                 skeleton={props.skeleton}
+                selected={props.selected}
               />
             )}
           </For>
@@ -311,6 +382,7 @@ function HeatmapWeek(props: {
   week: ContributionWeek;
   monthLabel?: string;
   skeleton: boolean;
+  selected?: string;
 }) {
   return (
     <div class="flex w-(--heatmap-cell) shrink-0 flex-col gap-(--heatmap-gap)">
@@ -318,13 +390,23 @@ function HeatmapWeek(props: {
         {props.monthLabel}
       </span>
       <For each={props.week}>
-        {(day) => <DaySquare day={day} skeleton={props.skeleton} />}
+        {(day) => (
+          <DaySquare
+            day={day}
+            skeleton={props.skeleton}
+            selected={day !== null && day.date === props.selected}
+          />
+        )}
       </For>
     </div>
   );
 }
 
-function DaySquare(props: { day: ContributionDay | null; skeleton: boolean }) {
+function DaySquare(props: {
+  day: ContributionDay | null;
+  skeleton: boolean;
+  selected: boolean;
+}) {
   const day = props.day;
   if (!day) {
     return <span class="size-(--heatmap-cell) shrink-0" />;
@@ -346,9 +428,13 @@ function DaySquare(props: { day: ContributionDay | null; skeleton: boolean }) {
       >
         <IntensitySwatch
           level={day.intensity}
-          class="block size-full rounded-[3px]"
+          class={cn(
+            'block size-full rounded-[3px]',
+            props.selected && 'ring-1 ring-inset ring-ink'
+          )}
           aria-label={label}
           data-activity-day
+          data-activity-date={day.date}
         />
       </Tooltip>
     </Show>
@@ -360,11 +446,13 @@ function IntensitySwatch(props: {
   class?: string;
   'aria-label'?: string;
   'data-activity-day'?: boolean;
+  'data-activity-date'?: string;
 }) {
   return (
     <span
       aria-label={props['aria-label']}
       data-activity-day={props['data-activity-day'] || undefined}
+      data-activity-date={props['data-activity-date']}
       class={cn(
         match(props.level)
           .with(0, () => 'bg-ink/10')

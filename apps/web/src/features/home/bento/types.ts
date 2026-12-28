@@ -29,6 +29,8 @@ export type HomeLayoutPrefs = {
   widgets: HomeWidgetConfig[];
   activeDockPanel: HomeDockPanel;
   showActivityToggle: boolean;
+  /** `widgets` is a copy of what the server has, not a choice kept only here. */
+  synced: boolean;
 };
 
 /** A row of a list widget. */

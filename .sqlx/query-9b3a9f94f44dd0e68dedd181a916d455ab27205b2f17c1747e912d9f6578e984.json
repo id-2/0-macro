@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO support_channel_read (channel_id, operator_id, last_read_at)\n            VALUES ($1, $2, now())\n            ON CONFLICT (channel_id, operator_id)\n            DO UPDATE SET last_read_at = EXCLUDED.last_read_at\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9b3a9f94f44dd0e68dedd181a916d455ab27205b2f17c1747e912d9f6578e984"
+}

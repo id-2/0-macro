@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import type { DraftJobProgress } from '@service-scheduled-action/generated/schemas';
 import { match } from 'ts-pattern';
 
@@ -29,27 +30,65 @@ type ItemKind = FoundName['kind'];
 
 type KindWords = { one: string; many: string };
 
-/** How a person calls each kind of item, as the app names them. */
-const KIND_WORDS: Record<ItemKind, KindWords> = {
-  channel: { one: 'channel', many: 'channels' },
-  person: { one: 'person', many: 'people' },
-  project: { one: 'folder', many: 'folders' },
-  initiative: { one: 'project', many: 'projects' },
-  document: { one: 'document', many: 'documents' },
-  task: { one: 'task', many: 'tasks' },
-  database: { one: 'database', many: 'databases' },
-  agent: { one: 'agent', many: 'agents' },
-  label: { one: 'label', many: 'labels' },
-  tag: { one: 'tag', many: 'tags' },
-  channel_label: { one: 'channel label', many: 'channel labels' },
-};
-
-const ITEM: KindWords = { one: 'item', many: 'items' };
-
-/** A kind's words; a kind a newer server reports reads as an item. */
+/**
+ * How a person calls each kind of item, as the app names them; a kind a newer
+ * server reports reads as an item.
+ */
 function kindWords(kind: ItemKind | null | undefined): KindWords {
-  if (!kind) return ITEM;
-  return (KIND_WORDS as Partial<Record<string, KindWords>>)[kind] ?? ITEM;
+  return match(kind)
+    .returnType<KindWords>()
+    .with('channel', () => ({
+      one: t('routinesUi.kind_channel'),
+      many: t('routinesUi.kinds_channel'),
+    }))
+    .with('person', () => ({
+      one: t('routinesUi.kind_person'),
+      many: t('routinesUi.kinds_person'),
+    }))
+    .with('project', () => ({
+      one: t('routinesUi.kind_project'),
+      many: t('routinesUi.kinds_project'),
+    }))
+    .with('initiative', () => ({
+      one: t('routinesUi.kind_initiative'),
+      many: t('routinesUi.kinds_initiative'),
+    }))
+    .with('document', () => ({
+      one: t('routinesUi.kind_document'),
+      many: t('routinesUi.kinds_document'),
+    }))
+    .with('task', () => ({
+      one: t('routinesUi.kind_task'),
+      many: t('routinesUi.kinds_task'),
+    }))
+    .with('database', () => ({
+      one: t('routinesUi.kind_database'),
+      many: t('routinesUi.kinds_database'),
+    }))
+    .with('agent', () => ({
+      one: t('routinesUi.kind_agent'),
+      many: t('routinesUi.kinds_agent'),
+    }))
+    .with('label', () => ({
+      one: t('routinesUi.kind_label'),
+      many: t('routinesUi.kinds_label'),
+    }))
+    .with('tag', () => ({
+      one: t('routinesUi.kind_tag'),
+      many: t('routinesUi.kinds_tag'),
+    }))
+    .with('channel_label', () => ({
+      one: t('routinesUi.kind_channel_label'),
+      many: t('routinesUi.kinds_channel_label'),
+    }))
+    .with(null, undefined, () => ({
+      one: t('routinesUi.kind_item'),
+      many: t('routinesUi.kinds_item'),
+    }))
+    .exhaustive(() => ({
+      one: t('routinesUi.kind_item'),
+      many: t('routinesUi.kinds_item'),
+    }));
 }
 
 /** A name as the app shows it: a channel with its #. */
@@ -62,7 +101,10 @@ function foundPhrase(item: FoundName): string {
   if (item.kind === 'channel' || item.kind === 'person') {
     return shownName(item.kind, item.name);
   }
-  return `your ${item.name} ${kindWords(item.kind).one}`;
+  return t('routinesUi.foundYours', {
+    name: item.name,
+    kind: kindWords(item.kind).one,
+  });
 }
 
 /** Why a name was left for the person: none or several items have it. */
@@ -70,8 +112,12 @@ function leftPhrase(left: LeftName): string {
   const words = kindWords(left.kind);
   const name = shownName(left.kind, left.name);
   return left.matches > 1
-    ? `${left.matches} ${words.many} are called ${name}`
-    : `no ${words.one} is called ${name}`;
+    ? t('routinesUi.nameMatchesSeveral', {
+        matches: left.matches,
+        kinds: words.many,
+        name,
+      })
+    : t('routinesUi.nameMatchesNone', { kind: words.one, name });
 }
 
 function capitalized(text: string) {
@@ -83,10 +129,15 @@ function leftDetail(left: LeftName[]): string | undefined {
   const [first, ...rest] = left;
   if (!first) return undefined;
   if (rest.length === 0) {
-    const pick = first.matches > 1 ? 'which' : 'one';
-    return `${capitalized(leftPhrase(first))}, so you'll pick ${pick}`;
+    const phrase = capitalized(leftPhrase(first));
+    return first.matches > 1
+      ? t('routinesUi.pickWhich', { phrase })
+      : t('routinesUi.pickOne', { phrase });
   }
-  return `You'll pick ${left.length}: ${left.map(leftPhrase).join('; ')}`;
+  return t('routinesUi.pickSeveral', {
+    total: left.length,
+    list: left.map(leftPhrase).join('; '),
+  });
 }
 
 const ORDER: MilestoneStep[] = ['find', 'write', 'check'];
@@ -110,12 +161,12 @@ function foundMilestone(
   const names = progress.names;
   if (!names) {
     const found = progress.found;
-    if (!found) return { label: 'Read your request' };
+    if (!found) return { label: t('routinesUi.readRequest') };
     return {
       label:
         found === 1
-          ? 'Found what it names'
-          : `Found the ${found} things it names`,
+          ? t('routinesUi.foundNamed')
+          : t('routinesUi.foundNamedCount', { total: found }),
     };
   }
   const phrases = names.found.map(foundPhrase);
@@ -124,17 +175,17 @@ function foundMilestone(
   if (!first) {
     return {
       label: names.left.length
-        ? 'Looked up what it names'
-        : 'Read your request',
+        ? t('routinesUi.lookedUp')
+        : t('routinesUi.readRequest'),
       detail,
     };
   }
-  if (!second) return { label: `Found ${first}`, detail };
+  if (!second) return { label: t('routinesUi.foundOne', { first }), detail };
   if (rest.length === 0)
-    return { label: `Found ${first} and ${second}`, detail };
+    return { label: t('routinesUi.foundTwo', { first, second }), detail };
   return {
-    label: `Found ${first}, ${second} and ${rest.length} more`,
-    detail: detail ?? `Also ${rest.join(', ')}`,
+    label: t('routinesUi.foundMore', { first, second, rest: rest.length }),
+    detail: detail ?? t('routinesUi.foundAlso', { rest: rest.join(', ') }),
   };
 }
 
@@ -143,10 +194,10 @@ function findMilestone(
   progress: DraftJobProgress
 ): Pick<DraftMilestone, 'label' | 'detail'> {
   return match(state)
-    .with('next', () => ({ label: 'Look up what it names' }))
+    .with('next', () => ({ label: t('routinesUi.lookUp') }))
     .with('now', () => ({
-      label: 'Looking up what it names',
-      detail: 'Channels, people, labels and more, by the names you used',
+      label: t('routinesUi.lookingUp'),
+      detail: t('routinesUi.lookingUpDetail'),
     }))
     .with('done', () => foundMilestone(progress))
     .exhaustive();
@@ -158,17 +209,16 @@ function writeMilestone(
 ): Pick<DraftMilestone, 'label' | 'detail'> {
   const steps = progress.check?.steps ?? [];
   return match(state)
-    .with('next', () => ({ label: 'Write the steps' }))
+    .with('next', () => ({ label: t('routinesUi.writeSteps') }))
     .with('now', () => ({
-      label: 'Writing the steps',
-      detail: 'Its trigger and every step, in one pass',
+      label: t('routinesUi.writingSteps'),
+      detail: t('routinesUi.writingStepsDetail'),
     }))
     .with('done', () => {
-      if (steps.length === 0) return { label: 'Wrote the steps' };
+      if (steps.length === 0) return { label: t('routinesUi.wroteSteps') };
       const titles = steps.map((step) => step.title).filter(Boolean);
       return {
-        label:
-          steps.length === 1 ? 'Wrote 1 step' : `Wrote ${steps.length} steps`,
+        label: t('routinesUi.wroteStepsCount', { count: steps.length }),
         detail: titles.length ? titles.join(' · ') : undefined,
       };
     })
@@ -188,23 +238,24 @@ function checkMilestone(
   state: MilestoneState,
   progress: DraftJobProgress
 ): Pick<DraftMilestone, 'label' | 'detail'> {
-  if (state === 'next') return { label: 'Check that it runs' };
+  if (state === 'next') return { label: t('routinesUi.checkRuns') };
   const problems = progress.check?.problems ?? 0;
   return match(checking(progress))
     .with('fixing', () => ({
       label:
         problems > 1
-          ? 'Fixing the problems the check found'
-          : 'Fixing a problem the check found',
-      detail: problems > 1 ? `${problems} problems to fix` : undefined,
+          ? t('routinesUi.fixingProblems')
+          : t('routinesUi.fixingProblem'),
+      detail:
+        problems > 1 ? t('routinesUi.problemsToFix', { problems }) : undefined,
     }))
     .with('finishing', () => ({
-      label: 'Finishing up',
+      label: t('routinesUi.finishingUp'),
       detail: progress.check?.name || undefined,
     }))
     .with('checking', () => ({
-      label: 'Checking that it runs',
-      detail: 'The same checks as saving it',
+      label: t('routinesUi.checkingRuns'),
+      detail: t('routinesUi.checkingRunsDetail'),
     }))
     .exhaustive();
 }

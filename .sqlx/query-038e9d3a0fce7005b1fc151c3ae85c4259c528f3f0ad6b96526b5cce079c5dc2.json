@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO home_layout (widgets) VALUES ($1)\n                ON CONFLICT ((true)) WHERE user_id IS NULL AND team_id IS NULL\n                DO UPDATE SET widgets = EXCLUDED.widgets, updated_at = now()\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "038e9d3a0fce7005b1fc151c3ae85c4259c528f3f0ad6b96526b5cce079c5dc2"
+}

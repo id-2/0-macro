@@ -1,4 +1,5 @@
 import { ViewShell } from '@app/components/view-shell';
+import { t } from '@app/lib/i18n';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import { HeaderIsland } from '@components/app/split-layout/components/HeaderIsland';
 import {
@@ -85,7 +86,9 @@ export function ExternalChatHeader(props: {
             </span>
           </div>
           <div class="ml-auto flex shrink-0 items-center gap-2">
-            <HeaderActionGroup label="Sharing">{props.share}</HeaderActionGroup>
+            <HeaderActionGroup label={t('externalConversation.sharing')}>
+              {props.share}
+            </HeaderActionGroup>
             {props.details}
           </div>
         </ViewShell.TopBar>

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import XIcon from '@icon/system/regular/x.svg';
 import { Show } from 'solid-js';
 import { cn } from '../utils/classname';
@@ -23,7 +24,7 @@ export function FilteredHiddenBanner(props: FilteredHiddenBannerProps) {
     >
       <Show when={showMessage()}>
         <span class="text-sm text-ink-muted">
-          Some items are hidden by filters
+          {t('viewMenus.hiddenByFilters')}
         </span>
       </Show>
       <button
@@ -31,7 +32,7 @@ export function FilteredHiddenBanner(props: FilteredHiddenBannerProps) {
         onClick={props.onClearFilters}
         class="inline-flex items-center gap-1.5 text-sm font-medium text-ink hover:text-accent transition-colors"
       >
-        Clear Filters
+        {t('viewMenus.clearFilters')}
         <XIcon class="size-3.5" />
       </button>
     </div>

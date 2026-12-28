@@ -1,5 +1,6 @@
 import type { PlanTier } from '@app/features/paywall/plans';
-import { describe, expect, it } from 'vitest';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   type BillingInput,
   describeSeatPlans,
@@ -8,6 +9,9 @@ import {
   resolvePlanTier,
 } from './billing-state';
 import { formatBillingAmount } from './format-billing-amount';
+
+beforeAll(() => setInterfaceLanguage('en'));
+afterAll(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const baseline: BillingInput = {
   hasPaid: false,

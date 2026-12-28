@@ -229,6 +229,9 @@ edit.post('/', zValidator('json', EditBody), async (c) => {
             mode,
             editor,
             typingAnimations,
+            turn: c.env.DOCUMENT_TURN.get(
+              c.env.DOCUMENT_TURN.idFromName(documentId)
+            ),
             sleep,
             interpret,
             debug,
