@@ -976,9 +976,9 @@ the shimmer.
   listed).
   On the desktop app, **Machines** opens with a **This computer** card that sets
   up the bundled macrod daemon in one click: **Set up** detects installed agents,
-  then **Set up <agent>** starts, pairs (auto-approved, no code) and creates a
-  private `@<agent>` coding agent on it. Before this computer is paired, a
-  dismissible **Run agents on this computer** invitation appears above the
+  then **Set up <agent>** starts, pairs (a **Connect this computer to your
+  account?** dialog asks first; no code to type) and creates a private
+  `@<agent>` coding agent on it. Before this computer is paired, a dismissible **Run agents on this computer** invitation appears above the
   Agents new-conversation and active-session inputs. Clicking it runs the same
   setup in a dialog; dismissing it affects only this desktop installation and
   signed-in user.

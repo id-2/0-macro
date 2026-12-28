@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
   type MacrodStatus,
@@ -20,8 +21,8 @@ import type { Accessor } from 'solid-js';
 import type { SetupCapabilities } from '../core/setup';
 
 /**
- * Connecting covers pairing, which the app approves on its own, plus a first
- * adapter install; past this the daemon is stuck, not slow.
+ * Connecting covers pairing, which the user confirms, plus a first adapter
+ * install; past this the daemon is stuck, not slow.
  */
 const CONNECT_TIMEOUT_MS = 3 * 60 * 1000;
 
@@ -41,15 +42,16 @@ async function waitForRunning(
     if (status.phase === 'running' && status.harnessId) {
       resolveRunning(status);
     } else if (status.phase === 'error') {
-      rejectRunning(
-        new Error(status.lastError ?? 'This computer stopped running agents.')
-      );
+      rejectRunning(new Error(status.lastError ?? t('localRuntime.stopped')));
+    } else if (status.phase === 'stopped') {
+      // Declining the pairing stops the daemon.
+      rejectRunning(new Error(t('localRuntime.pairDeclined')));
     }
   };
 
   const unlisten = await onMacrodStatus(handle);
   const timer = setTimeout(
-    () => rejectRunning(new Error('Connecting this computer took too long.')),
+    () => rejectRunning(new Error(t('localRuntime.connectTimeout'))),
     CONNECT_TIMEOUT_MS
   );
   try {
