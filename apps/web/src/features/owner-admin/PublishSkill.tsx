@@ -63,11 +63,13 @@ function PublishSkillForm(props: PublishSkillProps) {
         <div class="owner-form">
           <OwnerSelect
             label="Ваш личный навык"
-            placeholder="Выберите"
-            options={own().map((skill) => ({
-              value: skill.id,
-              label: skill.title,
-            }))}
+            options={[
+              { value: '', label: 'Выберите' },
+              ...own().map((skill) => ({
+                value: skill.id,
+                label: skill.title,
+              })),
+            ]}
             value={skillId()}
             onChange={setSkillId}
           />

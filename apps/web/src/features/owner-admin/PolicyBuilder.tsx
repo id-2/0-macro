@@ -449,18 +449,18 @@ function SwitchSubject(props: {
         <OptionSelect
           label="Субъект"
           size="row"
-          placeholder="Выберите…"
-          options={pairOptions(
-            props.rule.level === 'base'
-              ? [
+          options={pairOptions([
+            ['', 'Выберите…'],
+            ...(props.rule.level === 'base'
+              ? ([
                   ['subscribed', 'С подпиской'],
                   ['unsubscribed', 'Без подписки'],
-                ]
-              : [
+                ] as const)
+              : ([
                   ['person', 'Человек'],
                   ['agent', 'Агент'],
-                ]
-          )}
+                ] as const)),
+          ])}
           value={props.rule.subject}
           onChange={(subject) => props.onChange(subject)}
         />

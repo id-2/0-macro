@@ -953,23 +953,27 @@ function PresetForm(props: {
       <div class="owner-form owner-form-grid">
         <OwnerSelect
           label="Тариф"
-          placeholder="Выберите тариф"
           disabled={!!props.preset}
-          options={presetTiers().map((name) => ({
-            value: name,
-            label: planName(name),
-          }))}
+          options={[
+            { value: '', label: 'Выберите тариф' },
+            ...presetTiers().map((name) => ({
+              value: name,
+              label: planName(name),
+            })),
+          ]}
           value={tier()}
           onChange={setTier}
         />
         <OwnerSelect
           label="Пул для шаблона"
-          placeholder="Выберите пул"
           disabled={!!props.preset}
-          options={props.pools.map((pool) => ({
-            value: pool.pool_id,
-            label: pool.name,
-          }))}
+          options={[
+            { value: '', label: 'Выберите пул' },
+            ...props.pools.map((pool) => ({
+              value: pool.pool_id,
+              label: pool.name,
+            })),
+          ]}
           value={poolId()}
           onChange={setPoolId}
         />
