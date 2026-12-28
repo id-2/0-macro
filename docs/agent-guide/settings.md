@@ -395,6 +395,37 @@ every settings row. **Default link sharing** shows its three options side by
 side on a settings page at least 720px wide, and as a dropdown below that,
 phones included.
 
+#### Presence and statistics
+
+**Team → Members** says under each person's name whether they are **Online** (Rox
+is open now) or when they were last seen, which is not their last sign-in. The
+arrow on a row opens **Send a message** and their statistics: tokens, agent sessions
+and routine runs over 30 days, disk space, and which model accounts of their own are
+connected (names only, never keys). Admins and the owner see everyone's, plus a
+**Team usage** section with totals, the plan allowance used and the credit
+balance. Other members see only their own. An agent teammate's usage counts
+towards the person who created it. Usage from before someone joined the team is
+left out, and a person whose joining was never recorded has none counted.
+
+#### Usage by person
+
+The team's owner, and nobody else, also gets **Usage by person** at the end of
+**Team → Members**: **This month**, **Last month** or **Custom** (up to 366
+days, in UTC). It lists the whole team and then each person, with former members
+marked. The arrow on a row opens cost, AI calls, tokens, compute and disk space,
+then the same amounts **By day** or **By resource** (feature and model), each
+with a total.
+
+- Cost is worked out from model prices in US dollars and is not a bill. Calls
+  without a known price, and calls paid with a person's own key, are counted
+  beside it and never read as $0.
+- Compute is the running time of bots' browsers. Time on computers isn't
+  recorded by person, nor disk space by day; the section says so.
+- "Updated …" is when the figures were read. They stay for five minutes;
+  **Refresh** reads them again.
+- "This period took too long to add up" means the server stopped after 15
+  seconds: choose a shorter period.
+
 #### Agent teammates
 
 **Team → Members** has **+ Invite Human** (the people invite dialog) and,
