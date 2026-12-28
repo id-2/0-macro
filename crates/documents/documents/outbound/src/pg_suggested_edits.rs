@@ -3,7 +3,7 @@
 
 use chrono::{DateTime, Utc};
 use documents_core::suggested_edit::{
-    Claimed, SuggestedEdit, SuggestedEditRepo, SuggestedEditStatus,
+    Claimed, SuggestedEdit, SuggestedEditRepo, SuggestedEditStatus, WAITING_LIMIT,
 };
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -37,6 +37,7 @@ struct Row {
     decided_by: Option<String>,
     decided_at: Option<DateTime<Utc>>,
     created_at: DateTime<Utc>,
+    claimed_at: Option<DateTime<Utc>>,
 }
 
 impl TryFrom<Row> for SuggestedEdit {
@@ -52,6 +53,7 @@ impl TryFrom<Row> for SuggestedEdit {
             decided_by: row.decided_by,
             decided_at: row.decided_at,
             created_at: row.created_at,
+            claimed_at: row.claimed_at,
         })
     }
 }
@@ -64,24 +66,30 @@ impl SuggestedEditRepo for PgSuggestedEditRepo {
         thread_id: Uuid,
         original_text: &str,
         replacement_text: &str,
-    ) -> anyhow::Result<SuggestedEdit> {
+    ) -> anyhow::Result<Option<SuggestedEdit>> {
         sqlx::query_as!(
             Row,
             r#"
             INSERT INTO document_suggested_edits
                 (message_id, thread_id, original_text, replacement_text)
-            VALUES ($1, $2, $3, $4)
+            SELECT $1, $2, $3, $4
+            WHERE (
+                SELECT count(*) FROM document_suggested_edits
+                WHERE thread_id = $2 AND status = 'pending'
+            ) < $5
             RETURNING message_id, thread_id, original_text, replacement_text, status,
-                decided_by, decided_at, created_at
+                decided_by, decided_at, created_at, claimed_at
             "#,
             message_id,
             thread_id,
             original_text,
             replacement_text,
+            WAITING_LIMIT,
         )
-        .fetch_one(&self.pool)
+        .fetch_optional(&self.pool)
         .await?
-        .try_into()
+        .map(TryInto::try_into)
+        .transpose()
     }
 
     #[tracing::instrument(skip(self), err)]
@@ -101,7 +109,7 @@ impl SuggestedEditRepo for PgSuggestedEditRepo {
             Row,
             r#"
             SELECT message_id, thread_id, original_text, replacement_text, status,
-                decided_by, decided_at, created_at
+                decided_by, decided_at, created_at, claimed_at
             FROM document_suggested_edits
             WHERE thread_id = $1
             ORDER BY message_id
@@ -148,7 +156,7 @@ impl SuggestedEditRepo for PgSuggestedEditRepo {
                 SET status = 'applying', claimed_at = now()
                 WHERE message_id = $1 AND status IN ('pending', 'applying')
                 RETURNING message_id, thread_id, original_text, replacement_text, status,
-                    decided_by, decided_at, created_at
+                    decided_by, decided_at, created_at, claimed_at
                 "#,
                 message_id,
             )
@@ -162,38 +170,43 @@ impl SuggestedEditRepo for PgSuggestedEditRepo {
         }
     }
 
-    #[tracing::instrument(skip(self), err)]
-    async fn release(&self, message_id: Uuid) -> anyhow::Result<()> {
+    #[tracing::instrument(skip_all, fields(message_id = %claimed.message_id), err)]
+    async fn release(&self, claimed: &SuggestedEdit) -> anyhow::Result<()> {
         sqlx::query!(
             r#"
             UPDATE document_suggested_edits
             SET status = 'pending', claimed_at = NULL
-            WHERE message_id = $1 AND status = 'applying'
+            WHERE message_id = $1 AND status = 'applying' AND claimed_at = $2
             "#,
-            message_id,
+            claimed.message_id,
+            claimed.claimed_at,
         )
         .execute(&self.pool)
         .await?;
         Ok(())
     }
 
-    #[tracing::instrument(skip_all, fields(%message_id), err)]
-    async fn accept(&self, message_id: Uuid, decided_by: &str) -> anyhow::Result<SuggestedEdit> {
-        sqlx::query_as!(
+    #[tracing::instrument(skip_all, fields(message_id = %claimed.message_id), err)]
+    async fn accept(&self, claimed: &SuggestedEdit, decided_by: &str) -> anyhow::Result<Claimed> {
+        let accepted = sqlx::query_as!(
             Row,
             r#"
             UPDATE document_suggested_edits
-            SET status = 'accepted', claimed_at = NULL, decided_by = $2, decided_at = now()
-            WHERE message_id = $1 AND status = 'applying'
+            SET status = 'accepted', claimed_at = NULL, decided_by = $3, decided_at = now()
+            WHERE message_id = $1 AND status = 'applying' AND claimed_at = $2
             RETURNING message_id, thread_id, original_text, replacement_text, status,
-                decided_by, decided_at, created_at
+                decided_by, decided_at, created_at, claimed_at
             "#,
-            message_id,
+            claimed.message_id,
+            claimed.claimed_at,
             decided_by,
         )
-        .fetch_one(&self.pool)
-        .await?
-        .try_into()
+        .fetch_optional(&self.pool)
+        .await?;
+        match accepted {
+            Some(row) => Ok(Claimed::Yes(row.try_into()?)),
+            None => self.undecided(claimed.message_id).await,
+        }
     }
 
     #[tracing::instrument(skip_all, fields(%message_id), err)]
@@ -205,7 +218,7 @@ impl SuggestedEditRepo for PgSuggestedEditRepo {
             SET status = 'rejected', decided_by = $2, decided_at = now()
             WHERE message_id = $1 AND status = 'pending'
             RETURNING message_id, thread_id, original_text, replacement_text, status,
-                decided_by, decided_at, created_at
+                decided_by, decided_at, created_at, claimed_at
             "#,
             message_id,
             decided_by,
@@ -226,7 +239,7 @@ impl PgSuggestedEditRepo {
             Row,
             r#"
             SELECT message_id, thread_id, original_text, replacement_text, status,
-                decided_by, decided_at, created_at
+                decided_by, decided_at, created_at, claimed_at
             FROM document_suggested_edits
             WHERE message_id = $1
             "#,

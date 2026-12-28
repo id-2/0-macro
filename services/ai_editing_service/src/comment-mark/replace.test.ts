@@ -1,7 +1,12 @@
 import { $convertToMarkdownString } from '@lexical/markdown';
 import { $getCommentMarkText } from '@rox-one/lexical-core';
 import { INTERNAL_TRANSFORMERS } from '@rox-one/lexical-core/transformers';
-import { $createLineBreakNode, $getRoot, $isElementNode } from 'lexical';
+import {
+  $createLineBreakNode,
+  $createTabNode,
+  $getRoot,
+  $isElementNode,
+} from 'lexical';
 import { describe, expect, it } from 'vitest';
 import { edit, read, setup } from '../ai-editing/ai-toolkit/_test-helpers';
 import type { LexicalSession } from '../ai-editing/ai-toolkit/session';
@@ -143,6 +148,22 @@ describe('$replaceMarkedText', () => {
     expect(text(session)).toBe('Ask Morgan today.');
     expect(replace('Ask Morgan tomorrow').ok).toBe(true);
     expect(text(session)).toBe('Ask Morgan tomorrow.');
+  });
+
+  it('refuses to change a tab but edits the text after it', () => {
+    const session = marked('one two three', 'one two');
+    edit(session, () => {
+      const [, space] = $getRoot().getAllTextNodes()[0].splitText(3, 4);
+      space.replace($createTabNode());
+    });
+    for (const dryRun of [true, false])
+      expect(
+        edit(session, () => $replaceMarkedText(MARK, 'one two', { dryRun }))
+      ).toMatchObject({ ok: false, reason: 'not_plain' });
+    expect(
+      edit(session, () => $replaceMarkedText(MARK, 'one\ttwelve')).ok
+    ).toBe(true);
+    expect(markText(session)).toBe('one\ttwelve');
   });
 
   it('refuses text that left the document', () => {

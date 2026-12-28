@@ -100,9 +100,15 @@ export function SuggestedEditCard(props: {
   );
 }
 
-/** Whether a reply an agent posted is, or may be, in the discussion. */
+/**
+ * Whether an agent's reply is, or may be, in a discussion on text. One whose
+ * text was deleted keeps its suggestions readable.
+ */
 function mayHoldSuggestions(root: MessageListItem): boolean {
   if (root.parent.type !== 'document') return false;
+  const onText =
+    root.state?.anchor?.type === 'markdown' || !!root.state?.detached_text;
+  if (!onText) return false;
   const { preview, reply_count } = root.thread;
   return (
     preview.length < reply_count ||
@@ -118,7 +124,9 @@ export function SuggestedEditsProvider(
   const rootId = () => props.root.id;
   const enabled = () => mayHoldSuggestions(props.root);
   const query = useSuggestedEditsQuery(documentId, rootId, enabled);
-  const decide = useDecideSuggestedEditMutation();
+  const decide = useDecideSuggestedEditMutation((error) =>
+    toast.failure(failureText(error))
+  );
   createEffect(
     on(
       () => props.root.thread.latest_reply_at,
@@ -133,15 +141,12 @@ export function SuggestedEditsProvider(
     )
   );
   const send = (messageId: string, decision: SuggestedEditDecision) =>
-    decide.mutate(
-      {
-        documentId: documentId(),
-        rootId: rootId(),
-        messageId,
-        decision,
-      },
-      { onError: (error) => toast.failure(failureText(error)) }
-    );
+    decide.mutate({
+      documentId: documentId(),
+      rootId: rootId(),
+      messageId,
+      decision,
+    });
   return (
     <MessageAdditionProvider
       value={(message) => {

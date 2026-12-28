@@ -17,7 +17,9 @@ function suggestedEditsQueryOptions(
     queryKey: messageKeys.suggestedEdits(documentId, rootId).queryKey,
     queryFn: () => suggestedEditsClient.list(documentId, rootId),
     enabled,
-    staleTime: 0,
+    // A focus soon after the last load asks nothing: a document can hold many
+    // discussions, each with its own request.
+    staleTime: 30_000,
     refetchOnWindowFocus: true,
   });
 }
@@ -43,8 +45,13 @@ export function invalidateSuggestedEdits(documentId: string, rootId: string) {
   });
 }
 
-/** Accept or reject one. A refusal reloads them: something else was decided. */
-export function useDecideSuggestedEditMutation() {
+/**
+ * Accept or reject one. A refusal reloads them: something else was decided.
+ * `onRefused` runs even when the discussion was closed in the meantime.
+ */
+export function useDecideSuggestedEditMutation(
+  onRefused: (error: unknown) => void
+) {
   return useMutation(() => ({
     mutationFn: (input: {
       documentId: string;
@@ -66,6 +73,7 @@ export function useDecideSuggestedEditMutation() {
           )
       );
     },
+    onError: onRefused,
     onSettled: (_decided, _error, input) =>
       invalidateSuggestedEdits(input.documentId, input.rootId),
   }));

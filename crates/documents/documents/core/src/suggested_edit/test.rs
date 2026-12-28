@@ -115,6 +115,7 @@ fn suggestion(message_id: Uuid, replacement: &str, status: SuggestedEditStatus) 
         decided_by: None,
         decided_at: None,
         created_at: at(),
+        claimed_at: None,
     }
 }
 
@@ -167,11 +168,14 @@ impl SuggestedEditRepo for Store {
         _thread_id: Uuid,
         original_text: &str,
         replacement_text: &str,
-    ) -> anyhow::Result<SuggestedEdit> {
+    ) -> anyhow::Result<Option<SuggestedEdit>> {
         assert_eq!(original_text, ORIGINAL);
+        if self.0.lock().unwrap().len() >= WAITING_LIMIT as usize {
+            return Ok(None);
+        }
         let edit = suggestion(message_id, replacement_text, SuggestedEditStatus::Pending);
         self.0.lock().unwrap().push(edit.clone());
-        Ok(edit)
+        Ok(Some(edit))
     }
 
     async fn remove(&self, message_id: Uuid) -> anyhow::Result<()> {
@@ -191,18 +195,15 @@ impl SuggestedEditRepo for Store {
         Ok(self.set(message_id, &[Pending, Applying], Applying, None))
     }
 
-    async fn release(&self, message_id: Uuid) -> anyhow::Result<()> {
+    async fn release(&self, claimed: &SuggestedEdit) -> anyhow::Result<()> {
         use SuggestedEditStatus::{Applying, Pending};
-        self.set(message_id, &[Applying], Pending, None);
+        self.set(claimed.message_id, &[Applying], Pending, None);
         Ok(())
     }
 
-    async fn accept(&self, message_id: Uuid, by: &str) -> anyhow::Result<SuggestedEdit> {
+    async fn accept(&self, claimed: &SuggestedEdit, by: &str) -> anyhow::Result<Claimed> {
         use SuggestedEditStatus::{Accepted, Applying};
-        match self.set(message_id, &[Applying], Accepted, Some(by)) {
-            Claimed::Yes(edit) => Ok(edit),
-            other => anyhow::bail!("not claimed: {other:?}"),
-        }
+        Ok(self.set(claimed.message_id, &[Applying], Accepted, Some(by)))
     }
 
     async fn reject(&self, message_id: Uuid, by: &str) -> anyhow::Result<Claimed> {
@@ -469,11 +470,17 @@ async fn a_suggestion_whose_reply_cannot_be_posted_is_dropped() {
 #[tokio::test]
 async fn suggestions_that_cannot_be_applied_are_refused_before_anything_is_kept() {
     let host = Host::new();
-    let too_long = "a".repeat(REPLACEMENT_CHAR_LIMIT + 1);
+    // Two units each, as the editing worker counts them.
+    let too_long = "😀".repeat(REPLACEMENT_LIMIT / 2 + 1);
     for replacement in ["", "  ", "two\nlines", too_long.as_str(), ORIGINAL] {
         let error = host.suggest(replacement).await.unwrap_err();
         assert!(matches!(error, SuggestedEditError::Invalid(_)), "{error:?}");
     }
+    let full = Host::new();
+    let waiting = suggestion(ROOT, "is late", SuggestedEditStatus::Pending);
+    *full.store.0.lock().unwrap() = vec![waiting; WAITING_LIMIT as usize];
+    let error = full.suggest("ships on Monday").await.unwrap_err();
+    assert!(matches!(error, SuggestedEditError::Invalid(_)), "{error:?}");
     let mut unanchored = Host::new();
     unanchored.reader = discussion(false);
     let error = unanchored.suggest("ships on Monday").await.unwrap_err();

@@ -28,8 +28,11 @@ use super::ports::editing::{EditingWorkerService, MarkedTextRefusal, MarkedTextR
 #[cfg(test)]
 mod test;
 
-/// Longest replacement, as the editing worker accepts it.
-pub const REPLACEMENT_CHAR_LIMIT: usize = 10_000;
+/// Longest replacement, in UTF-16 units as the editing worker counts it.
+pub const REPLACEMENT_LIMIT: usize = 10_000;
+
+/// Most suggestions that can wait in one discussion.
+pub const WAITING_LIMIT: i64 = 50;
 
 /// Where a suggested edit stands.
 #[derive(
@@ -71,6 +74,9 @@ pub struct SuggestedEdit {
     pub decided_at: Option<DateTime<Utc>>,
     /// When it was suggested.
     pub created_at: DateTime<Utc>,
+    /// The running accept, which only its holder gives back or finishes.
+    #[serde(skip)]
+    pub claimed_at: Option<DateTime<Utc>>,
 }
 
 /// What a person decided about a suggested edit.
@@ -101,13 +107,14 @@ pub enum Claimed {
 #[cfg_attr(test, mockall::automock)]
 pub trait SuggestedEditRepo: Send + Sync + 'static {
     /// Keep a suggestion for the reply about to be posted as `message_id`.
+    /// `None` when [`WAITING_LIMIT`] of them already wait in the discussion.
     fn insert(
         &self,
         message_id: Uuid,
         thread_id: Uuid,
         original_text: &str,
         replacement_text: &str,
-    ) -> impl Future<Output = anyhow::Result<SuggestedEdit>> + Send;
+    ) -> impl Future<Output = anyhow::Result<Option<SuggestedEdit>>> + Send;
 
     /// Drop a suggestion whose reply could not be posted.
     fn remove(&self, message_id: Uuid) -> impl Future<Output = anyhow::Result<()>> + Send;
@@ -121,15 +128,17 @@ pub trait SuggestedEditRepo: Send + Sync + 'static {
     /// Take the discussion's one running accept for this suggestion.
     fn claim(&self, message_id: Uuid) -> impl Future<Output = anyhow::Result<Claimed>> + Send;
 
-    /// Give a claim back: the document was left alone.
-    fn release(&self, message_id: Uuid) -> impl Future<Output = anyhow::Result<()>> + Send;
+    /// Give the claim `claimed` holds back: the document was left alone. Does
+    /// nothing once a later accept took it over.
+    fn release(&self, claimed: &SuggestedEdit) -> impl Future<Output = anyhow::Result<()>> + Send;
 
-    /// Record that a claimed suggestion is in the document.
+    /// Record that a claimed suggestion is in the document. Not [`Claimed::Yes`]
+    /// once a later accept took the claim over.
     fn accept(
         &self,
-        message_id: Uuid,
+        claimed: &SuggestedEdit,
         decided_by: &str,
-    ) -> impl Future<Output = anyhow::Result<SuggestedEdit>> + Send;
+    ) -> impl Future<Output = anyhow::Result<Claimed>> + Send;
 
     /// Reject a suggestion that is still pending.
     fn reject(
@@ -269,7 +278,12 @@ impl<Worker: EditingWorkerService, Repo: SuggestedEditRepo> SuggestedEdits<'_, W
                 request.replacement,
             )
             .await
-            .map_err(SuggestedEditError::Storage)?;
+            .map_err(SuggestedEditError::Storage)?
+            .ok_or_else(|| {
+                SuggestedEditError::Invalid(format!(
+                    "{WAITING_LIMIT} suggested edits already wait for a decision in this thread"
+                ))
+            })?;
         let posted = self
             .replies
             .post(
@@ -393,7 +407,7 @@ impl<Worker: EditingWorkerService, Repo: SuggestedEditRepo> SuggestedEdits<'_, W
         let (mark_id, token) = match prepared {
             Ok(prepared) => prepared,
             Err(error) => {
-                self.release(suggestion.message_id).await;
+                self.release(suggestion).await;
                 return Err(error);
             }
         };
@@ -411,18 +425,20 @@ impl<Worker: EditingWorkerService, Repo: SuggestedEditRepo> SuggestedEdits<'_, W
             // The claim stays: the text may already be replaced.
             .map_err(SuggestedEditError::Editing)?;
         if let MarkedTextReplacement::Refused(refusal) = replaced {
-            self.release(suggestion.message_id).await;
+            self.release(suggestion).await;
             return Err(refused(refusal));
         }
-        self.repo
-            .accept(suggestion.message_id, person)
+        let accepted = self
+            .repo
+            .accept(suggestion, person)
             .await
-            .map_err(SuggestedEditError::Storage)
+            .map_err(SuggestedEditError::Storage)?;
+        held(accepted, SuggestedEditStatus::Accepted)
     }
 
-    async fn release(&self, message_id: Uuid) {
-        if let Err(error) = self.repo.release(message_id).await {
-            tracing::error!(error = ?error, %message_id, "suggested edit left claimed");
+    async fn release(&self, claimed: &SuggestedEdit) {
+        if let Err(error) = self.repo.release(claimed).await {
+            tracing::error!(error = ?error, message_id = %claimed.message_id, "suggested edit left claimed");
         }
     }
 
@@ -469,7 +485,7 @@ fn validate(
     if request.replacement.contains(['\n', '\r']) {
         return invalid("the replacement must stay on one line: it replaces text inside one block");
     }
-    if request.replacement.chars().count() > REPLACEMENT_CHAR_LIMIT {
+    if request.replacement.encode_utf16().count() > REPLACEMENT_LIMIT {
         return invalid("the replacement is longer than 10,000 characters");
     }
     if request.reason.trim().is_empty() {

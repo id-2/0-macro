@@ -3718,7 +3718,7 @@ suggested; otherwise a toast says the text has changed, the document stays as it
 and the edit can still be rejected. An accept whose outcome was lost shows **Being
 applied** with only **Accept**, which finishes it. Editor undo does not take back an
 accepted edit. Once the text is deleted the thread moves to Discussion, where its
-suggestions can be read but not decided. Another viewer's card updates on a new
+suggestions can be read but not decided. At most 50 can wait in one thread. Another viewer's card updates on a new
 reply or when their window regains focus.
 
 Discussion and thread loading errors use compact muted text and a separate

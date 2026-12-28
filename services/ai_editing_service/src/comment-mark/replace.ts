@@ -11,6 +11,7 @@ import {
   $getRoot,
   $isElementNode,
   $isLineBreakNode,
+  $isTabNode,
   $isTextNode,
   type LexicalNode,
   type TextNode,
@@ -35,7 +36,7 @@ const MESSAGES: Record<ReplaceRefusal, string> = {
     'The discussion covers more than one paragraph, heading, list item or table cell. An edit can be suggested for text within one of them.',
   changed: 'The text has changed since this edit was suggested.',
   not_plain:
-    'The edit would change a mention or another embedded item, not only text.',
+    'The edit would change a mention, a tab or another embedded item, not only text.',
 };
 
 function refuse(reason: ReplaceRefusal): ReplaceResult {
@@ -95,8 +96,12 @@ function difference(before: string, after: string) {
   };
 }
 
+// A tab is a text node that refuses to be spliced.
 const isPlainText = (leaf: Leaf): leaf is Leaf & { node: TextNode } =>
-  $isTextNode(leaf.node) && !leaf.node.isToken() && !leaf.node.isSegmented();
+  $isTextNode(leaf.node) &&
+  !$isTabNode(leaf.node) &&
+  !leaf.node.isToken() &&
+  !leaf.node.isSegmented();
 
 /**
  * Make the text under comment mark `markId` read `text`, changing only the part

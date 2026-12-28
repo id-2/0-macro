@@ -615,7 +615,6 @@ pub fn covered_by_code_sdk(name: &str, user_tool: bool) -> bool {
                 | "Comment"
                 // Document.commentOnText().
                 | "CommentOnText"
-                | "SuggestEdit"
                 | "DeleteComment"
                 | "EditComment"
                 | "ResolveComment"

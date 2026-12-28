@@ -19,7 +19,7 @@ use super::{DocumentToolContext, comment_error};
 #[serde(rename_all = "camelCase")]
 #[schemars(
     title = "SuggestEdit",
-    description = "Suggest replacing the text an inline comment thread is on, in a Rox markdown document. The document does not change: the suggestion is posted as a reply in the thread, where a person accepts or rejects it. Use it when asked to improve, rewrite or correct the passage a thread is on, or to propose rather than make an edit; to change the document directly, use EditDocument. Several suggestions can wait in one thread. Once one is accepted the text has changed, so the others can no longer be accepted; suggest again for the new text. To suggest an edit for text with no thread yet, start one with CommentOnText and pass its threadId."
+    description = "Suggest replacing the text an inline comment thread is on, in a Rox markdown document. The document does not change: the suggestion is posted as a reply in the thread, where a person accepts or rejects it. When a thread is on the passage to improve, rewrite or correct, use this and not EditDocument, unless the person asks to change the document directly. Several suggestions can wait in one thread. Once one is accepted the text has changed, so the others can no longer be accepted; suggest again for the new text. To suggest an edit for text with no thread yet, start one with CommentOnText and pass its threadId."
 )]
 pub struct SuggestEdit {
     #[schemars(description = "The id of the document the thread is in.")]

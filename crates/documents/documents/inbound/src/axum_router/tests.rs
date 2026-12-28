@@ -107,6 +107,8 @@ const RESOLVED_DOCUMENT_ID: &str = "resolved-document";
 const BOT_TOKEN: &str = "valid-bot-token";
 /// An account manager's key for `JWT_USER_ID`'s account.
 const MANAGER_API_KEY: &str = "mak_manager";
+/// `JWT_USER_ID`'s own key.
+const USER_API_KEY: &str = "uak_person";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct CreateDocumentCall {
@@ -1090,6 +1092,12 @@ impl RoxAuthorizationService for FakeAuthorizationService {
         api_key: &str,
     ) -> Result<rox_authorization_core::models::AuthorizedUserApiKey, Report<RoxAuthorizationError>>
     {
+        if api_key == USER_API_KEY {
+            return Ok(rox_authorization_core::models::AuthorizedUserApiKey {
+                user_context: user_context(JWT_USER_ID),
+                account_manager: None,
+            });
+        }
         if api_key != MANAGER_API_KEY {
             return Err(Report::new(RoxAuthorizationError::InvalidCredentials));
         }
@@ -1507,6 +1515,10 @@ fn with_manager_key(builder: Builder) -> Builder {
         rox_authorization_inbound::USER_API_KEY_HEADER,
         MANAGER_API_KEY,
     )
+}
+
+fn with_user_api_key(builder: Builder) -> Builder {
+    builder.header(rox_authorization_inbound::USER_API_KEY_HEADER, USER_API_KEY)
 }
 
 fn with_internal_caller(builder: Builder) -> Builder {
@@ -2756,11 +2768,12 @@ async fn only_a_signed_in_person_decides_on_a_suggested_edit() {
     let bearer = |token: &'static str| {
         move |builder: Builder| builder.header("authorization", format!("Bearer {token}"))
     };
-    let programs: [(&str, &dyn Fn(Builder) -> Builder); 4] = [
+    let programs: [(&str, &dyn Fn(Builder) -> Builder); 5] = [
         ("agent", &bearer(AGENT_JWT)),
         ("routine", &bearer(ROUTINE_JWT)),
         ("user bot", &with_user_bot),
         ("account manager", &with_manager_key),
+        ("API key", &with_user_api_key),
     ];
     for (name, caller) in programs {
         let status = send_status(&router, request(caller)).await;
